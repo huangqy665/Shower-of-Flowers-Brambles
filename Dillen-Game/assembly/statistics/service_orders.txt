@@ -1,0 +1,6 @@
+order = { id = air_order trigger = { selection_matches = air } effect = { submit_selection = air } }
+order = { id = naval_order trigger = { selection_matches = navy } effect = { submit_selection = navy } }
+plane_embark = { id = air_embark trigger = { can_board_selection = yes } effect = { board_selection = yes } }
+plane_disembark = { id = air_disembark trigger = { can_release_selection = yes } effect = { release_selection = yes } }
+sea_embark = { id = sea_embark trigger = { can_board_fleet = yes } effect = { board_fleet = yes } }
+unmount = { id = unmount trigger = { has_passengers = yes } effect = { release_selection = yes release_fleet_selection = yes } }

@@ -1,0 +1,2 @@
+withdrawal = { id = retreat trigger = { can_withdraw = yes } effect = { withdraw = yes } }
+clock = { id = advance_breakaway trigger = { active_naval_battle = yes } effect = { count_breakaway = yes } }

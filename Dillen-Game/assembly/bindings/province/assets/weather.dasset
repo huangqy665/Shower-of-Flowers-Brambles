@@ -1,0 +1,61 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.weather
+    kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = {
+            name = province.weather subject = entity subject_type = dillen.map.region
+            result = expression cardinality = zero_or_one missing = empty
+            scopes = {
+                scope = { root = subject name = province }
+                scope = { root = component_owners type = dillen.weather.world name = world }
+                scope = { root = collection name = tile
+                    collection = { field = { source = component component = dillen.weather.world name = tiles context = world } }
+                    where = { compare = {
+                        left = { object_get = {
+                            object = { object_get = { object = { scope_value = tile } key = value value_kind = object } }
+                            key = page value_kind = integer
+                        } }
+                        op = eq
+                        right = { integer_quotient = {
+                            left = { binary = {
+                                left = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                                op = sub right = 1
+                            } }
+                            right = 512
+                        } }
+                    } }
+                }
+                scope = { root = collection name = reading
+                    collection = { object_get = {
+                        object = { object_get = { object = { scope_value = tile } key = value value_kind = object } }
+                        key = cells value_kind = object
+                    } }
+                    where = { compare = {
+                        left = { object_get = {
+                            object = { object_get = { object = { scope_value = reading } key = value value_kind = object } }
+                            key = source_id value_kind = integer
+                        } }
+                        op = eq
+                        right = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                    } }
+                }
+            }
+            expression = { script_call = { entry = weather_view returns = object
+                argument = { object_get = { object = { scope_value = reading } key = value value_kind = object } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = province.weather
+            field = { name = temperature path = temperature }
+            field = { name = wind path = wind }
+            field = { name = day_night path = "display/day_night" }
+            field = { name = weather_icon path = "display/weather_icon" }
+            field = { name = weather_key path = "display/weather_key" }
+            field = { name = ground_status_icon path = "display/ground_status_icon" }
+            field = { name = ground_key path = "display/ground_key" }
+            field = { name = wind_status path = "display/wind_status" }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.decision_text kind = gui_text_binding
+    content = {
+        format = { name = eligibility_mark list = player.decisions.rows source = projected.eligibility
+            variant = { condition = "projected.eligibility > 0" text = "(§G*§W)" }
+            variant = { condition = yes text = "(§R*§W)" }
+        }
+        text = { name = ruling_ideology list = player.decisions.rows key = RULING_IDEOLOGY }
+        format = { name = lost_national_percent list = player.decisions.rows source = projected.lost_national divisor = 0.01 precision = 1 }
+        text = { name = allow_details list = player.decisions.rows template_source = projected.allow
+            token = { name = IDEOLOGY source = ruling_ideology }
+            token = { name = VALUE source = lost_national_percent }
+        }
+        join = { name = allow_tip list = player.decisions.rows separator = "\n"
+            part = { source = eligibility_mark optional = yes }
+            part = { source = allow_details optional = yes }
+        }
+        join = { name = effect_tip list = player.decisions.rows separator = "\n"
+            part = { source = projected.effects optional = yes }
+        }
+        join = { name = preview list = player.decisions.rows separator = "\n"
+            part = { source = description optional = yes }
+            part = { source = allow_tip optional = yes }
+            part = { source = projected.effects optional = yes }
+        }
+    }
+}

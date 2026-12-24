@@ -1,0 +1,16 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = theatre.skin
+            candidate = { kind = texture source = session.player_tag prefix = "presentation/gfx/interface/skins/country_bg_" suffix = ".dds" source_leaf = yes }
+            candidate = { kind = sprite value = GFX_country_bg }
+        }
+        resource = { name = front_picture list = theatre.fronts
+            candidate = { kind = sprite source = source_id prefix = GFX_theatres_ }
+            candidate = { kind = sprite source = region prefix = GFX_theatres_ source_leaf = yes }
+            candidate = { kind = sprite source = country_picture prefix = GFX_theatres_ source_leaf = yes }
+            candidate = { kind = sprite source = continent prefix = GFX_theatres_continent_ source_leaf = yes }
+        }
+    }
+}

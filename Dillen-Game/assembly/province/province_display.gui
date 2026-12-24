@@ -6,7 +6,7 @@ guiBindings = {
         widgetBinding = { name = terrain visibleWhen = province.view.picture.available }
         widgetBinding = { name = owner_flag visibleWhen = province.view.owner_flag.available tooltipSource = province.view.owner_tooltip }
         widgetBinding = { name = occupier_flag visibleWhen = "province.view.controller_visible > 0 && province.view.controller_flag.available" tooltipSource = province.view.controller_tooltip }
-        widgetBinding = { name = adj dataSource = province.view.adjacent }
+        widgetBinding = { name = adj dataSource = province.view.adjacent wholeRows = yes }
         widgetBinding = { name = claims dataSource = assembly.province.cores }
         widgetBinding = { name = text_oil textSource = province.crude_oil.display tooltipSource = province.crude_oil.tooltip localized = no }
         widgetBinding = { name = text_metal textSource = province.metal.display tooltipSource = province.metal.tooltip localized = no }

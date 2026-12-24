@@ -2,27 +2,36 @@ presentation_asset = {
     name = dillen.assembly.province.actions kind = gui_action_binding
     content = {
         action = { name = map.pick phase = click sequence = { step = province.pick_source step = province.refresh step = province.publish_open } }
+        action = { name = province.dismiss_orders phase = click local = set_values
+            parameter = { name = set.province.covert_open value = no }
+            parameter = { name = set.province.cooperation.source_id value = 0 }
+        }
         action = { name = province.pick_source phase = click local = set_value
             parameter = { name = target value = province.selected_source_id }
             parameter = { name = value value = "$list_item_id" }
             parameter = { name = type value = integer }
             parameter = { name = set.province.open value = no }
+            parameter = { name = set.province.covert_open value = no }
+            parameter = { name = set.province.cooperation.source_id value = 0 }
         }
         action = { name = province.close phase = click local = set_value source_widget = close_button event_source = widget condition = province.open
+            parameter = { name = set.province.covert_open value = no }
+            parameter = { name = set.province.cooperation.source_id value = 0 }
             parameter = { name = target value = province.open }
             parameter = { name = value value = no }
             parameter = { name = type value = boolean }
         }
-        action = { name = province.select phase = click list = province.view.adjacent
-            sequence = { step = province.select_neighbor step = province.refresh step = province.publish_open }
+        action = { name = province.select phase = click list = adj event_source = list source_widget = adj_text
+            sequence = { step = province.select_neighbor step = province.refresh }
         }
-        action = { name = province.select_neighbor phase = click local = set_value list = province.view.adjacent
+        action = { name = province.select_neighbor phase = click local = set_value list = adj
             source_widget = adj_text event_source = list requires_current = yes context_subject = province
-            condition = "province.open && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            condition = "province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
             parameter = { name = target value = province.selected_source_id }
             parameter = { name = value value = "$item:source_id" }
             parameter = { name = type value = integer }
-            parameter = { name = set.province.open value = no }
+            parameter = { name = set.province.covert_open value = no }
+            parameter = { name = set.province.cooperation.source_id value = 0 }
         }
         action = {
             name = province.construct phase = click list = buildings_left event_source = list source_widget = building_icon
@@ -89,6 +98,46 @@ presentation_asset = {
             program = dillen.assembly.production_site::infra subject = player role = { name = site source = province }
         }
         action = { name = province.refresh phase = click host = refresh }
+        action = { name = province.network.forward phase = click event_source = widget source_widget = underground_mission
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_build_up"
+            dispatch = {
+                case = { when = "province.network.mission == 'spread'" step = province.network.build_up }
+                case = { when = "province.network.mission == 'build_up' || province.network.mission == 'revolt'" step = province.network.next }
+            }
+        }
+        action = { name = province.network.backward phase = click event_source = widget source_widget = underground_mission
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_build_up"
+            dispatch = {
+                case = { when = "province.network.mission == 'revolt'" step = province.network.build_up }
+                case = { when = "province.network.mission == 'build_up' || province.network.mission == 'spread'" step = province.network.previous }
+            }
+        }
+        action = { name = province.network.build_up phase = click event_source = widget
+            sequence = { step = province.network.set_build_up step = province.refresh }
+        }
+        action = { name = province.network.set_build_up phase = click event_source = widget requires_current = yes context_subject = province
+            program = dillen.underground::set_build_up subject = province role = { name = sponsor source = player }
+        }
+        action = { name = province.network.spawn phase = click event_source = widget source_widget = spawn_underground
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_spawn"
+            sequence = { step = province.network.spawn_submit step = province.refresh }
+        }
+        action = { name = province.network.spawn_submit phase = click event_source = widget source_widget = spawn_underground
+            requires_current = yes context_subject = province
+            program = dillen.underground::spawn_underground subject = province role = { name = sponsor source = player }
+        }
+        action = { name = province.network.raise phase = click event_source = widget source_widget = spawn_partisan
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_raise"
+            sequence = { step = province.network.raise_submit step = province.refresh }
+        }
+        action = { name = province.network.raise_submit phase = click event_source = widget source_widget = spawn_partisan
+            requires_current = yes context_subject = province
+            program = dillen.underground::spawn_partisan subject = province role = { name = sponsor source = player }
+        }
         action = { name = province.publish_open phase = click local = set_value requires_current = yes
             parameter = { name = target value = province.open }
             parameter = { name = value value = "$data:province.view.source_id.available" }

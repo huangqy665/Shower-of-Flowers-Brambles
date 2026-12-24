@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.native.event_province_window
+    kind = gui_source
+    asset = event_province_window.gui
+    asset_digest = "254e86ac1db4a68acc655d1ffc646a1f3978058dd3b8addf985383068b4fadd9"
+    properties = { format = clausewitz_gui_v1 load_order = 223 entry_window = Event_Province_Window }
+}

@@ -6,6 +6,65 @@ queries = {
 query = { name = production.world subject = world result = expression cardinality = exactly_one scope = { root = entity_type type = dillen.world.state name = world } expression = { scope_value = world } }
 
 query = {
+    name = production.automation subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = setting collection = { list = {
+            item = { object = {
+                field = { name = label value = "OPT_NORMAL" }
+                field = { name = left value = 1 }
+                field = { name = right value = 1 }
+                field = { name = manual value = yes }
+            } }
+            item = { object = {
+                field = { name = label value = "OPT_AICONTROL" }
+                field = { name = left value = 0 }
+                field = { name = right value = 0 }
+                field = { name = manual value = no }
+            } }
+        } } where = { compare = { left = { object_get = { object = { scope_value = setting } key = key value_kind = integer } } op = eq right = { field = { source = component component = dillen.country.ai name = production context = country } } } } }
+        scope = { root = collection name = slider collection = { list = {
+            item = { object = {
+                field = { name = label value = "AUTOMATE_MANUAL" }
+                field = { name = left value = 1 }
+                field = { name = right value = 3 }
+                field = { name = manual value = yes }
+            } }
+            item = { object = {
+                field = { name = label value = "AUTOMATE_PRODUCTION" }
+                field = { name = left value = 2 }
+                field = { name = right value = 0 }
+                field = { name = manual value = no }
+            } }
+            item = { object = {
+                field = { name = label value = "AUTOMATE_UPGRADES" }
+                field = { name = left value = 3 }
+                field = { name = right value = 1 }
+                field = { name = manual value = no }
+            } }
+            item = { object = {
+                field = { name = label value = "AUTOMATE_REINFORCEMENT" }
+                field = { name = left value = 0 }
+                field = { name = right value = 2 }
+                field = { name = manual value = no }
+            } }
+        } } where = { compare = { left = { object_get = { object = { scope_value = slider } key = key value_kind = integer } } op = eq right = { field = { source = component component = dillen.country.ai name = sliders context = country } } } } }
+    }
+    expression = { object = {
+        field = { name = label value = { object_get = { object = { object_get = { object = { scope_value = setting } key = value value_kind = object } } key = label value_kind = string } } }
+        field = { name = manual value = { object_get = { object = { object_get = { object = { scope_value = setting } key = value value_kind = object } } key = manual value_kind = boolean } } }
+        field = { name = left value = { object_get = { object = { object_get = { object = { scope_value = setting } key = value value_kind = object } } key = left value_kind = integer } } }
+        field = { name = right value = { object_get = { object = { object_get = { object = { scope_value = setting } key = value value_kind = object } } key = right value_kind = integer } } }
+        field = { name = slider_label value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = label value_kind = string } } }
+        field = { name = slider_manual value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = manual value_kind = boolean } } }
+        field = { name = slider_left value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = left value_kind = integer } } }
+        field = { name = slider_right value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = right value_kind = integer } } }
+        field = { name = deployment_frame value = { binary = { left = 1 op = add right = { field = { source = component component = dillen.country.ai name = deployment context = country } } } } }
+        field = { name = deployment_next value = { binary = { left = 1 op = sub right = { field = { source = component component = dillen.country.ai name = deployment context = country } } } } }
+    } }
+}
+
+query = {
 name = economy subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
 
 scopes = {
@@ -13,13 +72,14 @@ scope = { root = subject name = subject required_entity_type = dillen.country }
 scope = { root = subject name = country required_entity_type = dillen.country }
 }
 expression = { object = {
-field = { name = "producer" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "producer" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "ic" value = { field = { source = component component = dillen.country.daily name = available_ic context = country } } }
 field = { name = "nukes" value = { field = { source = component component = dillen.country.production name = nukes context = country } } }
 field = { name = "convoys" value = { field = { source = component component = dillen.country.production name = convoys context = country } } }
 field = { name = "escorts" value = { field = { source = component component = dillen.country.production name = escorts context = country } } }
 field = { name = "can_convoy" value = { aggregate = {
     scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = eq right = 0 } }
         predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
         predicate = { compare = { left = { context_condition = { namespace = dillen.production identity = convoy_batch subject = { scope_value = country } } } op = eq right = yes } }
     } } }
@@ -27,6 +87,7 @@ field = { name = "can_convoy" value = { aggregate = {
 } } }
 field = { name = "can_escort" value = { aggregate = {
     scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = eq right = 0 } }
         predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
         predicate = { compare = { left = { context_condition = { namespace = dillen.production identity = escort_batch subject = { scope_value = country } } } op = eq right = yes } }
     } } }
@@ -182,6 +243,7 @@ scope = { root = subject name = country required_entity_type = dillen.country }
     }
 }
 expression = { aggregate = { scope = { root = static_definition_type definition_type = dillen.building.definition name = building where = { and = {
+    predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = eq right = 0 } }
 predicate = { or = {
     predicate = { and = {
         predicate = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } }
@@ -297,6 +359,18 @@ expression = { object = {
 }
 
 content = {
+projection = { query = production.automation rows = results
+    field = { name = label path = label }
+    field = { name = manual path = manual }
+    field = { name = left path = left }
+    field = { name = right path = right }
+    field = { name = slider_label path = slider_label }
+    field = { name = slider_manual path = slider_manual }
+    field = { name = slider_left path = slider_left }
+    field = { name = slider_right path = slider_right }
+    field = { name = deployment_frame path = deployment_frame }
+    field = { name = deployment_next path = deployment_next }
+}
 projection = { query = economy rows = results
 field = { name = "producer" path = "producer" }
 field = { name = "ic" path = "ic" }

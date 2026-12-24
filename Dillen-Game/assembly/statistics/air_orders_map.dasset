@@ -1,0 +1,25 @@
+presentation_asset = {
+    name = dillen.assembly.air_orders.map
+    kind = desktop_map_brush
+    properties = {
+        when = "app.command && app.panel == 'none' && military.selected != '0' && !production.placement.open && !military.attach_open && !military.leader_open && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available"
+        secondary_when = app.command
+        shift_primary_when = app.command
+        shift_secondary_when = app.command
+        edit_when = "military.tactical.kind == 'air_superiority' || military.tactical.kind == 'air_intercept' || military.tactical.kind == 'air_supply' || military.tactical.kind == 'air_convoy_raid' || military.tactical.kind == 'ground_attack' || military.tactical.kind == 'interdiction' || military.tactical.kind == 'naval_strike' || military.tactical.kind == 'strategic_bombing' || military.tactical.kind == 'logistical_strike' || military.tactical.kind == 'installation_strike' || military.tactical.kind == 'runway_cratering' || military.tactical.kind == 'port_strike'"
+        group_when = "air.orders.shape == 'region'"
+        radial_when = "air.orders.shape == 'circle' || air.orders.shape == 'cone'"
+        sector_when = "air.orders.shape == 'cone'"
+        toggle_when = "air.orders.shape == 'circle' || air.orders.shape == 'cone'"
+        selection_list = air.orders.picks
+        geometry = air.orders.draft
+        groups = air.orders.regions
+        bands = air.orders.bands
+        connected_when = "air.orders.shape == 'circle' || air.orders.shape == 'cone'"
+        unbounded_when = "military.tactical.kind == 'rebase' || military.tactical.kind == 'rebase_carrier' || air.orders.draft.origin == 0 || ((air.orders.shape == 'point' || air.orders.shape == 'region') && military.tactical.kind != 'air_superiority' && military.tactical.kind != 'air_intercept')"
+        wrap_distance = 1
+        units_per_pixel = 4
+        selected_colour = 8441036
+        outside_colour = 16711680
+    }
+}

@@ -4,7 +4,7 @@ presentation_asset = {
         action = {
             name = player.decisions.submit phase = click list = decisions_listbox event_source = list source_widget = select_button
             requires_current = yes context_subject = player
-            condition = "app.panel == 'diplomacy' && !decisions.preview.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            condition = "app.panel == 'diplomacy' && !event.open && !decisions.preview.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
             dispatch = {
                 case = { when = "item.visible && item.eligible" step = player.decisions.commit }
                 case = { when = "item.visible && !item.eligible" step = player.decisions.inspect }
@@ -13,16 +13,16 @@ presentation_asset = {
         action = {
             name = player.decisions.inspect phase = click list = decisions_listbox event_source = list
             requires_current = yes context_subject = player local = copy_list_item
-            condition = "app.panel == 'diplomacy' && !decisions.preview.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            condition = "app.panel == 'diplomacy' && !event.open && !decisions.preview.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
             parameter = { name = target value = decisions.preview.controls }
             parameter = { name = field.close_key value = CLOSE }
             parameter = { name = set.decisions.preview.title value = "$item:title" }
-            parameter = { name = set.decisions.preview.description value = "$item:description" }
+            parameter = { name = set.decisions.preview.description value = "$item:preview" }
             parameter = { name = set.decisions.preview.open value = yes }
         }
         action = {
             name = player.decisions.dismiss phase = click list = decision_preview_controls local = clear_list
-            condition = decisions.preview.open
+            condition = "decisions.preview.open && !event.open"
             parameter = { name = target value = decisions.preview.controls }
             parameter = { name = set.decisions.preview.open value = no }
             parameter = { name = set.decisions.preview.title value = "" }
@@ -31,6 +31,7 @@ presentation_asset = {
         action = {
             name = player.decisions.commit phase = click list = decisions_listbox source_widget = select_button host = interaction_submit
             requires_current = yes context_subject = player
+            condition = "app.panel == 'diplomacy' && !event.open && !decisions.preview.open"
             parameter = { name = binding value = dillen.assembly.interactions.decisions }
         }
         action = { name = console.event phase = click host = interaction_open

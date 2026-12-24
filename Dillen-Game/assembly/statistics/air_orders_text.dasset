@@ -1,0 +1,135 @@
+presentation_asset = {
+    name = dillen.assembly.air_orders.text
+    kind = gui_text_binding
+    content = {
+        format = { name = air.orders.point_frame source = air.orders.period
+            variant = { condition = "air.orders.shape == 'point'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = air.orders.point_tip key = AirOrdersBtn_Point }
+        format = { name = air.orders.region_frame source = air.orders.period
+            variant = { condition = "air.orders.shape == 'region'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = air.orders.region_tip key = AirOrdersBtn_Region }
+        format = { name = air.orders.cone_frame source = air.orders.period
+            variant = { condition = "air.orders.shape == 'cone'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = air.orders.cone_tip key = AirOrdersBtn_Conic }
+        format = { name = air.orders.circle_frame source = air.orders.period
+            variant = { condition = "air.orders.shape == 'circle'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = air.orders.circle_tip key = AirOrdersBtn_Circle }
+        format = { name = air.orders.day_frame source = air.orders.period
+            variant = { condition = "air.orders.period_checked && air.orders.period == 0" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = air.orders.night_frame source = air.orders.period
+            variant = { condition = "air.orders.period_checked && air.orders.period == 1" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = air.orders.both_frame source = air.orders.period
+            variant = { condition = "air.orders.period_checked && air.orders.period == 2" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = air.orders.continuous_frame source = air.orders.period
+            variant = { condition = "air.orders.continuous" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = air.orders.range_number source = air.orders.draft.slider_radius precision = 0 }
+        text = { name = air.orders.range_text key = ORDER_RANGE_VAL
+            token = { name = VAL source = air.orders.range_number }
+        }
+        format = { name = air.orders.angle_number source = air.orders.draft.slider_angle precision = 2 }
+        text = { name = air.orders.angle_text key = ORDER_ANGLE_VAL
+            token = { name = VAL source = air.orders.angle_number }
+        }
+        format = { name = air.orders.width_number source = air.orders.draft.width precision = 2 }
+        text = { name = air.orders.width_text key = ORDER_WIDTH_VAL
+            token = { name = VAL source = air.orders.width_number }
+        }
+        format = { name = air.orders.stance_key source = air.orders.stance
+            variant = { condition = "air.orders.stance == 1" text = "STAN_DEFENSIVE" }
+            variant = { condition = "air.orders.stance == 2" text = "STAN_PASSIVE" }
+            variant = { condition = yes text = "STAN_AGRESSIVE" }
+        }
+        text = { name = air.orders.stance_text key_source = air.orders.stance_key }
+        format = { name = air.orders.priority_text source = air.orders.priority precision = 0 }
+        format = { name = naval.orders.stance_key source = naval.orders.stance
+            variant = { condition = "naval.orders.stance == 1" text = "STAN_DEFENSIVE" }
+            variant = { condition = "naval.orders.stance == 2" text = "STAN_PASSIVE" }
+            variant = { condition = yes text = "STAN_AGRESSIVE" }
+        }
+        text = { name = naval.orders.stance_text key_source = naval.orders.stance_key }
+        format = { name = naval.orders.priority_text source = naval.orders.priority precision = 0 }
+        format = { name = naval.orders.accept_key source = naval.orders.priority
+            variant = { condition = "military.tactical.kind == 'none'" text = "OV_NO_VALID_ORDER" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = naval.orders.accept_tip key_source = naval.orders.accept_key }
+        text = { name = air.orders.stance_tip key = OV_STANCE }
+        text = { name = air.orders.priority_tip key = OV_PRIO }
+        text = { name = air.orders.continuous_tip key = OV_CONT }
+        format = { name = year_text list = air.orders.dates source = year precision = 0 }
+        text = { name = month_text list = air.orders.dates key_source = month }
+        format = { name = day_text list = air.orders.dates source = day precision = 0 }
+        format = { name = hour_text list = air.orders.dates source = hour precision = 0 suffix = ":00" }
+        format = { name = air.orders.daytime_frame source = air.orders.draft.daylight
+            variant = { condition = "air.orders.draft.daylight == 1" text = "1" }
+            variant = { condition = yes text = "2" }
+        }
+        format = { name = air.orders.daytime_key source = air.orders.draft.daylight
+            variant = { condition = "air.orders.draft.daylight == 1" text = "ORDER_DAY" }
+            variant = { condition = yes text = "ORDER_NIGHT" }
+        }
+        text = { name = air.orders.daytime_name key_source = air.orders.daytime_key }
+        text = { name = air.orders.daytime_tip key = ORDER_DAY_TIME_DESC
+            token = { name = PROV source = province.view.name }
+            token = { name = TIME source = air.orders.daytime_name }
+        }
+        format = { name = air.orders.accept_key source = air.orders.period
+            variant = { condition = "military.service.ready == 0" text = "OV_NO_VALID_ORDER" }
+            variant = { condition = "!military.service.target.available || !air.orders.draft.available || air.orders.draft.supported == 0" text = "OV_NO_VALID_PROVINCES" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = air.orders.accept_tip key_source = air.orders.accept_key }
+        format = { name = naval_order_tip_key list = military.tactical.rows source = checked
+            variant = { condition = "kind == 'naval_move'" text = "MOVE_ORDER_DESC" }
+            variant = { condition = "kind == 'rebase'" text = "ORDER_REBASE_DESC" }
+            variant = { condition = "kind == 'naval_reserve'" text = "ORDER_RESERVE_DESC" }
+            variant = { condition = "kind == 'naval_patrol'" text = "ORDER_PATROL_DESC" }
+            variant = { condition = "kind == 'naval_intercept'" text = "ORDER_INTERCEPT_DESC" }
+            variant = { condition = "kind == 'naval_sortie'" text = "ORDER_SORTIE_DESC" }
+            variant = { condition = "kind == 'convoy_raid'" text = "ORDER_CONVOY_RAID_DESC" }
+            variant = { condition = "kind == 'naval_transport'" text = "ORDER_TRANSPORT_DESC" }
+            variant = { condition = "kind == 'invasion'" text = "ORDER_INVADE_DESC" }
+            variant = { condition = "kind == 'convoy_escort'" text = "ORDER_CONVOY_ESCORT_DESC" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = naval_order_tip list = military.tactical.rows key_source = naval_order_tip_key }
+        format = { name = air_order_tip_key list = military.tactical.rows source = checked
+            variant = { condition = "kind == 'carrier_protection'" text = "CAG_DUTY_DESC" }
+            variant = { condition = "kind == 'paradrop'" text = "PARADROP_MISSION_DESC" }
+            variant = { condition = "kind == 'rebase_carrier'" text = "REBASE_TO_CAG_MISSION_DESC" }
+            variant = { condition = "kind == 'logistical_strike'" text = "LOG_BOMB_DESC" }
+            variant = { condition = "kind == 'runway_cratering'" text = "AIRFIELD_BOMB_DESC" }
+            variant = { condition = "kind == 'installation_strike'" text = "INSTALLATION_BOMB_DESC" }
+            variant = { condition = "kind == 'ground_attack'" text = "GROUNDATTACK_BOMB_DESC" }
+            variant = { condition = "kind == 'interdiction'" text = "INTERDICT_BOMB_DESC" }
+            variant = { condition = "kind == 'port_strike'" text = "PORTSTRIKE_BOMB_DESC" }
+            variant = { condition = "kind == 'naval_strike'" text = "NAVALSTRIKE_BOMB_DESC" }
+            variant = { condition = "kind == 'air_convoy_raid'" text = "AIR_CONVOY_DESC" }
+            variant = { condition = "kind == 'air_reserve'" text = "ORDER_AIR_RESERVE_DESC" }
+            variant = { condition = "kind == 'rebase'" text = "ORDER_AIR_REBASE_DESC" }
+            variant = { condition = "kind == 'nuclear'" text = "NUKE_MISSION_DESC" }
+            variant = { condition = "kind == 'air_intercept'" text = "INTERCEPT_DESC" }
+            variant = { condition = "kind == 'air_superiority'" text = "AIRSUP_DESC" }
+            variant = { condition = "kind == 'air_supply'" text = "TRANS_SUP_MISSION_DESC" }
+            variant = { condition = "kind == 'strategic_bombing'" text = "STRAT_BOMB_DESC" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = air_order_tip list = military.tactical.rows key_source = air_order_tip_key }
+    }
+}

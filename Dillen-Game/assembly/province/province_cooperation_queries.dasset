@@ -1,0 +1,93 @@
+presentation_asset = {
+    name = dillen.assembly.province.cooperation_queries kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = {
+            name = province.cooperation.candidates subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = empty
+            context_role = { name = viewer reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_input = { name = open_site kind = integer }
+            scopes = {
+                scope = { root = subject name = site where = { and = {
+                    predicate = { compare = { left = { input = open_site } op = gt right = 0 } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = site } } op = eq right = { input = open_site } } }
+                } } }
+                scope = { root = role role = viewer name = requester }
+                scope = { root = entity_type type = dillen.country name = ally
+                    where = { compare = {
+                        left = { context_condition = {
+                            namespace = dillen.allied_objectives identity = set predicate = listed
+                            subject = { scope_value = requester }
+                            roles = { country = { scope_value = ally } province = { scope_value = site } }
+                        } }
+                        op = eq right = yes
+                    } }
+                }
+                scope = { root = collection name = direct collection = { list = { item = { binary = {
+                    left = 1 op = min right = { aggregate = {
+                        scope = { root = named context = requester name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } }
+                            where = { and = {
+                                predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = ally } } }
+                                predicate = { count = { scope = { root = named context = partner steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } minimum = 1 } }
+                            } }
+                        }
+                        reduce = count missing = fault
+                    } }
+                } } } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = ally } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = ally } } }
+                field = { name = site_id value = { input = open_site } }
+                field = { name = direct value = { object_get = { object = { scope_value = direct } key = value value_kind = integer } } }
+                field = { name = seat value = { binary = {
+                    left = { field = { source = component component = dillen.diplomacy.faction_seat name = generation context = ally } }
+                    op = mul right = { binary = { left = 1 op = sub right = { object_get = { object = { scope_value = direct } key = value value_kind = integer } } } }
+                } } }
+                field = { name = ordinal value = { field = { source = component component = dillen.country.identity name = registry_position context = ally } } }
+                field = { name = check_frame value = { binary = { left = 1 op = add right = { aggregate = {
+                    scope = { root = collection name = request collection = { field = { source = component component = dillen.country.allied_objectives name = asking context = requester } }
+                        where = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = request } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { scope_value = site } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = request } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = ally } } }
+                        } }
+                    }
+                    reduce = count missing = fault
+                } } } } }
+            } }
+        }
+        query = {
+            name = province.cooperation.asking subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = empty
+            context_role = { name = viewer reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = site }
+                scope = { root = role role = viewer name = requester }
+                scope = { root = collection name = request collection = { field = { source = component component = dillen.country.allied_objectives name = asking context = requester } }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = request } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { scope_value = site } } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = request } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                field = { name = tag value = { field = {
+                    source = component component = dillen.country.identity name = source_tag target = { object_get = { object = { object_get = { object = { scope_value = request } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                } } }
+                field = { name = ordinal value = { object_get = { object = { scope_value = request } key = key value_kind = integer } } }
+            } }
+        }
+    }
+    content = {
+        role = { name = viewer source = player }
+        input = { query = province.cooperation.candidates name = open_site data = province.cooperation.source_id }
+        projection = { query = province.cooperation.candidates rows = results row_key = id
+            field = { name = tag path = tag }
+            field = { name = site_id path = site_id }
+            field = { name = direct path = direct }
+            field = { name = seat path = seat }
+            field = { name = ordinal path = ordinal }
+            field = { name = check_frame path = check_frame }
+        }
+        projection = { query = province.cooperation.asking rows = results row_key = id
+            field = { name = tag path = tag }
+            field = { name = ordinal path = ordinal }
+        }
+    }
+}

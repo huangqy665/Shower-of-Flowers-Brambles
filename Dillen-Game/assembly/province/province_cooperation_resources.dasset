@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.province.cooperation_resources kind = gui_resource_binding
+    content = {
+        resource = { name = texture list = province.cooperation.candidates candidate = { kind = texture source = tag prefix = gfx/flags/ suffix = .tga source_leaf = yes } }
+        resource = { name = texture list = province.cooperation.asking candidate = { kind = texture source = tag prefix = gfx/flags/ suffix = .tga source_leaf = yes } }
+    }
+}

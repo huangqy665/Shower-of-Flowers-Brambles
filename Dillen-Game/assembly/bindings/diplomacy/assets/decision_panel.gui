@@ -16,7 +16,7 @@ guiBindings = {
         widgetBinding = { name = label_highest_threat_value visibleWhen = dip.highest.available textSource = dip.highest_text }
         widgetBinding = { name = highest_threat_flag visibleWhen = dip.highest_flag.available spriteSource = dip.highest_flag }
         widgetBinding = { name = faction_symbol_icon visibleWhen = dip.has_faction frameSource = dip.target_faction_frame }
-        widgetBinding = { name = surrender_progress visibleWhen = dip.has_owned_vp valueSource = dip.retained_vp_share }
+        widgetBinding = { name = surrender_progress visibleWhen = dip.retained_vp_share.available valueSource = dip.retained_vp_share }
         widgetBinding = { name = diplostatus_list visibleWhen = dip.info_tab dataSource = diplomacy.status.lines itemTemplate = diplo_status_entry clipHorizontal = no wrap = yes }
         widgetBinding = { name = relation_list_window visibleWhen = dip.relations_tab }
         widgetBinding = { name = goal_list_window visibleWhen = dip.goals_tab }
@@ -28,16 +28,16 @@ guiBindings = {
         widgetBinding = { name = wargoals_label onClick = diplomacy.goals }
         widgetBinding = { name = sortby_nation_button onClick = diplomacy.sort_relation_name }
         widgetBinding = { name = sortby_relation_button enabledWhen = dip.has_relation_values onClick = diplomacy.sort_relation_value }
-        widgetBinding = { name = automation_setting visibleWhen = no }
-        widgetBinding = { name = mode_arrow_left enabledWhen = no }
-        widgetBinding = { name = mode_arrow_right enabledWhen = no }
+        widgetBinding = { name = automation_setting visibleWhen = dip.automation.label.available textSource = dip.automation.label localized = no }
+        widgetBinding = { name = mode_arrow_left visibleWhen = dip.automation.label.available enabledWhen = "app.command && dip.automation.next.available" onClick = diplomacy.automation.left }
+        widgetBinding = { name = mode_arrow_right visibleWhen = dip.automation.label.available enabledWhen = "app.command && dip.automation.next.available" onClick = diplomacy.automation.right }
         widgetBinding = { name = self_button onClick = diplomacy.self }
         widgetBinding = { name = all_button onClick = diplomacy.all }
         widgetBinding = { name = unaligned_button onClick = diplomacy.unaligned }
         widgetBinding = { name = neighbours_button onClick = diplomacy.neighbours }
         widgetBinding = { name = majors_button onClick = diplomacy.majors }
         widgetBinding = { name = drift_list enabledWhen = no }
-        widgetBinding = { name = trade_automate_checkbox enabledWhen = no }
+        widgetBinding = { name = trade_automate_checkbox enabledWhen = "app.command && dip.trade_automation.next.available" frameSource = dip.trade_automation.frame onClick = diplomacy.automate_trade }
         widgetBinding = { name = sortby_name_button onClick = diplomacy.sort_name }
         widgetBinding = { name = sortby_threat_button enabledWhen = no }
         widgetBinding = { name = sortby_energy_button enabledWhen = no }

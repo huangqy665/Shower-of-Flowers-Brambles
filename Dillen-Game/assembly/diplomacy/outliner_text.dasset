@@ -14,7 +14,12 @@ presentation_asset = {
         }
         text = { name = ol.province list = outliner_list key_source = ol.province_key fallback_source = ol.province_key }
         text = { name = ol.type list = outliner_list key_source = type_key }
-        text = { name = ol.raw_name list = outliner_list key_source = unit_name fallback_source = unit_name }
+        text = { name = rising_suffix list = outliner_list key_source = rising_order key_echo_missing = yes }
+        text = { name = rising_country list = outliner_list key_source = rising_adjective key_echo_missing = yes }
+        text = { name = rising_title list = outliner_list key_source = unit_name fallback_source = unit_name token = { name = COUNTRY source = rising_country } }
+        format = { name = rising_num list = outliner_list source = rising_number precision = 0 variant = { condition = "rising_number <= 0" text = "" } }
+        join = { name = rising_index list = outliner_list separator = "" part = { source = rising_suffix optional = yes } part = { source = rising_num optional = yes } }
+        join = { name = ol.raw_name list = outliner_list separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
         format = {
             name = ol.expand_frame list = outliner_list source = collapsed
             variant = { condition = "branches > 0 && collapsed == 0" text = "2" }
@@ -45,13 +50,52 @@ presentation_asset = {
         }
         join = { name = ol.counts list = outliner_list separator = " - " part = { source = attackers } part = { source = defenders } }
         join = {
-            name = ol.tip list = outliner_list separator = " · "
+            name = ol.general_tip list = outliner_list separator = " · "
             part = { source = ol.raw_name optional = yes }
             part = { source = ol.type optional = yes }
             part = { source = ol.province optional = yes }
             part = { source = ol.attack_side optional = yes }
             part = { source = ol.defend_side optional = yes }
             part = { source = ol.counts optional = yes }
+        }
+        format = { name = ol.other_tip list = outliner_list source = section prefix_source = ol.general_tip
+            variant = { condition = "row_type == 'unit'" text = "" prefix = "" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = ol.command_key list = outliner_list source = section
+            variant = { condition = "commander == ''" text = OL_NOCOMMANDER }
+            variant = { condition = yes text = OL_COMMANDER }
+        }
+        text = { name = ol.command list = outliner_list key_source = ol.command_key
+            token = { name = COMMANDER source = commander }
+        }
+        format = { name = ol.location_key list = outliner_list source = source_id
+            variant = { condition = "source_id <= 0" text = "" }
+            variant = { condition = "unit_kind == 'navy'" text = OL_NAVY }
+            variant = { condition = "unit_kind == 'air'" text = OL_AIR }
+            variant = { condition = yes text = OL_ARMY }
+        }
+        text = { name = ol.location list = outliner_list key_source = ol.location_key fallback_source = ol.command
+            token = { name = PROV source = ol.province }
+            token = { name = COMMANDER source = ol.command }
+        }
+        format = { name = ol.destination_key list = outliner_list source = destination prefix = PROV precision = 0
+            variant = { condition = "destination <= 0 || movement != 'moving'" text = "" prefix = "" }
+        }
+        text = { name = ol.destination list = outliner_list key_source = ol.destination_key key_echo_missing = yes }
+        format = { name = ol.move_key list = outliner_list source = destination
+            variant = { condition = "destination <= 0 || movement != 'moving'" text = "" }
+            variant = { condition = "unit_kind == 'navy'" text = OL_NAVY_MOVE }
+            variant = { condition = "unit_kind == 'air'" text = OL_AIR_MOVE }
+            variant = { condition = yes text = OL_ARMY_MOVE }
+        }
+        text = { name = ol.move list = outliner_list key_source = ol.move_key
+            token = { name = DEST source = ol.destination }
+        }
+        join = { name = ol.tip list = outliner_list separator = "\n"
+            part = { source = ol.other_tip optional = yes }
+            part = { source = ol.location optional = yes }
+            part = { source = ol.move optional = yes }
         }
     }
 }

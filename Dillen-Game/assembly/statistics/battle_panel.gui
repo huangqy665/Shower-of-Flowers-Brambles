@@ -4,6 +4,8 @@ guiData = {
     value = { name = military.battle.filter.attacker_reserves type = string value = "attacker_reserves" }
     value = { name = military.battle.filter.defender_committed type = string value = "defender_committed" }
     value = { name = military.battle.filter.defender_reserves type = string value = "defender_reserves" }
+    value = { name = military.battle.filter.attacker type = string value = "attacker" }
+    value = { name = military.battle.filter.defender type = string value = "defender" }
 }
 guiBindings = {
     windowBinding = {
@@ -12,29 +14,101 @@ guiBindings = {
         widgetBinding = { name = counter_type spriteSource = item.icon visibleWhen = item.icon.available }
         widgetBinding = { name = name textSource = item.name localized = no truncateText = yes tooltipSource = item.name }
         widgetBinding = { name = location textSource = item.origin localized = no truncateText = yes }
-        widgetBinding = { name = unit_cw_strip frameSource = item.width }
-        widgetBinding = { name = org_bar valueSource = item.org_share }
-        widgetBinding = { name = str_bar valueSource = item.strength_share }
+        widgetBinding = { name = unit_cw_strip tooltipSource = item.width_tip frameSource = item.width_frame }
+        widgetBinding = { name = org_bar valueSource = item.org_share tooltipSource = item.org_tip }
+        widgetBinding = { name = str_bar valueSource = item.strength_share tooltipSource = item.str_tip }
     }
+    windowBinding = {
+        name = ship_l_option
+        widgetBinding = { name = ship_icon spriteSource = item.ship_left frameSource = item.left_frame xOffsetSource = item.left_offset visibleWhen = "item.identity != 'unknown' && item.ship_left.available" }
+        widgetBinding = { name = name textSource = item.name localized = no truncateText = yes tooltipSource = item.name visibleWhen = "item.identity != 'unknown'" }
+        widgetBinding = { name = org_bar valueSource = item.org_share tooltipSource = item.org_tip }
+        widgetBinding = { name = str_bar valueSource = item.strength_share tooltipSource = item.str_tip }
+    }
+    windowBinding = {
+        name = ship_r_option
+        widgetBinding = { name = ship_icon spriteSource = item.ship_right frameSource = item.right_frame xOffsetSource = item.right_offset visibleWhen = "item.identity != 'unknown' && item.ship_right.available" }
+        widgetBinding = { name = name textSource = item.name localized = no truncateText = yes tooltipSource = item.name visibleWhen = "item.identity != 'unknown'" }
+        widgetBinding = { name = org_bar valueSource = item.org_share tooltipSource = item.org_tip }
+        widgetBinding = { name = str_bar valueSource = item.strength_share tooltipSource = item.str_tip }
+    }
+    windowBinding = {
+        name = wing_option
+        widgetBinding = { name = counter_type spriteSource = item.wing_icon visibleWhen = "item.identity != 'unknown' && item.wing_icon.available" }
+        widgetBinding = { name = produce frameSource = item.goods_frame visibleWhen = "item.row_kind == 'produce'" }
+        widgetBinding = { name = pool frameSource = item.goods_frame visibleWhen = "item.row_kind == 'pool'" }
+        widgetBinding = { name = name textSource = item.air_label localized = no truncateText = yes tooltipSource = item.air_tip visibleWhen = "item.identity != 'unknown'" }
+        widgetBinding = { name = org_bar valueSource = item.org_share tooltipSource = item.org_tip visibleWhen = "item.row_kind == 'part'" }
+        widgetBinding = { name = str_bar valueSource = item.strength_share tooltipSource = item.air_strength_tip }
+    }
+    windowBinding = {
+        name = combat_modifier
+        widgetBinding = { name = combat_mod_icon spriteSource = item.modifier_icon visibleWhen = item.modifier_icon.available tooltipSource = item.modifier_tip }
+    }
+    windowBinding = { name = air_combat_side_r layoutFrom = air_combat_side }
     windowBinding = {
         name = combat
         mountBinding = { name = left_pos template = combat_side_l }
         mountBinding = { name = right_pos template = combat_side_r }
-        widgetBinding = { name = combat_naval_bg visibleWhen = no }
-        widgetBinding = { name = combat_air_bg visibleWhen = no }
-        widgetBinding = { name = combat_terrain spriteSource = military.battle.terrain visibleWhen = military.battle.terrain.available }
+        mountBinding = { name = left_pos template = naval_l_combat_side }
+        mountBinding = { name = left_pos template = air_combat_side }
+        mountBinding = { name = right_pos template = naval_r_combat_side }
+        mountBinding = { name = right_pos template = air_combat_side_r }
+        widgetBinding = { name = combat_side_l visibleWhen = "military.battle.view.domain == 'land'" }
+        widgetBinding = { name = naval_l_combat_side visibleWhen = "military.battle.view.domain == 'naval'" }
+        widgetBinding = { name = shield path = naval_l_combat_side/shield spriteSource = military.battle.attacker_shield visibleWhen = military.battle.attacker_shield.available }
+        widgetBinding = { name = leader_photo path = naval_l_combat_side/leader_photo spriteSource = military.battle.attacker_portrait }
+        widgetBinding = { name = leader_name path = naval_l_combat_side/leader_name textSource = military.battle.attacker_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = positioning tooltipSource = military.battle.position_tip path = naval_l_combat_side/positioning textSource = military.battle.attacker_position localized = no visibleWhen = military.battle.positioning.available }
+        widgetBinding = { name = ships_label path = naval_l_combat_side/ships_label textSource = military.battle.attacker_ships localized = no }
+        widgetBinding = { name = ships path = naval_l_combat_side/ships slotName = military.battle.attacker.ships
+            dataSource = military.battle.parts itemTemplate = ship_l_option wholeRows = yes clipHorizontal = no
+            itemFilterField = side itemFilterValueSource = military.battle.filter.attacker }
+        widgetBinding = { name = air_combat_side visibleWhen = "military.battle.view.domain == 'air'" }
+        widgetBinding = { name = shield path = air_combat_side/shield spriteSource = military.battle.attacker_shield visibleWhen = military.battle.attacker_shield.available }
+        widgetBinding = { name = leader_photo path = air_combat_side/leader_photo spriteSource = military.battle.attacker_portrait }
+        widgetBinding = { name = leader_name path = air_combat_side/leader_name textSource = military.battle.attacker_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = planes_label path = air_combat_side/planes_label textSource = military.battle.attacker_planes localized = no }
+        widgetBinding = { name = planes path = air_combat_side/planes slotName = military.battle.attacker.planes
+            dataSource = military.battle.air_rows itemTemplate = wing_option wholeRows = yes
+            itemFilterField = side itemFilterValueSource = military.battle.filter.attacker }
+        widgetBinding = { name = combat_side_r visibleWhen = "military.battle.view.domain == 'land'" }
+        widgetBinding = { name = naval_r_combat_side visibleWhen = "military.battle.view.domain == 'naval'" }
+        widgetBinding = { name = shield path = naval_r_combat_side/shield spriteSource = military.battle.defender_shield visibleWhen = military.battle.defender_shield.available }
+        widgetBinding = { name = leader_photo path = naval_r_combat_side/leader_photo spriteSource = military.battle.defender_portrait }
+        widgetBinding = { name = leader_name path = naval_r_combat_side/leader_name textSource = military.battle.defender_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = positioning tooltipSource = military.battle.position_tip path = naval_r_combat_side/positioning textSource = military.battle.defender_position localized = no visibleWhen = military.battle.positioning.available }
+        widgetBinding = { name = ships_label path = naval_r_combat_side/ships_label textSource = military.battle.defender_ships localized = no }
+        widgetBinding = { name = ships path = naval_r_combat_side/ships slotName = military.battle.defender.ships
+            dataSource = military.battle.parts itemTemplate = ship_r_option wholeRows = yes clipHorizontal = no
+            itemFilterField = side itemFilterValueSource = military.battle.filter.defender }
+        widgetBinding = { name = air_combat_side_r visibleWhen = "military.battle.view.domain == 'air'" }
+        widgetBinding = { name = shield path = air_combat_side_r/shield spriteSource = military.battle.defender_shield visibleWhen = military.battle.defender_shield.available }
+        widgetBinding = { name = leader_photo path = air_combat_side_r/leader_photo spriteSource = military.battle.defender_portrait }
+        widgetBinding = { name = leader_name path = air_combat_side_r/leader_name textSource = military.battle.defender_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = planes_label path = air_combat_side_r/planes_label textSource = military.battle.defender_planes localized = no visibleWhen = "!military.battle.view.bombing" }
+        widgetBinding = { name = planes path = air_combat_side_r/planes slotName = military.battle.defender.planes
+            dataSource = military.battle.air_rows itemTemplate = wing_option wholeRows = yes
+            itemFilterField = side itemFilterValueSource = military.battle.filter.defender }
+        widgetBinding = { name = combat_bg visibleWhen = "military.battle.view.domain == 'land'" }
+        widgetBinding = { name = combat_terrain_frame visibleWhen = "military.battle.view.domain == 'land'" }
+        widgetBinding = { name = combat_width_icon visibleWhen = "military.battle.view.domain == 'land'" }
+        widgetBinding = { name = combat_naval_bg visibleWhen = "military.battle.view.domain == 'naval'" }
+        widgetBinding = { name = combat_air_bg visibleWhen = "military.battle.view.domain == 'air'" }
+        widgetBinding = { name = combat_modifiers dataSource = military.battle.modifiers itemTemplate = combat_modifier }
+        widgetBinding = { name = combat_terrain tooltipSource = military.battle.terrain_tip spriteSource = military.battle.terrain visibleWhen = "military.battle.view.domain == 'land' && military.battle.terrain.available" }
         widgetBinding = { name = label_battlename textSource = military.battle.title localized = no }
         widgetBinding = { name = combat_progress valueSource = military.battle.view.progress tooltipSource = military.battle.percent }
-        widgetBinding = { name = combat_width textSource = military.battle.front_width localized = no }
-        widgetBinding = { name = combat_attack_indicator frameSource = military.battle.indicator }
-        widgetBinding = { name = closebutton onClick = military.battle.close }
-        widgetBinding = { name = retreat_button visibleWhen = no }
-        widgetBinding = { name = initiative_indicator path = combat_side_l/initiative_indicator visibleWhen = no }
+        widgetBinding = { name = combat_width tooltipSource = military.battle.width_tip visibleWhen = "military.battle.view.domain == 'land'" textSource = military.battle.front_width localized = no }
+        widgetBinding = { name = combat_attack_indicator tooltipSource = military.battle.counter_tip visibleWhen = "military.battle.view.domain == 'land'" frameSource = military.battle.indicator }
+        widgetBinding = { name = closebutton tooltipSource = military.battle.close_tip onClick = military.battle.close }
+        widgetBinding = { name = retreat_button tooltipSource = military.battle.retreat_tip enabledWhen = "app.world && app.command && app.panel == 'none' && military.selected == '0' && !province.open && !production.placement.open && military.fight.available && military.battle.view.available && military.battle.view.can_retreat" onClick = military.battle.retreat }
+        widgetBinding = { name = initiative_indicator tooltipSource = military.battle.initiative_tip path = combat_side_l/initiative_indicator visibleWhen = "military.battle.view.attacker_skill > military.battle.view.defender_skill" }
         widgetBinding = { name = shield path = combat_side_l/shield spriteSource = military.battle.attacker_shield visibleWhen = military.battle.attacker_shield.available }
         widgetBinding = { name = leader_photo path = combat_side_l/leader_photo spriteSource = military.battle.attacker_portrait }
-        widgetBinding = { name = leader_name path = combat_side_l/leader_name textSource = military.battle.view.attacker_leader localized = no truncateText = yes }
-        widgetBinding = { name = tactic_picture path = combat_side_l/tactic_picture spriteSource = military.battle.attacker_tactic_image }
-        widgetBinding = { name = tactic_name path = combat_side_l/tactic_name textSource = military.battle.attacker_order localized = no }
+        widgetBinding = { name = leader_name path = combat_side_l/leader_name textSource = military.battle.attacker_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = tactic_picture path = combat_side_l/tactic_picture spriteSource = military.battle.attacker_tactic_image tooltipSource = military.battle.attacker_tactic_tip }
+        widgetBinding = { name = tactic_name path = combat_side_l/tactic_name textSource = military.battle.attacker_order localized = no tooltipSource = military.battle.attacker_tactic_tip }
         widgetBinding = { name = committed_label path = combat_side_l/committed_label textSource = military.battle.attacker_committed localized = no }
         widgetBinding = {
             name = committed path = combat_side_l/committed dataSource = military.battle.members itemTemplate = division_option wholeRows = yes
@@ -45,12 +119,12 @@ guiBindings = {
             name = reserves path = combat_side_l/reserves dataSource = military.battle.members itemTemplate = division_option wholeRows = yes
             itemFilterField = slot itemFilterValueSource = military.battle.filter.attacker_reserves
         }
-        widgetBinding = { name = initiative_indicator path = combat_side_r/initiative_indicator visibleWhen = no }
+        widgetBinding = { name = initiative_indicator tooltipSource = military.battle.initiative_tip path = combat_side_r/initiative_indicator visibleWhen = "military.battle.view.defender_skill > military.battle.view.attacker_skill" }
         widgetBinding = { name = shield path = combat_side_r/shield spriteSource = military.battle.defender_shield visibleWhen = military.battle.defender_shield.available }
         widgetBinding = { name = leader_photo path = combat_side_r/leader_photo spriteSource = military.battle.defender_portrait }
-        widgetBinding = { name = leader_name path = combat_side_r/leader_name textSource = military.battle.view.defender_leader localized = no truncateText = yes }
-        widgetBinding = { name = tactic_picture path = combat_side_r/tactic_picture spriteSource = military.battle.defender_tactic_image }
-        widgetBinding = { name = tactic_name path = combat_side_r/tactic_name textSource = military.battle.defender_order localized = no }
+        widgetBinding = { name = leader_name path = combat_side_r/leader_name textSource = military.battle.defender_leader_name localized = no truncateText = yes }
+        widgetBinding = { name = tactic_picture path = combat_side_r/tactic_picture spriteSource = military.battle.defender_tactic_image tooltipSource = military.battle.defender_tactic_tip }
+        widgetBinding = { name = tactic_name path = combat_side_r/tactic_name textSource = military.battle.defender_order localized = no tooltipSource = military.battle.defender_tactic_tip }
         widgetBinding = { name = committed_label path = combat_side_r/committed_label textSource = military.battle.defender_committed localized = no }
         widgetBinding = {
             name = committed path = combat_side_r/committed dataSource = military.battle.members itemTemplate = division_option wholeRows = yes

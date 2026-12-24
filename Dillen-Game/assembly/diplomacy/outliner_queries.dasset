@@ -58,58 +58,115 @@ presentation_asset = {
                     predicate = { compare = { left = { input = navalcombat } op = eq right = 2 } }
                     predicate = { compare = { left = { input = aircombat } op = eq right = 2 } }
                 } } }
-                scope = { root = component_owners type = dillen.battle.sea_air name = battle where = { and = {
-                    predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = battle } } op = eq right = sea_air_active } }
-                    predicate = { exists = {
-                        scope = { root = named context = battle name = nation steps = {
-                            relation = { type = dillen.battle.member direction = outgoing }
-                            relation = { type = dillen.country.force_node direction = incoming }
+                scope = { root = component_owners type = dillen.battle.sea_air name = battle
+                    filters = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = battle } } op = eq right = sea_air_active } }
+                    where = { or = {
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = battle } } op = eq right = engaged } }
+                            predicate = { or = {
+                                predicate = { and = {
+                                    predicate = { compare = { left = { input = aircombat } op = eq right = 2 } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } op = eq right = air } }
+                                } }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { input = navalcombat } op = eq right = 2 } }
+                                    predicate = { compare = { left = { object_contains = { object = { object = { field = { name = sea value = yes } field = { name = naval value = yes } } } key = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } } } op = eq right = yes } }
+                                } }
+                            } }
+                            predicate = { exists = { scope = { root = named context = battle name = nation steps = {
+                                relation = { type = dillen.battle.member direction = outgoing }
+                                relation = { type = dillen.country.force_node direction = incoming }
+                            } }
+                                predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                            } }
                         } }
-                        predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { input = aircombat } op = eq right = 2 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = battle } } op = eq right = bombing } }
+                            predicate = { compare = { left = { object_contains = { object = { object = { field = { name = land_bombing value = yes } field = { name = naval_bombing value = yes } field = { name = ground_bombing value = yes } } } key = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } } } op = eq right = yes } }
+                            predicate = { count = { scope = { root = named context = battle steps = { relation = { type = dillen.battle.attacker direction = outgoing } } } minimum = 1 } }
+                            predicate = { or = {
+                                predicate = { exists = { scope = { root = named context = battle name = nation steps = {
+                                    relation = { types = { type = dillen.battle.attacker type = dillen.battle.defender } direction = outgoing }
+                                    relation = { type = dillen.country.force_node direction = incoming }
+                                } }
+                                    predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                                } }
+                                predicate = { exists = { scope = { root = collection name = owner collection = { aggregate = { scope = { root = named context = battle name = strike } reduce = collect missing = skip value = { field = { source = component component = dillen.battle.sea_air name = defender_owner context = strike } } } } }
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = owner } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = player } } }
+                                } }
+                            } }
+                        } }
                     } }
-                } } }
+                }
                 scope = { root = named context = battle name = province steps = { relation = { type = dillen.battle.field direction = outgoing } }
                     where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } }
                 }
+                scope = { root = collection name = branches collection = { list = {
+                    item = { aggregate = {
+                        scope = { root = named context = battle name = selected where = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = battle } } op = eq right = engaged } } }
+                        reduce = collect missing = fault value = { object = {
+                            field = { name = id value = { scope_value = battle } }
+                            field = { name = row_type value = battle }
+                            field = { name = section value = { object_get = { object = { object = {
+                                field = { name = naval value = 2 }
+                                field = { name = sea value = 2 }
+                                field = { name = air value = 3 }
+                            } } key = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } value_kind = integer default = 0 } } }
+                            field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                            field = { name = order_key value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                            field = { name = attackers value = { aggregate = {
+                                scope = { root = named context = battle name = participant steps = {
+                                    relation = { type = dillen.battle.attacker direction = outgoing }
+                                    relation = { type = dillen.force.parent direction = incoming }
+                                } where = { or = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
+                                } } }
+                                reduce = count missing = fault
+                            } } }
+                            field = { name = defenders value = { aggregate = {
+                                scope = { root = named context = battle name = participant steps = {
+                                    relation = { type = dillen.battle.defender direction = outgoing }
+                                    relation = { type = dillen.force.parent direction = incoming }
+                                } where = { or = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
+                                } } }
+                                reduce = count missing = fault
+                            } } }
+                            field = { name = attacking value = { aggregate = {
+                                scope = { root = named context = battle name = side steps = {
+                                    relation = { type = dillen.battle.attacker direction = outgoing }
+                                    relation = { type = dillen.country.force_node direction = incoming }
+                                } where = { compare = { left = { scope_value = side } op = eq right = { scope_value = player } } } }
+                                reduce = count missing = fault
+                            } } }
+                        } }
+                    } }
+                    item = { aggregate = {
+                        scope = { root = named context = battle name = selected where = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = battle } } op = eq right = bombing } } }
+                        reduce = collect missing = fault value = { object = {
+                            field = { name = id value = { scope_value = battle } }
+                            field = { name = row_type value = battle }
+                            field = { name = section value = { binary = { left = 9 op = sub right = { aggregate = {
+                                scope = { root = named context = battle name = strike
+                                    where = { exists = { scope = { root = named context = battle name = nation steps = {
+                                        relation = { type = dillen.battle.attacker direction = outgoing }
+                                        relation = { type = dillen.country.force_node direction = incoming }
+                                    } }
+                                        predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                                    } } }
+                                reduce = count missing = fault
+                            } } } } }
+                            field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                            field = { name = order_key value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                        } }
+                    } }
+                } } }
+                scope = { root = collection name = selected_row collection = { object_get = { object = { scope_value = branches } key = value value_kind = list } } }
             }
-            expression = { object = {
-                field = { name = id value = { scope_value = battle } }
-                field = { name = row_type value = battle }
-                field = { name = section value = { object_get = { object = { object = {
-                    field = { name = naval value = 2 }
-                    field = { name = sea value = 2 }
-                    field = { name = air value = 3 }
-                } } key = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } value_kind = integer default = 0 } } }
-                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
-                field = { name = order_key value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
-                field = { name = attackers value = { aggregate = {
-                    scope = { root = named context = battle name = participant steps = {
-                        relation = { type = dillen.battle.attacker direction = outgoing }
-                        relation = { type = dillen.force.parent direction = incoming }
-                    } where = { or = {
-                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
-                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
-                    } } }
-                    reduce = count missing = fault
-                } } }
-                field = { name = defenders value = { aggregate = {
-                    scope = { root = named context = battle name = participant steps = {
-                        relation = { type = dillen.battle.defender direction = outgoing }
-                        relation = { type = dillen.force.parent direction = incoming }
-                    } where = { or = {
-                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
-                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
-                    } } }
-                    reduce = count missing = fault
-                } } }
-                field = { name = attacking value = { aggregate = {
-                    scope = { root = named context = battle name = side steps = {
-                        relation = { type = dillen.battle.attacker direction = outgoing }
-                        relation = { type = dillen.country.force_node direction = incoming }
-                    } where = { compare = { left = { scope_value = side } op = eq right = { scope_value = player } } } }
-                    reduce = count missing = fault
-                } } }
-            } }
+            expression = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } }
         }
         query = {
             name = outliner.rows subject = world result = expression cardinality = many missing = fault
@@ -167,6 +224,18 @@ presentation_asset = {
                         field = { name = title value = LEDGER_PROVINCE }
                         field = { name = frame value = { input = provinces_frame } }
                         field = { name = records value = { input = provinces } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 8 }
+                        field = { name = title value = OL_WE_BOMB }
+                        field = { name = frame value = { input = aircombat_frame } }
+                        field = { name = records value = { input = sea_air } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 9 }
+                        field = { name = title value = OL_BOMB_ON_US }
+                        field = { name = frame value = { input = aircombat_frame } }
+                        field = { name = records value = { input = sea_air } }
                     } }
                 } } where = { and = {
                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = frame value_kind = integer } } op = eq right = 2 } }

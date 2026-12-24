@@ -10,6 +10,11 @@ presentation_asset = {
             parameter = { name = set.military.tactical.open value = no }
             parameter = { name = set.province.open value = no }
         }
+        action = { name = military.battle.retreat phase = click requires_current = yes context_subject = military.fight
+            condition = "app.world && app.command && app.panel == 'none' && military.selected == '0' && !province.open && !production.placement.open && military.fight.available && military.battle.view.available && military.battle.view.can_retreat"
+            program = dillen.assembly.battle::retreat subject = military.fight
+            role = { name = actor source = player }
+        }
         action = { name = military.battle.close phase = click local = set_values
             parameter = { name = set.military.battle.selected value = 0 }
         }

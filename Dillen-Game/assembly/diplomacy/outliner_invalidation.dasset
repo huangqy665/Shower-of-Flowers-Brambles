@@ -4,5 +4,8 @@ presentation_asset = {
     properties = { event = context_changed subject = player }
     content = {
         reset = { target = outliner.expanded type = list }
+        reset = { target = military.oob.exceptions type = list }
+        reset = { target = military.oob.open type = boolean value = no }
+        reset = { target = military.oob.folded type = integer value = 0 }
     }
 }

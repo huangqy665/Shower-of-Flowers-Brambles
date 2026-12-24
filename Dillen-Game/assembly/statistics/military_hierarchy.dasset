@@ -4,6 +4,45 @@ presentation_asset = {
     properties = { subject_role = military.unit }
     queries = {
         query = {
+            name = military.oob.rows subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = formations kind = list }
+            context_input = { name = opened kind = boolean }
+            scopes = {
+                scope = { root = subject name = selected where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = formation collection = { input = formations } }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = formation } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } }
+                field = { name = selected_frame value = { binary = { left = 1 op = add right = { aggregate = {
+                    scope = { root = named context = selected name = active where = { compare = {
+                        left = { scope_value = active } op = eq right = { object_get = { object = { object_get = { object = { scope_value = formation } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } }
+                    } } }
+                    reduce = count missing = fault
+                } } } } }
+            } }
+        }
+        query = {
+            name = military.oob.folds subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = formations kind = list }
+            context_input = { name = exceptions kind = list }
+            context_input = { name = folded kind = integer }
+            context_input = { name = opened kind = boolean }
+            scopes = {
+                scope = { root = subject name = selected where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = branch collection = { input = formations } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = branch } key = value value_kind = object } } key = branches value_kind = integer } } op = gt right = 0 } }
+                    predicate = { compare = { left = { aggregate = {
+                        scope = { root = collection name = exception collection = { input = exceptions } where = { compare = {
+                            left = { object_get = { object = { object_get = { object = { scope_value = exception } key = value value_kind = object } } key = order_key value_kind = string } }
+                            op = eq right = { object_get = { object = { object_get = { object = { scope_value = branch } key = value value_kind = object } } key = order_key value_kind = string } }
+                        } } }
+                        reduce = count missing = fault
+                    } } op = ne right = { input = folded } } }
+                } } }
+            }
+            expression = { object_get = { object = { scope_value = branch } key = value value_kind = object } }
+        }
+        query = {
             name = military.parents subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
             context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
             scopes = {
@@ -95,6 +134,9 @@ presentation_asset = {
                 field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = child } } key = name value_kind = string default = "" } } }
                 field = { name = kind value = { field = { source = component component = dillen.force.node name = kind context = child } } }
                 field = { name = order value = { field = { source = component component = dillen.force.movement name = status context = child } } }
+                field = { name = mission value = { field = { source = component component = dillen.force.transport name = mission context = child } } }
+                field = { name = mission_active value = { field = { source = component component = dillen.force.sea_air_mission name = enabled context = child } } }
+                field = { name = mission_mode value = { field = { source = component component = dillen.force.sea_air_mission name = mode context = child } } }
                 field = { name = tree_parent value = { aggregate = {
                     scope = { root = named context = child steps = { relation = { type = dillen.force.parent direction = outgoing } } name = superior }
                     reduce = require_one missing = fault value = { scope_value = superior }
@@ -140,6 +182,10 @@ presentation_asset = {
             expression = { object = {
                 field = { name = id value = { scope_value = part } }
                 field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = name value_kind = string default = "" } } }
+                field = { name = rising_pattern value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = rising_name value_kind = object default = { object = { } } } } key = pattern value_kind = string default = "" } } }
+                field = { name = rising_number value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = rising_name value_kind = object default = { object = { } } } } key = number value_kind = integer default = 0 } } }
+                field = { name = rising_order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = rising_name value_kind = object default = { object = { } } } } key = order value_kind = string default = "" } } }
+                field = { name = rising_family value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = rising_name value_kind = object default = { object = { } } } } key = family value_kind = string default = "" } } }
                 field = { name = kind value = { field = { source = component component = dillen.force.node name = kind context = part } } }
                 field = { name = unit_type value = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } }
                 field = { name = priority value = { field = { source = static_definition name = priority target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } }
@@ -185,6 +231,14 @@ presentation_asset = {
     }
     content = {
         role = { name = player source = player }
+        input = { query = military.oob.rows name = formations list = outliner.units }
+        input = { query = military.oob.rows name = opened data = military.oob.open }
+        projection = { query = military.oob.rows rows = results row_key = id }
+        input = { query = military.oob.folds name = formations list = outliner.units }
+        input = { query = military.oob.folds name = exceptions list = military.oob.exceptions }
+        input = { query = military.oob.folds name = folded data = military.oob.folded }
+        input = { query = military.oob.folds name = opened data = military.oob.open }
+        projection = { query = military.oob.folds rows = results row_key = id field = { name = id path = id } }
         input = { name = parts list = military.subunits }
         projection = { query = military.parents rows = results row_key = id
             field = { name = id path = id }
@@ -204,10 +258,17 @@ presentation_asset = {
             field = { name = name path = name }
             field = { name = kind path = kind }
             field = { name = order path = order }
+            field = { name = mission path = mission }
+            field = { name = mission_active path = mission_active }
+            field = { name = mission_mode path = mission_mode }
         }
         projection = { query = military.subunits rows = results row_key = id
             field = { name = id path = id }
             field = { name = name path = name }
+            field = { name = rising_pattern path = rising_pattern }
+            field = { name = rising_number path = rising_number }
+            field = { name = rising_order path = rising_order }
+            field = { name = rising_family path = rising_family }
             field = { name = kind path = kind }
             field = { name = unit_type path = unit_type }
             field = { name = priority path = priority }

@@ -4,6 +4,36 @@ presentation_asset = {
     properties = { subject_role = player }
     queries = {
         query = {
+            name = gov.politics_mode
+            subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+            scopes = {
+                scope = { root = subject name = country required_entity_type = dillen.country }
+                scope = { root = collection name = setting collection = { list = {
+                    item = { object = { field = { name = label value = "OPT_NORMAL" } field = { name = next value = 1 } } }
+                    item = { object = { field = { name = label value = "OPT_AICONTROL" } field = { name = next value = 0 } } }
+                } } where = { compare = {
+                    left = { object_get = { object = { scope_value = setting } key = key value_kind = integer } }
+                    op = eq right = { field = { source = component component = dillen.country.ai name = politics context = country } }
+                } } }
+            }
+            expression = { object_get = { object = { scope_value = setting } key = value value_kind = object } }
+        }
+        query = {
+            name = gov.intelligence_mode
+            subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+            scopes = {
+                scope = { root = subject name = country required_entity_type = dillen.country }
+                scope = { root = collection name = setting collection = { list = {
+                    item = { object = { field = { name = label value = "OPT_NORMAL" } field = { name = next value = 1 } } }
+                    item = { object = { field = { name = label value = "OPT_AICONTROL" } field = { name = next value = 0 } } }
+                } } where = { compare = {
+                    left = { object_get = { object = { scope_value = setting } key = key value_kind = integer } }
+                    op = eq right = { field = { source = component component = dillen.country.ai name = intelligence context = country } }
+                } } }
+            }
+            expression = { object_get = { object = { scope_value = setting } key = value value_kind = object } }
+        }
+        query = {
             name = gov.own_tag
             subject = entity
             subject_type = dillen.country

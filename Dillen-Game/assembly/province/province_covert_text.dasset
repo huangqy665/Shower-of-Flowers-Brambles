@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.province.covert_text kind = gui_text_binding
+    content = {
+        format = { name = province.covert.points source = province.covert.balance.points precision = 0 }
+        text = { name = title list = province.covert.rows key_source = key key_echo_missing = yes fallback_source = key }
+        text = { name = description list = province.covert.rows key_source = description_key key_echo_missing = yes }
+        text = { name = cost_label list = province.covert.rows key = COV_OPS_COST }
+        format = { name = cost_value list = province.covert.rows source = cost precision = 0 }
+        join = { name = cost_line list = province.covert.rows part = { source = cost_label } part = { source = cost_value } }
+        join = { name = tooltip list = province.covert.rows separator = "\n" part = { source = description } part = { source = cost_line } }
+    }
+}

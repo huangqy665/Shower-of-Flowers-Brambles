@@ -2,17 +2,84 @@ presentation_asset = {
     name = dillen.assembly.statistics.theatre_actions
     kind = gui_action_binding
     content = {
+        action = { name = theatre.clear_previews phase = click local = clear_list
+            parameter = { name = target value = theatre.front_previews }
+        }
+        action = { name = theatre.choose phase = click list = theatre.my_rows event_source = list
+            sequence = { step = theatre.select step = theatre.clear_previews }
+        }
+        action = { name = theatre.choose phase = click list = theatre.allied_rows event_source = list
+            sequence = { step = theatre.select step = theatre.clear_previews }
+        }
+        action = { name = theatre.dismiss phase = click
+            sequence = { step = theatre.clear_previews step = desktop.close_theatre }
+        }
+        action = {
+            name = theatre.locate phase = click event_source = widget source_widget = goto_button
+            requires_current = yes context_subject = country
+            condition = "app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.selected"
+            dispatch = {
+                case = { when = "theatre.own_hq && theatre.can_focus" step = theatre.locate_hq }
+                case = { when = "!theatre.own_hq" step = theatre.dismiss }
+            }
+        }
+        action = { name = theatre.locate_hq phase = click
+            sequence = { step = statistics.focus step = military.deselect step = theatre.select_hq step = theatre.dismiss }
+        }
+        action = { name = theatre.select_hq phase = click local = set_values
+            requires_current = yes context_subject = country
+            condition = "app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.can_focus"
+            parameter = { name = set.military.selected value = "$data:statistics.theatre" }
+            parameter = { name = set.province.open value = no }
+        }
+        action = {
+            name = theatre.front_goto phase = click list = theatre.fronts event_source = list source_widget = goto_button
+            requires_current = yes context_subject = country
+            condition = "app.panel == 'theatre' && statistics.panel == 'theatre'"
+            dispatch = { case = { when = "item.can_focus && item.source_id > 0" step = theatre.visit_front } }
+        }
+        action = {
+            name = theatre.visit_front phase = click list = theatre.fronts
+            sequence = { step = military.deselect step = theatre.focus_front step = theatre.dismiss }
+        }
+        action = {
+            name = theatre.focus_front phase = click list = theatre.fronts local = set_values
+            parameter = { name = set.map.focus_source_id value = "$item:source_id" }
+            parameter = { name = set.province.open value = no }
+        }
+        action = {
+            name = theatre.preview_stance phase = click list = theatre.fronts event_source = list source_widget = stance
+            requires_current = yes context_subject = country local = upsert_list_item
+            condition = "app.panel == 'theatre' && statistics.panel == 'theatre'"
+            parameter = { name = target value = theatre.front_previews }
+            parameter = { name = field.preview value = "$item:next_stance" }
+        }
+        action = {
+            name = theatre.front_build phase = click list = theatre.fronts event_source = list source_widget = build
+            requires_current = yes context_subject = country
+            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq"
+            dispatch = { case = { when = "item.can_build == 1 && item.need_count > 0" step = theatre.submit_front } }
+        }
+        action = { name = theatre.submit_front phase = click list = theatre.fronts
+            sequence = { step = theatre.refresh step = theatre.place_front_orders step = theatre.refresh }
+        }
+        action = {
+            name = theatre.place_front_orders phase = click list = theatre.fronts program = dillen.assembly.theatre::build subject = player
+            requires_current = yes context_subject = country
+            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq"
+            input = { name = request query = theatre.front_orders field = request row = item }
+        }
         action = {
             name = theatre.build phase = click event_source = widget source_widget = build
             requires_current = yes context_subject = country
-            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.build_request.available"
+            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.need_count > 0 && theatre.build_request.available"
             sequence = { step = theatre.refresh step = theatre.place_orders step = theatre.refresh }
         }
         action = { name = theatre.refresh phase = click host = refresh }
         action = {
             name = theatre.place_orders phase = click program = dillen.assembly.theatre::build subject = player
             requires_current = yes context_subject = country
-            condition = "app.command && theatre.own_hq && theatre.build_request.available"
+            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.need_count > 0 && theatre.build_request.available"
             input = { name = request query = theatre.build_request }
         }
     }

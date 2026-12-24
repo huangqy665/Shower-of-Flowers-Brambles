@@ -13,6 +13,26 @@ presentation_asset = {
                         predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
                     } }
                 }
+                scope = { root = collection name = route_size collection = { list = {
+                    item = { aggregate = {
+                        scope = { root = collection name = leg collection = { field = { source = component component = dillen.force.movement name = route context = formation } } }
+                        reduce = count missing = fault
+                    } }
+                } } }
+                scope = { root = collection name = officer collection = { list_append = {
+                    list = { aggregate = {
+                        scope = { root = named context = formation name = leader steps = { relation = { type = dillen.force.commander direction = outgoing } }
+                            where = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.commander direction = outgoing } } } minimum = 1 maximum = 1 } }
+                        }
+                        reduce = collect missing = skip value = { definition_fields = {
+                            target = { object_get = {
+                                object = { object = { field = { name = reference value = { field = { source = component component = dillen.source.static_profile name = definition context = leader } } } } }
+                                key = reference value_kind = reference reference_kind = static_definition reference_type = dillen.commander.definition
+                            } }
+                        } }
+                    } }
+                    value = { object = { field = { name = name value = "" } field = { name = picture value = "" } } }
+                } } where = { compare = { left = { object_get = { object = { scope_value = officer } key = key value_kind = integer } } op = eq right = 0 } } }
                 scope = { root = collection name = superior collection = { list_append = {
                     list = { aggregate = {
                         scope = { root = named context = formation name = parent steps = { relation = { type = dillen.force.parent direction = outgoing } }
@@ -55,6 +75,20 @@ presentation_asset = {
                 field = { name = section value = { object_get = { object = { object_get = { object = { scope_value = superior } key = value value_kind = object } } key = section value_kind = integer } } }
                 field = { name = service value = { object_get = { object = { object = { field = { name = navy value = 5 } } } key = { object_get = { object = { object_get = { object = { scope_value = superior } key = value value_kind = object } } key = kind value_kind = string } } value_kind = integer default = { object_get = { object = { object = { field = { name = navy value = 5 } field = { name = air value = 6 } } } key = { field = { source = component component = dillen.force.node name = kind context = formation } } value_kind = integer default = 4 } } } } }
                 field = { name = row_type value = unit }
+                field = { name = unit_kind value = { field = { source = component component = dillen.force.node name = kind context = formation } } }
+                field = { name = commander value = { object_get = { object = { object_get = { object = { scope_value = officer } key = value value_kind = object } } key = name value_kind = string default = "" } } }
+                field = { name = picture value = { object_get = { object = { object_get = { object = { scope_value = officer } key = value value_kind = object } } key = picture value_kind = string default = "" } } }
+                field = { name = destination value = { aggregate = {
+                    scope = { root = collection name = last collection = { field = { source = component component = dillen.force.movement name = route context = formation } }
+                        where = { compare = {
+                            left = { binary = { left = { object_get = { object = { scope_value = last } key = key value_kind = integer } } op = add right = 1 } } op = eq
+                            right = { object_get = { object = { scope_value = route_size } key = value value_kind = integer } }
+                        } }
+                    }
+                    reduce = sum missing = skip value = { field = { source = component component = dillen.map.geography name = source_id
+                        target = { object_get = { object = { object_get = { object = { scope_value = last } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                    } }
+                } } }
                 field = { name = source_id value = { aggregate = {
                     scope = { root = named context = formation steps = { relation = { type = dillen.force.location direction = outgoing } } name = province where = { and = {
                         predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.location direction = outgoing } } } minimum = 1 maximum = 1 } }
@@ -64,6 +98,10 @@ presentation_asset = {
                 } } }
                 field = { name = order_key value = { field = { source = component component = dillen.force.node name = key context = formation } } }
                 field = { name = unit_name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = name value_kind = string default = "" } } }
+                field = { name = rising_pattern value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = pattern value_kind = string default = "" } } }
+                field = { name = rising_number value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = number value_kind = integer default = 0 } } }
+                field = { name = rising_order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = order value_kind = string default = "" } } }
+                field = { name = rising_adjective value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = adjective value_kind = string default = "" } } }
                 field = { name = type_key value = { object_get = { object = { object = {
                     field = { name = theatre value = LEDGER_THEATRE }
                     field = { name = armygroup value = LEDGER_ARMYGROUP }
@@ -169,11 +207,23 @@ presentation_asset = {
     content = {
         projection = { query = outliner.units rows = results row_key = id
             field = { name = id path = id }
+            field = { name = unit_name path = unit_name }
+            field = { name = rising_pattern path = rising_pattern }
+            field = { name = rising_number path = rising_number }
+            field = { name = rising_order path = rising_order }
+            field = { name = rising_adjective path = rising_adjective }
+            field = { name = unit_kind path = unit_kind }
+            field = { name = type_key path = type_key }
+            field = { name = commander path = commander }
+            field = { name = picture path = picture }
+            field = { name = destination path = destination }
+            field = { name = oob_province path = source_id }
+            field = { name = pieces path = pieces }
             field = { name = section path = section }
             field = { name = service path = service }
             field = { name = order_key path = order_key }
             field = { name = branches path = branches }
-            field = { name = parent path = superior/id }
+            field = { name = oob_parent path = superior/id }
         }
         input = { query = outliner.unit_rows name = formations list = outliner.units }
         projection = { query = outliner.unit_rows rows = results row_key = id

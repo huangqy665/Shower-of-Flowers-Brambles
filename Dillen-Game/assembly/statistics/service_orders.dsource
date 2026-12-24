@@ -1,0 +1,321 @@
+source_layout = {
+    binding = {
+        name = game.assembly.service_orders pattern = service_orders.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.assembly.orders item_path = order identity = field:id subject_type = dillen.country
+            context_role = { name = units entity_type = dillen.force.node cardinality = many missing = fault }
+            context_role = { name = destination entity_type = dillen.map.region cardinality = exactly_one missing = fault }
+            context_input = { name = request kind = object }
+            context_input = { name = batch kind = list }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.orders item_path = plane_embark identity = field:id subject_type = dillen.country
+            context_role = { name = units entity_type = dillen.force.node cardinality = many missing = fault }
+            context_role = { name = carrier entity_type = dillen.force.node cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.orders item_path = plane_disembark identity = field:id subject_type = dillen.country
+            context_role = { name = units entity_type = dillen.force.node cardinality = many missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.orders item_path = sea_embark identity = field:id subject_type = dillen.country
+            context_role = { name = units entity_type = dillen.force.node cardinality = many missing = fault }
+            context_role = { name = carrier entity_type = dillen.force.node cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.orders item_path = unmount identity = field:id subject_type = dillen.country
+            context_role = { name = units entity_type = dillen.force.node cardinality = many missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = can_board_fleet role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = actor }
+                predicate = { exists = {
+                    scope = { root = role role = carrier name = carrier }
+                    predicate = { and = {
+                        predicate = { count = { scope = { root = role role = units name = member } minimum = 2 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = carrier } } op = eq right = navy } }
+                        predicate = { exists = {
+                            scope = { root = named context = carrier name = port steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                            predicate = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = port } } op = eq right = 0 } }
+                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = port } } key = naval_base value_kind = integer default = 0 } } op = gt right = 0 } }
+                                predicate = { all = {
+                                    scope = { root = role role = units name = member }
+                                    predicate = { and = {
+                                        predicate = { exists = {
+                                            scope = { root = named context = member name = site steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                                            predicate = { compare = { left = { scope_value = site } op = eq right = { scope_value = port } } }
+                                        } }
+                                        predicate = { compare = { left = { context_condition = { namespace = dillen.force.transport identity = embark predicate = trigger subject = { scope_value = member } roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } } } } op = eq right = yes } }
+                                    } }
+                                } }
+                            } }
+                        } }
+                        predicate = { compare = {
+                            left = { binary = {
+                                left = { aggregate = {
+                                    scope = { root = named context = carrier name = cargo steps = { relation = { type = dillen.force.carried_by direction = incoming } } }
+                                    reduce = sum missing = fault value = { floor = { field = { source = component component = dillen.force.transport name = effective_weight context = cargo } } }
+                                } }
+                                op = add
+                                right = { aggregate = {
+                                    scope = { root = role role = units name = member }
+                                    reduce = sum missing = fault value = { floor = { field = { source = component component = dillen.force.transport name = effective_weight context = member } } }
+                                } }
+                            } }
+                            op = lte right = { floor = { field = { source = component component = dillen.force.transport name = effective_capacity context = carrier } } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = board_fleet role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = actor required_entity_type = dillen.country }
+                sequence = { effect_block = {
+                    scope = { root = role role = carrier name = carrier }
+                    sequence = { effect_block = {
+                        scope = { root = role role = units name = member }
+                        sequence = { invoke_context = {
+                            namespace = dillen.force.transport identity = embark target = member
+                            roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } }
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = has_passengers role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = actor }
+                predicate = { and = {
+                    predicate = { count = { scope = { root = role role = units name = member } minimum = 2 } }
+                    predicate = { exists = {
+                        scope = { root = role role = units name = member }
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = member } } op = ne right = air } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = member } } op = ne right = navy } }
+                            predicate = { exists = {
+                                scope = { root = named context = member name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } }
+                            } }
+                            predicate = { count = { scope = { root = named context = member name = carrier steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } minimum = 1 } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = release_fleet_selection role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = actor required_entity_type = dillen.country }
+                sequence = { effect_block = {
+                    scope = { root = role role = units name = member }
+                    sequence = { effect_block = {
+                        scope = { root = named context = member name = carrier steps = { relation = { type = dillen.force.carried_by direction = outgoing } }
+                            filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = carrier } } op = eq right = navy } }
+                        }
+                        trigger = { compare = { left = { context_condition = { namespace = dillen.force.transport identity = disembark predicate = trigger subject = { scope_value = member } roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } } } } op = eq right = yes } }
+                        sequence = { invoke_context = {
+                            namespace = dillen.force.transport identity = disembark target = member
+                            roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } }
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = can_board_selection role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = actor }
+                predicate = { exists = {
+                    scope = { root = role role = carrier name = carrier }
+                    predicate = { and = {
+                        predicate = { count = { scope = { root = role role = units name = member } minimum = 2 } }
+                        predicate = { all = { scope = { root = role role = units name = member }
+                            predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = air_embark predicate = trigger subject = { scope_value = member } roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } } } } op = eq right = yes } }
+                        } }
+                        predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = carrier name = cargo steps = { relation = { type = dillen.force.carried_by direction = incoming } } } reduce = sum missing = fault value = { floor = { aggregate = { scope = { root = named context = cargo name = brigade steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = brigade } } op = eq right = regiment } } } reduce = sum missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = brigade } } key = transport_weight value_kind = decimal default = { object_get = { object = { definition_fields = { target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = brigade } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = transport_weight } } key = transport_weight value_kind = decimal default = 0.0 } } } } } } } } } op = add right = { aggregate = { scope = { root = role role = units name = member } reduce = sum missing = fault value = { floor = { aggregate = { scope = { root = named context = member name = brigade steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = brigade } } op = eq right = regiment } } } reduce = sum missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = brigade } } key = transport_weight value_kind = decimal default = { object_get = { object = { definition_fields = { target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = brigade } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = transport_weight } } key = transport_weight value_kind = decimal default = 0.0 } } } } } } } } } } } op = lte right = { floor = { aggregate = { scope = { root = named context = carrier name = plane steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = plane } } op = eq right = wing } } } reduce = sum missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = plane } } key = transport_capability value_kind = decimal default = { object_get = { object = { definition_fields = { target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = plane } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = transport_capability } } key = transport_capability value_kind = decimal default = 0.0 } } } } } } } } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = board_selection role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = actor required_entity_type = dillen.country }
+                sequence = { effect_block = {
+                    scope = { root = role role = carrier name = carrier }
+                    sequence = { effect_block = {
+                        scope = { root = role role = units name = member }
+                        sequence = { invoke_context = {
+                            namespace = dillen.force.missions identity = air_embark target = member
+                            roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } }
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = can_release_selection role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = actor }
+                predicate = { exists = {
+                    scope = { root = role role = units name = member }
+                    predicate = { exists = { scope = { root = named context = member name = carrier steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = air_disembark predicate = trigger subject = { scope_value = member } roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } } } } op = eq right = yes } } } }
+                } }
+            } }
+        }
+        operator = {
+            name = release_selection role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = actor required_entity_type = dillen.country }
+                sequence = { effect_block = {
+                    scope = { root = role role = units name = member }
+                    sequence = { effect_block = {
+                        scope = { root = named context = member name = carrier steps = { relation = { type = dillen.force.carried_by direction = outgoing } }
+                            filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = carrier } } op = eq right = air } }
+                        }
+                        trigger = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = air_disembark predicate = trigger subject = { scope_value = member } roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } } } } op = eq right = yes } }
+                        sequence = { invoke_context = {
+                            namespace = dillen.force.missions identity = air_disembark target = member
+                            roles = { actor = { scope_value = actor } carrier = { scope_value = carrier } }
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = selection_matches role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current name = actor }
+                predicate = { and = {
+                    predicate = { compare = {
+                        left = { aggregate = { scope = { root = role role = units name = member } reduce = count missing = fault } }
+                        op = eq right = { aggregate = { scope = { root = collection name = entry collection = { input = batch } } reduce = count missing = fault } }
+                    } }
+                    predicate = { exists = {
+                        scope = { root = role role = destination name = destination }
+                        predicate = { compare = {
+                            left = { field = { source = component component = dillen.map.geography name = source_id context = destination } }
+                            op = eq right = { object_get = { object = { input = request } key = province value_kind = integer } }
+                        } }
+                    } }
+                    predicate = { exists = {
+                        scope = { root = role role = units name = selected }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = selected } } op = eq right = "$argument" } }
+                    } }
+                    predicate = { all = {
+                        scope = { root = role role = units name = formation }
+                        predicate = { and = {
+                            predicate = { exists = {
+                                scope = { root = named context = formation name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } }
+                            } }
+                            predicate = { exists = {
+                                scope = { root = collection name = snapshot collection = { input = batch } }
+                                predicate = { compare = {
+                                    left = { field = { source = component component = dillen.force.node name = key context = formation } }
+                                    op = eq right = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = formation_key value_kind = string default = "" } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = submit_selection role = effect argument_type = string
+            body = {
+                scope = { root = current name = actor required_entity_type = dillen.country }
+                sequence = { effect_block = {
+                    scope = { root = role role = destination name = destination }
+                    sequence = { effect_block = {
+                        scope = { root = role role = units name = formation where = { compare = {
+                            left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = "$argument"
+                        } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = formation }
+                                trigger = { and = {
+                                    predicate = { compare = { left = "$argument" op = eq right = air } }
+                                } }
+                                sequence = { invoke_context = {
+                                    namespace = dillen.force.missions identity = air_order target = formation if_eligible = yes
+                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                    inputs = { request = { input = request } }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = formation }
+                                trigger = { and = {
+                                    predicate = { compare = { left = "$argument" op = eq right = navy } }
+                                    predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_reserve } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_patrol } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_intercept } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_sortie } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = convoy_raid } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = invasion } }
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = convoy_escort } }
+                                    } }
+                                } }
+                                sequence = { invoke_context = {
+                                    namespace = dillen.force.missions identity = naval_order target = formation if_eligible = yes
+                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                    inputs = { request = { input = request } }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = formation }
+                                trigger = { and = {
+                                    predicate = { compare = { left = "$argument" op = eq right = navy } }
+                                    predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_move } }
+                                    } }
+                                } }
+                                sequence = { invoke_context = {
+                                    namespace = dillen.force.missions identity = naval_move target = formation if_eligible = yes
+                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = formation }
+                                trigger = { and = {
+                                    predicate = { compare = { left = "$argument" op = eq right = navy } }
+                                    predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = rebase } }
+                                    } }
+                                } }
+                                sequence = { invoke_context = {
+                                    namespace = dillen.force.missions identity = naval_rebase target = formation if_eligible = yes
+                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = formation }
+                                trigger = { and = {
+                                    predicate = { compare = { left = "$argument" op = eq right = navy } }
+                                    predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_transport } }
+                                    } }
+                                } }
+                                sequence = { invoke_context = {
+                                    namespace = dillen.force.sea_air_lifecycle identity = naval_transport target = formation if_eligible = yes
+                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                } }
+                            }
+                        }
+                    } }
+                } }
+            }
+        }
+    }
+}

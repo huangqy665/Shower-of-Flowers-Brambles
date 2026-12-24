@@ -6,7 +6,14 @@ presentation_asset = {
         action = { name = panel.statistics phase = click sequence = { step = statistics.reset step = statistics.show_ledger } }
         action = { name = theatre.close phase = click sequence = { step = statistics.reset } }
         action = { name = ledger.close phase = click sequence = { step = statistics.reset } }
-        action = { name = panel.war_statistics phase = click local = set_values
+        action = { name = panel.war_statistics phase = click sequence = { step = swm.refresh step = swm.capture } }
+        action = { name = swm.refresh phase = click host = refresh }
+        action = { name = swm.capture phase = click requires_current = yes context_subject = country local = replace_list
+            parameter = { name = target value = swm.selected }
+            parameter = { name = source value = swm.choices.current }
+            parameter = { name = max_items value = 65536 }
+            parameter = { name = set.swm.selected.available value = yes }
+            parameter = { name = set.swm.capture_marker.available value = yes }
             parameter = { name = set.swm.open value = "yes" }
         }
         action = { name = swm.close phase = click local = set_values
@@ -298,7 +305,7 @@ presentation_asset = {
         action = { name = statistics.focus phase = click requires_current = yes context_subject = country host = focus event_source = widget condition = "statistics.panel == 'theatre' && theatre.can_focus"
             parameter = { name = entity_source value = theatre.focus_province }
         }
-        action = { name = swm.toggle_enemy phase = click requires_current = yes context_subject = country condition = "swm.open" local = upsert_list_item list = swm.countries event_source = list source_widget_source = swm.action_widget
+        action = { name = swm.toggle_enemy phase = click requires_current = yes context_subject = country condition = "swm.open" local = upsert_list_item list = listbox_countries event_source = list source_widget_source = swm.action_widget
             parameter = { name = target value = swm.selected }
             parameter = { name = match_field value = swm.tag }
             parameter = { name = field.selected value = "$item:next_selected" }

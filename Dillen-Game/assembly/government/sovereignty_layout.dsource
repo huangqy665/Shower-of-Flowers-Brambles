@@ -232,9 +232,11 @@ source_layout = {
                                             } } op = eq right = yes } }
                                         } }
                                         sequence = {
-                                            invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = holder roles = { target = { scope_value = province } } }
-                                            remove_relation = { relation = dillen.country.controls_region source = holder target = province }
-                                            add_relation = { relation = dillen.country.controls_region source = beneficiary target = province }
+                                            effect_block = {
+                                                scope = { root = named context = beneficiary name = gainer required_entity_type = dillen.country }
+                                                minimum_matches = 1 maximum_matches = 1
+                                                sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = settle_control target = province argument = yes } }
+                                            }
                                         }
                                     }
                                 }
@@ -290,19 +292,13 @@ source_layout = {
                                 minimum_matches = 1
                                 sequence = {
                                     effect_block = {
-                                        scope = { root = named context = province name = previous steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
-                                        sequence = {
-                                            invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = previous roles = { target = { scope_value = province } } }
-                                            remove_relation = { relation = dillen.country.controls_region source = previous target = province }
-                                        }
-                                    }
-                                    effect_block = {
-                                        scope = { root = named context = province name = previous_rebel steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
-                                        sequence = { remove_relation = { relation = dillen.rebel.controls_region source = previous_rebel target = province } }
+                                        scope = { root = named context = beneficiary name = gainer required_entity_type = dillen.country }
+                                        minimum_matches = 1 maximum_matches = 1
+                                        sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = settle_control target = province argument = yes } }
                                     }
                                     remove_relation = { relation = dillen.country.owns_region source = actor target = province }
                                     add_relation = { relation = dillen.country.owns_region source = beneficiary target = province }
-                                    add_relation = { relation = dillen.country.controls_region source = beneficiary target = province }
+                                    apply_effect = { library = game.events operator = clear_province_modifiers target = province argument = yes }
                                 }
                             }
                             set_component_field = { component = dillen.country.lifecycle field = active value = yes }
@@ -337,7 +333,9 @@ source_layout = {
                             invoke_context = { namespace = dillen.technology.state identity = refresh target = beneficiary }
                             apply_effect = { library = game.assembly.sovereignty operator = establish_bond target = beneficiary argument = yes }
                             apply_effect = { library = game.country.capacity operator = refresh_capacity target = beneficiary argument = yes }
+                            apply_effect = { library = game.country.capacity operator = constrain_capacity target = beneficiary argument = yes }
                             apply_effect = { library = game.country.capacity operator = refresh_capacity target = actor argument = yes }
+                            apply_effect = { library = game.country.capacity operator = constrain_capacity target = actor argument = yes }
                             invoke_context = { namespace = dillen.assembly.law identity = diplomacy_changed target = beneficiary }
                             invoke_context = { namespace = dillen.assembly.law identity = diplomacy_changed target = actor }
                             apply_effect = { library = game.assembly.sovereignty operator = raise_home_divisions target = beneficiary argument = yes }
@@ -472,6 +470,7 @@ source_layout = {
                                 trigger = { compare = { left = { field = { source = component component = dillen.force.military name = paid_effective_ready context = regiment } } op = eq right = yes } }
                                 sequence = {
                                     set_component_field = { target = regiment component = dillen.force.military field = strength value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = regiment } } key = initial_strength value_kind = decimal } } }
+                                    set_component_field = { target = regiment component = dillen.force.military field = highest_strength value = { field = { source = component component = dillen.force.military name = strength context = regiment } } }
                                     set_component_field = { target = regiment component = dillen.force.military field = organisation value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = regiment } } key = initial_organisation value_kind = decimal } } }
                                     set_component_field = { target = regiment component = dillen.force.military field = strength_source value = release.paid_effective.initial_strength }
                                     set_component_field = { target = regiment component = dillen.force.military field = organisation_source value = release.paid_effective.initial_organisation }
@@ -541,7 +540,7 @@ source_layout = {
                                 sequence = {
                                     effect_block = {
                                         scope = { root = named context = dependent name = previous_camp steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
-                                        sequence = { remove_relation = { relation = dillen.country.in_faction source = dependent target = previous_camp } }
+                                        sequence = { invoke_context = { namespace = dillen.allied_objectives identity = clear target = dependent } remove_relation = { relation = dillen.country.in_faction source = dependent target = previous_camp } }
                                     }
                                     set_component_field = { target = dependent component = dillen.diplomacy.faction_seat field = generation value = { binary = {
                                         left = { aggregate = { reduce = max missing = fault scope = { root = named context = patrons name = member steps = { relation = { type = dillen.country.in_faction direction = incoming } } }
@@ -627,6 +626,7 @@ source_layout = {
                                     instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = settle_world } } bind = fresh }
                                     set_component_field = { target = fresh component = dillen.diplomacy.dispatch_window field = sender value = { object_get = { object = { object_get = { object = { scope_value = side } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } }
                                     set_component_field = { target = fresh component = dillen.diplomacy.dispatch_window field = receiver value = { object_get = { object = { object_get = { object = { scope_value = side } key = value value_kind = object } } key = receiver value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                                    apply_effect = { library = game.diplomacy.channels operator = take_balance target = fresh argument = yes }
                                 }
                             }
                             effect_block = {

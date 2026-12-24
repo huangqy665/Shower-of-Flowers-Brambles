@@ -1,0 +1,10 @@
+presentation_asset = {
+    name = dillen.assembly.province.cooperation_text kind = gui_text_binding
+    content = {
+        text = { name = province.cooperation.title key = COOP_LABEL }
+        text = { name = name list = province.cooperation.candidates key_source = tag fallback_source = tag }
+        text = { name = tooltip list = province.cooperation.candidates key = PV_HAS_CLAIM token = { name = NAME source = name } }
+        text = { name = name list = province.cooperation.asking key_source = tag fallback_source = tag }
+        text = { name = tooltip list = province.cooperation.asking key = PV_HAS_CLAIM token = { name = NAME source = name } }
+    }
+}

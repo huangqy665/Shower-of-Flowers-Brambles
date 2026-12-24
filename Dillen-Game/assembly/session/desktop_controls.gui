@@ -30,17 +30,18 @@ guiBindings = {
     }
     windowBinding = {
         name = topbar
-        widgetBinding = { name = topbar enabledWhen = "app.command && !app.menu && !app.console && !event.open && !decisions.preview.open && !app.overwrite && desktop.status == ''" }
+        widgetBinding = { name = topbar enabledWhen = "app.command && !app.menu && !app.console && !decisions.preview.open && !app.overwrite && desktop.status == ''" }
         widgetBinding = { name = player_flag spriteSource = player.topbar_flag_texture visibleWhen = player.topbar_flag_texture.available }
-        widgetBinding = { name = topbarbutton_diplo onClick = desktop.diplomacy }
-        widgetBinding = { name = topbarbutton_prod onClick = app.production }
-        widgetBinding = { name = topbarbutton_tech onClick = desktop.research }
-        widgetBinding = { name = topbarbutton_politics onClick = desktop.politics }
-        widgetBinding = { name = topbarbutton_intelligence onClick = desktop.espionage }
-        widgetBinding = { name = topbarbutton_theatre onClick = desktop.theatre }
-        widgetBinding = { name = topbarbutton_statistics onClick = desktop.statistics }
-        widgetBinding = { name = swm_open onClick = desktop.war_statistics }
-        widgetBinding = { name = topbar_outlinerbutton visibleWhen = "app.panel == 'none'" enabledWhen = app.command frameSource = outliner.open_frame onClick = outliner.toggle }
+        widgetBinding = { name = topbarbutton_diplo enabledWhen = "!event.open" onClick = desktop.diplomacy }
+        widgetBinding = { name = topbarbutton_prod enabledWhen = "!event.open" onClick = app.production }
+        widgetBinding = { name = topbarbutton_tech enabledWhen = "!event.open" onClick = desktop.research }
+        widgetBinding = { name = topbarbutton_politics enabledWhen = "!event.open" onClick = desktop.politics }
+        widgetBinding = { name = topbarbutton_intelligence enabledWhen = "!event.open" onClick = desktop.espionage }
+        widgetBinding = { name = topbarbutton_theatre enabledWhen = "!event.open" onClick = desktop.theatre }
+        widgetBinding = { name = topbarbutton_statistics enabledWhen = "!event.open" onClick = desktop.statistics }
+        widgetBinding = { name = swm_open enabledWhen = "!event.open" onClick = desktop.war_statistics }
+        widgetBinding = { name = topbar_outlinerbutton visibleWhen = "app.panel == 'none'" enabledWhen = "app.command && !event.open" frameSource = outliner.open_frame onClick = outliner.toggle }
+        widgetBinding = { name = topbar_menubutton enabledWhen = "!event.open" }
     }
     windowBinding = {
         name = province_view

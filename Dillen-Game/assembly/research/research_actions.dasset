@@ -3,10 +3,24 @@ action = { name = economy.research_up phase = click program = dillen.assembly.re
 action = { name = economy.research_down phase = click program = dillen.assembly.research::research_down subject = player list = current_research input = { name = request query = current_research field = request row = item } }
 action = { name = economy.research_last phase = click program = dillen.assembly.research::research_last subject = player list = current_research input = { name = request query = current_research field = request row = item } }
 action = { name = economy.cancel_research phase = click program = dillen.assembly.research::cancel_research subject = player list = current_research input = { name = request query = current_research field = request row = item } }
-action = { name = economy.research_start phase = click program = dillen.assembly.research::toggle_research subject = player input = { name = request query = research.detail field = start_request } }
+action = {
+    name = economy.research_mode_left phase = click
+    source_widget = mode_arrow_left event_source = widget
+    condition = "app.command && app.panel == 'research' && research.open && research.automation.available"
+    program = dillen.ai.control::technology subject = player
+    input = { name = mode query = research.automation field = left }
+}
+action = {
+    name = economy.research_mode_right phase = click
+    source_widget = mode_arrow_right event_source = widget
+    condition = "app.command && app.panel == 'research' && research.open && research.automation.available"
+    program = dillen.ai.control::technology subject = player
+    input = { name = mode query = research.automation field = right }
+}
+action = { name = economy.research_start phase = click condition = research.automation.manual_research program = dillen.assembly.research::toggle_research subject = player input = { name = request query = research.detail field = start_request } }
 action = { name = economy.research_start_row phase = click program = dillen.assembly.research::queue_research subject = player list = research.technologies input = { name = request query = research.technologies field = start_request row = item } }
-action = { name = economy.leadership_apply phase = click program = dillen.assembly.research::set_leadership subject = player input = { name = request query = research.leadership_preview } }
-action = { name = economy.leadership_drag_commit phase = drag_end program = dillen.assembly.research::set_leadership subject = player input = { name = request query = research.leadership_preview } }
+action = { name = economy.leadership_apply phase = click condition = research.automation.manual_leadership program = dillen.assembly.research::set_leadership subject = player input = { name = request query = research.leadership_preview } }
+action = { name = economy.leadership_drag_commit phase = drag_end condition = research.automation.manual_leadership program = dillen.assembly.research::set_leadership subject = player input = { name = request query = research.leadership_preview } }
 action = { name = economy.leadership_lock.research phase = click local = set_value parameter = { name = target value = research.pins } parameter = { name = type value = integer } parameter = { name = value value = "$data:research.pin_next.research" } parameter = { name = set.research.dragging value = no } parameter = { name = set.research.drag_finalizing value = no } }
 action = { name = economy.leadership_lock.espionage phase = click local = set_value parameter = { name = target value = research.pins } parameter = { name = type value = integer } parameter = { name = value value = "$data:research.pin_next.espionage" } parameter = { name = set.research.dragging value = no } parameter = { name = set.research.drag_finalizing value = no } }
 action = { name = economy.leadership_lock.diplomacy phase = click local = set_value parameter = { name = target value = research.pins } parameter = { name = type value = integer } parameter = { name = value value = "$data:research.pin_next.diplomacy" } parameter = { name = set.research.dragging value = no } parameter = { name = set.research.drag_finalizing value = no } }

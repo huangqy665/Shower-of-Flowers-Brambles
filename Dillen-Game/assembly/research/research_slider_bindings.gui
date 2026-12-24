@@ -11,14 +11,16 @@ guiBindings = {
             startPosition = leadership_slider_start
             stepPosition = leadership_slider_offset
             dataSource = research.leadership_live
+            enabledWhen = research.automation.manual_leadership
+            disabledGrayscale = yes
         }
         widgetBinding = { name = title path = tech_slider/title textSource = item.economy.budget_title localized = no }
         widgetBinding = { name = value path = tech_slider/value textSource = item.economy.budget_value localized = no }
         widgetBinding = { name = need path = tech_slider/need visibleWhen = item.research.need.available textSource = item.research.need localized = no }
-        widgetBinding = { name = ic_need_button path = tech_slider/ic_need_button visibleWhen = item.research.need.available enabledWhen = "item.research.need.available && !item.research.inherited_lock" onClick = economy.leadership_need }
+        widgetBinding = { name = ic_need_button path = tech_slider/ic_need_button visibleWhen = item.research.need.available enabledWhen = "research.automation.manual_leadership && item.research.need.available && !item.research.inherited_lock" disabledGrayscale = yes onClick = economy.leadership_need }
         widgetBinding = {
             name = ds_SliderButton path = tech_slider/actual_slider/ds_SliderButton
-            enabledWhen = item.research.editable
+            enabledWhen = "research.automation.manual_leadership && item.research.editable" disabledGrayscale = yes
             dragValueSource = item.research.share
             dragMaximum = 32768
             onClick = ""
@@ -29,15 +31,15 @@ guiBindings = {
         }
         widgetBinding = {
             name = ds_TrackButton path = tech_slider/actual_slider/ds_TrackButton
-            enabledWhen = "!item.research.inherited_lock"
+            enabledWhen = "research.automation.manual_leadership && !item.research.inherited_lock" disabledGrayscale = yes
             onClick = economy.leadership_track
             onRightClick = economy.leadership_lock
             onDragStart = economy.leadership_track_drag
             onDrag = economy.leadership_track_drag
             onDragEnd = economy.leadership_track_drag
         }
-        widgetBinding = { name = ds_upButton path = tech_slider/actual_slider/ds_upButton visibleWhen = yes enabledWhen = item.research.can_less onClick = economy.leadership_less }
-        widgetBinding = { name = ds_downButton path = tech_slider/actual_slider/ds_downButton visibleWhen = yes enabledWhen = item.research.can_more onClick = economy.leadership_more }
+        widgetBinding = { name = ds_upButton path = tech_slider/actual_slider/ds_upButton visibleWhen = yes enabledWhen = "research.automation.manual_leadership && item.research.can_less" disabledGrayscale = yes onClick = economy.leadership_less }
+        widgetBinding = { name = ds_downButton path = tech_slider/actual_slider/ds_downButton visibleWhen = yes enabledWhen = "research.automation.manual_leadership && item.research.can_more" disabledGrayscale = yes onClick = economy.leadership_more }
         repeatBinding = {
             name = research.tree_cards template = tech_entry dataSource = tech_tree
             startPosition = research_tree_origin markerXSource = research.position.x markerYSource = research.position.y

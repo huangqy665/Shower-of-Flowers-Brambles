@@ -1,0 +1,6 @@
+presentation_asset = {
+    name = dillen.assembly.province.covert_binding kind = gui_source
+    asset = province_covert.gui
+    asset_digest = "3cfd38837525e4e1be985c4b0e05c04658ffefd9fb5091a8637a6574e965ae88"
+    properties = { format = clausewitz_gui_v1 load_order = 654 entry_window = province_view }
+}

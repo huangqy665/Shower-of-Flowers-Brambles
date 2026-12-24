@@ -2,19 +2,37 @@ presentation_asset = {
     name = dillen.assembly.province.text
     kind = gui_text_binding
     content = {
-        format = { name = province.view.name_key source = province.view.source_id precision = 0 prefix = PROV }
-        text = { name = province.view.name key_source = province.view.name_key key_echo_missing = yes }
-        format = { name = key list = province.view.adjacent source = source_id prefix = PROV }
-        text = { name = name list = province.view.adjacent key_source = key key_echo_missing = yes }
-        text = { name = tooltip_name list = province.view.adjacent key_source = key key_echo_missing = yes }
+        format = { name = province.network.current source = province.network.strength precision = 1 }
+        format = { name = province.network.maximum source = province.network_orders.maximum precision = 1 }
+        text = { name = province.network.status_tip key = UNDERGROUND_STATUS token = { name = CURRENT source = province.network.current } token = { name = MAX source = province.network.maximum } }
+        format = { name = province.network.raise_limit source = province.network_orders.raise_limit precision = 1 }
+        format = { name = province.network.raise_key source = province.source_id
+            variant = { condition = "province.network_orders.can_raise" text = MOBILIZE_PARTISANS }
+            variant = { condition = yes text = UNDERGROUND_NOT_STRONG_ENOUGH }
+        }
+        text = { name = province.network.raise_detail key_source = province.network.raise_key token = { name = CURRENT source = province.network.current } token = { name = LIMIT source = province.network.raise_limit } }
+        text = { name = province.network.raise_title key = SPAWN_PARTISAN }
+        join = { name = province.network.raise_help separator = "\n" part = { source = province.network.raise_title } part = { source = province.network.raise_detail } }
+        format = { name = province.network.spread_limit source = province.network_orders.spread_limit precision = 1 }
+        format = { name = province.network.spread_key source = province.source_id
+            variant = { condition = "province.network_orders.can_spawn" text = MOBILIZE_UNDERGROUND }
+            variant = { condition = yes text = UNDERGROUND_NOT_STRONG_ENOUGH }
+        }
+        text = { name = province.network.spread_detail key_source = province.network.spread_key token = { name = CURRENT source = province.network.current } token = { name = LIMIT source = province.network.spread_limit } }
+        text = { name = province.network.spread_title key = SPREAD_UNDERGROUND }
+        join = { name = province.network.spread_help separator = "\n" part = { source = province.network.spread_title } part = { source = province.network.spread_detail } }
+        format = { name = province.view.name_key source = province.view.source_id precision = 0 prefix = PROV
+            variant = { condition = "province.view.script_name != ''" prefix = "" text = "" }
+        }
+        text = { name = province.view.name key_source = province.view.name_key key_echo_missing = yes fallback_source = province.view.script_name }
+        format = { name = key list = province.view.adjacent source = source_id prefix = PROV
+            variant = { condition = "script_name != ''" prefix = "" text = "" }
+        }
+        text = { name = name list = province.view.adjacent key_source = key key_echo_missing = yes fallback_source = script_name }
         text = { name = title list = province.view.adjacent key_source = title_key key_echo_missing = yes }
         text = { name = description list = province.view.adjacent key_source = description_key key_echo_missing = yes }
         join = { name = type_text list = province.view.adjacent separator = "\n" part = { source = title } part = { source = description } }
-        format = { name = type_suffix list = province.view.adjacent source = edge_code prefix = "\n" suffix_source = type_text
-            variant = { condition = "edge_code == 3" prefix = "" suffix = "" text = "" }
-            variant = { condition = yes text = "" }
-        }
-        join = { name = tooltip list = province.view.adjacent separator = "" part = { source = tooltip_name } part = { source = type_suffix } }
+        join = { name = tooltip list = province.view.adjacent part = { source = type_text } }
         text = { name = name list = assembly.province.building_rows key_source = key key_echo_missing = yes fallback_source = key }
         format = { name = number list = assembly.province.building_rows source = built precision = 0
             variant = { condition = "!available" text = "" }
@@ -52,10 +70,14 @@ presentation_asset = {
             variant = { condition = yes text = PV_BUILD_NO_YET }
         }
         text = { name = reason list = assembly.province.building_rows key_source = reason_key key_echo_missing = yes }
-        join = { name = tooltip list = assembly.province.building_rows separator = "\n"
+        join = { name = building_detail list = assembly.province.building_rows separator = "\n"
             part = { source = building_title }
             part = { source = construction optional = yes }
             part = { source = reason optional = yes }
+        }
+        format = { name = tooltip list = assembly.province.building_rows source = intel prefix_source = name suffix_source = building_detail
+            variant = { condition = "intel < 6" text = "" suffix = "" }
+            variant = { condition = yes text = "" prefix = "" }
         }
     }
 }

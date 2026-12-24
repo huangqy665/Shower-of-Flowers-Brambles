@@ -1,10 +1,52 @@
 guiBindings = {
     windowBinding = {
+        name = province_view
+        widgetBinding = { name = owner_flag onClick = province.flag.owner }
+        widgetBinding = { name = occupier_flag onClick = province.flag.occupier }
+        widgetBinding = { name = claims itemTemplate = prov_claims_entry }
+        widgetBinding = { name = underground visibleWhen = province.network.available }
+        widgetBinding = { name = text_title path = underground/text_title textSource = province.view.name localized = no }
+        widgetBinding = { name = close_button path = underground/close_button onClick = province.close }
+        widgetBinding = { name = underground_status path = underground/underground_status valueSource = province.network.strength }
+        widgetBinding = { name = supression_icon path = underground/supression_icon tooltipSource = province.network.suppression_tip }
+        widgetBinding = { name = text_supression path = underground/text_supression visibleWhen = province.network.suppression_text.available textSource = province.network.suppression_text tooltipSource = province.network.suppression_tip localized = no }
+        widgetBinding = { name = spawn_partisan path = underground/spawn_partisan enabledWhen = no tooltipSource = province.network.partisan_tip }
+        widgetBinding = { name = spawn_underground path = underground/spawn_underground enabledWhen = no tooltipSource = province.network.spread_tip }
+        widgetBinding = { name = underground_mission path = underground/underground_mission
+            frameSource = province.network.mission_frame tooltipSource = province.network.mission_tip
+            enabledWhen = "app.command && (province.network.can_revolt || province.network.can_spread)"
+            onClick = province.network.next onRightClick = province.network.previous
+        }
+        widgetBinding = { name = terrain tooltipSource = province.terrain_tip }
+        widgetBinding = { name = oil tooltipSource = province.crude_oil.tooltip }
+        widgetBinding = { name = text_oil textSource = province.crude_oil.readout localized = no }
+        widgetBinding = { name = metal tooltipSource = province.metal.tooltip }
+        widgetBinding = { name = text_metal textSource = province.metal.readout localized = no }
+        widgetBinding = { name = energy tooltipSource = province.energy.tooltip }
+        widgetBinding = { name = text_energy textSource = province.energy.readout localized = no }
+        widgetBinding = { name = rare tooltipSource = province.rare_materials.tooltip }
+        widgetBinding = { name = text_raremat textSource = province.rare_materials.readout localized = no }
+        widgetBinding = { name = icon_manpower tooltipSource = province.manpower.tooltip }
+        widgetBinding = { name = text_manpower textSource = province.manpower.readout localized = no }
+        widgetBinding = { name = icon_leadership tooltipSource = province.leadership.tooltip }
+        widgetBinding = { name = text_leadership textSource = province.leadership.readout localized = no }
+        widgetBinding = { name = strategic_resource visibleWhen = province.strategic_sprite.available spriteSource = province.strategic_sprite spriteSizing = selected tooltipSource = province.strategic_tip }
+        widgetBinding = { name = espionage visibleWhen = province.intel.available tooltipSource = province.intel_tip }
+        widgetBinding = { name = text_espionage visibleWhen = province.intel.available textSource = province.intel tooltipSource = province.intel_tip localized = no }
+        widgetBinding = { name = partisans_icon visibleWhen = province.risk_display.available tooltipSource = province.risk_tip }
+        widgetBinding = { name = text_partisans visibleWhen = province.risk_display.available textSource = province.risk_display tooltipSource = province.risk_detail localized = no }
+    }
+    windowBinding = {
+        name = prov_claims_entry
+        widgetBinding = { name = flag spriteSource = item.texture }
+    }
+    windowBinding = {
         name = building_member
-        widgetBinding = { name = building_icon spriteSource = item.sprite spriteSizing = selected }
+        widgetBinding = { name = building_icon spriteSource = item.sprite spriteSizing = selected enabledWhen = "item.enabled && app.command && !production.placement.open" }
     }
     windowBinding = {
         name = adj_member
         widgetBinding = { name = adj_icon spriteSource = item.adjacent_sprite }
+        widgetBinding = { name = adj_text tooltipSource = item.tooltip }
     }
 }

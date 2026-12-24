@@ -5,27 +5,31 @@ presentation_asset = {
         action = {
             name = military.leader_open phase = click event_source = widget
             requires_current = yes context_subject = military.unit
-            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && !military.tactical.open"
-            local = toggle_value parameter = { name = target value = military.leader_open }
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.detail.withdrawing && !military.multi && !military.attach_open && !military.tactical.open"
+            sequence = { step = military.leader_show step = military.refresh }
+        }
+        action = {
+            name = military.leader_show phase = click local = set_values
+            parameter = { name = set.military.leader_open value = yes }
         }
         action = {
             name = military.leader_back phase = click
             local = set_values parameter = { name = set.military.leader_open value = no }
         }
         action = {
-            name = military.leader_assign phase = click list = leaderlist event_source = list source_widget = leader_button
+            name = military.leader_assign phase = click list = leaderlist event_source = list
             requires_current = yes context_subject = military.unit
             condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
             dispatch = { case = { when = "item.can_assign && !item.assigned" step = military.leader_assign.apply } }
         }
         action = {
-            name = military.leader_assign.apply phase = click list = leaderlist event_source = list source_widget = leader_button
+            name = military.leader_assign.apply phase = click list = leaderlist event_source = list
             sequence = { step = military.leader_assign.submit step = military.leader_back step = military.refresh }
         }
         action = {
-            name = military.leader_assign.submit phase = click list = leaderlist event_source = list source_widget = leader_button
+            name = military.leader_assign.submit phase = click list = leaderlist event_source = list
             requires_current = yes context_subject = military.unit
-            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.detail.withdrawing && !military.multi && !military.attach_open && military.leader_open"
             program = dillen.commander.assignment::assign subject = military.unit
             role = { name = actor source = player }
             role = { name = commander query = military.leaders field = id row = item }

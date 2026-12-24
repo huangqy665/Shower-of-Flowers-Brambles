@@ -1,0 +1,669 @@
+presentation_asset = {
+    name = dillen.assembly.air_orders.actions
+    kind = gui_action_binding
+    content = {
+        action = { name = air.orders.retarget phase = click
+            condition = "app.command && military.tactical.open && military.air.available && province.available && military.detail.battles == 0"
+            sequence = { step = air.orders.hold_start step = air.orders.change_target step = military.refresh step = air.orders.suggest }
+        }
+        action = { name = air.orders.choose phase = click list = orders_list
+            sequence = { step = air.orders.hold_start step = military.service.choose }
+        }
+        action = { name = air.orders.hold_start phase = click local = set_values
+            condition = "military.tactical.open && military.air.available && air.orders.draft.available"
+            parameter = { name = set.air.orders.start value = "$data:air.orders.draft.start" }
+        }
+        action = { name = air.orders.change_target phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.previous value = "$data:military.tactical.kind" }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+            parameter = { name = set.military.tactical.province value = "$data:province.selected_source_id" }
+            parameter = { name = set.military.tactical.kind value = none }
+        }
+        action = { name = air.orders.clear_tick phase = click local = set_values
+            parameter = { name = set.air.orders.period_checked value = no }
+        }
+        action = { name = air.orders.begin phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && air.orders.clock.available"
+            sequence = { step = air.orders.initialize step = military.refresh step = air.orders.suggest }
+        }
+        action = { name = air.orders.initialize phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.start value = "$data:air.orders.clock.now" }
+            parameter = { name = set.air.orders.stop value = "$data:air.orders.clock.next_month" }
+            parameter = { name = set.air.orders.continuous value = yes }
+            parameter = { name = set.air.orders.period value = 2 }
+            parameter = { name = set.air.orders.period_checked value = yes }
+            parameter = { name = set.air.orders.range value = 0 }
+            parameter = { name = set.air.orders.taken_range value = 0 }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+            parameter = { name = set.air.orders.angle value = 16 }
+            parameter = { name = set.air.orders.taken_angle value = 16 }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+            parameter = { name = set.air.orders.width value = 250 }
+            parameter = { name = set.air.orders.taken_width value = 250 }
+            parameter = { name = set.air.orders.drag_origin value = 0 }
+            parameter = { name = set.air.orders.drag_delta value = 0 }
+        }
+        action = { name = air.orders.suggest phase = click
+            dispatch = {
+                case = { when = "air.orders.options.rebase > 0 && air.orders.options.enemy == 0 && air.orders.options.air_base > 0" step = military.service.select_rebase }
+                case = { when = "air.orders.options.nuclear_row > 0" step = air.orders.select_nuclear }
+                case = { when = "(air.orders.previous == 'carrier_protection' || (air.orders.previous == 'none' && military.detail.mission_mode == 'carrier_protection')) && air.orders.options.carrier_protection > 0" step = air.orders.select_carrier_protection }
+                case = { when = "(air.orders.previous == 'air_superiority' || (air.orders.previous == 'none' && military.detail.mission_mode == 'air_superiority')) && air.orders.options.air_superiority > 0" step = air.orders.select_air_superiority }
+                case = { when = "(air.orders.previous == 'air_intercept' || (air.orders.previous == 'none' && military.detail.mission_mode == 'air_intercept')) && air.orders.options.air_intercept > 0" step = air.orders.select_air_intercept }
+                case = { when = "(air.orders.previous == 'paradrop' || (air.orders.previous == 'none' && military.detail.mission_mode == 'paradrop')) && air.orders.options.paradrop > 0" step = air.orders.select_paradrop }
+                case = { when = "(air.orders.previous == 'rebase_carrier' || (air.orders.previous == 'none' && military.detail.mission_mode == 'rebase_carrier')) && air.orders.options.rebase_carrier > 0" step = air.orders.select_rebase_carrier }
+                case = { when = "(air.orders.previous == 'air_supply' || (air.orders.previous == 'none' && military.detail.mission_mode == 'air_supply')) && air.orders.options.air_supply > 0" step = air.orders.select_air_supply }
+                case = { when = "(air.orders.previous == 'strategic_bombing' || (air.orders.previous == 'none' && military.detail.mission_mode == 'strategic_bombing')) && air.orders.options.strategic_bombing > 0" step = air.orders.select_strategic_bombing }
+                case = { when = "(air.orders.previous == 'logistical_strike' || (air.orders.previous == 'none' && military.detail.mission_mode == 'logistical_strike')) && air.orders.options.logistical_strike > 0" step = air.orders.select_logistical_strike }
+                case = { when = "(air.orders.previous == 'runway_cratering' || (air.orders.previous == 'none' && military.detail.mission_mode == 'runway_cratering')) && air.orders.options.runway_cratering > 0" step = air.orders.select_runway_cratering }
+                case = { when = "(air.orders.previous == 'installation_strike' || (air.orders.previous == 'none' && military.detail.mission_mode == 'installation_strike')) && air.orders.options.installation_strike > 0" step = air.orders.select_installation_strike }
+                case = { when = "(air.orders.previous == 'ground_attack' || (air.orders.previous == 'none' && military.detail.mission_mode == 'ground_attack')) && air.orders.options.ground_attack > 0" step = air.orders.select_ground_attack }
+                case = { when = "(air.orders.previous == 'interdiction' || (air.orders.previous == 'none' && military.detail.mission_mode == 'interdiction')) && air.orders.options.interdiction > 0" step = air.orders.select_interdiction }
+                case = { when = "(air.orders.previous == 'port_strike' || (air.orders.previous == 'none' && military.detail.mission_mode == 'port_strike')) && air.orders.options.port_strike > 0" step = air.orders.select_port_strike }
+                case = { when = "(air.orders.previous == 'naval_strike' || (air.orders.previous == 'none' && military.detail.mission_mode == 'naval_strike')) && air.orders.options.naval_strike > 0" step = air.orders.select_naval_strike }
+                case = { when = "(air.orders.previous == 'air_convoy_raid' || (air.orders.previous == 'none' && military.detail.mission_mode == 'air_convoy_raid')) && air.orders.options.air_convoy_raid > 0" step = air.orders.select_air_convoy_raid }
+                case = { when = "(air.orders.previous == 'air_reserve' || (air.orders.previous == 'none' && military.detail.mission_mode == 'air_reserve')) && air.orders.options.air_reserve > 0" step = air.orders.select_air_reserve }
+                case = { when = "air.orders.options.port_strike > 0 && air.orders.options.owned > 0 && air.orders.options.port > 0 && air.orders.options.naval_base > 0" step = air.orders.select_port_strike }
+                case = { when = "air.orders.options.naval_strike > 0 && air.orders.options.sea == 1" step = air.orders.select_naval_strike }
+                case = { when = "air.orders.options.fighters > air.orders.options.tactical && air.orders.options.fighters > air.orders.options.strategic && air.orders.options.enemy > 0 && air.orders.options.air_superiority > 0" step = air.orders.select_air_superiority }
+                case = { when = "air.orders.options.fighters > air.orders.options.tactical && air.orders.options.fighters > air.orders.options.strategic && air.orders.options.air_intercept > 0" step = air.orders.select_air_intercept }
+                case = { when = "air.orders.options.strategic > air.orders.options.tactical && air.orders.options.enemy > 0 && air.orders.options.air_base > 0 && air.orders.options.runway_cratering > 0" step = air.orders.select_runway_cratering }
+                case = { when = "air.orders.options.strategic > air.orders.options.tactical && air.orders.options.enemy > 0 && (air.orders.options.radar_station > 0 || air.orders.options.nuclear_reactor > 0 || air.orders.options.rocket_test > 0) && air.orders.options.installation_strike > 0" step = air.orders.select_installation_strike }
+                case = { when = "air.orders.options.strategic > air.orders.options.tactical && air.orders.options.enemy > 0 && air.orders.options.industry > 0 && air.orders.options.strategic_bombing > 0" step = air.orders.select_strategic_bombing }
+                case = { when = "air.orders.options.ground_attack > 0" step = air.orders.select_ground_attack }
+                case = { when = "air.orders.options.interdiction > 0" step = air.orders.select_interdiction }
+                case = { when = "military.tactical.open" step = military.tactical.select.none }
+            }
+        }
+        action = { name = air.orders.select_carrier_protection phase = click condition = "military.tactical.open && military.air.available && air.orders.options.carrier_protection > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = carrier_protection }
+        }
+        action = { name = air.orders.select_paradrop phase = click condition = "military.tactical.open && military.air.available && air.orders.options.paradrop > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = paradrop }
+        }
+        action = { name = air.orders.select_rebase_carrier phase = click condition = "military.tactical.open && military.air.available && air.orders.options.rebase_carrier > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = rebase_carrier }
+        }
+        action = { name = air.orders.select_logistical_strike phase = click condition = "military.tactical.open && military.air.available && air.orders.options.logistical_strike > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = logistical_strike }
+        }
+        action = { name = air.orders.select_runway_cratering phase = click condition = "military.tactical.open && military.air.available && air.orders.options.runway_cratering > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = runway_cratering }
+        }
+        action = { name = air.orders.select_installation_strike phase = click condition = "military.tactical.open && military.air.available && air.orders.options.installation_strike > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = installation_strike }
+        }
+        action = { name = air.orders.select_ground_attack phase = click condition = "military.tactical.open && military.air.available && air.orders.options.ground_attack > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = ground_attack }
+        }
+        action = { name = air.orders.select_interdiction phase = click condition = "military.tactical.open && military.air.available && air.orders.options.interdiction > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = interdiction }
+        }
+        action = { name = air.orders.select_port_strike phase = click condition = "military.tactical.open && military.air.available && air.orders.options.port_strike > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = port_strike }
+        }
+        action = { name = air.orders.select_naval_strike phase = click condition = "military.tactical.open && military.air.available && air.orders.options.naval_strike > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = naval_strike }
+        }
+        action = { name = air.orders.select_air_convoy_raid phase = click condition = "military.tactical.open && military.air.available && air.orders.options.air_convoy_raid > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = air_convoy_raid }
+        }
+        action = { name = air.orders.select_nuclear phase = click condition = "military.tactical.open && military.air.available && air.orders.options.nuclear_row > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = nuclear }
+        }
+        action = { name = air.orders.select_air_intercept phase = click condition = "military.tactical.open && military.air.available && air.orders.options.air_intercept > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = air_intercept }
+        }
+        action = { name = air.orders.select_air_superiority phase = click condition = "military.tactical.open && military.air.available && air.orders.options.air_superiority > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = air_superiority }
+        }
+        action = { name = air.orders.select_air_supply phase = click condition = "military.tactical.open && military.air.available && air.orders.options.air_supply > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = air_supply }
+        }
+        action = { name = air.orders.select_strategic_bombing phase = click condition = "military.tactical.open && military.air.available && air.orders.options.strategic_bombing > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = strategic_bombing }
+        }
+        action = { name = air.orders.select_air_reserve phase = click condition = "military.tactical.open && military.air.available && air.orders.options.air_reserve > 0" local = set_values
+            parameter = { name = set.military.tactical.kind value = air_reserve }
+        }
+        action = { name = air.orders.accept phase = click event_source = widget source_widget = accept
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0 && air.orders.draft.available && air.orders.draft.supported == 1"
+            sequence = { step = military.refresh step = air.orders.submit step = air.orders.close }
+        }
+        action = { name = air.orders.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0 && air.orders.draft.available && air.orders.draft.supported == 1"
+            dispatch = {
+                case = { when = military.multi step = air.orders.batch }
+                case = { when = "air.orders.draft.quick == 1" step = military.service.issue }
+                case = { when = "air.orders.draft.quick == 0 && air.orders.draft.supported == 1" step = air.orders.schedule }
+            }
+        }
+        action = { name = air.orders.batch phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.service.ready > 0 && military.multi && military.tactical.count > 1 && air.orders.draft.available && air.orders.draft.supported == 1"
+            program = dillen.assembly.orders::air_order subject = player
+            role = { name = units query = military.roster field = id list = military.selection }
+            role = { name = destination source = province }
+            input = { name = request query = air.orders.draft field = request }
+            input = { name = batch list = military.tactical.batch }
+        }
+        action = { name = air.orders.schedule phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && !military.multi && military.service.ready > 0 && air.orders.draft.available && air.orders.draft.quick == 0 && air.orders.draft.supported == 1"
+            program = dillen.force.missions::air_order subject = military.unit
+            role = { name = actor source = player }
+            role = { name = destination source = province }
+            input = { name = request query = air.orders.draft field = request }
+        }
+        action = { name = air.orders.cancel phase = click event_source = widget source_widget = cancel
+            condition = military.tactical.open
+            sequence = { step = air.orders.close }
+        }
+        action = { name = air.orders.close phase = click
+            sequence = { step = air.orders.remember step = military.tactical.cancel }
+        }
+        action = { name = air.orders.remember phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.previous value = "$data:military.tactical.kind" }
+            parameter = { name = set.air.orders.start value = 0 }
+            parameter = { name = set.air.orders.stop value = 0 }
+            parameter = { name = set.air.orders.continuous value = yes }
+            parameter = { name = set.air.orders.period value = 2 }
+            parameter = { name = set.air.orders.period_checked value = yes }
+            parameter = { name = set.air.orders.range value = 0 }
+            parameter = { name = set.air.orders.taken_range value = 0 }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+            parameter = { name = set.air.orders.angle value = 16 }
+            parameter = { name = set.air.orders.taken_angle value = 16 }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+            parameter = { name = set.air.orders.width value = 250 }
+            parameter = { name = set.air.orders.taken_width value = 250 }
+        }
+        action = { name = air.orders.point phase = click event_source = widget source_widget = point_target_button condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0" local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.shape value = point }
+        }
+        action = { name = air.orders.region phase = click event_source = widget source_widget = region_target_button condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0" local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.shape value = region }
+        }
+        action = { name = air.orders.cone phase = click event_source = widget source_widget = cone_target_button condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0" local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.shape value = cone }
+        }
+        action = { name = air.orders.circle phase = click event_source = widget source_widget = circle_target_button condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0" local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.shape value = circle }
+        }
+        action = { name = air.orders.day phase = click event_source = widget source_widget = day_checkbox condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.period_checked && air.orders.period == 0" step = air.orders.clear_tick }
+                case = { when = app.command step = air.orders.tick_day }
+            }
+        }
+        action = { name = air.orders.tick_day phase = click local = set_values
+            parameter = { name = set.air.orders.period_checked value = yes }
+            parameter = { name = set.air.orders.period value = 0 }
+        }
+        action = { name = air.orders.night phase = click event_source = widget source_widget = night_checkbox condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.period_checked && air.orders.period == 1" step = air.orders.clear_tick }
+                case = { when = app.command step = air.orders.tick_night }
+            }
+        }
+        action = { name = air.orders.tick_night phase = click local = set_values
+            parameter = { name = set.air.orders.period_checked value = yes }
+            parameter = { name = set.air.orders.period value = 1 }
+        }
+        action = { name = air.orders.both phase = click event_source = widget source_widget = both_checkbox condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.period_checked && air.orders.period == 2" step = air.orders.clear_tick }
+                case = { when = app.command step = air.orders.tick_both }
+            }
+        }
+        action = { name = air.orders.tick_both phase = click local = set_values
+            parameter = { name = set.air.orders.period_checked value = yes }
+            parameter = { name = set.air.orders.period value = 2 }
+        }
+        action = { name = air.orders.decrease_stance phase = click event_source = widget source_widget = decrease_stance_button
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.stance == 0" step = air.orders.stance_2 }
+                case = { when = "air.orders.stance == 1" step = air.orders.stance_0 }
+                case = { when = "air.orders.stance == 2" step = air.orders.stance_1 }
+            }
+        }
+        action = { name = air.orders.increase_stance phase = click event_source = widget source_widget = increase_stance_button
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.stance == 0" step = air.orders.stance_1 }
+                case = { when = "air.orders.stance == 1" step = air.orders.stance_2 }
+                case = { when = "air.orders.stance == 2" step = air.orders.stance_0 }
+            }
+        }
+        action = { name = air.orders.stance_0 phase = click local = set_values
+            parameter = { name = set.air.orders.stance value = 0 }
+        }
+        action = { name = air.orders.stance_1 phase = click local = set_values
+            parameter = { name = set.air.orders.stance value = 1 }
+        }
+        action = { name = air.orders.stance_2 phase = click local = set_values
+            parameter = { name = set.air.orders.stance value = 2 }
+        }
+        action = { name = air.orders.decrease_priority phase = click event_source = widget source_widget = decrease_priority_button
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.priority == 0" step = air.orders.priority_4 }
+                case = { when = "air.orders.priority == 1" step = air.orders.priority_0 }
+                case = { when = "air.orders.priority == 2" step = air.orders.priority_1 }
+                case = { when = "air.orders.priority == 3" step = air.orders.priority_2 }
+                case = { when = "air.orders.priority == 4" step = air.orders.priority_3 }
+            }
+        }
+        action = { name = air.orders.increase_priority phase = click event_source = widget source_widget = increase_priority_button
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0"
+            dispatch = {
+                case = { when = "air.orders.priority == 0" step = air.orders.priority_1 }
+                case = { when = "air.orders.priority == 1" step = air.orders.priority_2 }
+                case = { when = "air.orders.priority == 2" step = air.orders.priority_3 }
+                case = { when = "air.orders.priority == 3" step = air.orders.priority_4 }
+                case = { when = "air.orders.priority == 4" step = air.orders.priority_0 }
+            }
+        }
+        action = { name = air.orders.priority_0 phase = click local = set_values
+            parameter = { name = set.air.orders.priority value = 0 }
+        }
+        action = { name = air.orders.priority_1 phase = click local = set_values
+            parameter = { name = set.air.orders.priority value = 1 }
+        }
+        action = { name = air.orders.priority_2 phase = click local = set_values
+            parameter = { name = set.air.orders.priority value = 2 }
+        }
+        action = { name = air.orders.priority_3 phase = click local = set_values
+            parameter = { name = set.air.orders.priority value = 3 }
+        }
+        action = { name = air.orders.priority_4 phase = click local = set_values
+            parameter = { name = set.air.orders.priority value = 4 }
+        }
+        action = { name = air.orders.toggle_continuous phase = click event_source = widget source_widget = continous_checkbox
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.clock.available"
+            dispatch = {
+                case = { when = "air.orders.continuous" step = air.orders.fixed }
+                case = { when = "!air.orders.continuous" step = air.orders.continuous_on }
+            }
+        }
+        action = { name = air.orders.fixed phase = click local = set_values
+            parameter = { name = set.air.orders.continuous value = no }
+            parameter = { name = set.air.orders.start value = "$data:air.orders.draft.start" }
+            parameter = { name = set.air.orders.stop value = "$data:air.orders.draft.stop" }
+        }
+        action = { name = air.orders.continuous_on phase = click local = set_values
+            parameter = { name = set.air.orders.continuous value = yes }
+        }
+        action = { name = air.orders.year_up phase = click event_source = list source_widget = year_up list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.year_up > item.shown" step = air.orders.start_year_up }
+                case = { when = "item.id == 2 && item.year_up > item.shown" step = air.orders.stop_year_up }
+            }
+        }
+        action = { name = air.orders.start_year_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:year_up" }
+        }
+        action = { name = air.orders.stop_year_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:year_up" }
+        }
+        action = { name = air.orders.year_down phase = click event_source = list source_widget = year_down list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.year_down < item.shown" step = air.orders.start_year_down }
+                case = { when = "item.id == 2 && item.year_down < item.shown" step = air.orders.stop_year_down }
+            }
+        }
+        action = { name = air.orders.start_year_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:year_down" }
+        }
+        action = { name = air.orders.stop_year_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:year_down" }
+        }
+        action = { name = air.orders.month_up phase = click event_source = list source_widget = month_up list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.month_up > item.shown" step = air.orders.start_month_up }
+                case = { when = "item.id == 2 && item.month_up > item.shown" step = air.orders.stop_month_up }
+            }
+        }
+        action = { name = air.orders.start_month_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:month_up" }
+        }
+        action = { name = air.orders.stop_month_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:month_up" }
+        }
+        action = { name = air.orders.month_down phase = click event_source = list source_widget = month_down list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.month_down < item.shown" step = air.orders.start_month_down }
+                case = { when = "item.id == 2 && item.month_down < item.shown" step = air.orders.stop_month_down }
+            }
+        }
+        action = { name = air.orders.start_month_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:month_down" }
+        }
+        action = { name = air.orders.stop_month_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:month_down" }
+        }
+        action = { name = air.orders.day_up phase = click event_source = list source_widget = day_up list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.day_up > item.shown" step = air.orders.start_day_up }
+                case = { when = "item.id == 2 && item.day_up > item.shown" step = air.orders.stop_day_up }
+            }
+        }
+        action = { name = air.orders.start_day_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:day_up" }
+        }
+        action = { name = air.orders.stop_day_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:day_up" }
+        }
+        action = { name = air.orders.day_down phase = click event_source = list source_widget = day_down list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.day_down < item.shown" step = air.orders.start_day_down }
+                case = { when = "item.id == 2 && item.day_down < item.shown" step = air.orders.stop_day_down }
+            }
+        }
+        action = { name = air.orders.start_day_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:day_down" }
+        }
+        action = { name = air.orders.stop_day_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:day_down" }
+        }
+        action = { name = air.orders.hour_up phase = click event_source = list source_widget = hour_up list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.hour_up > item.shown" step = air.orders.start_hour_up }
+                case = { when = "item.id == 2 && item.hour_up > item.shown" step = air.orders.stop_hour_up }
+            }
+        }
+        action = { name = air.orders.start_hour_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:hour_up" }
+        }
+        action = { name = air.orders.stop_hour_up phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:hour_up" }
+        }
+        action = { name = air.orders.hour_down phase = click event_source = list source_widget = hour_down list = air_order_dates requires_current = yes context_subject = military.unit
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && !air.orders.continuous"
+            dispatch = {
+                case = { when = "item.id == 1 && item.hour_down < item.shown" step = air.orders.start_hour_down }
+                case = { when = "item.id == 2 && item.hour_down < item.shown" step = air.orders.stop_hour_down }
+            }
+        }
+        action = { name = air.orders.start_hour_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.start value = "$item:hour_down" }
+        }
+        action = { name = air.orders.stop_hour_down phase = click list = air_order_dates local = set_values
+            parameter = { name = set.air.orders.stop value = "$item:hour_down" }
+        }
+        action = { name = air.orders.less_range phase = click event_source = widget source_widget = range_upButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && (air.orders.shape == 'circle' || air.orders.shape == 'cone') && air.orders.draft.available"
+            sequence = { step = air.orders.read_less_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_less_range phase = click local = set_values
+            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.less_range" }
+        }
+        action = { name = air.orders.more_range phase = click event_source = widget source_widget = range_downButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && (air.orders.shape == 'circle' || air.orders.shape == 'cone') && air.orders.draft.available"
+            sequence = { step = air.orders.read_more_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_more_range phase = click local = set_values
+            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.more_range" }
+        }
+        action = { name = air.orders.drag_range phase = drag_start event_source = widget source_widget = range_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
+            sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_range phase = drag_start local = set_values
+            parameter = { name = set.air.orders.range value = "$drag_value" }
+        }
+        action = { name = air.orders.track_range phase = press event_source = widget source_widget = range_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')" local = set_values
+            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.range" }
+            parameter = { name = set.air.orders.drag_delta value = 0 }
+        }
+        action = { name = air.orders.drag_range phase = drag event_source = widget source_widget = range_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
+            sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_range phase = drag local = set_values
+            parameter = { name = set.air.orders.range value = "$drag_value" }
+        }
+        action = { name = air.orders.track_range phase = drag event_source = widget source_widget = range_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_range phase = drag condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.drag_range phase = drag_end event_source = widget source_widget = range_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
+            sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_range phase = drag_end local = set_values
+            parameter = { name = set.air.orders.range value = "$drag_value" }
+        }
+        action = { name = air.orders.track_range phase = drag_end event_source = widget source_widget = range_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_range step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_range phase = drag_end condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.less_angle phase = click event_source = widget source_widget = angle_upButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
+            sequence = { step = air.orders.read_less_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_less_angle phase = click local = set_values
+            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.less_angle" }
+        }
+        action = { name = air.orders.more_angle phase = click event_source = widget source_widget = angle_downButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
+            sequence = { step = air.orders.read_more_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_more_angle phase = click local = set_values
+            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.more_angle" }
+        }
+        action = { name = air.orders.drag_angle phase = drag_start event_source = widget source_widget = angle_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_angle phase = drag_start local = set_values
+            parameter = { name = set.air.orders.angle value = "$drag_value" }
+        }
+        action = { name = air.orders.track_angle phase = press event_source = widget source_widget = angle_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'" local = set_values
+            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.angle" }
+            parameter = { name = set.air.orders.drag_delta value = 0 }
+        }
+        action = { name = air.orders.drag_angle phase = drag event_source = widget source_widget = angle_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_angle phase = drag local = set_values
+            parameter = { name = set.air.orders.angle value = "$drag_value" }
+        }
+        action = { name = air.orders.track_angle phase = drag event_source = widget source_widget = angle_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_angle phase = drag condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.drag_angle phase = drag_end event_source = widget source_widget = angle_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_angle phase = drag_end local = set_values
+            parameter = { name = set.air.orders.angle value = "$drag_value" }
+        }
+        action = { name = air.orders.track_angle phase = drag_end event_source = widget source_widget = angle_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_angle step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_angle phase = drag_end condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.less_width phase = click event_source = widget source_widget = width_upButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
+            sequence = { step = air.orders.read_less_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_less_width phase = click local = set_values
+            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.less_width" }
+        }
+        action = { name = air.orders.more_width phase = click event_source = widget source_widget = width_downButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
+            sequence = { step = air.orders.read_more_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_more_width phase = click local = set_values
+            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.more_width" }
+        }
+        action = { name = air.orders.drag_width phase = drag_start event_source = widget source_widget = width_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_width phase = drag_start local = set_values
+            parameter = { name = set.air.orders.width value = "$drag_value" }
+        }
+        action = { name = air.orders.track_width phase = press event_source = widget source_widget = width_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'" local = set_values
+            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.width" }
+            parameter = { name = set.air.orders.drag_delta value = 0 }
+        }
+        action = { name = air.orders.drag_width phase = drag event_source = widget source_widget = width_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_width phase = drag local = set_values
+            parameter = { name = set.air.orders.width value = "$drag_value" }
+        }
+        action = { name = air.orders.track_width phase = drag event_source = widget source_widget = width_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_width phase = drag condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.drag_width phase = drag_end event_source = widget source_widget = width_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.read_drag_width phase = drag_end local = set_values
+            parameter = { name = set.air.orders.width value = "$drag_value" }
+        }
+        action = { name = air.orders.track_width phase = drag_end event_source = widget source_widget = width_TrackButton
+            condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
+            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_width step = air.orders.take_slider }
+        }
+        action = { name = air.orders.apply_width phase = drag_end condition = air.orders.draft.available local = set_values
+            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.track" }
+        }
+        action = { name = air.orders.take_slider phase = click condition = air.orders.draft.available
+            dispatch = {
+                case = { when = "air.orders.range < air.orders.draft.low_range || air.orders.range > air.orders.draft.high_range" step = air.orders.take_range }
+                case = { when = "air.orders.angle < air.orders.draft.low_angle || air.orders.angle > air.orders.draft.high_angle" step = air.orders.take_angle }
+                case = { when = "air.orders.width < air.orders.draft.low_width || air.orders.width > air.orders.draft.high_width" step = air.orders.take_width }
+                otherwise = air.orders.keep_sliders
+            }
+        }
+        action = { name = air.orders.keep_sliders phase = click local = set_values
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.draft.taken_range" }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.draft.taken_angle" }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.draft.taken_width" }
+        }
+        action = { name = air.orders.take_range phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.range" }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+        }
+        action = { name = air.orders.take_angle phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.angle" }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+        }
+        action = { name = air.orders.take_width phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.width" }
+        }
+        action = { name = air.orders.take_slider phase = drag_start condition = air.orders.draft.available
+            dispatch = {
+                case = { when = "air.orders.range < air.orders.draft.low_range || air.orders.range > air.orders.draft.high_range" step = air.orders.take_range }
+                case = { when = "air.orders.angle < air.orders.draft.low_angle || air.orders.angle > air.orders.draft.high_angle" step = air.orders.take_angle }
+                case = { when = "air.orders.width < air.orders.draft.low_width || air.orders.width > air.orders.draft.high_width" step = air.orders.take_width }
+                otherwise = air.orders.keep_sliders
+            }
+        }
+        action = { name = air.orders.keep_sliders phase = drag_start local = set_values
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.draft.taken_range" }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.draft.taken_angle" }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.draft.taken_width" }
+        }
+        action = { name = air.orders.take_range phase = drag_start local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.range" }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+        }
+        action = { name = air.orders.take_angle phase = drag_start local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.angle" }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+        }
+        action = { name = air.orders.take_width phase = drag_start local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.width" }
+        }
+        action = { name = air.orders.take_slider phase = drag condition = air.orders.draft.available
+            dispatch = {
+                case = { when = "air.orders.range < air.orders.draft.low_range || air.orders.range > air.orders.draft.high_range" step = air.orders.take_range }
+                case = { when = "air.orders.angle < air.orders.draft.low_angle || air.orders.angle > air.orders.draft.high_angle" step = air.orders.take_angle }
+                case = { when = "air.orders.width < air.orders.draft.low_width || air.orders.width > air.orders.draft.high_width" step = air.orders.take_width }
+                otherwise = air.orders.keep_sliders
+            }
+        }
+        action = { name = air.orders.keep_sliders phase = drag local = set_values
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.draft.taken_range" }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.draft.taken_angle" }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.draft.taken_width" }
+        }
+        action = { name = air.orders.take_range phase = drag local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.range" }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+        }
+        action = { name = air.orders.take_angle phase = drag local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.angle" }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+        }
+        action = { name = air.orders.take_width phase = drag local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.width" }
+        }
+        action = { name = air.orders.take_slider phase = drag_end condition = air.orders.draft.available
+            dispatch = {
+                case = { when = "air.orders.range < air.orders.draft.low_range || air.orders.range > air.orders.draft.high_range" step = air.orders.take_range }
+                case = { when = "air.orders.angle < air.orders.draft.low_angle || air.orders.angle > air.orders.draft.high_angle" step = air.orders.take_angle }
+                case = { when = "air.orders.width < air.orders.draft.low_width || air.orders.width > air.orders.draft.high_width" step = air.orders.take_width }
+                otherwise = air.orders.keep_sliders
+            }
+        }
+        action = { name = air.orders.keep_sliders phase = drag_end local = set_values
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.draft.taken_range" }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.draft.taken_angle" }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.draft.taken_width" }
+        }
+        action = { name = air.orders.take_range phase = drag_end local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_range value = "$data:air.orders.range" }
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+        }
+        action = { name = air.orders.take_angle phase = drag_end local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_angle value = "$data:air.orders.angle" }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+        }
+        action = { name = air.orders.take_width phase = drag_end local = clear_list
+            parameter = { name = target value = air.orders.picks }
+            parameter = { name = set.air.orders.taken_width value = "$data:air.orders.width" }
+        }
+        action = { name = air.orders.read_delta phase = drag local = set_values
+            parameter = { name = set.air.orders.drag_delta value = "$drag_delta_x" }
+        }
+        action = { name = air.orders.refresh phase = drag host = refresh }
+        action = { name = air.orders.read_delta phase = drag_end local = set_values
+            parameter = { name = set.air.orders.drag_delta value = "$drag_delta_x" }
+        }
+        action = { name = air.orders.refresh phase = drag_end host = refresh }
+    }
+}

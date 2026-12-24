@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.province.cooperation_lists kind = gui_list_binding
+    content = {
+        view = { name = province.cooperation.choices source = province.cooperation.candidates
+            sort = { field = direct direction = descending }
+            sort = { field = seat direction = ascending }
+            sort = { field = ordinal direction = ascending }
+        }
+        view = { name = province.cooperation.flags source = province.cooperation.asking
+            sort = { field = ordinal direction = ascending }
+        }
+    }
+}

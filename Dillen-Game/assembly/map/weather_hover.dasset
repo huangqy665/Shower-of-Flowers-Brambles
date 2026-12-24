@@ -1,0 +1,115 @@
+presentation_asset = {
+    name = dillen.assembly.map.weather_hover kind = gui_query_binding
+    queries = {
+        query = {
+            name = map.weather.reading subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            context_input = { name = origin kind = integer }
+            scopes = {
+                scope = { root = component_owners type = dillen.weather.world name = world
+                    where = { compare = { left = { input = source_id } op = gt right = 0 } }
+                }
+                scope = { root = collection name = tile
+                    collection = { field = { source = component component = dillen.weather.world name = tiles context = world } }
+                    where = { compare = {
+                        left = { object_get = {
+                            object = { object_get = { object = { scope_value = tile } key = value value_kind = object } }
+                            key = page value_kind = integer
+                        } }
+                        op = eq
+                        right = { integer_quotient = {
+                            left = { binary = { left = { input = source_id } op = sub right = 1 } }
+                            right = 512
+                        } }
+                    } }
+                }
+                scope = { root = collection name = reading
+                    collection = { object_get = {
+                        object = { object_get = { object = { scope_value = tile } key = value value_kind = object } }
+                        key = cells value_kind = object
+                    } }
+                    where = { compare = {
+                        left = { object_get = {
+                            object = { object_get = { object = { scope_value = reading } key = value value_kind = object } }
+                            key = source_id value_kind = integer
+                        } }
+                        op = eq right = { input = source_id }
+                    } }
+                }
+            }
+            expression = { script_call = { entry = weather_view returns = object
+                argument = { object_set = {
+                    object = { object_get = { object = { scope_value = reading } key = value value_kind = object } }
+                    key = distance_from value = { input = origin }
+                } }
+            } }
+        }
+        query = {
+            name = map.weather.heading subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = reading kind = object }
+            expression = { object_get = {
+                object = { object_get = { object = { input = reading } key = display value_kind = object } }
+                key = direction_key value_kind = string
+            } }
+        }
+        query = {
+            name = map.weather.distance subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = reading kind = object }
+            expression = { object_get = {
+                object = { object_get = { object = { input = reading } key = display value_kind = object } }
+                key = distance value_kind = integer
+            } }
+        }
+        query = {
+            name = map.weather.unit_line subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            context_role = { name = selected reference_kind = entity reference_type = dillen.force.node minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = role role = selected name = unit
+                    where = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } }
+                    } }
+                }
+                scope = { root = named context = unit name = home steps = { relation = { type = dillen.force.base direction = outgoing } }
+                    where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = home } } op = gt right = 0 } }
+                }
+            }
+            expression = { script_call = { entry = weather_unit_tail returns = string
+                argument = { object = {
+                    field = { name = kind value = { field = { source = component component = dillen.force.node name = kind context = unit } } }
+                    field = { name = base value = { field = { source = component component = dillen.map.geography name = source_id context = home } } }
+                    field = { name = target value = { input = source_id } }
+                    field = { name = parts value = { aggregate = {
+                        scope = { root = named context = unit name = part steps = { relation = { type = dillen.force.parent direction = incoming } }
+                            where = { or = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } }
+                            } }
+                        }
+                        reduce = collect missing = fault value = { field = { source = component component = dillen.force.transport name = actual context = part } }
+                    } } }
+                } }
+            } }
+        }
+    }
+    content = {
+        role = { name = selected source = military.unit }
+        input = { query = map.weather.unit_line name = source_id data = map.hover_source_id }
+        input = { query = map.weather.reading name = source_id data = map.hover_source_id }
+        input = { query = map.weather.reading name = origin data = province.selected_source_id }
+        input = { query = map.weather.heading name = reading data = map.weather.reading }
+        input = { query = map.weather.distance name = reading data = map.weather.reading }
+        projection = { query = map.weather.reading
+            field = { name = temperature path = temperature }
+            field = { name = pressure path = pressure }
+            field = { name = wind path = wind }
+            field = { name = humidity path = humidity }
+            field = { name = cloud path = cloud }
+            field = { name = precipitation path = precipitation }
+            field = { name = mud path = mud }
+            field = { name = frozen path = frozen }
+            field = { name = picture_key path = "display/map_key" }
+        }
+    }
+}

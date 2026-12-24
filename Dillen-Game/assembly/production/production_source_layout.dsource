@@ -389,12 +389,14 @@ body = {
                                                     sequence = {
                                                         remove_relation = { relation = dillen.force.parent source = child target = placed }
                                                         add_relation = { relation = dillen.force.parent source = child target = receiver }
+                                                        set_component_field = { target = child component = dillen.force.military field = paid_effective_sources value = { object_set = { object = { field = { source = component component = dillen.force.military name = paid_effective_sources context = child } } key = parent value = { scope_value = receiver } } } }
                                                     }
                                                 }
                                                 set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = {
                                                     object = { field = { source = component component = dillen.country.projects name = work context = country } }
                                                     key = unit value = { scope_value = receiver }
                                                 } } }
+                                                apply_effect = { library = game.production operator = assign_deployment_commander target = receiver argument = yes }
                                                 destroy_entity = { target = placed }
                                             }
                                         }

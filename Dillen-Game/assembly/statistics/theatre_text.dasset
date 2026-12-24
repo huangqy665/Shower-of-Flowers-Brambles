@@ -2,6 +2,46 @@ presentation_asset = {
     name = dillen.assembly.statistics.theatre_text
     kind = gui_text_binding
     content = {
+        text = { name = theatre.no_operation key = NO_INVASION_PLAN }
+        format = { name = target_key list = theatre.operations source = target precision = 0 prefix = PROV }
+        format = { name = stage_key list = theatre.operations source = stage precision = 0 prefix = PROV }
+        text = { name = target_name list = theatre.operations key_source = target_key fallback_source = target key_echo_missing = yes }
+        text = { name = stage_name list = theatre.operations key_source = stage_key fallback_source = stage key_echo_missing = yes }
+        text = { name = operation list = theatre.operations key = THEATRE_INVASION
+            token = { name = TARGET source = target_name }
+            token = { name = STAGE source = stage_name }
+        }
+        join = { name = theatre.operations_text source_list = theatre.operations field = operation separator = "" }
+        format = { name = theatre.operation_line source = theatre.operation_count prefix_source = theatre.no_operation suffix_source = theatre.operations_text
+            variant = { condition = "theatre.operation_count == 0" text = "" suffix = "" }
+            variant = { condition = "yes" text = "" prefix = "" }
+        }
+        format = { name = province_key list = theatre.fronts source = source_id precision = 0 prefix = PROV }
+        text = { name = province_name list = theatre.fronts key_source = province_key fallback_source = source_id key_echo_missing = yes }
+        text = { name = enemy_name list = theatre.fronts key_source = enemy fallback_source = enemy key_echo_missing = yes }
+        text = { name = front_title list = theatre.fronts key = FRONT_TITLE
+            token = { name = FROM source = province_name }
+            token = { name = TO source = enemy_name }
+        }
+        format = { name = country_picture list = theatre.fronts source = same_continent prefix_source = enemy
+            variant = { condition = "same_continent == 0" prefix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = stance_key list = theatre.fronts source = stance
+            variant = { condition = "preview == 1 || (preview == 0 && stance == 0)" text = STANCE_WITHDRAW }
+            variant = { condition = "preview == 2 || (preview == 0 && stance == 1)" text = STANCE_PREPARE }
+            variant = { condition = "preview == 3 || (preview == 0 && stance == 2)" text = STANCE_DEFEND }
+            variant = { condition = "preview == 4 || (preview == 0 && stance == 3)" text = STANCE_ATTACK }
+            variant = { condition = yes text = STANCE_BLITZ }
+        }
+        text = { name = stance_text list = theatre.fronts key_source = stance_key }
+        format = { name = next_stance list = theatre.fronts source = stance
+            variant = { condition = "preview == 1 || (preview == 0 && stance == 0)" text = "2" }
+            variant = { condition = "preview == 2 || (preview == 0 && stance == 1)" text = "3" }
+            variant = { condition = "preview == 3 || (preview == 0 && stance == 2)" text = "4" }
+            variant = { condition = "preview == 4 || (preview == 0 && stance == 3)" text = "5" }
+            variant = { condition = yes text = "1" }
+        }
         format = { name = theatre.land_stance_key source = theatre.plan.stance
             variant = { condition = "theatre.plan.stance == 0" text = "STANCE_WITHDRAW" }
             variant = { condition = "theatre.plan.stance == 1" text = "STANCE_PREPARE" }
@@ -22,13 +62,13 @@ presentation_asset = {
             variant = { condition = "theatre.plan.naval_stance == 2" text = "STANCE_NAVAL_ATTACK" }
         }
         text = { name = theatre.naval_stance key_source = theatre.naval_stance_key }
-        format = { name = theatre.odds_key source = theatre.odds.frame
-            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 1" text = "ODDS_DEFEND_GOOD" }
-            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 2" text = "ODDS_DEFEND_AVERAGE" }
-            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 3" text = "ODDS_DEFEND_BAD" }
-            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 1" text = "ODDS_ATTACK_GOOD" }
-            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 2" text = "ODDS_ATTACK_AVERAGE" }
-            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 3" text = "ODDS_ATTACK_BAD" }
+        format = { name = theatre.odds_key source = theatre.current_odds
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.current_odds == 1" text = "ODDS_DEFEND_GOOD" }
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.current_odds == 2" text = "ODDS_DEFEND_AVERAGE" }
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.current_odds == 3" text = "ODDS_DEFEND_BAD" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.current_odds == 1" text = "ODDS_ATTACK_GOOD" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.current_odds == 2" text = "ODDS_ATTACK_AVERAGE" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.current_odds == 3" text = "ODDS_ATTACK_BAD" }
         }
         text = { name = theatre.odds_description key_source = theatre.odds_key }
         text = { name = theatre.our_label key = OUR_POWER }
@@ -42,6 +82,24 @@ presentation_asset = {
             part = { source = theatre.their_number }
         }
         text = { name = theatre.no_needs key = NO_NEEDS_FOR_BUILDS }
+        text = { name = theatre.needs_caption key = IMMEDIATE_NEEDS }
+        join = { name = theatre.front_needs_label separator = "  "
+            part = { source = theatre.display_name }
+            part = { source = theatre.needs_caption }
+        }
+        text = { name = type_text list = theatre.front_shortages key_source = type fallback_source = type }
+        format = { name = count_text list = theatre.front_shortages source = count precision = 0 }
+        join = { name = text list = theatre.front_shortages separator = " "
+            part = { source = count_text }
+            part = { source = type_text }
+        }
+        text = { name = no_needs list = theatre.fronts key = NO_NEEDS_FOR_BUILDS }
+        join = { name = counts list = theatre.fronts source_list = theatre.front_shortages field = text match_field = sector separator = ", " }
+        format = { name = front_needs list = theatre.fronts source = need_count prefix_source = no_needs suffix_source = counts
+            variant = { condition = "evaluated == 0" text = "" prefix = "" suffix = "" }
+            variant = { condition = "need_count == 0" text = "" suffix = "" }
+            variant = { condition = "yes" text = "" prefix = "" }
+        }
         text = { name = theatre.no_objectives key = NO_OBJECTIVES }
         format = { name = province_key list = theatre.objective_names source = province precision = 0 prefix = "PROV" }
         text = { name = province_localized list = theatre.objective_names key_source = province_key key_echo_missing = yes }

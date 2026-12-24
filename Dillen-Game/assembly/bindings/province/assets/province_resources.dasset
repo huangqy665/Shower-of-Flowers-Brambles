@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = province.strategic_sprite
+            candidate = { kind = sprite source = province.strategic_key prefix = GFX_ suffix = _small source_leaf = yes }
+        }
+    }
+}

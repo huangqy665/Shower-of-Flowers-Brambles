@@ -1,6 +1,66 @@
 presentation_asset = {
     name = dillen.assembly.military.group_orders kind = gui_action_binding
     content = {
+        action = { name = naval.orders.decrease_stance phase = click event_source = widget source_widget = decrease_stance_button
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available"
+            dispatch = {
+                case = { when = "naval.orders.stance == 0" step = naval.orders.stance_2 }
+                case = { when = "naval.orders.stance == 1" step = naval.orders.stance_0 }
+                case = { when = "naval.orders.stance == 2" step = naval.orders.stance_1 }
+            }
+        }
+        action = { name = naval.orders.increase_stance phase = click event_source = widget source_widget = increase_stance_button
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available"
+            dispatch = {
+                case = { when = "naval.orders.stance == 0" step = naval.orders.stance_1 }
+                case = { when = "naval.orders.stance == 1" step = naval.orders.stance_2 }
+                case = { when = "naval.orders.stance == 2" step = naval.orders.stance_0 }
+            }
+        }
+        action = { name = naval.orders.stance_0 phase = click local = set_values
+            parameter = { name = set.naval.orders.stance value = 0 }
+        }
+        action = { name = naval.orders.stance_1 phase = click local = set_values
+            parameter = { name = set.naval.orders.stance value = 1 }
+        }
+        action = { name = naval.orders.stance_2 phase = click local = set_values
+            parameter = { name = set.naval.orders.stance value = 2 }
+        }
+        action = { name = naval.orders.decrease_priority phase = click event_source = widget source_widget = decrease_priority_button
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available"
+            dispatch = {
+                case = { when = "naval.orders.priority == 0" step = naval.orders.priority_4 }
+                case = { when = "naval.orders.priority == 1" step = naval.orders.priority_0 }
+                case = { when = "naval.orders.priority == 2" step = naval.orders.priority_1 }
+                case = { when = "naval.orders.priority == 3" step = naval.orders.priority_2 }
+                case = { when = "naval.orders.priority == 4" step = naval.orders.priority_3 }
+            }
+        }
+        action = { name = naval.orders.increase_priority phase = click event_source = widget source_widget = increase_priority_button
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available"
+            dispatch = {
+                case = { when = "naval.orders.priority == 0" step = naval.orders.priority_1 }
+                case = { when = "naval.orders.priority == 1" step = naval.orders.priority_2 }
+                case = { when = "naval.orders.priority == 2" step = naval.orders.priority_3 }
+                case = { when = "naval.orders.priority == 3" step = naval.orders.priority_4 }
+                case = { when = "naval.orders.priority == 4" step = naval.orders.priority_0 }
+            }
+        }
+        action = { name = naval.orders.priority_0 phase = click local = set_values
+            parameter = { name = set.naval.orders.priority value = 0 }
+        }
+        action = { name = naval.orders.priority_1 phase = click local = set_values
+            parameter = { name = set.naval.orders.priority value = 1 }
+        }
+        action = { name = naval.orders.priority_2 phase = click local = set_values
+            parameter = { name = set.naval.orders.priority value = 2 }
+        }
+        action = { name = naval.orders.priority_3 phase = click local = set_values
+            parameter = { name = set.naval.orders.priority value = 3 }
+        }
+        action = { name = naval.orders.priority_4 phase = click local = set_values
+            parameter = { name = set.naval.orders.priority value = 4 }
+        }
         action = { name = military.tactical.open phase = click
             condition = "app.command && app.panel == 'none' && military.selected != '0' && province.selected_source_id > 0 && !military.tactical.open && !production.placement.open && !military.attach_open && !military.leader_open"
             sequence = { step = military.clear_notice step = military.refresh step = military.tactical.route }
@@ -8,6 +68,8 @@ presentation_asset = {
         action = { name = military.tactical.route phase = click requires_current = yes context_subject = military.unit
             dispatch = {
                 case = { when = "military.detail.battles == 0 && (military.naval.available || military.air.available) && province.available" step = military.service.prepare }
+                case = { when = "military.multi && (military.naval.available || military.air.available) && province.available" step = military.group_route }
+                case = { when = "(military.naval.available || military.air.available) && province.available" step = military.move.route }
                 case = { when = "military.land.available && province.available && military.land.source_id >= province.selected_source_id && military.land.source_id <= province.selected_source_id" step = military.tactical.prepare }
                 case = { when = app.command step = military.order_declined }
             }
@@ -22,19 +84,21 @@ presentation_asset = {
             }
         }
         action = { name = military.tactical.group phase = click local = replace_list
+            parameter = { name = set.military.tactical.count value = "$data:military.selection_count" }
             parameter = { name = target value = military.tactical.batch }
             parameter = { name = source value = military.selection }
             parameter = { name = max_items value = "$data:military.selection_count" }
         }
         action = { name = military.tactical.single phase = click local = clear_list
+            parameter = { name = set.military.tactical.count value = 1 }
             parameter = { name = target value = military.tactical.batch }
         }
         action = { name = military.tactical.begin phase = click local = set_values
             parameter = { name = set.military.tactical.primary value = "$data:military.selected" }
             parameter = { name = set.military.tactical.province value = "$data:province.selected_source_id" }
-            parameter = { name = set.military.tactical.count value = "$data:military.selection_count" }
             parameter = { name = set.military.tactical.start value = "$data:military.land.now" }
             parameter = { name = set.military.tactical.sync value = no }
+            parameter = { name = set.military.tactical.sync_checked value = no }
             parameter = { name = set.military.tactical.open value = yes }
         }
         action = { name = military.tactical.default phase = click
@@ -60,9 +124,16 @@ presentation_asset = {
         action = { name = military.tactical.choose phase = click event_source = list list = orders_list
             condition = "(app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.land.available && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.tactical.options.available && military.tactical.count > 0 && military.tactical.options.count >= military.tactical.count && military.tactical.options.count <= military.tactical.count) || (app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id)"
             dispatch = {
-                case = { when = "item.enabled == 1 && military.service.target.available" step = military.service.choose }
+                case = { when = "item.enabled == 1 && military.service.target.available && military.air.available" step = air.orders.choose }
+                case = { when = "item.enabled == 1 && military.service.target.available && military.naval.available" step = military.service.choose }
+                case = { when = "item.enabled == 1 && military.land.available && item.kind == 'tactical_move'" step = military.tactical.pick_move }
                 case = { when = "item.enabled == 1 && military.land.available" step = military.tactical.pick }
             }
+        }
+        action = { name = military.tactical.pick_move phase = click list = orders_list local = set_values
+            parameter = { name = set.military.tactical.start value = "$data:military.tactical.date.shown" }
+            parameter = { name = set.military.tactical.kind value = "$item:kind" }
+            parameter = { name = set.military.tactical.sync value = "$data:military.tactical.sync_checked" }
         }
         action = { name = military.tactical.pick phase = click list = orders_list local = set_values
             parameter = { name = set.military.tactical.start value = "$data:military.tactical.date.shown" }
@@ -110,7 +181,7 @@ presentation_asset = {
             parameter = { name = set.military.tactical.start value = "$data:military.tactical.date.hour_down" }
         }
         action = { name = military.tactical.toggle_sync phase = click
-            condition = "military.tactical.open && military.tactical.kind == 'tactical_move'"
+            condition = "app.command && military.tactical.open && military.tactical.date.available && military.tactical.kind == 'tactical_move'"
             dispatch = {
                 case = { when = military.tactical.sync step = military.tactical.unsync }
                 case = { when = "!military.tactical.sync" step = military.tactical.synchronize }
@@ -119,16 +190,18 @@ presentation_asset = {
         action = { name = military.tactical.unsync phase = click local = set_values
             parameter = { name = set.military.tactical.start value = "$data:military.tactical.date.shown" }
             parameter = { name = set.military.tactical.sync value = no }
+            parameter = { name = set.military.tactical.sync_checked value = no }
         }
         action = { name = military.tactical.synchronize phase = click local = set_values
             parameter = { name = set.military.tactical.sync value = yes }
+            parameter = { name = set.military.tactical.sync_checked value = yes }
         }
-        action = { name = military.tactical.accept phase = click condition = military.tactical.open
+        action = { name = military.tactical.accept phase = click condition = "app.command && military.tactical.open && (military.land.available || military.naval.available)"
             sequence = { step = military.refresh step = military.tactical.commit step = military.tactical.cancel }
         }
         action = { name = military.tactical.commit phase = click
             dispatch = {
-                case = { when = "military.detail.kind == 'navy' || military.detail.kind == 'air'" step = military.service.issue }
+                case = { when = "military.naval.available && military.service.ready > 0" step = military.service.issue }
                 case = { when = military.land.available step = military.tactical.issue }
             }
         }
@@ -142,10 +215,12 @@ presentation_asset = {
             input = { name = start data = military.tactical.start }
             input = { name = sync data = military.tactical.sync }
         }
-        action = { name = military.tactical.cancel phase = click local = set_values
+        action = { name = military.tactical.cancel phase = click local = clear_list
+            parameter = { name = target value = air.orders.picks }
             parameter = { name = set.military.tactical.open value = no }
             parameter = { name = set.military.tactical.kind value = none }
             parameter = { name = set.military.tactical.sync value = no }
+            parameter = { name = set.military.tactical.sync_checked value = no }
         }
         action = { name = military.group_order phase = click
             condition = "app.command && app.panel == 'none' && military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && province.selected_source_id > 0"
@@ -153,7 +228,8 @@ presentation_asset = {
         }
         action = { name = military.group_route phase = click requires_current = yes context_subject = military.unit
             dispatch = {
-                case = { when = "military.naval.available && military.naval.move" step = military.group_submit }
+                case = { when = "(military.naval.available && military.naval.move) || (military.detail.battles > 0 && military.air.available && military.air.move)" step = military.group_submit }
+                case = { when = "military.naval.available && military.detail.can_halt && military.detail.order == 'moving' && military.location.available && military.location >= province.selected_source_id && military.location <= province.selected_source_id" step = military.group_submit }
                 case = { when = "military.detail.kind == 'navy' || military.detail.kind == 'air'" step = military.move.route }
                 case = { when = military.land.available step = military.group_submit }
             }

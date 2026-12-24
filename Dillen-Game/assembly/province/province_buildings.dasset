@@ -5,6 +5,7 @@ presentation_asset = {
         query = { name = assembly.province.building_rows subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = fault
             context_input = { name = levels kind = object }
             context_input = { name = readable kind = object }
+            context_input = { name = intel kind = integer }
             context_role = { name = buyer reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
             scopes = {
                 scope = { root = subject name = province }
@@ -58,6 +59,7 @@ presentation_asset = {
                 field = { name = sprite value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = sprite value_kind = string } } }
                 field = { name = column value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = column value_kind = string } } }
                 field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = order value_kind = integer } } }
+                field = { name = intel value = { input = intel } }
                 field = { name = available value = { object_get = { object = { input = readable } key = { field = { source = static_definition name = source_key context = building } } value_kind = boolean } } }
                 field = { name = built value = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } }
                 field = { name = queued value = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } }
@@ -173,6 +175,7 @@ presentation_asset = {
         role = { name = buyer source = player }
         input = { name = levels data = assembly.province.display_levels }
         input = { name = readable data = assembly.province.readable_levels }
+        input = { name = intel data = province.intel }
         projection = { query = assembly.province.building_rows rows = results row_key = reference }
     }
 }

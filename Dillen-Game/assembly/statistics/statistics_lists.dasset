@@ -2,8 +2,6 @@ presentation_asset = {
     name = dillen.assembly.statistics.lists
     kind = gui_list_binding
     content = {
-        view = { name = swm.selected source = swm.choices.current }
-        view = { name = swm.capture_marker source = swm.choices.current }
         view = { name = theatre.my_rows source = my_theatres
             merge = { source = theatre.selected_rows }
             merge = { source = theatre.balance }

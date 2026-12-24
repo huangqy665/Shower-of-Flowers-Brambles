@@ -19,6 +19,24 @@ guiTypes = {
             name = close_multiunit position = { x = 290 y = 2 }
             quadTextureSprite = GFX_close_multiunit onClick = military.deselect
         }
+        guiButtonType = {
+            name = unmount_multiunit position = { x = 127 y = 26 } quadTextureSprite = GFX_unmount_multiunit
+            visibleWhen = "military.carry.available && military.selection_count > 1"
+            enabledWhen = "app.command && military.carry_group.available && military.carry_group.aboard > 0"
+            onClick = military.multi_unmount tooltipSource = military.unmount_tip
+        }
+        guiButtonType = {
+            name = load_on_air_multiunit position = { x = 160 y = 26 } quadTextureSprite = GFX_load_on_air_multiunit
+            visibleWhen = "military.carry.available && military.selection_count > 1"
+            enabledWhen = "app.command && military.plane.available && military.carry.aboard == 0"
+            onClick = military.multi_air_embark tooltipSource = military.load_plane_tip
+        }
+        guiButtonType = {
+            name = load_multiunit position = { x = 193 y = 26 } quadTextureSprite = GFX_load_multiunit
+            visibleWhen = "military.carry.available && military.selection_count > 1"
+            enabledWhen = "app.command && military.fleet.available"
+            onClick = military.multi_embark tooltipSource = military.multi_load_tip
+        }
         listboxType = {
             name = military.selection position = { x = 0 y = 48 } size = { x = 322 y = 520 }
             dataSource = military.selection itemTemplate = multi_unit_entry
@@ -54,7 +72,7 @@ guiTypes = {
         instantTextBoxType = {
             name = multi_unitname position = { x = 44 y = 22 } borderSize = { x = 4 y = 1 }
             font = Arial12_bold maxWidth = 234 maxHeight = 16 format = centre
-            textSource = item.name localized = no tooltipSource = item.name
+            textSource = item.formation_name localized = no tooltipSource = item.formation_name
         }
         guiButtonType = {
             name = only_unit_from_selection_button position = { x = 222 y = 60 }

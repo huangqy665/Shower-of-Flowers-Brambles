@@ -2,6 +2,16 @@ presentation_asset = {
     name = dillen.assembly.map.menubar_text
     kind = gui_text_binding
     content = {
+        format = { name = province_key list = map.resistance source = province precision = 0 prefix = PROV variant = { condition = "script_name != ''" prefix = "" text = "" } }
+        text = { name = place list = map.resistance key_source = province_key key_echo_missing = yes fallback_source = script_name }
+        format = { name = sponsor_key list = map.resistance source = province prefix_source = sponsor suffix = _ADJ variant = { condition = yes text = "" } }
+        text = { name = sponsor_adjective list = map.resistance key_source = sponsor_key key_echo_missing = yes }
+        format = { name = independence_key list = map.resistance source = province prefix_source = independence suffix = _ADJ variant = { condition = yes text = "" } }
+        text = { name = independence_adjective list = map.resistance key_source = independence_key key_echo_missing = yes }
+        format = { name = holder_key list = map.resistance source = province prefix_source = holder suffix = _ADJ variant = { condition = yes text = "" } }
+        text = { name = holder_adjective list = map.resistance key_source = holder_key key_echo_missing = yes }
+        text = { name = faction_title list = map.resistance key_source = family token = { name = COUNTRY source = sponsor_adjective } token = { name = INDEP source = independence_adjective } token = { name = EVIL source = holder_adjective } }
+        text = { name = message list = map.resistance key_source = template token = { name = REBELS source = faction_title } token = { name = PROV source = place } }
         text = { name = map.mode_tip.terrain key = MAPMODE_1 }
         format = { name = map.mode_frame.terrain source = map.released_frame precision = 0
             variant = { condition = "map.mode == 'terrain'" text = "2" }

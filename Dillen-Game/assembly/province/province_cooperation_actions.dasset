@@ -1,0 +1,59 @@
+presentation_asset = {
+    name = dillen.assembly.province.cooperation_actions kind = gui_action_binding
+    content = {
+        action = {
+            name = province.cooperation.toggle phase = click event_source = widget source_widget = set_cooperation
+            requires_current = yes context_subject = province
+            condition = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            sequence = { step = province.cooperation.switch step = province.refresh }
+        }
+        action = {
+            name = province.cooperation.switch phase = click event_source = widget source_widget = set_cooperation
+            dispatch = {
+                case = { when = "province.cooperation.source_id >= province.selected_source_id && province.cooperation.source_id <= province.selected_source_id" step = province.cooperation.close }
+                case = { when = "province.cooperation.source_id < province.selected_source_id || province.cooperation.source_id > province.selected_source_id" step = province.cooperation.open }
+            }
+        }
+        action = {
+            name = province.cooperation.open phase = click event_source = widget source_widget = set_cooperation local = set_value
+            parameter = { name = set.province.covert_open value = no }
+            parameter = { name = target value = province.cooperation.source_id }
+            parameter = { name = value value = "$data:province.selected_source_id" }
+            parameter = { name = type value = integer }
+        }
+        action = {
+            name = province.cooperation.close phase = click event_source = widget source_widget = set_cooperation local = set_value
+            parameter = { name = target value = province.cooperation.source_id }
+            parameter = { name = value value = 0 }
+            parameter = { name = type value = integer }
+        }
+        action = {
+            name = province.cooperation.change phase = click event_source = list list = cooperation_list source_widget = objective
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.cooperation.source_id >= province.selected_source_id && province.cooperation.source_id <= province.selected_source_id"
+            sequence = { step = province.cooperation.route step = province.refresh }
+        }
+        action = {
+            name = province.cooperation.route phase = click event_source = list list = cooperation_list source_widget = objective
+            requires_current = yes context_subject = province
+            dispatch = {
+                case = { when = "item.check_frame == 1" step = province.cooperation.set }
+                case = { when = "item.check_frame == 2" step = province.cooperation.unset }
+            }
+        }
+        action = {
+            name = province.cooperation.set phase = click event_source = list list = cooperation_list source_widget = objective
+            requires_current = yes context_subject = province
+            program = dillen.allied_objectives::set subject = player
+            role = { name = country query = province.cooperation.candidates field = id row = item }
+            role = { name = province source = province }
+        }
+        action = {
+            name = province.cooperation.unset phase = click event_source = list list = cooperation_list source_widget = objective
+            requires_current = yes context_subject = province
+            program = dillen.allied_objectives::unset subject = player
+            role = { name = country query = province.cooperation.candidates field = id row = item }
+            role = { name = province source = province }
+        }
+    }
+}

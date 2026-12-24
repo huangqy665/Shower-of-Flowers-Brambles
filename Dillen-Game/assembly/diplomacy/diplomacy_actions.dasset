@@ -3,6 +3,27 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = {
+            name = diplomacy.automate_trade phase = click
+            program = dillen.ai.control::automate_trade subject = player
+            source_widget = trade_automate_checkbox event_source = widget
+            input = { name = mode query = dip.trade_automation.next }
+            condition = "app.command && app.panel == 'diplomacy' && dip.trade_automation.next.available"
+        }
+        action = {
+            name = diplomacy.automation.left phase = click
+            program = dillen.ai.control::diplomacy subject = player
+            source_widget = mode_arrow_left event_source = widget
+            input = { name = mode query = dip.automation.next }
+            condition = "app.command && app.panel == 'diplomacy' && dip.automation.next.available"
+        }
+        action = {
+            name = diplomacy.automation.right phase = click
+            program = dillen.ai.control::diplomacy subject = player
+            source_widget = mode_arrow_right event_source = widget
+            input = { name = mode query = dip.automation.next }
+            condition = "app.command && app.panel == 'diplomacy' && dip.automation.next.available"
+        }
+        action = {
             name = diplomacy.offer.confirm phase = click list = diploaction_list source_widget = AgreeButton
             requires_current = yes context_subject = selected
             condition = "app.panel == 'diplomacy' && selected.available && dip.offer.open && dip.offer.can_agree && dip.offer.mode == 'ordinary' && dip.offer.source == 'diplomacy.menu.choices' && diplomacy.dialog.offer_next.open && diplomacy.dialog.offer_next.accept && diplomacy.dialog.offer_next.command != ''"

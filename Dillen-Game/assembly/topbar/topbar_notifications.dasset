@@ -1,35 +1,18 @@
 presentation_asset = {
     name = dillen.assembly.topbar.notifications kind = gui_query_binding
     queries = {
-        query = { name = player.decisions_available subject = world result = expression cardinality = exactly_one missing = fault
-            context_input = { name = decisions kind = list }
-            expression = { aggregate = { reduce = count missing = fault
-                scope = { root = collection name = decision collection = { input = decisions }
-                    where = { and = {
-                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = decision } key = value value_kind = object } } key = visible value_kind = boolean } } op = eq right = yes } }
-                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = decision } key = value value_kind = object } } key = eligible value_kind = boolean } } op = eq right = yes } }
-                    } }
-                }
-            } }
-        }
-        query = { name = topbar.notices subject = world result = expression cardinality = exactly_one missing = fault
-            context_input = { name = available kind = integer }
-            expression = { aggregate = { reduce = collect missing = fault
-                scope = { root = collection name = notice collection = { list = { item = { object = {
+        query = { name = topbar.decision_notice_template subject = world result = expression cardinality = exactly_one missing = fault
+            expression = { list = { item = { object = {
                     field = { name = id value = 1 }
                     field = { name = name value = national_decisions }
                     field = { name = frame value = 13 }
                     field = { name = action value = app.decisions }
                     field = { name = tooltip_key value = alert_national_decisions_instant }
                     field = { name = details_key value = alert_national_decisions_delayed }
-                } } } } filters = { compare = { left = { input = available } op = gt right = 0 } } }
-                value = { object_get = { object = { scope_value = notice } key = value value_kind = object } }
-            } }
+            } } } }
         }
     }
     content = {
-        input = { query = player.decisions_available name = decisions list = player.decisions.rows }
-        input = { query = topbar.notices name = available data = player.decisions_available }
-        projection = { query = topbar.notices rows = list row_key = id }
+        projection = { query = topbar.decision_notice_template rows = list row_key = id }
     }
 }

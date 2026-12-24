@@ -48,10 +48,13 @@ guiBindings = {
     }
     windowBinding = {
         name = country_technology
+        widgetBinding = { name = automation_setting visibleWhen = research.automation.available textSource = research.automation.label localized = yes }
+        widgetBinding = { name = mode_arrow_left enabledWhen = "app.command && research.automation.available" onClick = economy.research_mode_left }
+        widgetBinding = { name = mode_arrow_right enabledWhen = "app.command && research.automation.available" onClick = economy.research_mode_right }
         widgetBinding = { name = current_research_label textSource = research.visible_projects_label }
         widgetBinding = { name = close_button onClick = economy.research_close }
         widgetBinding = { name = tech_categories visibleWhen = "!research.detail.available" }
-        widgetBinding = { name = tech_details visibleWhen = research.detail.available }
+        widgetBinding = { name = tech_details visibleWhen = research.detail.available enabledWhen = research.automation.manual_research disabledGrayscale = yes }
         widgetBinding = { name = name path = tech_details/name textSource = economy.selected_name localized = no tooltipSource = research.effects_tooltip }
         widgetBinding = { name = name_expl path = tech_details/name_expl textSource = economy.selected_level localized = no }
         widgetBinding = { name = desc path = tech_details/desc textSource = economy.selected_desc localized = no tooltipSource = economy.selected_desc wrap = yes }
@@ -59,7 +62,7 @@ guiBindings = {
         widgetBinding = { name = year path = tech_details/year textSource = economy.selected_year localized = no }
         widgetBinding = { name = effects path = tech_details/effects dataSource = tech_tree itemTemplate = research_effects_entry itemFilterField = research.key itemFilterValueSource = research.selected_key }
         widgetBinding = { name = input_box path = tech_details/input_box dataSource = research.inputs itemTemplate = tech_category_entry }
-        widgetBinding = { name = start path = tech_details/start textSource = research.start localized = no enabledWhen = research.detail.research.can_toggle onClick = economy.research_start }
+        widgetBinding = { name = start path = tech_details/start textSource = research.start localized = no enabledWhen = "research.automation.manual_research && research.detail.research.can_toggle" disabledGrayscale = yes onClick = economy.research_start }
         widgetBinding = { name = close path = tech_details/close onClick = economy.detail_close }
         widgetBinding = { name = tech_status_researching visibleWhen = research.detail.economy.queued tooltipSource = research.queued_tooltip }
         widgetBinding = { name = tech_status_finnished visibleWhen = research.detail.economy.finished }

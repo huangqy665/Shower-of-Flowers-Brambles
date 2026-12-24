@@ -37,7 +37,6 @@ presentation_asset = {
         adjacent_type_gap = "缺少可核实的地理连接类型，不以相邻关系代替可通行判定"
         missing_text = "—"
         empty_core_text = "无"
-        building_command_gap = "建设命令尚未绑定稳定项目参数，不能执行"
         empty_level_frame = 3
         empty_level_visible = no
         filled_level_frame = 1
@@ -54,9 +53,10 @@ presentation_asset = {
         value = { path = text_oil query = province.crude_oil }
         value = { path = text_manpower query = province.manpower }
         value = { path = text_leadership query = province.leadership }
+        value = { path = text_espionage query = province.intel }
+        value = { path = text_partisans query = province.revolt_risk }
         flag = { path = owner_flag role = owner }
         flag = { path = occupier_flag role = controller }
-        hidden = { path = underground }
         hidden = { path = cov_ops }
         hidden = { path = open_cov_ops }
         hidden = { path = covert_ops_icon }
@@ -66,11 +66,6 @@ presentation_asset = {
         hidden = { path = cooperation_bg }
         hidden = { path = coop_label }
         hidden = { path = cooperation_list }
-        hidden = { path = espionage }
-        hidden = { path = text_espionage }
-        hidden = { path = partisans_icon }
-        hidden = { path = text_partisans }
-        hidden = { path = strategic_resource }
         hidden = { path = day_night }
         hidden = { path = weather_icon }
         hidden = { path = temperature_txt }

@@ -2,6 +2,11 @@ presentation_asset = {
     name = dillen.assembly.diplomacy.text
     kind = gui_text_binding
     content = {
+        format = { name = dip.automation.key source = dip.automation.current
+            variant = { condition = "dip.automation.current == 0" text = OPT_NORMAL }
+            variant = { condition = "dip.automation.current == 1" text = OPT_AICONTROL }
+        }
+        text = { name = dip.automation.label key_source = dip.automation.key }
         text = { name = dip.name key_source = diplomacy.assembly.selection.tag }
         format = { name = dip.threat_us_text source = dip.threat_us precision = 2 rounding = truncate }
         format = { name = dip.threat_them_text source = dip.threat_them precision = 2 rounding = truncate }

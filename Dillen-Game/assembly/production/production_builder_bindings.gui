@@ -175,6 +175,10 @@ guiBindings = {
         widgetBinding = { name = sort_sup onClick = division.sort.sup enabledWhen = yes }
         widgetBinding = { name = sort_sc onClick = division.sort.sc enabledWhen = yes }
         widgetBinding = { name = sort_fc onClick = division.sort.fc enabledWhen = yes }
+        widgetBinding = { name = sort_off onClick = division.sort.off enabledWhen = yes }
+        widgetBinding = { name = sort_ic onClick = division.sort.ic enabledWhen = yes }
+        widgetBinding = { name = sort_mp onClick = division.sort.mp enabledWhen = yes }
+        widgetBinding = { name = sort_time onClick = division.sort.time enabledWhen = yes }
     }
     windowBinding = {
         name = build_air_entry

@@ -7,9 +7,25 @@ presentation_asset = {
         mode_set = dillen.map.world.map_modes
         initial_mode = political
         mode_source = map.mode
+        mode_layers_when = app.world
         mode_red = red
         mode_green = green
         mode_blue = blue
+        mode_order = "terrain simplified_terrain political weather intel revolt diplomatic region supply infrastructure victorypoints theatre air naval strength resources"
+        mode_base.weather = terrain
+        mode_layers.weather = map.weather.layers
+        mode_base.intel = terrain
+        mode_layers.intel = map.modes.intel
+        mode_base.revolt = terrain
+        mode_layers.revolt = map.modes.revolt
+        mode_base.theatre = terrain
+        mode_layers.theatre = map.modes.theatre
+        mode_base.strength = terrain
+        mode_layers.strength = map.modes.strength
+        mode_base.air = terrain
+        mode_layers.air = map.modes.air
+        mode_base.naval = terrain
+        mode_layers.naval = map.modes.naval
         mode_base.diplomatic = terrain
         mode_rows.diplomatic = map.colours
         mode_base.region = terrain
@@ -30,10 +46,37 @@ presentation_asset = {
         preview_terrain = dillen.map.world_terrain
         inland_water = dillen.map.world_water
         selection_source = province.selected_source_id
+        hover_source = map.hover_source_id
+        hover_when = "app.world && map.mode == 'weather'"
+        icon_query = map.province_icons
+        icon_frame_query = map.building_frames
+        icon_pick_when = "app.command && app.panel == 'none' && map.mode != 'weather' && !production.placement.open && !military.tactical.open"
+        icon_pick_shift_when = "military.selected == '0' && !province.open"
+        icon_pick_min_level = 2
+        icon_pick_radius_milli = 660
+        icon_pick_start = 1
+        icon_pick_class.building_air_base = air
+        icon_pick_class.building_naval_base = navy
+        icon_pick_class.large_air_base = air
+        icon_pick_front.large_air_base = yes
+        icon_anchor_for.large_air_base = air_base
+        icon_anchor_for.large_naval_base = naval_base
+        icon_pick_list.air = map.building_air_homes
+        icon_pick_field.air = source_id
+        icon_pick_list.navy = military.counter_markers
+        icon_pick_field.navy = base_source_id
+        icon_when = "app.world && app.panel == 'none' && map.mode != 'weather'"
+        icon_hide_at = 500
+        icon_anchor_path = map/source/positions.txt
+        icon_anchor_digest = "9b431ae046151f66753af6f98627b67353c361fc65cd20861eddff7fe39570dc"
+        icon_anchor_group = building_position
+        icon_anchor_origin = south
+        mode_paint_on.weather = groups
+        mode_tree_variants.weather = yes
         camera = map.camera
         focus_source = map.focus_source_id
         visibility_query = map.vision
-        visibility_when = app.world
+        visibility_when = "app.world && map.mode != 'weather' && map.mode != 'intel' && map.mode != 'revolt' && map.mode != 'theatre' && map.mode != 'strength' && map.mode != 'air' && map.mode != 'naval'"
         area_query = map.areas
         area_when = "(app.world || app.start_page) && map.mode != 'terrain' && map.mode != 'weather'"
         area_above = 500
@@ -62,6 +105,9 @@ presentation_asset = {
         marker_anonymous = unknown
         marker_selection = military.selected
         marker_selection_list = military.selection_ids
+        marker_selection_roster = military.roster
+        marker_box_exclude = carry_aboard
+        marker_selection_extend = military.select_branch
         marker_visible = draw
         marker_selection_count = military.selection_count
         marker_selection_many = military.multi
@@ -204,7 +250,13 @@ presentation_asset = {
         secondary_action = military.move
         secondary_ctrl_action = military.tactical.open
         secondary_ctrl_group_action = military.tactical.open
-        secondary_when = "app.command && military.selected != '0' && !production.placement.open && !military.attach_open && !military.leader_open && !military.tactical.open"
+        secondary_when = "app.command && military.selected != '0' && !production.placement.open && !military.attach_open && !military.leader_open && (!military.tactical.open || (military.air.available && !military.multi))"
+        secondary_retarget_when = "military.tactical.open && military.air.available && !military.multi"
+        secondary_retarget_action = air.orders.retarget
+        secondary_relative_when = "air.orders.shape == 'circle' || air.orders.shape == 'cone'"
+        secondary_distance_milli = air.orders.cursor_distance
+        secondary_bearing_when = "air.orders.shape == 'cone'"
+        secondary_bearing_milli = air.orders.cursor_bearing
         inset_background = "gfx/interface/minimap_bg.dds"
         inset_image = "gfx/interface/minimap.dds"
         inset_cursor = "gfx/interface/bp_tool_marker.dds"

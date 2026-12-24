@@ -18,6 +18,12 @@ guiTypes = {
                 spriteSource = item.theatre.counter tooltipSource = item.type_text
             }
         }
+        instantTextBoxType = {
+            name = theatre_force_type position = { x = 32 y = 0 }
+            font = "Arial12_black" maxWidth = 34 maxHeight = 16
+            visibleWhen = "!item.theatre.counter.available" textSource = item.type_text localized = no
+            wrap = no truncateText = yes tooltipSource = item.type_text
+        }
     }
     windowType = {
         name = intel_country_row
@@ -175,7 +181,7 @@ guiBindings = {
         widgetBinding = { name = ruling_ideology textSource = gov.party localized = no }
         widgetBinding = { name = mobilize visibleWhen = "gov.mobilize > 0" localizationKey = MOBILIZE disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.callup.mobilize" onClick = government.mobilize }
         widgetBinding = { name = demobilize visibleWhen = "gov.demobilize > 0" localizationKey = DEMOBILIZE disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.callup.demobilize" onClick = government.demobilize }
-        widgetBinding = { name = revolt visibleWhen = gov.revolt localizationKey = FULL_RISING enabledWhen = no }
+        widgetBinding = { name = revolt visibleWhen = gov.revolt localizationKey = FULL_RISING disabledGrayscale = yes enabledWhen = "app.command && gov.popup == 'none' && gov.revolt && gov.rising.ready > 0" tooltipSource = gov.rising_tip onClick = government.full_revolt }
         widgetBinding = { name = liberate_country localizationKey = LIBERATE_COUNTRY disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.liberate_count > 0" onClick = government.choose_liberate }
         widgetBinding = { name = create_puppet localizationKey = CREATE_PUPPET disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.release_count > 0" onClick = government.choose_release }
         widgetBinding = { name = popularity_label localizationKey = POLITICAL_POPULARITY }

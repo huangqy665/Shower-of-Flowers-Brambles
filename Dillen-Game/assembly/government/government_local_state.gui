@@ -18,7 +18,16 @@ guiData = {
 }
 guiBindings = {
     windowBinding = {
+        name = country_espionage
+        widgetBinding = { name = automation_setting visibleWhen = gov.intelligence_mode.available textSource = gov.intelligence_mode.label localized = yes }
+        widgetBinding = { name = mode_arrow_left visibleWhen = gov.intelligence_mode.available enabledWhen = "app.command && gov.active && gov.intelligence_mode.available" onClick = government.intelligence_mode.left }
+        widgetBinding = { name = mode_arrow_right visibleWhen = gov.intelligence_mode.available enabledWhen = "app.command && gov.active && gov.intelligence_mode.available" onClick = government.intelligence_mode.right }
+    }
+    windowBinding = {
         name = country_politics
+        widgetBinding = { name = automation_setting visibleWhen = gov.politics_mode.available textSource = gov.politics_mode.label localized = yes }
+        widgetBinding = { name = mode_arrow_left visibleWhen = gov.politics_mode.available enabledWhen = "app.command && gov.active && gov.politics_mode.available" onClick = government.politics_mode.left }
+        widgetBinding = { name = mode_arrow_right visibleWhen = gov.politics_mode.available enabledWhen = "app.command && gov.active && gov.politics_mode.available" onClick = government.politics_mode.right }
         widgetBinding = { name = mobilize tooltipSource = gov.mobilize_tip }
         widgetBinding = { name = demobilize tooltipSource = gov.demobilize_tip }
         widgetBinding = { name = create_puppet tooltipSource = gov.release_tip }

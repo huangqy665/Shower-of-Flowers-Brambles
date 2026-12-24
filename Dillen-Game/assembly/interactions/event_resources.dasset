@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.event_resources kind = gui_resource_binding
+    content = {
+        resource = { name = event.image
+            candidate = { kind = texture source = event.fields.picture source_leaf = yes prefix = "gfx/pictures/events/" suffix = ".dds" }
+            candidate = { kind = texture source = event.fields.picture source_leaf = yes prefix = "gfx/pictures/events/" suffix = ".tga" }
+            candidate = { kind = texture source = event.fields.picture source_leaf = yes prefix = "gfx/pictures/events/" suffix = ".png" }
+            candidate = { kind = sprite source = event.province_no_image }
+        }
+    }
+}

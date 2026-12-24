@@ -1,6 +1,7 @@
 guiBindings = {
     windowBinding = {
         name = queue_entry
+        widgetBinding = { name = cancel enabledWhen = production.automation.manual onClick = economy.cancel_production }
         widgetBinding = { name = production_queue_green visibleWhen = "item.economy.speed > 99" }
         widgetBinding = { name = production_queue_orange visibleWhen = "item.economy.speed > 0 && item.economy.speed <= 99" }
         widgetBinding = { name = production_queue_red visibleWhen = "item.economy.speed <= 0" }

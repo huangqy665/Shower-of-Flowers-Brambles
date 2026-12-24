@@ -3,6 +3,16 @@ presentation_asset = {
     kind = gui_query_binding
     properties = { subject_role = player }
     queries = {
+        query = { name = gov.rising subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = {
+                scope = { root = subject name = exile where = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = exile } } op = eq right = yes } } }
+                scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = limits }
+            }
+            expression = { object = {
+                field = { name = total value = { aggregate = { scope = { root = named context = exile name = home steps = { relation = { type = dillen.country.owns_region direction = outgoing } } where = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = home } } key = underground value_kind = integer default = 0 } } op = gt right = 0 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = home } } key = sponsor } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = home } } key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = exile } } } } } } reduce = count missing = fault } } }
+                field = { name = ready value = { aggregate = { scope = { root = named context = exile name = home steps = { relation = { type = dillen.country.owns_region direction = outgoing } } where = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = home } } key = underground value_kind = integer default = 0 } } op = gt right = 0 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = home } } key = sponsor } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = home } } key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = exile } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = home } } key = strength value_kind = decimal default = 0.0 } } op = gt right = { field = { source = static_definition name = spawn_partisan_limit context = limits } } } } } } } reduce = count missing = fault } } }
+            } }
+        }
         query = {
             name = gov.callup subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
             scope = { root = subject name = country required_entity_type = dillen.country }
@@ -20,6 +30,10 @@ presentation_asset = {
         }
     }
     content = {
+        projection = { query = gov.rising rows = results
+            field = { name = total path = total }
+            field = { name = ready path = ready }
+        }
         projection = { query = gov.callup rows = results
             field = { name = at_war path = at_war }
             field = { name = mobilize path = mobilize }

@@ -2,6 +2,14 @@ presentation_asset = {
     name = dillen.assembly.government.localized_rows
     kind = gui_text_binding
     content = {
+        format = { name = gov.rising_key source = gov.zero
+            variant = { condition = "!gov.revolt" text = WE_NOT_GOVERNMENT_IN_EXILE }
+            variant = { condition = "gov.rising.ready > 0" text = UNDERGROUNDS_READY_TO_RISE }
+            variant = { condition = yes text = UNDERGROUNDS_NOT_PREPARED }
+        }
+        format = { name = gov.rising_total source = gov.rising.total precision = 0 }
+        format = { name = gov.rising_ready source = gov.rising.ready precision = 0 }
+        text = { name = gov.rising_tip key_source = gov.rising_key token = { name = TOTAL source = gov.rising_total } token = { name = VAL source = gov.rising_ready } }
         text = { name = gov.name list = gov.release_targets key_source = gov.tag }
         text = { name = gov.name list = gov.liberate_targets key_source = gov.tag }
         format = { name = gov.mobilize_key source = gov.zero

@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.air_orders.panel
+    kind = gui_source
+    asset = air_orders_panel.gui
+    asset_digest = "956608380edc3abdb4dc9b769ee93fdda8bd4f3b764f099751d804184d557c5e"
+    properties = { format = clausewitz_gui_v1 load_order = 739 entry_window = air_unit_order }
+}

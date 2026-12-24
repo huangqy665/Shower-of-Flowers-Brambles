@@ -99,5 +99,9 @@ guiData = {
     value = { name = division.sort.next.sup type = bool value = no }
     value = { name = division.sort.next.sc type = bool value = no }
     value = { name = division.sort.next.fc type = bool value = no }
+    value = { name = division.sort.next.off type = bool value = no }
+    value = { name = division.sort.next.ic type = bool value = no }
+    value = { name = division.sort.next.mp type = bool value = no }
+    value = { name = division.sort.next.time type = bool value = no }
     list = { name = division.design }
 }

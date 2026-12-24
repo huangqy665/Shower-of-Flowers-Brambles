@@ -1,0 +1,83 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.province_events kind = gui_interaction_binding
+    properties = {
+        content_type = game.event_text namespace = dillen.events
+        list = event.province_catalog subject_role = province subject_type = dillen.map.region
+        pending_recipient_component = dillen.ai.session pending_recipient_guard = initialized
+        pending_recipient_field = player pending_recipient_type = dillen.country
+        pending_recipient_role = answering_country pending_subject_role = action_province
+        pending_subject_type = dillen.map.region pending_relation = dillen.country.owns_region
+        pending_direction = incoming
+        role.world = world role.action_source = action_source role.action_recipient = action_recipient
+        role.action_province = province role.action_source_province = action_source_province
+        data_prefix = event window = Event_Province_Window
+        choice_list = event_province_options choice_source = event.province_options choice_action = event.choose
+        choice_last_offset = 565 choice_stride = 45
+        submit_without_choice = no hide_ineligible = yes
+        title_field = title description_field = desc
+    }
+    queries = {
+        query = {
+            name = event.context.province_id subject = entity
+            component = dillen.map.geography component_version = 1 component_field = source_id
+        }
+        query = {
+            name = event.context.owner subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.controller subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.country subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_recipient reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_recipient name = recipient }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.from subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_source reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_source name = sender }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.land_winner_losses subject = entity subject_type = dillen.map.region result = expression
+            context_role = { name = world reference_kind = entity reference_type = dillen.world.state minimum_count = 1 maximum_count = 1 }
+            scope = { root = role role = world name = state }
+            expression = { object_get = {
+                object = { field = { source = component component = dillen.script.variables name = variables context = state } }
+                key = last_battle_winner_losses value_kind = decimal default = 0.0
+            } }
+        }
+        query = {
+            name = event.context.land_loser_losses subject = entity subject_type = dillen.map.region result = expression
+            context_role = { name = world reference_kind = entity reference_type = dillen.world.state minimum_count = 1 maximum_count = 1 }
+            scope = { root = role role = world name = state }
+            expression = { object_get = {
+                object = { field = { source = component component = dillen.script.variables name = variables context = state } }
+                key = last_battle_loser_losses value_kind = decimal default = 0.0
+            } }
+        }
+    }
+    content = {
+        reference = { namespace = dillen.events field = title }
+        outline = {
+            name = effects scope = "$COUNTRY$" scope_width = 3 number_prefix = PROV number_separator = "_"
+            line = { key = national_unity mode = signed text = ADD_UNITY_EFFECT alternate = REMOVE_UNITY_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = numbered.infra mode = signed text = ADD_BUILDING_EFFECT alternate = REMOVE_BUILDING_EFFECT token.BUILDING = "local:key" token.PROVINCE = scope token.VALUE = self }
+            line = { key = owner mode = scope text = ITS_OWNER }
+            line = { key = add_country_modifier before = scope text = GAIN after = "local:name" }
+            line = { key = country_event text = SPAWN_EVENT token.WHICH = "reference:self" }
+            line = { key = province_event text = SPAWN_EVENT token.WHICH = "reference:self" }
+            line = { key = manpower mode = signed text = ADD_MANPOWER_EFFECT alternate = REMOVE_MANPOWER_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = dissent mode = signed text = ADD_DISSENT_EFFECT alternate = REMOVE_DISSENT_EFFECT token.VALUE = "magnitude:self" }
+        }
+        outline = {
+            name = province_modifiers scope = "$PROVINCENAME$" number_prefix = PROV number_separator = "_"
+            line = { key = add_province_modifier before = scope text = GAIN after = "local:name" }
+        }
+    }
+}

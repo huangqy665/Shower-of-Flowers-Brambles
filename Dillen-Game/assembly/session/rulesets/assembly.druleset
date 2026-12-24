@@ -24,6 +24,8 @@ extension_ruleset = {
         dillen.assembly.production_join::naval
         dillen.assembly.theatre::build
         dillen.assembly.theatre::set_plan
+        dillen.assembly.theatre::toggle_unit_aggression
+        dillen.assembly.theatre::set_unit_aggression
         dillen.assembly.theatre::set_plan_forces
         dillen.assembly.theatre::deactivate_plan
         dillen.assembly.government::perform_coup

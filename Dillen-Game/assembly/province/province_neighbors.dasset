@@ -17,6 +17,7 @@ field = { name = sea value = { field = { source = component component = dillen.m
  context_input = { name = borders kind = list } context_input = { name = connections kind = list }
  context_input = { name = identity_errors kind = integer }
  scopes = {
+ scope = { root = component_owners type = dillen.world.province_effects name = name_registry }
  scope = { root = collection name = group collection = { list = { item = { input = borders } item = { input = connections } } }
      filters = { compare = { left = { input = identity_errors } op = eq right = 0 } }
  }
@@ -27,7 +28,26 @@ field = { name = sea value = { field = { source = component component = dillen.m
  filters = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = border } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } } } } } }
  } } } }
  }
- expression = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } }
+ expression = { object_set = {
+     object = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } }
+     key = script_name
+     value = { aggregate = {
+         scope = { root = collection name = display_name collection = { list_append = {
+             list = { aggregate = {
+                 scope = { root = collection name = rename collection = { field = { source = component component = dillen.world.province_effects name = names context = name_registry } }
+                     filters = { compare = {
+                         left = { object_get = { object = { object_get = { object = { scope_value = rename } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                         op = eq right = { object_get = { object = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                     } }
+                 }
+                 reduce = collect missing = fault
+                 value = { object_get = { object = { object_get = { object = { scope_value = rename } key = value value_kind = object } } key = name value_kind = string } }
+             } }
+             value = ""
+         } } filters = { compare = { left = { object_get = { object = { scope_value = display_name } key = key value_kind = integer } } op = eq right = 0 } } }
+         reduce = require_one missing = fault value = { object_get = { object = { scope_value = display_name } key = value value_kind = string } }
+     } }
+ } }
  }
  query = { name = assembly.province.edge_views subject = world result = expression cardinality = many missing = empty
  context_input = { name = neighbors kind = list } context_input = { name = edges kind = list }

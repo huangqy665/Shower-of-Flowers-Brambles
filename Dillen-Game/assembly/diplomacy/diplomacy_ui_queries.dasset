@@ -4,6 +4,32 @@ presentation_asset = {
     properties = { subject_role = player }
     queries = {
         query = {
+            name = dip.trade_automation.next subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = { scope = { root = subject name = country required_entity_type = dillen.country } }
+            expression = { aggregate = {
+                scope = { root = named context = country where = { compare = { left = { field = { source = component component = dillen.country.ai name = automate_trade context = country } } op = eq right = no } } }
+                reduce = count missing = fault
+            } }
+        }
+        query = {
+            name = dip.trade_automation.frame subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = { scope = { root = subject name = country required_entity_type = dillen.country } }
+            expression = { binary = { left = 1 op = add right = { aggregate = {
+                scope = { root = named context = country where = { compare = { left = { field = { source = component component = dillen.country.ai name = automate_trade context = country } } op = eq right = yes } } }
+                reduce = count missing = fault
+            } } } }
+        }
+        query = {
+            name = dip.automation.current subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = { scope = { root = subject name = country required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.ai name = diplomacy context = country } }
+        }
+        query = {
+            name = dip.automation.next subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = { scope = { root = subject name = country required_entity_type = dillen.country } }
+            expression = { binary = { left = 1 op = sub right = { field = { source = component component = dillen.country.ai name = diplomacy context = country } } } }
+        }
+        query = {
             name = licence.serial_plus_value subject = world result = expression cardinality = exactly_one missing = fault
             context_input = { name = current kind = integer }
             expression = { binary = { left = 1 op = max right = { binary = { left = 99 op = min right = { binary = { left = { input = current } op = add right = 1 } } } } } }

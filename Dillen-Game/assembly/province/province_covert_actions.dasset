@@ -1,0 +1,38 @@
+presentation_asset = {
+    name = dillen.assembly.province.covert_actions kind = gui_action_binding
+    content = {
+        action = { name = province.covert.toggle phase = click event_source = widget source_widget = open_cov_ops
+            condition = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            requires_current = yes context_subject = province local = toggle_value
+            parameter = { name = set.province.cooperation.source_id value = 0 }
+            parameter = { name = target value = province.covert_open }
+        }
+        action = { name = province.covert.select phase = click list = cov_ops_list event_source = list source_widget = selectbutton
+            condition = "app.command && province.covert_open && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            requires_current = yes context_subject = province
+            sequence = { step = province.covert.route step = province.refresh }
+        }
+        action = { name = province.covert.route phase = click list = cov_ops_list event_source = list source_widget = selectbutton
+            condition = "app.command && province.covert_open && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            requires_current = yes context_subject = province
+            dispatch = {
+                case = { when = "item.enabled && item.key == 'sabotage_strategic_resource'" step = province.covert.sabotage_strategic_resource }
+                case = { when = "item.enabled && item.key == 'steal_battle_plans'" step = province.covert.steal_battle_plans }
+                case = { when = "item.enabled && item.key == 'scout_area'" step = province.covert.scout_area }
+                case = { when = "item.enabled && item.key == 'sabotage_area'" step = province.covert.sabotage_area }
+            }
+        }
+        action = { name = province.covert.sabotage_strategic_resource phase = click requires_current = yes context_subject = province
+            program = dillen.covert::sabotage_strategic_resource subject = province role = { name = observer source = player }
+        }
+        action = { name = province.covert.steal_battle_plans phase = click requires_current = yes context_subject = province
+            program = dillen.covert::steal_battle_plans subject = province role = { name = observer source = player }
+        }
+        action = { name = province.covert.scout_area phase = click requires_current = yes context_subject = province
+            program = dillen.covert::scout_area subject = province role = { name = observer source = player }
+        }
+        action = { name = province.covert.sabotage_area phase = click requires_current = yes context_subject = province
+            program = dillen.covert::sabotage_area subject = province role = { name = observer source = player }
+        }
+    }
+}

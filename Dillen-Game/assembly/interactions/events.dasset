@@ -2,11 +2,162 @@ presentation_asset = {
     name = dillen.assembly.interactions.events kind = gui_interaction_binding
     properties = {
         content_type = game.event_text namespace = dillen.events
-        list = event.catalog subject_role = subject role.world = world
-        role.action_source = action_source role.action_recipient = action_recipient
+        list = event.catalog subject_role = subject subject_type = dillen.country role.world = world
+        pending_recipient_component = dillen.ai.session pending_recipient_guard = initialized
+        pending_recipient_field = player pending_recipient_type = dillen.country
+        role.action_source = action_source role.action_recipient = subject
         data_prefix = event window = EventWindow
+        layout_role = action_province layout_binding = dillen.assembly.interactions.province_events
         choice_list = event_options choice_source = event.options choice_action = event.choose
-        submit_without_choice = no
+        choice_last_offset = 90 choice_stride = 30
+        submit_without_choice = no hide_ineligible = yes
         title_field = title description_field = desc
+    }
+    queries = {
+        query = {
+            name = event.context.answering subject = entity
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.country subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_province reference_kind = entity reference_type = dillen.map.region minimum_count = 0 maximum_count = 1 }
+            context_role = { name = action_recipient reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scope = { root = subject name = country where = { or = {
+                predicate = { not = { predicate = { exists = { scope = { root = role role = action_province } } } } }
+                predicate = { exists = { scope = { root = role role = action_recipient } } }
+            } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.province_id subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_province reference_kind = entity reference_type = dillen.map.region minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_province name = province }
+            component = dillen.map.geography component_version = 1 component_field = source_id
+        }
+        query = {
+            name = event.context.owner subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_province reference_kind = entity reference_type = dillen.map.region minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.controller subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_province reference_kind = entity reference_type = dillen.map.region minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_province name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.from subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = action_source reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = action_source name = sender }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.zero subject = entity subject_type = dillen.country result = expression
+            scope = { root = subject name = country }
+            expression = { constant = 0 }
+        }
+    }
+    content = {
+        reference = { namespace = dillen.events field = title }
+        outline = {
+            name = effects scope = "$COUNTRY$" scope_width = 3 number_prefix = PROV number_separator = "_" scope_suffix = _region
+            line = { key = country_event text = SPAWN_EVENT token.WHICH = "reference:self" }
+            line = { key = province_event text = SPAWN_EVENT token.WHICH = "reference:self" }
+            line = { key = add_country_modifier before = scope text = GAIN after = "local:name" }
+            line = { key = add_province_modifier before = scope text = GAIN after = "local:name" }
+            line = { key = remove_country_modifier text = MODIFIER_REMOVED token.WHERE = scope token.WHAT = "local:self" }
+            line = { key = relation text = RELATION_CHANGE_SHORT token.PASSIVE = "local:who" token.MUCH = value }
+            line = { key = manpower mode = signed text = ADD_MANPOWER_EFFECT alternate = REMOVE_MANPOWER_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = dissent mode = signed text = ADD_DISSENT_EFFECT alternate = REMOVE_DISSENT_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = neutrality mode = signed text = ADD_NEUTRALITY_EFFECT alternate = REMOVE_NEUTRALITY_EFFECT token.COUNTRY = scope token.VALUE = "magnitude:self" }
+            line = { key = national_unity mode = signed text = ADD_UNITY_EFFECT alternate = REMOVE_UNITY_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = supplies mode = signed text = ADD_SUPPLIES_EFFECT alternate = REMOVE_SUPPLIES_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = money mode = signed text = ADD_MONEY_EFFECT alternate = REMOVE_MONEY_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = add_core text = NEW_CORE_EFFECT token.NEW = "number:self" }
+            line = { key = remove_core text = LOSE_CORE_EFFECT token.LOSE = "number:self" }
+            line = { key = inherit text = INHERIT token.WHO = "local:self" }
+            line = { key = release text = RELEASE token.WHO = "local:self" }
+            line = { key = surrender_inherit text = SURRENDER_INHERIT token.WHO = "local:self" }
+            line = { key = release_vassal text = RELEASE_VASSAL_EFFECT token.TARGET = "local:self" }
+            line = { key = guarantee text = START_GUARANTEE_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = end_guarantee text = END_GUARANTEE_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = war text = WAR_EFFECT token.WHO = "local:target" }
+            line = { key = end_war text = END_WAR_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = create_alliance text = ALLIANCE_EFFECT token.WHO = "local:self" }
+            line = { key = leave_alliance text = LEAVE_ALLIANCE_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = create_vassal text = CREATE_VASSAL_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = military_access text = GRANT_MILITARY_ACCESS_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = non_aggression_pact text = START_NON_AGGRESSION_PACT_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = end_non_aggression_pact text = END_NON_AGGRESSION_PACT_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = join_faction text = JOIN_FACTION_EFFECT token.FACTION = "local:self" }
+            line = { key = leave_faction text = LEAVE_FACTION_EFFECT token.FACTION = "local:self" }
+            line = { key = industry mode = signed text = ADD_BUILDING_EFFECT alternate = REMOVE_BUILDING_EFFECT token.BUILDING = "local:key" token.PROVINCE = scope token.VALUE = self }
+            line = { key = land_fort mode = signed text = ADD_BUILDING_EFFECT alternate = REMOVE_BUILDING_EFFECT token.BUILDING = "local:key" token.PROVINCE = scope token.VALUE = self }
+            line = { key = infra mode = signed text = ADD_BUILDING_EFFECT alternate = REMOVE_BUILDING_EFFECT token.BUILDING = "local:key" token.PROVINCE = scope token.VALUE = self }
+            line = { key = secede_province text = SECEDE_PROVINCE token.WHERE = scope token.WHO = "local:self" }
+            line = { key = change_controller text = CHANGE_CONTROLLER_EFFECT token.WHERE = scope token.WHO = "local:self" }
+            line = { key = threat mode = signed sign_field = value text = ADD_THREAT_EFFECT alternate = REMOVE_THREAT_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:who" token.VALUE = "magnitude:value" }
+            line = { key = remove_brigade text = REMOVE_BRIGADE token.NAME = self }
+            line = { key = load_oob after = "local:self" }
+            line = { key = infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = "number:self" token.UNIT = "local:key" }
+            line = { key = numbered.infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
+            line = { key = numbered.garrison_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
+            line = { key = numbered.interceptor text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
+            line = { key = numbered.strategic_bomber text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
+            line = { key = random mode = group text = RANDOM_EFFECT token.CHANCE = chance }
+            line = { key = organisation mode = signed text = ADD_RULING_PARTY_ORG_EFFECT alternate = REMOVE_RULING_PARTY_ORG_EFFECT token.NAME = mapped label.positive = RULING_IDEOLOGY label.negative = RULING_IDEOLOGY token.VALUE = "magnitude:self" }
+            line = { key = stalinist_prc mode = scope before = "local:key" }
+            line = { key = paternal_autocrat_chi mode = scope before = "local:key" }
+            line = { key = popularity mode = signed before = mapped label.positive = POLITICAL_POPULARITY label.negative = POLITICAL_POPULARITY text = GAIN alternate = LOSE after = "magnitude:self" }
+            line = { key = fascistic mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = national_socialist mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = paternal_autocrat mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = social_conservative mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = stalinist mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = leninist mode = signed sign_field = organisation text = ADD_ORGANISATION_POPULARITY_EFFECT alternate = REMOVE_ORGANISATION_POPULARITY_EFFECT token.IDEOLOGY = "local:key" token.ORGANISATION = organisation token.POPULARITY = popularity }
+            line = { key = government text = GOV_CHANGE token.GOV = "local:self" }
+            line = { key = form_government_in_exile mode = boolean text = FORM_GOVERMENT_IN_EXILE alternate = REVOKE_GOVERMENT_IN_EXILE }
+            line = { key = end_military_access text = REVOKE_MILITARY_ACCESS_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
+            line = { key = capital text = CAPITAL_CHANGE token.NEW = "number:self" }
+            line = { key = officer_pool mode = signed text = ADD_OFFICERS_EFFECT alternate = REMOVE_OFFICERS_EFFECT token.COUNTRY = scope token.VALUE = "magnitude:self" }
+            line = { key = energy mode = signed text = ADD_ENERGY_EFFECT alternate = REMOVE_ENERGY_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = metal mode = signed text = ADD_METAL_EFFECT alternate = REMOVE_METAL_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = fuel mode = signed text = ADD_FUEL_EFFECT alternate = REMOVE_FUEL_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = crude_oil mode = signed text = ADD_CRUDE_OIL_EFFECT alternate = REMOVE_CRUDE_OIL_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = war_exhaustion mode = signed text = WAREXHAUSTION_EFFECT alternate = WAREXHAUSTION_EFFECT label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.VALUE = self }
+            line = { key = militia_smallarms mode = signed text = TECH_INVEST alternate = TECH_INVEST label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.TECH = "local:key" token.VALUE = self }
+            line = { key = militia_support mode = signed text = TECH_INVEST alternate = TECH_INVEST label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.TECH = "local:key" token.VALUE = self }
+            line = { key = militia_guns mode = signed text = TECH_INVEST alternate = TECH_INVEST label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.TECH = "local:key" token.VALUE = self }
+            line = { key = militia_at mode = signed text = TECH_INVEST alternate = TECH_INVEST label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.TECH = "local:key" token.VALUE = self }
+            line = { key = infantry_activation mode = signed text = TECH_INVEST alternate = TECH_INVEST label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.TECH = "local:key" token.VALUE = self }
+            line = { key = rare_materials mode = signed text = ADD_RARE_MATERIALS_EFFECT alternate = REMOVE_RARE_MATERIALS_EFFECT token.VALUE = "magnitude:self" }
+            line = { key = numbered.energy mode = signed text = ADD_PROVINCE_ENERGY_EFFECT alternate = REMOVE_PROVINCE_ENERGY_EFFECT token.PROVINCE = scope token.VALUE = "magnitude:self" }
+            line = { key = numbered.metal mode = signed text = ADD_PROVINCE_METAL_EFFECT alternate = REMOVE_PROVINCE_METAL_EFFECT token.PROVINCE = scope token.VALUE = "magnitude:self" }
+            line = { key = numbered.leadership mode = signed text = PROV_LEADERSHIP alternate = PROV_LEADERSHIP label.positive = GAIN label.negative = LOSE token.DIRECTION = mapped token.WHERE = scope token.VALUE = self }
+            line = { key = numbered.add_core text = NEW_CORE_EFFECT token.NEW = scope }
+            line = { key = numbered.remove_core text = LOSE_CORE_EFFECT token.LOSE = scope }
+            line = { key = numbered.air_base mode = signed text = ADD_BUILDING_EFFECT alternate = REMOVE_BUILDING_EFFECT token.BUILDING = "local:key" token.PROVINCE = scope token.VALUE = self }
+            line = { key = numbered.strategic_resource text = EFF_STRAT_RES token.WHICH = "local:self" }
+            line = { key = sudetenland mode = scope before = "local:key" }
+            line = { key = southern_slovakia mode = scope before = "local:key" }
+            line = { key = subcarpathian_ruthenia mode = scope before = "local:key" }
+            line = { key = slovakia mode = scope before = "local:key" }
+            line = { key = soviet_claims_fin mode = scope before = "local:key" }
+            line = { key = bessarabia mode = scope before = "local:key" }
+            line = { key = eastern_poland mode = scope before = "local:key" }
+            line = { key = owner mode = scope text = TRIGGER_OWNER }
+            line = { key = controller mode = scope text = TRIGGER_CONTROLLER }
+            line = { key = this mode = scope before = root }
+        }
+        outline = {
+            name = from_effects root = from scope = "$RECIPIENT$"
+            line = { key = country_event before = scope text = SPAWN_EVENT token.WHICH = "reference:self" }
+            line = { key = inherit before = scope text = INHERIT token.WHO = mapped label.THIS = TS_OUR }
+        }
+        outline = {
+            name = capital_units root = capital_scope
+            line = { key = infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = mapped label.current = TRIGGER_CAPITAL token.UNIT = "local:key" }
+        }
     }
 }

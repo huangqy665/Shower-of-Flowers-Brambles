@@ -1,0 +1,154 @@
+presentation_asset = {
+    name = dillen.assembly.map.weather kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.weather.water subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = mode kind = string }
+            scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = weather } } }
+            expression = { object = {
+                field = { name = level value = 2 }
+                field = { name = cells value = { aggregate = {
+                    scope = { root = entity_type type = dillen.map.region name = cell where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 1 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } } }
+                    reduce = collect missing = fault value = { scope_value = cell }
+                } } }
+            } }
+        }
+        query = {
+            name = map.weather.unowned subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = weather } } }
+                scope = { root = collection name = ground collection = { list = { item = { object = {
+                    field = { name = ocean value = 2237023 }
+                    field = { name = mountain value = 6249824 }
+                    field = { name = forest value = 5857614 }
+                    field = { name = woods value = 8884602 }
+                    field = { name = marsh value = 5463130 }
+                    field = { name = plains value = 10920344 }
+                    field = { name = urban value = 6708845 }
+                    field = { name = hills value = 5785912 }
+                    field = { name = jungle value = 5073221 }
+                    field = { name = desert value = 9669982 }
+                    field = { name = arctic value = 11119017 }
+                } } } } }
+            }
+            expression = { object = {
+                field = { name = level value = 2 }
+                field = { name = cells value = { aggregate = {
+                    scope = { root = entity_type type = dillen.map.region name = cell
+                        where = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                            predicate = { not = { predicate = { exists = {
+                                scope = { root = named context = cell steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = holder }
+                            } } } }
+                        } }
+                    }
+                    reduce = collect missing = skip
+                    value = { object = {
+                        field = { name = cell value = { scope_value = cell } }
+                        field = { name = colour value = { object_get = {
+                            object = { object_get = { object = { scope_value = ground } key = value value_kind = object } }
+                            key = { field = { source = component component = dillen.map.geography name = terrain context = cell } }
+                            value_kind = integer
+                        } } }
+                    } }
+                } } }
+            } }
+        }
+        query = {
+            name = map.weather.layers subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = mode kind = string }
+            context_input = { name = sight kind = object }
+            context_input = { name = water kind = object }
+            context_input = { name = unowned kind = object }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = weather } } }
+                scope = { root = component_owners type = dillen.weather.world name = world }
+            }
+            expression = { object = {
+                field = { name = background value = 4021376 }
+                field = { name = dim_below value = 2 }
+                field = { name = levels value = { list_append = {
+                    list = { list_append = {
+                        list = { object_get = { object = { input = sight } key = bands value_kind = list } }
+                        value = { input = water }
+                    } }
+                    value = { input = unowned }
+                } } }
+                field = { name = layers value = { list = {
+                    item = { object = {
+                        field = { name = cells value = { aggregate = {
+                            scope = { root = collection name = tile collection = { field = { source = component component = dillen.weather.world name = tiles context = world } } }
+                            reduce = collect missing = fault
+                            value = { aggregate = {
+                                scope = { root = collection name = reading collection = { object_get = { object = { object_get = { object = { scope_value = tile } key = value value_kind = object } } key = cells value_kind = object } } }
+                                reduce = collect missing = skip
+                                value = { object = {
+                                    field = { name = cell value = { object_get = { object = { object_get = { object = { scope_value = reading } key = value value_kind = object } } key = source_id value_kind = integer } } }
+                                    field = { name = colour value = { object_get = { object = { object_get = { object = { scope_value = reading } key = value value_kind = object } } key = colour value_kind = integer } } }
+                                    field = { name = tree_variant value = { binary = {
+                                        left = 0 op = max right = { binary = {
+                                            left = 1 op = min right = { binary = {
+                                                left = -5000 op = sub right = { object_get = {
+                                                    object = { object_get = { object = { scope_value = reading } key = value value_kind = object } }
+                                                    key = temperature value_kind = integer
+                                                } }
+                                            } }
+                                        } }
+                                    } } }
+                                } }
+                            } }
+                        } } }
+                    } }
+                    item = { input = unowned }
+                } } }
+                field = { name = icons value = { aggregate = {
+                    scope = { root = collection name = kind collection = { list = {
+                        item = weather_partialcloud_simple
+                        item = weather_cloud_simple
+                        item = weather_rain_simple
+                        item = weather_thunderstorm_simple
+                        item = weather_snow_simple
+                        item = weather_snow_storm_simple
+                    } } }
+                    reduce = collect missing = fault
+                    value = { object = {
+                        field = { name = graphic_type value = weatherBillboardType }
+                        field = { name = graphic value = { object_get = { object = { scope_value = kind } key = value value_kind = string } } }
+                        field = { name = cells value = { aggregate = {
+                            scope = { root = collection name = tile collection = { field = { source = component component = dillen.weather.world name = tiles context = world } } }
+                            reduce = collect missing = fault
+                            value = { aggregate = {
+                                scope = { root = collection name = glyph collection = { object_get = { object = { object_get = { object = { scope_value = tile } key = value value_kind = object } } key = billboards value_kind = list } }
+                                    where = { compare = {
+                                        left = { object_get = { object = { object_get = { object = { scope_value = glyph } key = value value_kind = object } } key = sprite value_kind = string } }
+                                        op = eq right = { object_get = { object = { scope_value = kind } key = value value_kind = string } }
+                                    } }
+                                }
+                                reduce = collect missing = fault
+                                value = { object = {
+                                    field = { name = cell value = { object_get = { object = { object_get = { object = { scope_value = glyph } key = value value_kind = object } } key = source_id value_kind = integer } } }
+                                    field = { name = x_milli value = { object_get = { object = { object_get = { object = { scope_value = glyph } key = value value_kind = object } } key = x_milli value_kind = integer } } }
+                                    field = { name = y_milli value = { object_get = { object = { object_get = { object = { scope_value = glyph } key = value value_kind = object } } key = y_milli value_kind = integer } } }
+                                } }
+                            } }
+                        } } }
+                    } }
+                } } }
+            } }
+        }
+    }
+    content = {
+        input = { query = map.weather.water name = mode data = map.mode }
+        input = { query = map.weather.unowned name = mode data = map.mode }
+        input = { query = map.weather.layers name = mode data = map.mode }
+        input = { query = map.weather.layers name = sight data = map.modes.levels }
+        input = { query = map.weather.layers name = water data = map.weather.water }
+        input = { query = map.weather.layers name = unowned data = map.weather.unowned }
+    }
+}

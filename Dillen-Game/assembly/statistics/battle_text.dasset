@@ -2,21 +2,172 @@ presentation_asset = {
     name = dillen.assembly.military.battle_text
     kind = gui_text_binding
     content = {
-        text = { name = military.battle.heading key = BATTLE_OF }
+        format = { name = military.battle.heading_key source = military.battle.view.score
+            variant = { condition = military.battle.view.bombing text = BOMBING_OF }
+            variant = { condition = yes text = BATTLE_OF }
+        }
+        text = { name = military.battle.heading key_source = military.battle.heading_key }
         format = { name = military.battle.place_key source = military.battle.view.source_id precision = 0 prefix = PROV }
         text = { name = military.battle.place key_source = military.battle.place_key }
         join = { name = military.battle.title separator = " " part = { source = military.battle.heading } part = { source = military.battle.place } }
         format = { name = military.battle.percent source = military.battle.view.score precision = 0 suffix = "%" }
-        format = { name = military.battle.front_width source = military.battle.view.width precision = 0 }
+        format = { name = military.battle.front_width source = military.battle.view.width precision = 0 rounding = truncate }
         format = { name = military.battle.indicator source = military.battle.view.score
             variant = { condition = military.battle.view.defender_countered text = "2" }
             variant = { condition = military.battle.view.attacker_countered text = "3" }
             variant = { condition = yes text = "1" }
         }
+        text = { name = air_label list = military.battle.air_rows key_source = label_key key_echo_missing = yes fallback_source = name }
+        format = { name = current_amount list = military.battle.air_rows source = current_raw precision = 2 divisor = 1000 rounding = truncate }
+        format = { name = max_output list = military.battle.air_rows source = maximum_raw precision = 2 divisor = 1000 rounding = truncate }
+        format = { name = max_level list = military.battle.air_rows source = built precision = 0 }
+        join = { name = air_tip list = military.battle.air_rows separator = "/"
+            part = { source = name optional = yes }
+            part = { source = current_amount optional = yes }
+            part = { source = max_output optional = yes }
+            part = { source = max_level optional = yes }
+        }
+        join = { name = target_tip list = military.battle.air_rows separator = "/"
+            part = { source = current_amount }
+            part = { source = max_output optional = yes }
+            part = { source = max_level optional = yes }
+        }
+        text = { name = org_caption list = military.battle.parts key = CURR_COMB_ORG }
+        format = { name = org_amount list = military.battle.parts source = organisation precision = 1 rounding = truncate }
+        join = { name = org_tip list = military.battle.parts separator = "" part = { source = org_caption } part = { source = org_amount } }
+        text = { name = str_caption list = military.battle.parts key = CURR_COMB_STR }
+        format = { name = str_amount list = military.battle.parts source = strength_milli divisor = 10 precision = 1 suffix = "%" }
+        join = { name = str_tip list = military.battle.parts separator = "" part = { source = str_caption } part = { source = str_amount } }
+        text = { name = org_caption list = military.battle.members key = CURR_COMB_ORG }
+        format = { name = org_amount list = military.battle.members source = organisation precision = 1 rounding = truncate }
+        join = { name = org_tip list = military.battle.members separator = "" part = { source = org_caption } part = { source = org_amount } }
+        text = { name = str_caption list = military.battle.members key = CURR_COMB_STR }
+        format = { name = str_amount list = military.battle.members source = strength_milli divisor = 10 precision = 1 suffix = "%"
+            variant = { condition = "strength_maximum == 0" text = "-0.1" }
+        }
+        join = { name = str_tip list = military.battle.members separator = "" part = { source = str_caption } part = { source = str_amount } }
+        text = { name = org_caption list = military.battle.air_rows key = CURR_COMB_ORG }
+        format = { name = org_amount list = military.battle.air_rows source = organisation precision = 1 rounding = truncate }
+        join = { name = org_tip list = military.battle.air_rows separator = "" part = { source = org_caption } part = { source = org_amount } }
+        text = { name = str_caption list = military.battle.air_rows key = CURR_COMB_STR }
+        format = { name = str_amount list = military.battle.air_rows source = strength_milli divisor = 10 precision = 1 suffix = "%" }
+        join = { name = str_tip list = military.battle.air_rows separator = "" part = { source = str_caption } part = { source = str_amount } }
+        join = { name = air_strength_tip list = military.battle.air_rows separator = ""
+            part = { source = str_tip optional = yes }
+            part = { source = target_tip optional = yes }
+        }
+        text = { name = width_caption list = military.battle.members key = UNIT_COMBAT_WIDTH }
+        format = { name = width_amount list = military.battle.members source = width precision = 1 rounding = truncate }
+        join = { name = width_tip list = military.battle.members separator = ": " part = { source = width_caption } part = { source = width_amount } }
+        text = { name = military.battle.close_tip key = CLOSE }
+        text = { name = military.battle.retreat_tip key = COMBAT_RETREAT }
+        text = { name = military.battle.width_tip key = COMBAT_WIDTH }
+        text = { name = military.battle.terrain_tip key_source = military.battle.view.terrain key_echo_missing = yes }
+        text = { name = military.battle.position_tip key = FLEET_POSITIONING }
+        text = { name = military.battle.initiative_tip key = LEADER_INITIATIVE }
+        format = { name = military.battle.counter_key source = military.battle.view.score
+            variant = { condition = military.battle.view.defender_countered text = DEFENDER_COUNTERED }
+            variant = { condition = military.battle.view.attacker_countered text = ATTACKER_COUNTERED }
+            variant = { condition = yes text = NONE_COUNTERED }
+        }
+        text = { name = military.battle.counter_tip key_source = military.battle.counter_key }
+        text = { name = modifier_description list = military.battle.modifiers key_source = description key_echo_missing = yes }
+        text = { name = modifier_label list = military.battle.modifiers key_source = key key_echo_missing = yes }
+        join = { name = modifier_tip list = military.battle.modifiers separator = "\n" part = { source = modifier_label } part = { source = modifier_description optional = yes } }
+        text = { name = military.battle.ships key = SHIPS_LABEL }
+        text = { name = military.battle.planes key = PLANES_LABEL }
+        format = { name = military.battle.attacker_leader_key source = military.battle.view.attacker_rank
+            variant = { condition = "military.battle.view.attacker_leader == ''" text = NO_COMMANDER }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = military.battle.attacker_leader_name key_source = military.battle.attacker_leader_key fallback_source = military.battle.view.attacker_leader }
+        format = { name = military.battle.attacker_position source = military.battle.positioning.attacker divisor = 0.01 precision = 1 suffix = "%" }
+        join = { name = military.battle.attacker_ships separator = " " part = { source = military.battle.totals.attacker_parts } part = { source = military.battle.ships } }
+        join = { name = military.battle.attacker_planes separator = " " part = { source = military.battle.totals.attacker_parts } part = { source = military.battle.planes } }
+        format = { name = military.battle.defender_leader_key source = military.battle.view.defender_rank
+            variant = { condition = "military.battle.view.defender_leader == ''" text = NO_COMMANDER }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = military.battle.defender_leader_name key_source = military.battle.defender_leader_key fallback_source = military.battle.view.defender_leader }
+        format = { name = military.battle.defender_position source = military.battle.positioning.defender divisor = 0.01 precision = 1 suffix = "%" }
+        join = { name = military.battle.defender_ships separator = " " part = { source = military.battle.totals.defender_parts } part = { source = military.battle.ships } }
+        join = { name = military.battle.defender_planes separator = " " part = { source = military.battle.totals.defender_parts } part = { source = military.battle.planes } }
         format = { name = origin_key list = military.battle.members source = from_id precision = 0 prefix = PROV }
         text = { name = origin list = military.battle.members key_source = origin_key }
+        text = { name = combat_width_caption list = military.battle.tactics key = COMEV_COMBATWIDTH }
+        format = { name = combat_width_label list = military.battle.tactics source = combat_width prefix_source = combat_width_caption
+            variant = { condition = "combat_width == 0" prefix = "" text = "" }
+            variant = { condition = yes text = ": " }
+        }
+        format = { name = combat_width_number list = military.battle.tactics source = combat_width precision = 0 suffix = "§W\n"
+            variant = { condition = "combat_width > 0" prefix = "§G+" }
+            variant = { condition = "combat_width < 0" prefix = "§R" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+        text = { name = attacker_caption list = military.battle.tactics key = COMEV_DAMAGE_ATTACKER }
+        format = { name = attacker_label list = military.battle.tactics source = attacker prefix_source = attacker_caption
+            variant = { condition = "attacker == 0" prefix = "" text = "" }
+            variant = { condition = yes text = ": " }
+        }
+        format = { name = attacker_number list = military.battle.tactics source = attacker precision = 0 suffix = "%§W\n"
+            variant = { condition = "attacker > 0" prefix = "§G+" }
+            variant = { condition = "attacker < 0" prefix = "§R" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+        text = { name = defender_caption list = military.battle.tactics key = COMEV_DAMAGE_DEFENDER }
+        format = { name = defender_label list = military.battle.tactics source = defender prefix_source = defender_caption
+            variant = { condition = "defender == 0" prefix = "" text = "" }
+            variant = { condition = yes text = ": " }
+        }
+        format = { name = defender_number list = military.battle.tactics source = defender precision = 0 suffix = "%§W\n"
+            variant = { condition = "defender > 0" prefix = "§G+" }
+            variant = { condition = "defender < 0" prefix = "§R" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+        text = { name = movement_speed_caption list = military.battle.tactics key = COMEV_MOVEMENTSPEED }
+        format = { name = movement_speed_label list = military.battle.tactics source = movement_speed prefix_source = movement_speed_caption
+            variant = { condition = "movement_speed == 0" prefix = "" text = "" }
+            variant = { condition = yes text = ": " }
+        }
+        format = { name = movement_speed_number list = military.battle.tactics source = movement_speed precision = 0 suffix = "%§W\n"
+            variant = { condition = "movement_speed > 0" prefix = "§G+" }
+            variant = { condition = "movement_speed < 0" prefix = "§R" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+        text = { name = counter_name list = military.battle.tactics key_source = counter_key }
+        text = { name = countered_by list = military.battle.tactics key = TACTIC_COUNTERED_BY
+            token = { name = NAME source = counter_name }
+        }
+        join = { name = tactic_figures list = military.battle.tactics separator = ""
+            part = { source = combat_width_label } part = { source = combat_width_number }
+            part = { source = attacker_label } part = { source = attacker_number }
+            part = { source = defender_label } part = { source = defender_number }
+            part = { source = movement_speed_label } part = { source = movement_speed_number }
+            part = { source = countered_by optional = yes }
+        }
+        text = { name = counters_label list = military.battle.tactics key = TACTIC_COUNTERS }
+        text = { name = tactic_name list = military.battle.tactics key_source = tactic_key }
+        format = { name = counter_indent list = military.battle.tactics source = id variant = { condition = yes text = "§Y  " } }
+        format = { name = counter_title list = military.battle.tactics source = id prefix_source = tactic_name variant = { condition = yes text = "§!" } }
+        join = { name = counter_line list = military.battle.tactics separator = "" part = { source = counter_indent } part = { source = counter_title } }
+        join = { name = military.battle.attacker_figures source_list = military.battle.tactics field = tactic_figures condition = "attacker_pick > 0" limit = 1 }
+        join = { name = military.battle.attacker_counters_label source_list = military.battle.tactics field = counters_label condition = "attacker_counter > 0" limit = 1 }
+        join = { name = military.battle.attacker_counters source_list = military.battle.tactics field = counter_line condition = "attacker_counter > 0" separator = "\n" }
+        join = { name = military.battle.attacker_tactic_tip separator = "\n"
+            part = { source = military.battle.attacker_figures optional = yes }
+            part = { source = military.battle.attacker_counters_label optional = yes }
+            part = { source = military.battle.attacker_counters optional = yes }
+        }
+        join = { name = military.battle.defender_figures source_list = military.battle.tactics field = tactic_figures condition = "defender_pick > 0" limit = 1 }
+        join = { name = military.battle.defender_counters_label source_list = military.battle.tactics field = counters_label condition = "defender_counter > 0" limit = 1 }
+        join = { name = military.battle.defender_counters source_list = military.battle.tactics field = counter_line condition = "defender_counter > 0" separator = "\n" }
+        join = { name = military.battle.defender_tactic_tip separator = "\n"
+            part = { source = military.battle.defender_figures optional = yes }
+            part = { source = military.battle.defender_counters_label optional = yes }
+            part = { source = military.battle.defender_counters optional = yes }
+        }
         text = { name = military.battle.attacker_order key_source = military.battle.view.attacker_tactic }
-        format = { name = military.battle.attacker_used source = military.battle.view.attacker_used precision = 0 }
+        format = { name = military.battle.attacker_used source = military.battle.view.attacker_used precision = 0 rounding = truncate }
         text = { name = military.battle.attacker_committed key = COMMITED_LABEL
             token = { name = COUNT source = military.battle.totals.attacker_committed }
             token = { name = WIDTH source = military.battle.attacker_used }
@@ -25,7 +176,7 @@ presentation_asset = {
             token = { name = COUNT source = military.battle.totals.attacker_reserves }
         }
         text = { name = military.battle.defender_order key_source = military.battle.view.defender_tactic }
-        format = { name = military.battle.defender_used source = military.battle.view.defender_used precision = 0 }
+        format = { name = military.battle.defender_used source = military.battle.view.defender_used precision = 0 rounding = truncate }
         text = { name = military.battle.defender_committed key = COMMITED_LABEL
             token = { name = COUNT source = military.battle.totals.defender_committed }
             token = { name = WIDTH source = military.battle.defender_used }

@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.province.covert_lists kind = gui_list_binding
+    content = {
+        view = { name = cov_ops_list source = province.covert.rows
+            sort = { field = order direction = ascending }
+        }
+    }
+}

@@ -3,31 +3,259 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = { name = military.refresh phase = click host = refresh }
+        action = { name = military.aggression.toggle phase = click event_source = widget source_widget = aggression_checkbox
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available"
+            sequence = { step = military.aggression.toggle_submit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.toggle_submit phase = click requires_current = yes context_subject = military.unit
+            program = dillen.assembly.theatre::toggle_unit_aggression subject = player
+            input = { name = request query = military.aggression }
+        }
+        action = { name = military.aggression.commit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own && military.aggression.captured > 0"
+            program = dillen.assembly.theatre::set_unit_aggression subject = player
+            input = { name = request query = military.aggression }
+        }
+        action = { name = military.aggression.clear phase = click local = set_values
+            parameter = { name = set.military.aggression_target value = "0" }
+            parameter = { name = set.military.aggression_mode value = relative }
+            parameter = { name = set.military.aggression_position value = 0 }
+        }
+        action = { name = military.aggression.commit phase = drag_end requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own && military.aggression.captured > 0"
+            program = dillen.assembly.theatre::set_unit_aggression subject = player
+            input = { name = request query = military.aggression }
+        }
+        action = { name = military.aggression.clear phase = drag_end local = set_values
+            parameter = { name = set.military.aggression_target value = "0" }
+            parameter = { name = set.military.aggression_mode value = relative }
+            parameter = { name = set.military.aggression_position value = 0 }
+        }
+        action = { name = military.refresh phase = drag_end host = refresh }
+        action = { name = military.aggression.slide phase = drag_start event_source = widget source_widget = aggro_SliderButton condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own" local = set_values
+            parameter = { name = set.military.aggression_target value = "$data:military.selected" }
+            parameter = { name = set.military.aggression_mode value = slide }
+            parameter = { name = set.military.aggression_position value = "$drag_value" }
+        }
+        action = { name = military.aggression.slide phase = drag event_source = widget source_widget = aggro_SliderButton condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own" local = set_values
+            parameter = { name = set.military.aggression_position value = "$drag_value" }
+        }
+        action = { name = military.aggression.slide phase = drag_end event_source = widget source_widget = aggro_SliderButton
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own"
+            sequence = { step = military.aggression.slide_read step = military.refresh step = military.aggression.commit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.slide_read phase = drag_end local = set_values
+            parameter = { name = set.military.aggression_position value = "$drag_value" }
+        }
+        action = { name = military.aggression.track phase = drag_start event_source = widget source_widget = aggro_TrackButton condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own" local = set_values
+            parameter = { name = set.military.aggression_target value = "$data:military.selected" }
+            parameter = { name = set.military.aggression_mode value = track }
+            parameter = { name = set.military.aggression_position value = "$mouse_x" }
+        }
+        action = { name = military.aggression.track phase = drag event_source = widget source_widget = aggro_TrackButton condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own" local = set_values
+            parameter = { name = set.military.aggression_position value = "$mouse_x" }
+        }
+        action = { name = military.aggression.track phase = click event_source = widget source_widget = aggro_TrackButton
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own"
+            sequence = { step = military.aggression.track_read step = military.refresh step = military.aggression.commit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.track_read phase = click local = set_values
+            parameter = { name = set.military.aggression_target value = "$data:military.selected" }
+            parameter = { name = set.military.aggression_mode value = track }
+            parameter = { name = set.military.aggression_position value = "$mouse_x" }
+        }
+        action = { name = military.aggression.track phase = drag_end event_source = widget source_widget = aggro_TrackButton
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own"
+            sequence = { step = military.aggression.track_read step = military.refresh step = military.aggression.commit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.track_read phase = drag_end local = set_values
+            parameter = { name = set.military.aggression_position value = "$mouse_x" }
+        }
+        action = { name = military.aggression.less phase = click event_source = widget source_widget = ds_upButton
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own"
+            sequence = { step = military.aggression.less_read step = military.refresh step = military.aggression.commit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.less_read phase = click local = set_values
+            parameter = { name = set.military.aggression_target value = "$data:military.selected" }
+            parameter = { name = set.military.aggression_mode value = relative }
+            parameter = { name = set.military.aggression_position value = -10 }
+        }
+        action = { name = military.aggression.more phase = click event_source = widget source_widget = ds_downButton
+            requires_current = yes context_subject = military.unit condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && military.aggression.available && military.aggression.own"
+            sequence = { step = military.aggression.more_read step = military.refresh step = military.aggression.commit step = military.aggression.clear step = military.refresh }
+        }
+        action = { name = military.aggression.more_read phase = click local = set_values
+            parameter = { name = set.military.aggression_target value = "$data:military.selected" }
+            parameter = { name = set.military.aggression_mode value = relative }
+            parameter = { name = set.military.aggression_position value = 10 }
+        }
+        action = { name = military.air_embark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.plane.available && military.carry.aboard == 0"
+            sequence = { step = military.air_embark.submit step = military.refresh }
+        }
+        action = { name = military.air_embark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.plane.available && military.carry.aboard == 0"
+            program = dillen.force.missions::air_embark subject = military.unit
+            role = { name = actor source = player }
+            role = { name = carrier source = military.plane }
+        }
+        action = { name = military.multi_air_embark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.plane.available && military.carry.aboard == 0"
+            sequence = { step = military.multi_air_embark.submit step = military.refresh }
+        }
+        action = { name = military.multi_air_embark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.plane.available && military.carry.aboard == 0"
+            program = dillen.assembly.orders::air_embark subject = player
+            role = { name = units query = military.roster field = id list = military.selection }
+            role = { name = carrier source = military.plane }
+        }
+        action = { name = military.air_disembark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.plane.available && military.carry.plane > 0"
+            sequence = { step = military.air_disembark.submit step = military.refresh }
+        }
+        action = { name = military.air_disembark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.plane.available && military.carry.plane > 0"
+            program = dillen.force.missions::air_disembark subject = military.unit
+            role = { name = actor source = player }
+            role = { name = carrier source = military.plane }
+        }
+        action = { name = military.embark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.fleet.available && military.carry.aboard == 0"
+            sequence = { step = military.embark.submit step = military.refresh }
+        }
+        action = { name = military.embark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.fleet.available && military.carry.aboard == 0"
+            program = dillen.force.transport::embark subject = military.unit
+            role = { name = actor source = player }
+            role = { name = carrier source = military.fleet }
+        }
+        action = { name = military.disembark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.fleet.available && military.carry.fleet > 0"
+            sequence = { step = military.disembark.submit step = military.refresh }
+        }
+        action = { name = military.disembark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.fleet.available && military.carry.fleet > 0"
+            program = dillen.force.transport::disembark subject = military.unit
+            role = { name = actor source = player }
+            role = { name = carrier source = military.fleet }
+        }
+        action = { name = military.multi_embark phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.fleet.available && military.carry.aboard == 0"
+            sequence = { step = military.multi_embark.submit step = military.refresh }
+        }
+        action = { name = military.multi_embark.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.fleet.available && military.carry.aboard == 0"
+            program = dillen.assembly.orders::sea_embark subject = player
+            role = { name = units query = military.roster field = id list = military.selection }
+            role = { name = carrier source = military.fleet }
+        }
+        action = { name = military.multi_unmount phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.carry_group.available && military.carry_group.aboard > 0"
+            sequence = { step = military.multi_unmount.submit step = military.refresh }
+        }
+        action = { name = military.multi_unmount.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && military.multi && military.selection_count > 1 && military.carry_group.available && military.carry_group.aboard > 0"
+            program = dillen.assembly.orders::unmount subject = player
+            role = { name = units query = military.roster field = id list = military.selection }
+        }
+        action = { name = military.select phase = click list = military.loaded event_source = list source_widget = select
+            sequence = { step = military.passenger_focus step = military.select_row }
+        }
+        action = { name = military.passenger_focus phase = click requires_current = yes context_subject = military.unit
+            local = set_values condition = "app.world && app.command && app.panel == 'none' && military.unit.available"
+            parameter = { name = set.map.focus_source_id value = "$item:oob_province" }
+        }
+        action = { name = military.select_land phase = click event_source = widget source_widget = select_land
+            requires_current = yes context_subject = military.unit local = select_list_ids
+            condition = "app.command && app.panel == 'none' && military.detail.kind == 'navy' && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.hold.land_count > 0"
+            parameter = { name = source value = military.loaded }
+            parameter = { name = target value = military.selection_ids }
+            parameter = { name = primary value = military.selected }
+            parameter = { name = many value = military.multi }
+            parameter = { name = count value = military.selection_count }
+            parameter = { name = match_field value = air_group }
+            parameter = { name = match_value value = 0 }
+        }
+        action = { name = military.select_air phase = click event_source = widget source_widget = select_air
+            requires_current = yes context_subject = military.unit local = select_list_ids
+            condition = "app.command && app.panel == 'none' && military.detail.kind == 'navy' && !military.tactical.open && !military.attach_open && !military.leader_open && !military.multi && military.hold.air_count > 0"
+            parameter = { name = source value = military.loaded }
+            parameter = { name = target value = military.selection_ids }
+            parameter = { name = primary value = military.selected }
+            parameter = { name = many value = military.multi }
+            parameter = { name = count value = military.selection_count }
+            parameter = { name = match_field value = air_group }
+            parameter = { name = match_value value = 1 }
+        }
+        action = { name = military.select_branch phase = click event_source = widget source_widget = select_all_childunits
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.detail.kind != 'navy' && military.detail.kind != 'air' && military.child_totals.count > 0 && !military.multi && !military.tactical.open"
+            local = set_values
+            parameter = { name = set.military.select_branch value = "$data:military.selected" }
+        }
+        action = { name = military.oob.toggle phase = click event_source = widget source_widget = oob_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && !military.multi && !military.attach_open && !military.leader_open"
+            local = toggle_value parameter = { name = target value = military.oob.open }
+        }
+        action = { name = military.oob.fold phase = click event_source = list list = military.oob.tree source_widget = expand_button
+            requires_current = yes context_subject = military.unit condition = "app.command && military.oob.open"
+            local = toggle_list_item parameter = { name = target value = military.oob.exceptions }
+            parameter = { name = match_field value = order_key }
+        }
+        action = { name = military.oob.reset phase = click local = clear_list
+            parameter = { name = target value = military.oob.exceptions }
+        }
+        action = { name = military.oob.collapse phase = click event_source = widget
+            condition = "app.command && military.oob.open"
+            sequence = { step = military.oob.reset step = military.oob.collapse_all }
+        }
+        action = { name = military.oob.expand phase = click event_source = widget
+            condition = "app.command && military.oob.open"
+            sequence = { step = military.oob.reset step = military.oob.expand_all }
+        }
+        action = { name = military.oob.focus phase = click event_source = widget source_widget = focus_button
+            condition = "app.command && military.oob.open && military.unit.available"
+            sequence = { step = military.oob.reset step = military.oob.expand_all step = military.oob.request_focus }
+        }
+        action = { name = military.oob.request_focus phase = click local = toggle_value
+            parameter = { name = target value = military.oob.reveal }
+        }
+        action = { name = military.oob.collapse_all phase = click local = set_values
+            parameter = { name = set.military.oob.folded value = 1 }
+        }
+        action = { name = military.oob.expand_all phase = click local = set_values
+            parameter = { name = set.military.oob.folded value = 0 }
+        }
         action = { name = military.focus phase = click requires_current = yes context_subject = military.unit
             event_source = widget source_widget = unit_location_button host = focus
             condition = "app.world && military.region.available && military.location > 0"
             parameter = { name = entity_source value = military.region }
         }
         action = { name = military.move phase = click
-            condition = "app.command && app.panel == 'none' && military.selected != '0' && province.selected_source_id > 0 && !military.attach_open && !military.leader_open"
+            condition = "app.command && app.panel == 'none' && military.selected != '0' && province.selected_source_id > 0 && !military.tactical.open && !production.placement.open && !military.attach_open && !military.leader_open"
             sequence = { step = military.clear_notice step = military.refresh step = military.move.route }
         }
         action = { name = military.move.route phase = click requires_current = yes context_subject = military.unit
             condition = "app.command && app.panel == 'none' && military.unit.available && !military.attach_open && !military.leader_open && province.available && province.selected_source_id > 0"
             dispatch = {
+                case = { when = "military.detail.battles == 0 && military.air.available" step = military.service.prepare }
                 case = { when = "military.detail.can_halt && (military.detail.order == 'moving' || military.detail.order == 'blocked' || military.detail.order == 'waiting' || military.detail.mission == 'support_attack') && military.location.available && military.location >= province.selected_source_id && military.location <= province.selected_source_id" step = military.stop }
                 case = { when = "military.land.available && military.land.move" step = military.move.submit }
                 case = { when = "military.naval.available && military.naval.move" step = military.naval_move }
                 case = { when = "military.naval.available && military.naval.rebase" step = military.naval_rebase }
                 case = { when = "military.detail.battles > 0 && military.air.available && military.air.move" step = military.air_move }
-                case = { when = "military.detail.battles == 0 && military.air.available" step = military.service.prepare }
                 case = { when = app.command step = military.order_declined }
             }
         }
         action = { name = military.service.prepare phase = click
-            sequence = { step = military.service.remember step = military.refresh step = military.service.default }
+            sequence = { step = military.tactical.snapshot step = military.service.remember step = military.refresh step = military.service.default }
         }
         action = { name = military.service.remember phase = click local = set_values
+            parameter = { name = set.military.tactical.title value = "$data:province.view.name" }
+            parameter = { name = set.naval.orders.convoy value = 0 }
+            parameter = { name = set.naval.orders.stance value = 0 }
+            parameter = { name = set.naval.orders.priority value = 0 }
             parameter = { name = set.military.tactical.primary value = "$data:military.selected" }
             parameter = { name = set.military.tactical.province value = "$data:province.selected_source_id" }
             parameter = { name = set.military.tactical.kind value = none }
@@ -36,10 +264,12 @@ presentation_asset = {
         }
         action = { name = military.service.default phase = click
             dispatch = {
-                case = { when = "military.service.count == 0" step = military.service.refuse }
-                case = { when = "military.naval.available && military.naval.rebase && military.service.passengers > 0" step = military.service.select_transport }
-                case = { when = "((military.naval.available && military.naval.rebase) || (military.air.available && military.air.rebase))" step = military.service.select_rebase }
-                case = { when = "military.naval.available && military.naval.move" step = military.service.select_move }
+                case = { when = "!military.service.target.available" step = military.service.refuse }
+                case = { when = "military.air.available && air.orders.clock.available" step = air.orders.begin }
+                case = { when = "military.naval.available && naval.orders.options.rebase > 0 && military.service.passengers > 0 && naval.orders.options.naval_transport > 0" step = military.service.select_transport }
+                case = { when = "military.naval.available && naval.orders.options.rebase > 0 && military.service.passengers > 0" step = military.tactical.select.none }
+                case = { when = "military.naval.available && naval.orders.options.rebase > 0" step = military.service.select_rebase }
+                case = { when = "military.naval.available && naval.orders.options.naval_move > 0" step = military.service.select_move }
                 case = { when = military.tactical.open step = military.tactical.select.none }
             }
         }
@@ -55,26 +285,46 @@ presentation_asset = {
             sequence = { step = military.tactical.cancel step = military.order_declined }
         }
         action = { name = military.service.select_transport phase = click local = set_values
-            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.naval.available && military.naval.rebase && military.service.passengers > 0"
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.naval.available && naval.orders.options.rebase > 0 && military.service.passengers > 0"
             parameter = { name = set.military.tactical.kind value = naval_transport }
         }
-        action = { name = military.service.choose phase = click list = orders_list local = set_values
+        action = { name = military.service.choose phase = click list = orders_list local = clear_list
+            parameter = { name = target value = air.orders.picks }
             condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id"
+            parameter = { name = set.air.orders.cursor_distance value = -1 }
+            parameter = { name = set.air.orders.cursor_bearing value = -1 }
+            parameter = { name = set.naval.orders.convoy value = "$item:convoy" }
             parameter = { name = set.military.tactical.kind value = "$item:kind" }
         }
         action = { name = military.service.issue phase = click requires_current = yes context_subject = military.unit
             condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0"
             dispatch = {
+                case = { when = "military.naval.available && military.multi" step = naval.orders.batch }
                 case = { when = "military.tactical.kind == 'rebase' && military.naval.available && military.naval.rebase" step = military.naval_rebase }
                 case = { when = "military.tactical.kind == 'rebase' && military.air.available && military.air.rebase" step = military.air_rebase }
                 case = { when = "military.tactical.kind == 'naval_move' && military.naval.available && military.naval.move" step = military.naval_move }
+                case = { when = "military.tactical.kind == 'naval_reserve' || military.tactical.kind == 'naval_patrol' || military.tactical.kind == 'naval_intercept' || military.tactical.kind == 'naval_sortie' || military.tactical.kind == 'convoy_raid' || military.tactical.kind == 'invasion' || military.tactical.kind == 'convoy_escort'" step = naval.orders.schedule }
                 case = { when = "military.tactical.kind == 'naval_transport'" step = military.service.submit.naval_transport }
                 case = { when = "military.tactical.kind == 'air_superiority'" step = military.service.submit.air_superiority }
                 case = { when = "military.tactical.kind == 'air_intercept'" step = military.service.submit.air_intercept }
                 case = { when = "military.tactical.kind == 'nuclear'" step = military.service.submit.nuclear }
                 case = { when = "military.tactical.kind == 'air_supply'" step = military.service.submit.air_supply }
-                case = { when = "military.tactical.kind == 'strategic_bombing'" step = military.service.submit.strategic_bombing }
             }
+        }
+        action = { name = naval.orders.batch phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available && military.service.ready > 0 && military.multi && military.tactical.count > 1 && naval.orders.draft.available"
+            program = dillen.assembly.orders::naval_order subject = player
+            role = { name = units query = military.roster field = id list = military.selection }
+            role = { name = destination source = province }
+            input = { name = request query = naval.orders.draft }
+            input = { name = batch list = military.tactical.batch }
+        }
+        action = { name = naval.orders.schedule phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.naval.available && military.service.target.available && military.detail.battles == 0 && province.available && military.service.ready > 0 && naval.orders.draft.available"
+            program = dillen.force.missions::naval_order subject = military.unit
+            role = { name = actor source = player }
+            role = { name = destination source = province }
+            input = { name = request query = naval.orders.draft }
         }
         action = { name = military.service.submit.naval_transport phase = click requires_current = yes context_subject = military.unit
             condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0 && military.tactical.kind == 'naval_transport'"
@@ -106,12 +356,6 @@ presentation_asset = {
             role = { name = actor source = player }
             role = { name = destination source = province }
             role = { name = world query = session.world }
-        }
-        action = { name = military.service.submit.strategic_bombing phase = click requires_current = yes context_subject = military.unit
-            condition = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0 && military.tactical.kind == 'strategic_bombing'"
-            program = dillen.force.strategic::request_strategic_bombing subject = military.unit
-            role = { name = actor source = player }
-            role = { name = target source = province }
         }
         action = { name = military.clear_notice phase = click local = set_values
             parameter = { name = set.military.declined value = 0 }
@@ -205,18 +449,18 @@ presentation_asset = {
             role = { name = parent query = military.candidates field = id row = item }
         }
         action = { name = military.select phase = click list = military.parents event_source = list source_widget = unit
-            condition = "app.command && app.panel == 'none' && military.unit.available" requires_current = yes context_subject = military.unit local = set_values
-            parameter = { name = set.military.selected value = "$list_item_id" }
-            parameter = { name = set.military.multi value = no }
-            parameter = { name = set.military.tactical.open value = no }
-            parameter = { name = set.military.attach_open value = no }
-            parameter = { name = set.military.leader_open value = no }
-            parameter = { name = set.military.declined value = 0 }
-            parameter = { name = set.military.declined_region value = 0 }
+            sequence = { step = military.select_row }
         }
         action = { name = military.select phase = click list = military.direct event_source = list source_widget = select
+            sequence = { step = military.select_row }
+        }
+        action = { name = military.select phase = click list = military.oob.tree event_source = list source_widget = drag_button
+            condition = military.oob.open sequence = { step = military.select_row }
+        }
+        action = { name = military.select_row phase = click
             condition = "app.command && app.panel == 'none' && military.unit.available" requires_current = yes context_subject = military.unit local = set_values
             parameter = { name = set.military.selected value = "$list_item_id" }
+            parameter = { name = set.military.battle.selected value = 0 }
             parameter = { name = set.military.multi value = no }
             parameter = { name = set.military.tactical.open value = no }
             parameter = { name = set.military.attach_open value = no }
@@ -226,6 +470,7 @@ presentation_asset = {
         }
         action = { name = military.deselect phase = click local = set_values
             parameter = { name = set.military.selected value = 0 }
+            parameter = { name = set.military.oob.open value = no }
             parameter = { name = set.military.battle.selected value = 0 }
             parameter = { name = set.military.tactical.open value = no }
             parameter = { name = set.military.multi value = no }

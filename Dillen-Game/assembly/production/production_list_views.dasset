@@ -20,7 +20,7 @@ view = { name = production.components.sorted source = builder.components sort = 
 view = { name = production.sorted source = queue sort = { field = sort_known direction = descending } sort = { field = sort_value direction = ascending } sort = { field = source_path direction = ascending }
 sort = { field = source_line direction = ascending }
 }
-view = { name = division.sorted source = division.choices sort = { field = sort_known direction = descending } sort = { field = sort_value direction = ascending } sort = { field = key direction = ascending } }
+view = { name = division.sorted source = division.choices sort = { field = sort_known direction = descending } sort = { field = sort_value direction = ascending } sort = { field = sort_catalog_order direction = ascending } sort = { field = key direction = ascending } }
 view = { name = production.deploy.sorted source = production.deploy.targets sort = { field = province direction = ascending } }
 view = { name = production.placement.ranked source = production.placement.receivers sort = { field = rank direction = ascending } }
 view = { name = production.ic.sorted source = production_ic sort = { field = screen_row direction = ascending } }

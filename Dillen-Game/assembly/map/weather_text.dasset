@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.map.weather_text kind = gui_text_binding
+    content = {
+        format = { name = province.weather.temperature_text source = province.weather.temperature divisor = 1000 precision = 1 rounding = truncate prefix = "§Y" suffix = "C"
+            variant = { condition = "province.weather.temperature > 0" prefix = "§G+" }
+            variant = { condition = "province.weather.temperature < 0" prefix = "§R" }
+        }
+        format = { name = province.weather.wind_speed source = province.weather.wind divisor = 1000 precision = 1 rounding = truncate }
+        format = { name = province.weather.wind_fraction source = province.weather.wind_status divisor = 100 precision = 2 }
+        text = { name = province.weather.condition_tip key_source = province.weather.weather_key }
+        text = { name = province.weather.ground_tip key_source = province.weather.ground_key }
+        text = { name = province.weather.temperature_tip key = WEATHER_TEMPERATURE }
+        text = { name = province.weather.wind_tip key = WEATHER_WIND token = { name = SPEED source = province.weather.wind_speed } }
+    }
+}

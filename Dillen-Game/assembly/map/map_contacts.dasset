@@ -7,6 +7,18 @@ presentation_asset = {
             scopes = {
                 scope = { root = subject name = observer }
                 scope = { root = component_owners name = clock type = dillen.world.clock }
+                scope = { root = collection name = positions collection = { list = { item = { aggregate = { scope = { root = named context = observer name = own_cell steps = { relation = { type = dillen.country.force_node direction = outgoing } relation = { type = dillen.force.location direction = outgoing } } } reduce = index missing = fault value = { object = {
+                       field = { name = key value = { reference_key = { scope_value = own_cell } } }
+                       field = { name = value value = yes }
+                } } } } } } }
+                scope = { root = collection name = partners collection = { list = { item = { aggregate = { scope = { root = entity_type type = dillen.country name = friend where = { or = { predicate = { exists = { scope = { root = named context = friend name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } } predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } } } } predicate = { exists = { scope = { root = named context = friend name = partner steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } } predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } } } } } } } reduce = index missing = fault value = { object = {
+                       field = { name = key value = { reference_key = { scope_value = friend } } }
+                       field = { name = value value = yes }
+                } } } } } } }
+                scope = { root = collection name = dependents collection = { list = { item = { aggregate = { scope = { root = named context = observer name = subject_state steps = { relation = { type = dillen.diplomacy.overlord direction = both } } } reduce = index missing = fault value = { object = {
+                       field = { name = key value = { reference_key = { scope_value = subject_state } } }
+                       field = { name = value value = yes }
+                } } } } } } }
                 scope = { root = entity_type type = dillen.country name = country
                     where = { and = {
                         predicate = { compare = { left = { scope_value = country } op = ne right = { scope_value = observer } } }
@@ -46,38 +58,18 @@ presentation_asset = {
                 scope = { root = collection name = direct_intel collection = { list = {
                     item = { aggregate = {
                         scope = { root = named context = province name = cell where = { or = {
-                            predicate = { exists = {
-                                scope = { root = named context = country name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
-                                predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                            } }
-                            predicate = { exists = {
-                                scope = { root = named context = country name = partner steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
-                                predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                            } }
+                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = partners } key = value value_kind = object } } key = { reference_key = { scope_value = country } } } } op = eq right = yes } }
                             predicate = { exists = {
                                 scope = { root = named context = cell name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
                                 predicate = { or = {
                                     predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                                    predicate = { exists = {
-                                        scope = { root = named context = holder name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
-                                        predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                    } }
-                                    predicate = { exists = {
-                                        scope = { root = named context = holder name = partner steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
-                                        predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                    } }
-                                    predicate = { exists = {
-                                        scope = { root = named context = holder name = partner steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
-                                        predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                    } }
+                                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = partners } key = value value_kind = object } } key = { reference_key = { scope_value = holder } } } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = dependents } key = value value_kind = object } } key = { reference_key = { scope_value = holder } } } } op = eq right = yes } }
                                 } }
                             } }
                             predicate = { and = {
                                 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
-                                predicate = { exists = {
-                                    scope = { root = named context = cell name = holder steps = { relation = { type = dillen.force.location direction = incoming } relation = { type = dillen.country.force_node direction = incoming } } }
-                                    predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                                } }
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = positions } key = value value_kind = object } } key = { reference_key = { scope_value = cell } } } } op = eq right = yes } }
                             } }
                         } } }
                         reduce = sum missing = fault value = 9
@@ -138,18 +130,8 @@ presentation_asset = {
                                             scope = { root = named context = nearby name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
                                             predicate = { or = {
                                                 predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                                                predicate = { exists = {
-                                                    scope = { root = named context = holder name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
-                                                    predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                                } }
-                                                predicate = { exists = {
-                                                    scope = { root = named context = holder name = partner steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
-                                                    predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                                } }
-                                                predicate = { exists = {
-                                                    scope = { root = named context = holder name = partner steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
-                                                    predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = observer } } }
-                                                } }
+                                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = partners } key = value value_kind = object } } key = { reference_key = { scope_value = holder } } } } op = eq right = yes } }
+                                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = dependents } key = value value_kind = object } } key = { reference_key = { scope_value = holder } } } } op = eq right = yes } }
                                             } }
                                         } }
                                     } }
@@ -161,10 +143,7 @@ presentation_asset = {
                                     scope = { root = named context = cell name = nearby steps = { relation = { type = dillen.map.borders direction = both } } }
                                     predicate = { and = {
                                         predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = nearby } } op = eq right = 0 } }
-                                        predicate = { exists = {
-                                            scope = { root = named context = nearby name = holder steps = { relation = { type = dillen.force.location direction = incoming } relation = { type = dillen.country.force_node direction = incoming } } }
-                                            predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                                        } }
+                                        predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = positions } key = value value_kind = object } } key = { reference_key = { scope_value = nearby } } } } op = eq right = yes } }
                                     } }
                                 } }
                                 predicate = { compare = {
@@ -183,20 +162,14 @@ presentation_asset = {
                 scope = { root = named context = province name = cell where = { or = {
                     predicate = { compare = { left = { object_get = { object = { scope_value = identification } key = value value_kind = integer } } op = gt right = 0 } }
                     predicate = { compare = { left = { object_get = { object = { scope_value = confirmed_intel } key = value value_kind = integer } } op = gte right = 2 } }
-                    predicate = { exists = {
-                        scope = { root = named context = cell name = holder steps = { relation = { type = dillen.force.location direction = incoming } relation = { type = dillen.country.force_node direction = incoming } } }
-                        predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                    } }
+                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = positions } key = value value_kind = object } } key = { reference_key = { scope_value = cell } } } } op = eq right = yes } }
                     predicate = { and = {
                         predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
                         predicate = { exists = {
                             scope = { root = named context = cell name = nearby steps = { relation = { type = dillen.map.borders direction = both } } }
                             predicate = { and = {
                                 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = nearby } } op = eq right = 0 } }
-                                predicate = { exists = {
-                                    scope = { root = named context = nearby name = holder steps = { relation = { type = dillen.force.location direction = incoming } relation = { type = dillen.country.force_node direction = incoming } } }
-                                    predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = observer } } }
-                                } }
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = positions } key = value value_kind = object } } key = { reference_key = { scope_value = nearby } } } } op = eq right = yes } }
                             } }
                         } }
                     } }

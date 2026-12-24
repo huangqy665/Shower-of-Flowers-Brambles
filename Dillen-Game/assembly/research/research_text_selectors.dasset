@@ -1,4 +1,44 @@
 presentation_asset = { name = dillen.assembly.research.text_selectors kind = gui_query_binding properties = { subject_role = player } queries = {
+query = {
+    name = research.automation subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    scopes = {
+        scope = { root = subject name = country }
+        scope = { root = collection name = setting collection = { list = {
+            item = { object = {
+                field = { name = label value = "OPT_NORMAL" }
+                field = { name = left value = 1 }
+                field = { name = right value = 3 }
+                field = { name = manual_research value = yes }
+                field = { name = manual_leadership value = yes }
+            } }
+            item = { object = {
+                field = { name = label value = "OPT_AICONTROL" }
+                field = { name = left value = 2 }
+                field = { name = right value = 0 }
+                field = { name = manual_research value = no }
+                field = { name = manual_leadership value = no }
+            } }
+            item = { object = {
+                field = { name = label value = "TECH_AUTOMATED" }
+                field = { name = left value = 3 }
+                field = { name = right value = 1 }
+                field = { name = manual_research value = no }
+                field = { name = manual_leadership value = yes }
+            } }
+            item = { object = {
+                field = { name = label value = "LEADERSHIP_AUTOMATED" }
+                field = { name = left value = 0 }
+                field = { name = right value = 2 }
+                field = { name = manual_research value = yes }
+                field = { name = manual_leadership value = no }
+            } }
+        } } where = { compare = {
+            left = { object_get = { object = { scope_value = setting } key = key value_kind = integer } }
+            op = eq right = { field = { source = component component = dillen.country.ai name = technology context = country } }
+        } } }
+    }
+    expression = { object_get = { object = { scope_value = setting } key = value value_kind = object } }
+}
 query = { name = research.start_key subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = detail kind = object } scopes = {
         scope = { root = subject name = subject }
         scope = { root = subject name = country } } expression = { aggregate = {
@@ -38,6 +78,13 @@ query = { name = research.folder_frames subject = entity subject_type = dillen.c
         field = { name = air_doctrine_folder value = { binary = { left = 1 op = add right = { aggregate = {
         scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "air_doctrine_folder" } } } reduce = count missing = fault } } } } } } } }
 } content = {
+projection = { query = research.automation
+    field = { name = label path = label }
+    field = { name = left path = left }
+    field = { name = right path = right }
+    field = { name = manual_research path = manual_research }
+    field = { name = manual_leadership path = manual_leadership }
+}
 projection = { query = research.folder_frames
     field = { name = infantry_folder path = infantry_folder }
     field = { name = armour_folder path = armour_folder }

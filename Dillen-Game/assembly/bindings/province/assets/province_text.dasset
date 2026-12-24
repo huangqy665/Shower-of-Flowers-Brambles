@@ -1,0 +1,87 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.text
+    kind = gui_text_binding
+    content = {
+        text = { name = province.network.suppression_tip key = SUPRESSION }
+        text = { name = province.network.partisan_tip key = SPAWN_PARTISAN }
+        text = { name = province.network.spread_tip key = SPREAD_UNDERGROUND }
+        format = { name = province.network.suppression_text source = province.suppression precision = 0 suffix = "%" }
+        format = { name = province.network.mission_frame source = province.source_id
+            variant = { condition = "province.network.mission == 'revolt'" text = "1" }
+            variant = { condition = "province.network.mission == 'spread'" text = "2" }
+            variant = { condition = "province.network.mission == 'build_up'" text = "3" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.network.mission_key source = province.source_id
+            variant = { condition = "province.network.mission == 'revolt'" text = UNDERGROUND_ACTION_PARTISAN }
+            variant = { condition = "province.network.mission == 'spread'" text = UNDERGROUND_ACTION_SPREAD }
+            variant = { condition = "province.network.mission == 'build_up'" text = UNDERGROUND_ACTION_NONE }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.network.mission_tip key_source = province.network.mission_key }
+        text = { name = province.terrain_tip key_source = province.view.picture_terrain }
+        text = { name = province.strategic_tip key_source = province.strategic_key }
+        format = { name = province.intel_key source = province.intel
+            variant = { condition = "province.intel == 0" text = INTEL_NONE }
+            variant = { condition = "province.intel == 1" text = INTEL_STRUCTURES }
+            variant = { condition = "province.intel == 2" text = INTEL_UNITS }
+            variant = { condition = "province.intel == 3" text = INTEL_2 }
+            variant = { condition = "province.intel == 4" text = INTEL_3 }
+            variant = { condition = "province.intel == 5" text = INTEL_4 }
+            variant = { condition = "province.intel == 6" text = INTEL_5 }
+            variant = { condition = "province.intel == 7" text = INTEL_6 }
+            variant = { condition = "province.intel == 8" text = INTEL_7 }
+            variant = { condition = "province.intel == 9" text = MAX_INTEL_LEVEL }
+        }
+        text = { name = province.intel_tip key_source = province.intel_key }
+        text = { name = province.risk_tip key = PV_RR }
+        format = { name = province.risk_tip_key source = province.intel
+            variant = { condition = "province.intel < 2" text = CANT_SEE_UNDER_FOW }
+            variant = { condition = yes text = PV_RR }
+        }
+        text = { name = province.risk_detail key_source = province.risk_tip_key }
+        format = { name = province.risk_percent source = province.revolt_risk precision = 1 rounding = truncate suffix = "%"
+            variant = { condition = "province.revolt_risk < 0" text = "0.0" }
+        }
+        format = { name = province.risk_display source = province.intel prefix_source = province.risk_percent
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.crude_oil.readout source = province.intel prefix_source = province.crude_oil.display
+            variant = { condition = "!province.crude_oil.available" text = "" }
+            variant = { condition = "province.crude_oil <= 0" prefix = "" text = "0" }
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.metal.readout source = province.intel prefix_source = province.metal.display
+            variant = { condition = "!province.metal.available" text = "" }
+            variant = { condition = "province.metal <= 0" prefix = "" text = "0" }
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.energy.readout source = province.intel prefix_source = province.energy.display
+            variant = { condition = "!province.energy.available" text = "" }
+            variant = { condition = "province.energy <= 0" prefix = "" text = "0" }
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.rare_materials.readout source = province.intel prefix_source = province.rare_materials.display
+            variant = { condition = "!province.rare_materials.available" text = "" }
+            variant = { condition = "province.rare_materials <= 0" prefix = "" text = "0" }
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.manpower.readout source = province.intel prefix_source = province.manpower.display
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = "!province.manpower.available" text = "" }
+            variant = { condition = "province.manpower == 0" prefix = "" text = "-" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.leadership.readout source = province.intel prefix_source = province.leadership.display
+            variant = { condition = "province.intel < 9" prefix = "" text = "?" }
+            variant = { condition = "!province.leadership.available" text = "" }
+            variant = { condition = "province.leadership == 0" prefix = "" text = "-" }
+            variant = { condition = yes text = "" }
+        }
+    }
+}

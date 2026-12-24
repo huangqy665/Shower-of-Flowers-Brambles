@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_context
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = country }
+    content = {
+        reset = { target = theatre.front_previews type = list }
+    }
+}

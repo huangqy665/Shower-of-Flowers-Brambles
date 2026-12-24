@@ -10,6 +10,20 @@ presentation_asset = {
             candidate = { kind = sprite source = unit_type prefix = GFX_counter_ source_leaf = yes }
             candidate = { kind = texture source = unit_type prefix = gfx/mapitems/counters/ suffix = .dds source_leaf = yes }
         }
+        resource = { name = modifier_icon list = military.battle.modifiers
+            candidate = { kind = sprite source = key prefix = CMOD_ source_leaf = yes }
+        }
+        resource = { name = wing_icon list = military.battle.air_rows
+            candidate = { kind = sprite source = unit_type prefix = GFX_counter_ source_leaf = yes }
+            candidate = { kind = sprite source = building_type prefix = icon_build_ source_leaf = yes }
+            candidate = { kind = sprite value = GFX_temp_unit_icon }
+        }
+        resource = { name = ship_left list = military.battle.parts
+            candidate = { kind = sprite source = unit_type prefix = GFX_navalcombat_l_ source_leaf = yes }
+        }
+        resource = { name = ship_right list = military.battle.parts
+            candidate = { kind = sprite source = unit_type prefix = GFX_navalcombat_r_ source_leaf = yes }
+        }
         resource = { name = military.battle.attacker_shield
             candidate = { kind = texture source = military.battle.view.attacker_tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
         }

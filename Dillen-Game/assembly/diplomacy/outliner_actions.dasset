@@ -100,8 +100,7 @@ presentation_asset = {
             dispatch = {
                 case = { when = "item.row_type == 'unit' && item.source_id > 0" step = outliner.select_located }
                 case = { when = "item.row_type == 'unit'" step = outliner.select }
-                case = { when = "item.row_type == 'battle' && item.section == 1 && item.source_id > 0" step = outliner.land_battle }
-                case = { when = "item.row_type == 'battle' && item.section != 1 && item.source_id > 0" step = outliner.battle }
+                case = { when = "item.row_type == 'battle' && item.source_id > 0" step = outliner.land_battle }
                 case = { when = "item.row_type == 'province' && item.source_id > 0" step = outliner.province }
             }
         }

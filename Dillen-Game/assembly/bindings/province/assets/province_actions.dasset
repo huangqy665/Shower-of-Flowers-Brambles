@@ -1,0 +1,62 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = province.network.next phase = click event_source = widget source_widget = underground_mission
+            requires_current = yes context_subject = province
+            condition = "app.command && province.open && province.view.source_id.available && province.network.available"
+            dispatch = {
+                case = { when = "province.network.mission == 'build_up' && province.network.can_revolt" step = province.network.revolt }
+                case = { when = "province.network.mission == 'revolt' && province.network.can_spread" step = province.network.spread }
+            }
+        }
+        action = {
+            name = province.network.previous phase = click event_source = widget source_widget = underground_mission
+            requires_current = yes context_subject = province
+            condition = "app.command && province.open && province.view.source_id.available && province.network.available"
+            dispatch = {
+                case = { when = "province.network.mission == 'build_up' && province.network.can_spread" step = province.network.spread }
+                case = { when = "province.network.mission == 'spread' && province.network.can_revolt" step = province.network.revolt }
+            }
+        }
+        action = { name = province.network.revolt phase = click event_source = widget sequence = { step = province.network.set_revolt step = province.refresh } }
+        action = { name = province.network.set_revolt phase = click event_source = widget requires_current = yes context_subject = province
+            program = dillen.underground::set_revolt subject = province role = { name = sponsor source = player }
+        }
+        action = { name = province.network.spread phase = click event_source = widget sequence = { step = province.network.set_spread step = province.refresh } }
+        action = { name = province.network.set_spread phase = click event_source = widget requires_current = yes context_subject = province
+            program = dillen.underground::set_spread subject = province role = { name = sponsor source = player }
+        }
+        action = {
+            name = province.flag.owner phase = click event_source = widget source_widget = owner_flag
+            requires_current = yes context_subject = province
+            condition = "province.open && province.view.source_id.available && province.view.owner.tag.available && app.panel == 'none'"
+            sequence = { step = province.flag.focus step = desktop.diplomacy }
+        }
+        action = {
+            name = province.flag.occupier phase = click event_source = widget source_widget = occupier_flag
+            requires_current = yes context_subject = province
+            condition = "province.open && province.view.source_id.available && province.view.controller_visible > 0 && app.panel == 'none'"
+            dispatch = {
+                case = { when = province.controller_capital.available step = province.flag.visit }
+                otherwise = province.flag.current
+            }
+        }
+        action = { name = province.flag.visit phase = click event_source = widget
+            sequence = { step = province.flag.capital step = province.refresh step = province.flag.current }
+        }
+        action = { name = province.flag.current phase = click event_source = widget
+            sequence = { step = province.flag.focus step = desktop.diplomacy }
+        }
+        action = { name = province.flag.capital phase = click event_source = widget local = set_values
+            parameter = { name = set.map.focus_source_id value = "$data:province.controller_capital" }
+            parameter = { name = set.province.selected_source_id value = "$data:province.controller_capital" }
+            parameter = { name = set.province.open value = no }
+        }
+        action = { name = province.flag.focus phase = click event_source = widget local = set_values
+            parameter = { name = set.dip.selected_id value = "0" }
+            parameter = { name = set.province.open value = no }
+        }
+    }
+}

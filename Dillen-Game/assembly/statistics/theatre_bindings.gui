@@ -1,9 +1,10 @@
+guiData = {
+    list = { name = theatre.front_previews }
+}
 guiTypes = {
     positionType = { name = theatre_need_origin position = { x = 69 y = 208 } }
     positionType = { name = theatre_need_step position = { x = 66 y = 0 } }
     positionType = { name = theatre_need_end position = { x = 531 y = 16 } }
-    positionType = { name = theatre_power_origin position = { x = 69 y = 306 } }
-    positionType = { name = theatre_power_step position = { x = 604 y = 0 } }
     windowType = {
         name = theatre_need_cell
         position = { x = 0 y = 0 } size = { x = 66 y = 16 }
@@ -20,48 +21,61 @@ guiTypes = {
                 spriteSource = item.theatre.counter tooltipSource = item.type_text
             }
         }
-    }
-    windowType = {
-        name = theatre_power_line
-        position = { x = 0 y = 0 } size = { x = 604 y = 18 }
-        iconType = {
-            name = theatre_plan_mark position = { x = 0 y = 0 }
-            spriteType = "GFX_theatres_plupp" frameSource = theatre.odds.frame
-            tooltipSource = theatre.odds_description
-        }
         instantTextBoxType = {
-            name = theatre_power_comparison position = { x = 25 y = 1 }
-            font = "Arial12_black" maxWidth = 570 maxHeight = 17
-            textSource = theatre.power_text localized = no wrap = no truncateText = yes
-            tooltipSource = theatre.odds_description
+            name = theatre_need_type position = { x = 32 y = 0 }
+            font = "Arial12_black" maxWidth = 34 maxHeight = 16
+            visibleWhen = "!item.theatre.counter.available" textSource = item.type_text localized = no
+            wrap = no truncateText = yes tooltipSource = item.type_text
         }
     }
 }
 guiBindings = {
     windowBinding = {
         name = country_theatres
+        widgetBinding = { name = close_button onClick = theatre.dismiss }
+        widgetBinding = { name = bg_countryskin spriteSource = theatre.skin }
+        widgetBinding = { name = title path = selected_theatre/title textSource = theatre.display_name localized = no wrap = no truncateText = yes tooltipSource = theatre.name }
+        widgetBinding = { name = country_icon path = selected_theatre/country_icon tooltipSource = theatre.country_name }
+        widgetBinding = { name = goto_button path = selected_theatre/goto_button visibleWhen = theatre.selected enabledWhen = "theatre.can_focus || !theatre.own_hq" localizationKey = GOTO_GOTO onClick = theatre.locate }
+        widgetBinding = { name = forces_label path = selected_theatre/forces_label tooltipSource = theatre.forces }
         widgetBinding = { name = land_stance path = selected_theatre/land_stance visibleWhen = theatre.land_stance.available textSource = theatre.land_stance localized = no }
         widgetBinding = { name = air_stance path = selected_theatre/air_stance visibleWhen = theatre.air_stance.available textSource = theatre.air_stance localized = no }
         widgetBinding = { name = naval_stance path = selected_theatre/naval_stance visibleWhen = theatre.naval_stance.available textSource = theatre.naval_stance localized = no }
-        widgetBinding = { name = immediate_needs_label path = selected_theatre/immediate_needs_label visibleWhen = theatre.need_count.available tooltipSource = theatre.needs_text }
+        widgetBinding = { name = immediate_needs_label path = selected_theatre/immediate_needs_label visibleWhen = theatre.selected tooltipSource = theatre.needs_text }
         widgetBinding = { name = immediate_needs path = selected_theatre/immediate_needs visibleWhen = "theatre.need_count.available && theatre.need_count == 0" textSource = theatre.no_needs localized = no wrap = no truncateText = yes }
         repeatBinding = {
             name = theatre.need_cells template = theatre_need_cell dataSource = theatre.need_summary
             startPosition = theatre_need_origin stepPosition = theatre_need_step endPosition = theatre_need_end
             visibleWhen = "theatre.need_count.available && theatre.need_count > 0"
         }
-        widgetBinding = { name = build path = selected_theatre/build visibleWhen = "theatre.own_hq && theatre.build_request.available" enabledWhen = theatre.build_request.available onClick = theatre.build tooltipSource = theatre.needs_text }
-        widgetBinding = { name = build_text path = selected_theatre/build_text visibleWhen = "theatre.own_hq && theatre.build_request.available" }
+        widgetBinding = { name = build path = selected_theatre/build visibleWhen = theatre.selected enabledWhen = "app.command && theatre.own_hq && theatre.need_count > 0 && theatre.build_request.available" onClick = theatre.build tooltipSource = theatre.needs_text }
+        widgetBinding = { name = build_text path = selected_theatre/build_text visibleWhen = theatre.selected localizationKey = BUILD }
         widgetBinding = { name = objective_label path = selected_theatre/objective_label visibleWhen = theatre.objective_count.available }
         widgetBinding = { name = objective path = selected_theatre/objective visibleWhen = theatre.objective_line.available textSource = theatre.objective_line localized = no wrap = no truncateText = yes tooltipSource = theatre.objective_line }
-        repeatBinding = {
-            name = theatre.power_readout template = theatre_power_line dataSource = theatre.selection
-            startPosition = theatre_power_origin stepPosition = theatre_power_step
-            visibleWhen = "theatre.odds.available && theatre.power_text.available"
-        }
+        widgetBinding = { name = current_operation_label path = selected_theatre/current_operation_label visibleWhen = theatre.selected }
+        widgetBinding = { name = current_operation path = selected_theatre/current_operation visibleWhen = theatre.selected textSource = theatre.operation_line localized = no wrap = no truncateText = yes tooltipSource = theatre.operation_line }
+        widgetBinding = { name = areas_label path = selected_theatre/areas_label localizationKey = THEATRE_FRONT_PLANNING tooltipSource = theatre.power_text }
+        widgetBinding = { name = areas path = selected_theatre/areas dataSource = theatre.fronts itemTemplate = area_entry clipHorizontal = no }
     }
     windowBinding = {
         name = theatre_entry
+        widgetBinding = { name = background_button onClick = theatre.choose }
+        widgetBinding = { name = country_icon onClick = theatre.choose }
+        widgetBinding = { name = title textSource = item.theatre.display_name localized = no tooltipSource = item.theatre.row_name wrap = no truncateText = yes }
         widgetBinding = { name = theatre_plupp visibleWhen = "item.theatre.frame > 0" frameSource = item.theatre.frame }
+    }
+    windowBinding = {
+        name = area_entry
+        widgetBinding = { name = theatres_continent spriteSource = item.front_picture visibleWhen = item.front_picture.available }
+        widgetBinding = { name = title textSource = item.front_title localized = no wrap = no truncateText = yes tooltipSource = item.front_title }
+        widgetBinding = { name = stance textSource = item.stance_text localized = no onClick = theatre.preview_stance }
+        widgetBinding = { name = goto_button visibleWhen = yes enabledWhen = item.can_focus localizationKey = GOTO_GOTO onClick = theatre.front_goto }
+        widgetBinding = { name = current_odds visibleWhen = theatre.current_odds.available frameSource = theatre.current_odds tooltipSource = theatre.power_text }
+        widgetBinding = { name = odds_with_reinforcements visibleWhen = no }
+        widgetBinding = { name = odds_description visibleWhen = theatre.current_odds.available textSource = theatre.odds_description localized = no wrap = no truncateText = yes tooltipSource = theatre.power_text }
+        widgetBinding = { name = needs_label textSource = theatre.front_needs_label localized = no wrap = no truncateText = yes tooltipSource = theatre.front_needs_label }
+        widgetBinding = { name = forces_needs visibleWhen = "item.evaluated == 1" textSource = item.front_needs localized = no wrap = no truncateText = yes tooltipSource = item.front_needs }
+        widgetBinding = { name = build enabledWhen = "app.command && theatre.own_hq && item.can_build == 1 && item.need_count > 0" onClick = theatre.front_build tooltipSource = item.front_needs }
+        widgetBinding = { name = build_text localizationKey = BUILD }
     }
 }

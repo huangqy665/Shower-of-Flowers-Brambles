@@ -21,6 +21,7 @@ presentation_asset = {
         }
         query = {
             name = military.counters subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = selecting_many kind = boolean }
             scopes = {
                 scope = { root = subject name = country }
                 scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = formation
@@ -32,14 +33,22 @@ presentation_asset = {
                         predicate = { compare = { left = { aggregate = { scope = { root = named context = formation steps = { relation = { type = dillen.country.force_node direction = incoming } } name = owner } reduce = count missing = fault } } op = eq right = 1 } }
                     } }
                 }
+                scope = { root = collection name = aboard collection = { list = { item = { aggregate = {
+                    scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = outgoing } } name = carrier }
+                    reduce = count missing = fault
+                } } } }
+                    where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = aboard } key = value value_kind = integer } } op = eq right = 0 } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { input = selecting_many } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = ne right = navy } }
+                        } }
+                    } }
+                }
                 scope = { root = named context = formation steps = { relation = { type = dillen.force.location direction = outgoing } } name = province
                     where = { and = {
                         predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } }
                         predicate = { compare = { left = { aggregate = { scope = { root = named context = formation steps = { relation = { type = dillen.force.location direction = outgoing } } name = location } reduce = count missing = fault } } op = eq right = 1 } }
-                        predicate = { not = { predicate = { exists = {
-                            scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = outgoing } } name = carrier }
-                            predicate = { literal = yes }
-                        } } } }
                     } }
                 }
                 scope = { root = collection name = station collection = { list = {
@@ -129,8 +138,12 @@ presentation_asset = {
                 field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
                 field = { name = colour value = { field = { source = component component = dillen.country.identity name = colour context = country } } }
                 field = { name = base_source_id value = { object_get = { object = { scope_value = station } key = value value_kind = integer } } }
+                field = { name = carry_aboard value = { object_get = { object = { scope_value = aboard } key = value value_kind = integer } } }
+                field = { name = carry_weight value = { floor = { field = { source = component component = dillen.force.transport name = effective_weight context = formation } } } }
+                field = { name = carry_ready value = { field = { source = component component = dillen.force.transport name = weight_ready context = formation } } }
                 field = { name = draw value = { aggregate = {
                     scope = { root = named context = province name = visible_location where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = aboard } key = value value_kind = integer } } op = eq right = 0 } }
                         predicate = { compare = { left = { object_get = { object = { scope_value = station } key = value value_kind = integer } } op = eq right = 0 } }
                         predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = visible_location } } op = eq right = yes } }
                     } } }
@@ -149,6 +162,10 @@ presentation_asset = {
                 } } }
                 field = { name = formation_key value = { field = { source = component component = dillen.force.node name = key context = formation } } }
                 field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = name value_kind = string default = "" } } }
+                field = { name = rising_pattern value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = pattern value_kind = string default = "" } } }
+                field = { name = rising_number value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = number value_kind = integer default = 0 } } }
+                field = { name = rising_order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = order value_kind = string default = "" } } }
+                field = { name = rising_adjective value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = rising_name value_kind = object default = { object = { } } } } key = adjective value_kind = string default = "" } } }
                 field = { name = kind value = { field = { source = component component = dillen.force.node name = kind context = formation } } }
                 field = { name = unit_type value = { object_get = { object = { scope_value = emblem } key = value value_kind = string } } }
                 field = { name = superior value = { object_get = { object = { scope_value = superior } key = value value_kind = object } } }
@@ -279,12 +296,16 @@ presentation_asset = {
         }
     }
     content = {
+        input = { query = military.counters name = selecting_many data = military.multi }
         input = { query = military.paths name = roster list = military.roster }
         projection = { query = military.roster rows = results row_key = id
             field = { name = id path = id }
         }
         projection = { query = military.counters rows = results row_key = id
             field = { name = id path = id }
+            field = { name = carry_aboard path = carry_aboard }
+            field = { name = carry_weight path = carry_weight }
+            field = { name = carry_ready path = carry_ready }
             field = { name = formation_key path = formation_key }
             field = { name = source_id path = source_id }
             field = { name = tag path = tag }
@@ -294,6 +315,10 @@ presentation_asset = {
             field = { name = next_source_id path = next_source_id }
             field = { name = unit_type path = unit_type }
             field = { name = name path = name }
+            field = { name = rising_pattern path = rising_pattern }
+            field = { name = rising_number path = rising_number }
+            field = { name = rising_order path = rising_order }
+            field = { name = rising_adjective path = rising_adjective }
             field = { name = parent path = "superior/id" }
             field = { name = parent_id path = "superior/parent_id" }
             field = { name = parent_source_id path = "superior/source_id" }

@@ -24,7 +24,7 @@ presentation_asset = {
             sequence = { step = start.map_country }
         }
         action = { name = desktop.pick_province phase = click condition = app.command sequence = {
-            step = military.deselect step = session.refresh step = production.placement.pick
+            step = military.deselect step = province.dismiss_orders step = session.refresh step = production.placement.pick
         } }
         action = { name = desktop.console phase = click local = toggle_value
             parameter = { name = target value = app.console }

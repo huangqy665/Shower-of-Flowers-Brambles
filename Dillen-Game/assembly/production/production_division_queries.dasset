@@ -150,6 +150,10 @@ field = { name = "speed" value = "raw_speed" }
 field = { name = "sup" value = "raw_sup" }
 field = { name = "sc" value = "raw_sc" }
 field = { name = "fc" value = "raw_fc" }
+field = { name = "off" value = "raw_off" }
+field = { name = "ic" value = "raw_ic" }
+field = { name = "mp" value = "raw_mp" }
+field = { name = "time" value = "raw_time" }
 } } key = { input = sort_column } value_kind = string } } value_kind = integer } } op = mul right = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { input = sort_ascending } op = eq right = yes } } } reduce = sum missing = fault value = 1 } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { input = sort_ascending } op = eq right = yes } } } } } reduce = sum missing = fault value = -1 } } } } } } }
 field = { name = "sort_known" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = { object_get = { object = { object = {
 field = { name = "prio" value = "division_known_prio" }
@@ -169,7 +173,16 @@ field = { name = "speed" value = "division_known_speed" }
 field = { name = "sup" value = "division_known_sup" }
 field = { name = "sc" value = "division_known_sc" }
 field = { name = "fc" value = "division_known_fc" }
+field = { name = "off" value = "division_known_off" }
+field = { name = "ic" value = "division_known_ic" }
+field = { name = "mp" value = "division_known_mp" }
+field = { name = "time" value = "division_known_time" }
 } } key = { input = sort_column } value_kind = string } } value_kind = boolean } } }
+field = { name = sort_catalog_order value = { aggregate = {
+scope = { root = collection name = stable_column collection = { list = { item = "off" item = "ic" item = "mp" item = "time" } }
+where = { compare = { left = { object_get = { object = { scope_value = stable_column } key = "value" value_kind = string } } op = eq right = { input = sort_column } } } }
+reduce = sum missing = fault value = { object_get = { object = { scope_value = choice } key = "key" value_kind = integer } }
+} } }
 } }
 }
 
@@ -841,6 +854,7 @@ field = { name = "impact_dot" path = "impact_dot" }
 field = { name = "impact_zeros" path = "impact_zeros" }
 field = { name = "sort_value" path = "sort_value" }
 field = { name = "sort_known" path = "sort_known" }
+field = { name = sort_catalog_order path = sort_catalog_order }
 }
 input = { query = division.parts name = design list = division.design }
 input = { query = division.parts name = prices list = production.prices }

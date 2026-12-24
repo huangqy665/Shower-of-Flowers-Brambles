@@ -1,0 +1,29 @@
+guiData = {
+    value = { name = province.cooperation.source_id type = integer value = 0 }
+}
+guiBindings = {
+    windowBinding = {
+        name = province_view
+        widgetBinding = { name = allied_cooperation visibleWhen = province.open
+            dataSource = province.cooperation.flags itemTemplate = prov_claims_entry
+        }
+        widgetBinding = { name = set_cooperation visibleWhen = province.open
+            enabledWhen = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id" onClick = province.cooperation.toggle
+        }
+        widgetBinding = { name = cooperation_bg visibleWhen = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.cooperation.source_id >= province.selected_source_id && province.cooperation.source_id <= province.selected_source_id" }
+        widgetBinding = { name = coop_label visibleWhen = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.cooperation.source_id >= province.selected_source_id && province.cooperation.source_id <= province.selected_source_id"
+            textSource = province.cooperation.title localized = no
+        }
+        widgetBinding = { name = cooperation_list visibleWhen = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.cooperation.source_id >= province.selected_source_id && province.cooperation.source_id <= province.selected_source_id"
+            dataSource = province.cooperation.choices itemTemplate = allied_coop_item
+        }
+    }
+    windowBinding = {
+        name = allied_coop_item
+        widgetBinding = { name = objective frameSource = item.check_frame enabledWhen = "app.command && item.site_id > 0"
+            onClick = province.cooperation.change
+        }
+        widgetBinding = { name = flag visibleWhen = item.texture.available spriteSource = item.texture tooltipSource = item.tooltip }
+        widgetBinding = { name = country_name textSource = item.name localized = no }
+    }
+}

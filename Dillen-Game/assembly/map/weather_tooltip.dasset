@@ -1,0 +1,59 @@
+presentation_asset = {
+    name = dillen.assembly.map.weather_tooltip kind = gui_text_binding
+    content = {
+        text = { name = map.weather.wind_unit key = KPH }
+        text = { name = map.weather.temperature_label key = TEMPERATURE }
+        format = { name = map.weather.temperature_value source = map.weather.reading.temperature divisor = 1000 precision = 1 rounding = truncate suffix = "C" }
+        join = { name = map.weather.temperature_line separator = ": " part = { source = map.weather.temperature_label } part = { source = map.weather.temperature_value } }
+        text = { name = map.weather.pressure_label key = PRESSURE }
+        format = { name = map.weather.pressure_value source = map.weather.reading.pressure divisor = 1000 precision = 1 rounding = truncate suffix = "mb" }
+        join = { name = map.weather.pressure_line separator = ": " part = { source = map.weather.pressure_label } part = { source = map.weather.pressure_value } }
+        text = { name = map.weather.wind_label key = WINDSPEED }
+        format = { name = map.weather.wind_value source = map.weather.reading.wind divisor = 1000 precision = 1 rounding = truncate suffix_source = map.weather.wind_unit }
+        join = { name = map.weather.wind_line separator = ": " part = { source = map.weather.wind_label } part = { source = map.weather.wind_value } }
+        text = { name = map.weather.humidity_label key = HUMIDITY }
+        format = { name = map.weather.humidity_value source = map.weather.reading.humidity divisor = 1000 precision = 2 rounding = truncate suffix = "%" }
+        join = { name = map.weather.humidity_line separator = ": " part = { source = map.weather.humidity_label } part = { source = map.weather.humidity_value } }
+        text = { name = map.weather.cloud_label key = OVERCAST }
+        format = { name = map.weather.cloud_value source = map.weather.reading.cloud divisor = 10 precision = 2 rounding = truncate suffix = "%" }
+        join = { name = map.weather.cloud_line separator = ": " part = { source = map.weather.cloud_label } part = { source = map.weather.cloud_value } }
+        text = { name = map.weather.precipitation_label key = PRECIPITATION }
+        format = { name = map.weather.precipitation_value source = map.weather.reading.precipitation divisor = 10 precision = 2 rounding = truncate suffix = "%" }
+        join = { name = map.weather.precipitation_line separator = ": " part = { source = map.weather.precipitation_label } part = { source = map.weather.precipitation_value } }
+        text = { name = map.weather.mud_label key = MUDDY }
+        format = { name = map.weather.mud_value source = map.weather.reading.mud divisor = 10 precision = 2 rounding = truncate suffix = "%" }
+        join = { name = map.weather.mud_line separator = ": " part = { source = map.weather.mud_label } part = { source = map.weather.mud_value } }
+        text = { name = map.weather.frozen_label key = FROZEN }
+        format = { name = map.weather.frozen_value source = map.weather.reading.frozen divisor = 10 precision = 2 rounding = truncate suffix = "%" }
+        join = { name = map.weather.frozen_line separator = ": " part = { source = map.weather.frozen_label } part = { source = map.weather.frozen_value } }
+        text = { name = map.weather.direction key_source = map.weather.heading }
+        text = { name = map.weather.front key = WEATHER_FRONT token = { name = DIR source = map.weather.direction } }
+        text = { name = map.weather.picture key_source = map.weather.reading.picture_key }
+        join = { name = map.weather.condition separator = "" part = { source = map.weather.front optional = yes } part = { source = map.weather.picture } }
+        format = { name = map.weather.origin_key source = province.view.source_id precision = 0 prefix = PROV
+            variant = { condition = "province.view.script_name != ''" prefix = "" text = "" }
+        }
+        text = { name = map.weather.origin_name key_source = map.weather.origin_key key_echo_missing = yes fallback_source = province.view.script_name }
+        format = { name = map.weather.distance_key source = map.weather.distance
+            variant = { condition = "province.open && military.selected == '0' && map.weather.origin_name != ''" text = PROV_DISTANCE_FROM }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = map.weather.distance_line key_source = map.weather.distance_key
+            token = { name = DIST source = map.weather.distance }
+            token = { name = FROM source = map.weather.origin_name }
+        }
+        join = { name = map.weather.tooltip separator = "\n"
+            part = { source = map.weather.temperature_line }
+            part = { source = map.weather.pressure_line }
+            part = { source = map.weather.wind_line }
+            part = { source = map.weather.humidity_line }
+            part = { source = map.weather.cloud_line }
+            part = { source = map.weather.precipitation_line }
+            part = { source = map.weather.mud_line }
+            part = { source = map.weather.frozen_line }
+            part = { source = map.weather.condition }
+            part = { source = map.weather.unit_line optional = yes }
+            part = { source = map.weather.distance_line optional = yes }
+        }
+    }
+}

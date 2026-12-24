@@ -7,6 +7,8 @@ presentation_asset = {
         height = 800
         content_root = ".."
         gui_asset_root = presentation
+        surface_tooltip = map.weather.tooltip
+        surface_tooltip_when = "app.world && app.panel == 'none' && map.mode == 'weather' && map.hover_source_id > 0 && !app.menu && !app.console && !event.open"
         source_prefix = Dillen-Game
         initial_date = 1933.1.1
         initial_date_target = start.date
@@ -14,7 +16,7 @@ presentation_asset = {
         save_directory = saves
         tick_interval_source = app.tick_interval_ms
         query_binding_budget = 5000000
-        query_budget = 5000000
+        query_budget = 8000000
         command_budget = 16000000
         tick_enabled_when = "app.world && app.command && !app.paused"
         paused_target = app.paused
@@ -33,6 +35,7 @@ presentation_asset = {
         journal = { source = notice.heading list = notices.rows when = app.world category = 1 hidden = map.log_hide.diplomacy }
         journal = { action = player.decisions.submit source = title caption = map.log_decision category = 4 hidden = map.log_hide.events }
         journal = { action = province.construct source = name caption = province.view.name category = 3 hidden = map.log_hide.provinces }
+        journal = { source = message list = map.resistance when = app.world category = 3 hidden = map.log_hide.provinces }
         journal = { action = military.move source = military.detail.name caption = military.move_tip category = 2 hidden = map.log_hide.units }
         journal = { action = military.stop source = military.detail.name caption = military.cancel_tip category = 2 hidden = map.log_hide.units }
         window = { name = country_selection_panel when = "app.menu && !app.world && !app.start_page" }
@@ -43,6 +46,7 @@ presentation_asset = {
         window = { name = menubar when = app.world }
         window = { name = diplomessageicons_window when = "app.world && notices.bar.count > 0 && !app.menu" }
         window = { name = single_unitpanel when = "app.world && app.panel == 'none' && military.selected != '0' && military.unit.available && !military.multi && !production.placement.open" }
+        window = { name = oobbrowser when = "app.world && app.panel == 'none' && military.selected != '0' && military.unit.available && !military.multi && !production.placement.open && military.oob.open" }
         window = { name = multi_unitpanel when = "app.world && app.panel == 'none' && military.multi && military.unit.available && !production.placement.open" }
         window = { name = attachment_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.attach_open && !production.placement.open" }
         window = { name = leader_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.leader_open && !military.multi && !production.placement.open" }
@@ -75,7 +79,8 @@ presentation_asset = {
         window = { name = ExpeditionDialog when = "app.world && app.panel == 'diplomacy' && exp.open" }
         window = { name = ShareTechnologyDialog when = "app.world && app.panel == 'diplomacy' && sharing.open" }
         window = { name = DefaultDialog when = "app.world && notices.current.available && !app.menu" }
-        window = { name = EventWindow when = "app.world && event.open" }
+        window = { name = EventWindow when = "app.world && event.open && event.window == 'EventWindow'" }
+        window = { name = Event_Province_Window when = "app.world && event.open && event.window == 'Event_Province_Window'" }
         window = { name = DecisionPreview when = "app.world && app.panel == 'diplomacy' && decisions.preview.open" }
         window = { name = menu when = "app.world && app.menu" }
         window = { name = console_wnd when = app.console }
@@ -83,7 +88,7 @@ presentation_asset = {
         window = { name = DefaultInfoDialog when = "desktop.status != '' && !app.overwrite" }
 
         key = { code = 53 action = desktop.console when = "!app.overwrite && desktop.status == ''" }
-        key = { code = 44 action = app.pause when = "app.command && !app.menu && !app.console && !event.open && desktop.status == ''" }
+        key = { code = 44 action = app.pause when = "app.command && !app.menu && !app.console && !decisions.preview.open && !app.overwrite && desktop.status == ''" }
         pick = { target = province.selected_source_id action = desktop.pick_country when = "app.start_page && start.display.preview_ready && !app.console && desktop.status == ''" accept_when = start.map_owner.available }
         pick = { target = province.selected_source_id action = desktop.pick_province when = "app.command && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && desktop.status == ''" }
 
@@ -108,6 +113,7 @@ presentation_asset = {
             when = "app.world || app.screen == 'world'"
             asset = dillen.assembly.session.clock
             asset = dillen.assembly.map.vision
+            asset = dillen.assembly.map.resistance_reports
             asset = dillen.assembly.military.counters
             asset = dillen.assembly.diplomacy.receipts
             asset = dillen.assembly.diplomacy.notices_queries
@@ -122,6 +128,18 @@ presentation_asset = {
             asset = dillen.assembly.map.map_modes
         }
         group = {
+            when = "app.world && map.mode == 'weather'"
+            asset = dillen.assembly.map.weather
+        }
+        group = {
+            when = "app.world && map.mode == 'weather' && map.hover_source_id > 0"
+            asset = dillen.assembly.map.weather_hover
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && map.mode != 'weather'"
+            asset = dillen.assembly.map.province_buildings
+        }
+        group = {
             when = "app.world && app.panel == 'none'"
             asset = dillen.assembly.map.contacts
             asset = dillen.assembly.military.battle_scores
@@ -134,6 +152,7 @@ presentation_asset = {
             when = "app.world && app.panel == 'none' && military.selected != '0'"
             asset = dillen.assembly.military.hierarchy
             asset = dillen.assembly.military.march
+            asset = dillen.assembly.air_orders.queries
             asset = dillen.assembly.military.attachments
             asset = dillen.assembly.military.panel_layout
         }
@@ -150,6 +169,7 @@ presentation_asset = {
             asset = dillen.assembly.session.desktop_province_columns
             asset = dillen.presentation.player_province.building_definitions
             asset = dillen.presentation.player_province.values
+            asset = dillen.presentation.player_province.weather
             asset = dillen.assembly.province.building_rows
             asset = dillen.assembly.province.display
             asset = dillen.assembly.province.level_map
@@ -159,10 +179,13 @@ presentation_asset = {
             asset = dillen.assembly.province.neighbor_queries
             asset = dillen.assembly.province.picture_identity
             asset = dillen.assembly.province.queries
+            asset = dillen.assembly.province.cooperation_queries
+            asset = dillen.assembly.province.covert_queries
         }
         group = {
             when = "app.world && app.panel == 'diplomacy'"
             preload_when = app.world
+            preload_as = { app.panel = diplomacy }
             interaction = dillen.assembly.interactions.decisions
             asset = dillen.assembly.session.desktop_diplomacy
             asset = dillen.assembly.diplomacy.call_receipt
@@ -213,6 +236,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'production'"
             preload_when = app.world
+            preload_as = { app.panel = production }
             asset = dillen.assembly.production.controls
             asset = dillen.assembly.production.details
             asset = dillen.assembly.production.ic_queries
@@ -244,6 +268,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'research'"
             preload_when = app.world
+            preload_as = { app.panel = research }
             asset = dillen.assembly.research.effect_groups
             asset = dillen.assembly.research.effects
             asset = dillen.assembly.research.eta
@@ -257,6 +282,7 @@ presentation_asset = {
         group = {
             when = "app.world && (app.panel == 'politics' || app.panel == 'espionage')"
             preload_when = app.world
+            preload_as = { app.panel = politics }
             asset = dillen.assembly.government.cabinet
             asset = dillen.assembly.government.cabinet_views
             asset = dillen.assembly.government.country_values
@@ -281,6 +307,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'theatre'"
             preload_when = app.world
+            preload_as = { app.panel = theatre }
             asset = dillen.assembly.statistics.country_order
             asset = dillen.assembly.statistics.force_identity
             asset = dillen.assembly.statistics.hierarchy
@@ -298,6 +325,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'statistics'"
             preload_when = app.world
+            preload_as = { app.panel = statistics }
             asset = dillen.assembly.statistics.commanders
             asset = dillen.assembly.statistics.convoy_places
             asset = dillen.assembly.statistics.convoys
@@ -322,6 +350,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'war_statistics'"
             preload_when = app.world
+            preload_as = { app.panel = war_statistics }
             asset = dillen.assembly.statistics.latest_receipt
             asset = dillen.assembly.statistics.selection
             asset = dillen.assembly.statistics.text_queries

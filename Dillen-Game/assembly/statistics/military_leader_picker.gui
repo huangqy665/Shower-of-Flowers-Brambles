@@ -95,6 +95,7 @@ guiTypes = {
                 iconType = {
                     name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
                     spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 windowType = {
                     name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
@@ -108,6 +109,7 @@ guiTypes = {
                     name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
                     borderSize = { x = 4 y = 4 } font = Arial12_bold_black
                     textSource = item.name localized = no tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 instantTextBoxType = {
                     name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20
@@ -149,6 +151,7 @@ guiTypes = {
                 iconType = {
                     name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
                     spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 windowType = {
                     name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
@@ -162,6 +165,7 @@ guiTypes = {
                     name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
                     borderSize = { x = 4 y = 4 } font = Arial12_bold_black
                     textSource = item.name localized = no tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 instantTextBoxType = {
                     name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20
@@ -203,6 +207,7 @@ guiTypes = {
                 iconType = {
                     name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
                     spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 windowType = {
                     name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
@@ -216,6 +221,7 @@ guiTypes = {
                     name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
                     borderSize = { x = 4 y = 4 } font = Arial12_bold_black
                     textSource = item.name localized = no tooltipSource = item.leader_tip
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" onClick = military.leader_assign
                 }
                 instantTextBoxType = {
                     name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20

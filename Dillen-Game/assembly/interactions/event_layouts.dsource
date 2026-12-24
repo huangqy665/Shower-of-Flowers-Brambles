@@ -1,34 +1,945 @@
 source_layout = {
     binding = {
         name = game.assembly.events
+        repeated_predicate_blocks = append
         pattern = events/**/*.txt
         content_type = game.event_text priority = 10
-        mode = document_or_tokens unavailable_interaction = report
+        mode = document_or_tokens brace_recovery = boundaries unavailable_interaction = report
         text_encoding = UTF-8_or_GBK operators_from = game.events
+        duplicate_interaction = preserve_first
+        source_repair = { file = events/Belgium.txt line = 15 match = "units_in_province = GER" replace = "country_units_in_province = GER" }
+        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = 29 match = "units_in_province = JAP" replace = "country_units_in_province = JAP" }
+        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = 34 match = "units_in_province = MAN" replace = "country_units_in_province = MAN" }
+        source_repair = { file = events/SF_NorthChina_selfgov_1936.txt line = "20,85,143,290" match = "units_in_province = JAP" replace = "country_units_in_province = JAP" }
+        source_repair = { file = events/SF_NorthChina_selfgov_1936.txt line = "25,90,148,295" match = "units_in_province = MAN" replace = "country_units_in_province = MAN" }
+        source_repair = { file = "events/SF_china_leader_dead#.txt" line = "16,65,89,133,166,185,205" match = "month = 1" replace = "months = 1" }
+        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = "108" match = "} attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer }" replace = "attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }" }
+        source_repair = { file = events/SF_Canton_event.txt line = "56,57,70,71,79,80,81,82" match = "} attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer }" replace = "attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }" }
+        source_repair = { file = events/SF_Canton_event.txt line = "120,144" match = "cir_global_flag" replace = "clr_global_flag" }
+        source_repair = { file = events/SF_RedFrontArmy.txt line = 115 match = "cir_global_flag" replace = "clr_global_flag" }
+        source_repair = { file = events/SF_ManChuIC.txt line = "165,199" match = "coal  =" replace = "energy =" }
+        source_repair = { file = "events/SF_international_help_antijap#.txt" line = "200,231,321" match = "coal  =" replace = "energy =" }
+        source_repair = { file = "events/SF_international_help_antijap#.txt" line = "201,232,322" match = "-supplies = " replace = "supplies = -" }
+        source_repair = { file = "events/SF_CHI_Anti_Jap_1939#.txt" line = 42 match = "}" replace = "} }" }
+        source_repair = { file = events/SF_CommunistChina_Army.txt line = "353,381" match = "}" replace = "} }" }
+        source_repair = { file = events/SF_Itaily_event.txt line = 64 match = "}" replace = "" }
+        source_repair = { file = events/SF_Itaily_event.txt line = 73 match = "secede_province = GER }" replace = "secede_province = GER } }" }
+        source_repair = { file = events/SF_japan_southing_strategy.txt line = "74,75,76,77,78" match = "change_controller = JAP }" replace = "change_controller = JAP } }" }
+        source_repair = { file = events/SF_ManChuIC.txt line = 319 match = "duration = 365" replace = "duration = 365 }" }
+        source_repair = { file = events/SF_Spansh.txt line = "14,73,93,119,140,159,214,235,257" match = "SRA = { war_with = SPR }" replace = "SPA = { war_with = SPR }" }
+        source_repair = { file = events/SF_Spansh.txt line = 28 match = "id = 2151" replace = "id = 2151 is_triggered_only = yes" }
+        source_repair = { file = events/SF_KuomintangArmy.txt line = 92 match = "country_enent" replace = "country_event" }
+        source_repair = { file = events/SF_XinJiang_event1936.txt line = 11 match = "CXM_KDS.txt" replace = "CXM_KSD.txt" }
+        operator = {
+            name = event_schedule role = interaction_metadata
+            metadata_body = {
+                selector = { name = tag source = trigger member = tag }
+                selector = { name = ai source = trigger member = ai }
+                selector = { name = province_id source = trigger member = province_id }
+                flag = { name = province default = yes subject_type = dillen.map.region }
+                flag = { name = auto source = is_triggered_only default = no invert = yes subject_type = dillen.country require_choice = yes }
+                flag = { name = once source = fire_only_once default = no }
+                group = {
+                    source = mean_time_to_happen
+                    integer = { name = days default = 1 units = { days = 1 factor = 1 months = 30 years = 365 } }
+                    conditions = {
+                        name = modifiers source = modifier predicate = predicate
+                        decimal = { name = factor default = 1 precision = 3 units = { factor = 1 } }
+                    }
+                }
+                choices = {
+                    name = options identity = entry source = ai_chance
+                    integer = { name = days default = 1 units = { days = 1 months = 30 years = 365 } }
+                    decimal = { name = factor default = 1 precision = 3 units = { factor = 1 } }
+                    conditions = {
+                        name = modifiers source = modifier predicate = predicate
+                        decimal = { name = factor default = 1 precision = 3 units = { factor = 1 } }
+                    }
+                }
+                variant = { name = candidate source = trigger subject_type = dillen.country replace = date with = candidate_date }
+            }
+        }
+        operator = {
+            name = always role = predicate argument_type = boolean
+            predicate_body = { compare = { left = "$argument" op = eq right = yes } }
+        }
+        operator = {
+            name = candidate_date role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = component_owners type = dillen.world.clock }
+                predicate = { compare = {
+                    left = { binary = {
+                        left = { calendar = {
+                            part = units
+                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            initialized = { field = { source = component component = dillen.world.clock name = initialized } }
+                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units } }
+                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick } }
+                        } }
+                        op = add
+                        right = { binary = {
+                            left = { calendar = {
+                                part = days_in_month
+                                units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                                units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                                month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                                initialized = { field = { source = component component = dillen.world.clock name = initialized } }
+                                origin_units = { field = { source = component component = dillen.world.clock name = origin_units } }
+                                origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick } }
+                            } }
+                            op = mul
+                            right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                        } }
+                    } }
+                    op = gte
+                    right = { calendar_date = {
+                        units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                        units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                        month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                        value = { constant = "$argument" }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = fascistic_ITA role = predicate operation = report_unknown_alternative
+            argument_field = organisation argument_type = integer
+        }
+        operator = {
+            name = controller role = predicate argument_type = integer argument_pattern = "[0-9]+"
+            operation = related_field relation = dillen.country.controls_region direction = outgoing
+            field_source = component component = dillen.map.geography field = source_id compare = eq
+        }
+        operator = {
+            name = controller role = predicate argument_type = string argument_pattern = "[A-Z][A-Z0-9]{2}"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            operation = related_field relation = dillen.country.controls_region direction = incoming
+            field_source = component component = dillen.country.identity field = source_tag compare = eq
+        }
+        operator = {
+            name = guarantee role = predicate argument_type = string argument_pattern = "[A-Z][A-Z0-9]{2}"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            operation = related_field relation = dillen.diplomacy.guarantee direction = outgoing
+            field_source = component component = dillen.country.identity field = source_tag compare = eq
+        }
+        operator = {
+            name = num_in_faction role = predicate argument_type = integer
+            predicate_body = { compare = {
+                left = { aggregate = {
+                    scope = { root = current steps = {
+                        relation = { type = dillen.country.in_faction direction = outgoing }
+                        relation = { type = dillen.country.in_faction direction = incoming }
+                    } }
+                    reduce = count missing = fault
+                } }
+                op = gte right = "$argument"
+            } }
+        }
+        operator = {
+            name = province_event_country role = effect_projection
+            subject_type = dillen.map.region target_type = dillen.country role_name = action_recipient
+        }
+        operator = {
+            name = area_member_country role = effect_projection
+            members_relation = dillen.map.area.member target_type = dillen.country
+        }
+        operator = {
+            name = declaration_attacker_context role = effect_context
+            parent = war child = attacker_goal outside = report_inactive
+        }
+        operator = {
+            name = declaration_defender_context role = effect_context
+            parent = war child = defender_goal outside = report_inactive
+        }
+        operator = {
+            name = fire_only_once role = predicate argument_type = boolean identity_effect = record_firing
+            predicate_body = { exists = {
+                scope = { root = role role = world }
+                predicate = { compare = {
+                    left = { object_contains = {
+                        object = { object_get = {
+                            object = { field = { source = component component = dillen.script.flags name = flags } }
+                            key = dillen.events.fired value_kind = object default = { object = {} }
+                        } }
+                        key = { constant = "$argument" }
+                    } }
+                    op = eq right = no
+                } }
+            } }
+        }
+        operator = {
+            name = record_firing role = effect argument_type = string
+            body = {
+                scope = { root = role role = world }
+                minimum_matches = 1 maximum_matches = 1
+                effects = { set_component_field = {
+                    component = dillen.script.flags field = flags
+                    value = { object_set = {
+                        object = { field = { source = component component = dillen.script.flags name = flags } }
+                        key = dillen.events.fired
+                        value = { object_set = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.script.flags name = flags } }
+                                key = dillen.events.fired value_kind = object default = { object = {} }
+                            } }
+                            key = { constant = "$argument" } value = yes
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = truce_with role = predicate argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { exists = {
+                scope = { root = current name = holder required_entity_type = dillen.country }
+                predicate = { and = {
+                    predicate = { compare = {
+                        left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.war_record name = last_war context = holder } } key = { constant = "$argument" } } }
+                        op = eq right = yes
+                    } }
+                    predicate = { not = { predicate = { exists = {
+                        scope = { root = named context = holder steps = {
+                            relation = { type = dillen.war.attacker direction = incoming }
+                            relation = { type = dillen.war.defender direction = outgoing }
+                        } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                    } } } }
+                    predicate = { not = { predicate = { exists = {
+                        scope = { root = named context = holder steps = {
+                            relation = { type = dillen.war.defender direction = incoming }
+                            relation = { type = dillen.war.attacker direction = outgoing }
+                        } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                    } } } }
+                    predicate = { exists = {
+                        scope = { root = role role = world name = clock }
+                        predicate = { exists = {
+                            scope = { root = collection name = elapsed collection = { list = { item = { binary = {
+                                left = { calendar = {
+                                    part = units
+                                    units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                    origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                    origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                } }
+                                op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.war_record name = last_war context = holder } } key = { constant = "$argument" } value_kind = integer } }
+                            } } } } }
+                            predicate = { and = {
+                                predicate = { compare = { left = { object_get = { object = { scope_value = elapsed } key = value value_kind = integer } } op = gte right = 0 } }
+                                predicate = { compare = { left = { object_get = { object = { scope_value = elapsed } key = value value_kind = integer } } op = lt right = 2400 } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = minister_alive role = predicate argument_type = integer
+            predicate_body = { exists = {
+                scope = { root = static_definition_type definition_type = dillen.person.minister_definition name = minister
+                    filters = { compare = { left = { field = { source = static_definition name = source_id context = minister } } op = eq right = "$argument" } }
+                }
+                predicate = { exists = {
+                    scope = { root = component_owners type = dillen.world.clock name = clock }
+                    predicate = { and = {
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = collection name = date_item collection = { aggregate = {
+                                scope = { root = named context = minister } reduce = collect missing = skip
+                                value = { field = { source = static_definition name = start_date context = minister } }
+                            } } }
+                            predicate = { compare = {
+                                left = { calendar_date = {
+                                    units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    value = { object_get = { object = { scope_value = date_item } key = value value_kind = string } }
+                                } }
+                                op = gt
+                                right = { calendar = {
+                                    part = units
+                                    units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                    origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                    origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                } }
+                            } }
+                        } } } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = collection name = date_item collection = { aggregate = {
+                                scope = { root = named context = minister } reduce = collect missing = skip
+                                value = { field = { source = static_definition name = death_date context = minister } }
+                            } } }
+                            predicate = { compare = {
+                                left = { binary = {
+                                    left = { calendar_date = {
+                                        units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                        units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                        month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                        value = { object_get = { object = { scope_value = date_item } key = value value_kind = string } }
+                                    } }
+                                    op = add
+                                    right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                } }
+                                op = lte
+                                right = { calendar = {
+                                    part = units
+                                    units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                    origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                    origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                } }
+                            } }
+                        } } } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = ideology role = predicate argument_type = string
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } } key = ruling_ideology
+                } } op = eq right = yes } }
+                predicate = { compare = {
+                    left = { field = { source = static_definition name = source_key target = { object_get = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } }
+                    key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition
+                } } } }
+                    op = eq right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = ideology_group role = predicate argument_type = string
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } } key = ruling_ideology
+                } } op = eq right = yes } }
+                predicate = { compare = {
+                    left = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } }
+                    key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition
+                } } } } } }
+                    op = eq right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = organisation role = predicate argument_type = decimal
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } } key = ruling_ideology
+                } } op = eq right = yes } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = { field = { source = static_definition name = source_key target = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition
+                            } } } }
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = popularity role = predicate argument_type = decimal
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = {
+                    object = { field = { source = component component = dillen.country.political_values name = values } } key = ruling_ideology
+                } } op = eq right = yes } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = { field = { source = static_definition name = source_key target = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition
+                            } } } }
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = social_conservative role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = social_conservative
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = social_conservative
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = social_democrat role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = social_democrat
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = social_democrat
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = leninist role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = leninist
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = leninist
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = stalinist role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = stalinist
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = stalinist
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = fascistic role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = fascistic
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = fascistic
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = national_socialist role = predicate
+            argument_field = organisation argument_type = integer value_field = popularity value_type = integer
+            predicate_body = { or = {
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization } }
+                            } }
+                            key = national_socialist
+                        } }
+                    } }
+                    op = gte right = "$argument"
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = current } reduce = sum missing = skip
+                        value = { decimal_member = {
+                            object = { object_get = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity } }
+                            } }
+                            key = national_socialist
+                        } }
+                    } }
+                    op = gte right = "$value"
+                } }
+            } }
+        }
+        operator = {
+            name = vassal_of role = predicate argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            operation = related_field relation = dillen.diplomacy.overlord direction = outgoing
+            field_source = component component = dillen.country.identity field = source_tag compare = eq
+        }
+        operator = {
+            name = num_of_vassals role = predicate argument_type = integer
+            predicate_body = { compare = {
+                left = { aggregate = { scope = { root = current steps = { relation = { type = dillen.diplomacy.overlord direction = incoming } } } reduce = count missing = fault } }
+                op = gte right = "$argument"
+            } }
+        }
+        operator = {
+            name = num_of_revolts role = predicate argument_type = integer
+            redirect_subject_type = dillen.map.region redirect_role = action_recipient
+            predicate_body = { compare = {
+                left = { aggregate = { reduce = count missing = fault scope = {
+                    root = current steps = { relation = { type = dillen.country.owns_region direction = outgoing } }
+                    where = { or = {
+                        predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } }
+                        predicate = { exists = {
+                            scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = REB } }
+                        } }
+                    } }
+                } } }
+                op = gte right = "$argument"
+            } }
+        }
+        operator = {
+            name = threat role = predicate argument_type = string argument_field = which value_field = value value_type = integer
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { compare = {
+                left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli } }
+                    key = { constant = "$argument" } value_kind = integer default = 0 } }
+                op = gte right = { binary = { left = "$value" op = mul right = 1000 } }
+            } }
+        }
+        operator = {
+            name = neighbour role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current name = home required_entity_type = dillen.country }
+                predicate = { exists = {
+                    scope = { root = named context = home name = home_region
+                        steps = { relation = { type = dillen.country.owns_region direction = outgoing } }
+                        where = { exists = {
+                            scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = current } op = eq right = { scope_value = home } } }
+                        } }
+                    }
+                    predicate = { exists = {
+                        scope = { root = named context = home_region name = adjacent_country steps = {
+                            relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                            relation = { type = dillen.country.owns_region direction = incoming }
+                        } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { scope_value = home } op = ne right = { scope_value = adjacent_country } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = adjacent_country } } op = eq right = "$argument" } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = is_threatend role = predicate argument_type = decimal
+            predicate_body = { exists = {
+                scope = { root = current name = home required_entity_type = dillen.country }
+                predicate = { exists = {
+                    scope = { root = named context = home name = adjacent_region steps = {
+                        relation = { type = dillen.country.owns_region direction = outgoing }
+                        relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                    } }
+                    predicate = { exists = {
+                        scope = { root = named context = adjacent_region name = adjacent_country
+                            steps = { relation = { type = dillen.country.owns_region direction = incoming } }
+                        }
+                        predicate = { and = {
+                            predicate = { compare = { left = { scope_value = home } op = ne right = { scope_value = adjacent_country } } }
+                            predicate = { exists = {
+                                scope = { root = named context = adjacent_region steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = current } op = eq right = { scope_value = adjacent_country } } }
+                            } }
+                            predicate = { compare = {
+                                left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = home } }
+                                    key = { field = { source = component component = dillen.country.identity name = source_tag context = adjacent_country } } value_kind = integer default = 0 } }
+                                op = gte right = { binary = { left = "$argument" op = mul right = 1000 } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = metal role = predicate argument_type = decimal operation = object_member member_key = metal
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = rare_materials role = predicate argument_type = decimal operation = object_member member_key = rare_materials
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = supplies role = predicate argument_type = decimal operation = object_member member_key = supplies
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = crude_oil role = predicate argument_type = decimal operation = object_member member_key = crude_oil
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = manpower role = predicate argument_type = decimal operation = object_member member_key = manpower
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = total_ic role = predicate argument_type = decimal
+            field_source = component component = dillen.country.daily field = ic
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = surrender_progress role = predicate argument_type = decimal
+            field_source = component component = dillen.country.daily field = surrender_progress
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = officers_ratio role = predicate argument_type = decimal
+            field_source = component component = dillen.country.officers field = ratio
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = chemical_warfare_agents role = predicate argument_type = integer operation = object_member member_key = chemical_warfare_agents
+            field_source = component component = dillen.country.projects field = levels
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = biological_warfare_agent role = predicate argument_type = integer operation = object_member member_key = biological_warfare_agent
+            field_source = component component = dillen.country.projects field = levels
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = rocket_interceptor_tech role = predicate argument_type = integer operation = object_member member_key = rocket_interceptor_tech
+            field_source = component component = dillen.country.projects field = levels
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = conscription_law role = predicate argument_type = string
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected } } key = conscription_law } } op = eq right = yes } }
+                predicate = { compare = { left = { field = { source = static_definition name = source_key target = { object_get = {
+                    object = { field = { source = component component = dillen.country.laws name = selected } }
+                    key = conscription_law value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition
+                } } } } op = eq right = "$argument" } }
+            } }
+        }
+        operator = {
+            name = press_laws role = predicate argument_type = string
+            predicate_body = { and = {
+                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected } } key = press_laws } } op = eq right = yes } }
+                predicate = { compare = { left = { field = { source = static_definition name = source_key target = { object_get = {
+                    object = { field = { source = component component = dillen.country.laws name = selected } }
+                    key = press_laws value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition
+                } } } } op = eq right = "$argument" } }
+            } }
+        }
+        operator = {
+            name = has_province_modifier role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current name = modifier_region required_entity_type = dillen.map.region }
+                predicate = { and = {
+                    predicate = { compare = { left = { object_contains = {
+                        object = { field = { source = component component = dillen.supply.province name = event_sources context = modifier_region } }
+                        key = "$argument"
+                    } } op = eq right = yes } }
+                    predicate = { compare = {
+                        left = { field = { source = static_definition name = source_key target = { object_get = {
+                            object = { field = { source = component component = dillen.supply.province name = event_sources context = modifier_region } }
+                            key = "$argument" value_kind = reference reference_kind = static_definition reference_type = dillen.event_modifier.definition
+                        } } } }
+                        op = eq right = "$argument"
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = last_battle_winner_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_battle_winner_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = last_battle_loser_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_battle_loser_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = last_air_battle_winner_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_air_battle_winner_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = last_air_battle_loser_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_air_battle_loser_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = last_naval_battle_winner_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_naval_battle_winner_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = last_naval_battle_loser_losses role = predicate argument_type = decimal
+            argument_rounding = truncate reported_word_value = 0
+            predicate_body = { exists = {
+                scope = { root = role role = world required_entity_type = dillen.world.state }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { field = { source = component component = dillen.script.variables name = variables } }
+                        key = last_naval_battle_loser_losses value_kind = decimal default = 0.0
+                    } }
+                    op = gt right = "$argument"
+                } }
+            } }
+        }
+        operator = {
+            name = total_amount_of_divisions role = predicate argument_type = integer
+            predicate_body = { compare = {
+                left = { aggregate = { reduce = count missing = fault scope = {
+                    root = current steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                    where = { count = {
+                        scope = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } }
+                            filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = regiment } }
+                        }
+                        minimum = 2
+                    } }
+                } } }
+                op = gte right = "$argument"
+            } }
+        }
+        operator = {
+            name = units_in_province role = predicate argument_type = integer argument_pattern = "[0-9]+"
+            predicate_body = { compare = {
+                left = { aggregate = { reduce = count missing = fault scope = {
+                    root = current steps = { relation = { type = dillen.force.location direction = incoming } }
+                    where = { not = { predicate = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = regiment } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = wing } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = ship } }
+                    } } } }
+                } } }
+                op = gte right = "$argument"
+            } }
+        }
+        operator = {
+            name = country_units_in_province role = predicate argument_type = string argument_pattern = "[A-Z][A-Z0-9]{2}|[Tt][Hh][Ii][Ss]|[Ff][Rr][Oo][Mm]"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { exists = {
+                scope = { root = current steps = { relation = { type = dillen.force.location direction = incoming } }
+                    where = { not = { predicate = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = regiment } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = wing } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = ship } }
+                    } } } }
+                }
+                predicate = { exists = {
+                    scope = { root = current steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                } }
+            } }
+        }
+        operator = {
+            name = units_in_province role = predicate argument_type = string argument_pattern = "[Tt][Hh][Ii][Ss]|[Ff][Rr][Oo][Mm]"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { exists = {
+                scope = { root = current steps = {
+                    relation = { type = dillen.force.location direction = incoming }
+                    relation = { type = dillen.country.force_node direction = incoming }
+                } }
+                predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+            } }
+        }
         interaction = {
             namespace = dillen.events item_path = country_event identity = field:id
+            admit_on_schedule = yes
+            metadata_profile = event_schedule
             subject_type = dillen.country
             subject_guard_component = dillen.country.lifecycle subject_guard_field = active
-            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
-            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = empty }
             context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_role = { name = action_province entity_type = dillen.map.region cardinality = zero_or_one missing = empty }
             predicate = trigger commit_predicate = trigger
-            unguarded_invocation_field = is_triggered_only unguarded_invocation_value = yes
+            empty_predicate_true = trigger missing_predicate_true = trigger
+            predicate = fire_only_once commit_predicate = fire_only_once missing_predicate_true = fire_only_once
             effect = immediate effect = effect
-            choice = option choice_identity = field:option_id choice_data = name choice_data = ai_chance
+            choice = option choice_identity = "field:option_id|$index" choice_data = option_id choice_data = name choice_data = ai_chance
             logical_all = and logical_any = or logical_none = not case_insensitive = yes
         }
         interaction = {
             namespace = dillen.events item_path = province_event identity = field:id
+            admit_on_schedule = yes
+            metadata_profile = event_schedule
             subject_type = dillen.map.region
-            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
-            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = empty }
             context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
-            context_role = { name = action_province entity_type = dillen.map.region cardinality = zero_or_one missing = missing }
-            context_role = { name = action_source_province entity_type = dillen.map.region cardinality = zero_or_one missing = missing }
+            context_role = { name = action_province entity_type = dillen.map.region cardinality = zero_or_one missing = empty }
+            context_role = { name = action_source_province entity_type = dillen.map.region cardinality = zero_or_one missing = empty }
+            context_role = { name = answering_country entity_type = dillen.country cardinality = zero_or_one missing = empty }
             predicate = trigger commit_predicate = trigger
-            unguarded_invocation_field = is_triggered_only unguarded_invocation_value = yes
-            effect = immediate effect = effect choice = option choice_identity = field:option_id
+            empty_predicate_true = trigger missing_predicate_true = trigger
+            predicate = fire_only_once commit_predicate = fire_only_once missing_predicate_true = fire_only_once
+            effect = immediate effect = effect choice = option choice_identity = "field:option_id|$index" choice_data = option_id
             choice_data = name choice_data = ai_chance
             logical_all = and logical_any = or logical_none = not case_insensitive = yes
         }

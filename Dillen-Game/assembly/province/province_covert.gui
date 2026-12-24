@@ -1,0 +1,19 @@
+guiData = {
+    value = { name = province.covert_open type = boolean value = no }
+}
+guiBindings = {
+    windowBinding = {
+        name = province_view
+        widgetBinding = { name = open_cov_ops visibleWhen = "province.open" enabledWhen = "app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id" onClick = province.covert.toggle }
+        widgetBinding = { name = covert_ops_icon visibleWhen = "province.open" }
+        widgetBinding = { name = cov_ops_points visibleWhen = "province.covert.balance.known > 0" textSource = province.covert.points localized = no }
+        widgetBinding = { name = cov_ops visibleWhen = "province.covert_open && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id" }
+        widgetBinding = { name = cov_ops_list path = cov_ops/cov_ops_list dataSource = cov_ops_list itemTemplate = cov_ops_mission_entry wholeRows = yes }
+    }
+    windowBinding = {
+        name = cov_ops_mission_entry
+        widgetBinding = { name = selectbutton textSource = item.title localized = no tooltipSource = item.tooltip
+            enabledWhen = "app.command && province.covert_open && item.enabled && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id" onClick = province.covert.select
+        }
+    }
+}

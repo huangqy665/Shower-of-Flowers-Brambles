@@ -3,6 +3,12 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = {
+            name = government.full_revolt phase = click event_source = widget source_widget = revolt
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.revolt && gov.rising.ready > 0"
+            program = dillen.underground::full_revolt subject = player
+        }
+        action = {
             name = government.mobilize phase = click event_source = widget source_widget = mobilize
             requires_current = yes context_subject = player
             condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.mobilize > 0 && gov.callup.mobilize"

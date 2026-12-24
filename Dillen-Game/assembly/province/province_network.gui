@@ -1,0 +1,18 @@
+guiBindings = {
+    windowBinding = {
+        name = province_view
+        widgetBinding = { name = underground_status path = underground/underground_status tooltipSource = province.network.status_tip }
+        widgetBinding = { name = underground_mission path = underground/underground_mission
+            enabledWhen = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_build_up"
+            onClick = province.network.forward onRightClick = province.network.backward
+        }
+        widgetBinding = { name = spawn_underground path = underground/spawn_underground
+            enabledWhen = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_spawn"
+            tooltipSource = province.network.spread_help onClick = province.network.spawn
+        }
+        widgetBinding = { name = spawn_partisan path = underground/spawn_partisan
+            enabledWhen = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.network.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id && province.network_orders.can_raise"
+            tooltipSource = province.network.raise_help onClick = province.network.raise
+        }
+    }
+}

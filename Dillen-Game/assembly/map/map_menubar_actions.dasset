@@ -3,6 +3,34 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = {
+            name = map.set_mode.weather phase = click event_source = widget source_widget = mapmode_3
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = weather } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.intel phase = click event_source = widget source_widget = mapmode_4
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = intel } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.revolt phase = click event_source = widget source_widget = mapmode_5
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = revolt } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.theatre phase = click event_source = widget source_widget = mapmode_11
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = theatre } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.strength phase = click event_source = widget source_widget = mapmode_12
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = strength } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.air phase = click event_source = widget source_widget = mapmode_15
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = air } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.naval phase = click event_source = widget source_widget = mapmode_16
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = naval } parameter = { name = type value = string }
+        }
+        action = {
             name = map.set_mode.terrain phase = click event_source = widget source_widget = mapmode_1
             local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = terrain } parameter = { name = type value = string }
         }

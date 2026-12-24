@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.topbar.notice_views kind = gui_list_binding
+    content = {
+        view = {
+            name = topbar.notices source = topbar.decision_notice_template
+            when_any = {
+                source = player.decisions.rows count = player.decisions_available
+                require = { field = visible }
+                require = { field = eligible }
+            }
+        }
+    }
+}

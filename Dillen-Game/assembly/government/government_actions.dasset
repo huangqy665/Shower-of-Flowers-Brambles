@@ -3,6 +3,34 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = {
+            name = government.politics_mode.left phase = click
+            program = dillen.ai.control::politics subject = player
+            source_widget = mode_arrow_left event_source = widget
+            input = { name = mode query = gov.politics_mode field = next }
+            condition = "app.command && gov.active && gov.page == 'politics' && gov.politics_mode.available"
+        }
+        action = {
+            name = government.politics_mode.right phase = click
+            program = dillen.ai.control::politics subject = player
+            source_widget = mode_arrow_right event_source = widget
+            input = { name = mode query = gov.politics_mode field = next }
+            condition = "app.command && gov.active && gov.page == 'politics' && gov.politics_mode.available"
+        }
+        action = {
+            name = government.intelligence_mode.left phase = click
+            program = dillen.ai.control::intelligence subject = player
+            source_widget = mode_arrow_left event_source = widget
+            input = { name = mode query = gov.intelligence_mode field = next }
+            condition = "app.command && gov.active && gov.page == 'intelligence' && gov.intelligence_mode.available"
+        }
+        action = {
+            name = government.intelligence_mode.right phase = click
+            program = dillen.ai.control::intelligence subject = player
+            source_widget = mode_arrow_right event_source = widget
+            input = { name = mode query = gov.intelligence_mode field = next }
+            condition = "app.command && gov.active && gov.page == 'intelligence' && gov.intelligence_mode.available"
+        }
+        action = {
             name = panel.politics
             phase = click
             local = set_values

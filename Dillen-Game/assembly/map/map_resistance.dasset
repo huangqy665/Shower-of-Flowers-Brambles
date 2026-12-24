@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.map.resistance_reports kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = { name = map.resistance subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scopes = {
+                scope = { root = subject name = recipient where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.occupation_policy name = resistance_reports context = recipient } } key = units } } op = eq right = yes } } }
+                scope = { root = component_owners type = dillen.world.clock name = world where = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.occupation_policy name = resistance_reports context = recipient } } key = units value_kind = integer } } op = eq right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } } } }
+            }
+            expression = { object_get = { object = { field = { source = component component = dillen.country.occupation_policy name = resistance_reports context = recipient } } key = rows value_kind = list } }
+        }
+    }
+    content = { projection = { query = map.resistance rows = list row_key = id } }
+}

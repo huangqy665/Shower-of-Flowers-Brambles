@@ -8,7 +8,7 @@ presentation_asset = {
             result = expression
             cardinality = many
             missing = empty
-            context_role = { name = minister_type reference_kind = static_definition reference_type = dillen.minister_type.definition minimum_count = 1 maximum_count = 1 }
+            context_role = { name = minister_type reference_kind = static_definition reference_type = dillen.minister_type.definition minimum_count = 0 maximum_count = 1 }
             context_input = { name = modifier_fields kind = list }
             scopes = {
                 scope = { root = role name = definition role = minister_type }

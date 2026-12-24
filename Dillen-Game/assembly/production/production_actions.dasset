@@ -2,6 +2,36 @@ presentation_asset = {
 name = dillen.assembly.production.actions
 kind = gui_action_binding
 content = {
+action = {
+    name = production.deployment_toggle phase = click event_source = widget source_widget = auto_deployment_checkbox
+    condition = "app.command && app.panel == 'production' && production.automation.available"
+    program = dillen.ai.control::deployment subject = player
+    input = { name = mode query = production.automation field = deployment_next }
+}
+action = {
+    name = production.mode_left phase = click event_source = widget source_widget = mode_arrow_left
+    condition = "app.command && app.panel == 'production' && production.automation.available"
+    program = dillen.ai.control::production subject = player
+    input = { name = mode query = production.automation field = left }
+}
+action = {
+    name = production.mode_right phase = click event_source = widget source_widget = mode_arrow_right
+    condition = "app.command && app.panel == 'production' && production.automation.available"
+    program = dillen.ai.control::production subject = player
+    input = { name = mode query = production.automation field = right }
+}
+action = {
+    name = production.slider_left phase = click event_source = widget source_widget = slider_arrow_left
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.ai.control::sliders subject = player
+    input = { name = mode query = production.automation field = slider_left }
+}
+action = {
+    name = production.slider_right phase = click event_source = widget source_widget = slider_arrow_right
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.ai.control::sliders subject = player
+    input = { name = mode query = production.automation field = slider_right }
+}
 action = { name = economy.ic_more.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.ic.allocations field = command row = item }
@@ -568,6 +598,30 @@ parameter = { name = "set.division.sort.column" value = "fc" }
 parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.fc" }
 parameter = { name = "set.division.view" value = "division.sorted" }
 }
+action = { name = division.sort.off phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.off" }
+parameter = { name = "set.division.sort.column" value = "off" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.off" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.ic phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.ic" }
+parameter = { name = "set.division.sort.column" value = "ic" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.ic" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.mp phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.mp" }
+parameter = { name = "set.division.sort.column" value = "mp" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.mp" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.time phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.time" }
+parameter = { name = "set.division.sort.column" value = "time" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.time" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
 action = { name = division.add phase = click list = queue event_source = list source_widget = select requires_current = yes sequence = { step = division.add.update step = division.quote.invalidate step = production.refresh } }
 action = { name = division.clear phase = click sequence = { step = division.clear.update step = division.quote.invalidate step = production.refresh } }
 action = { name = division.template phase = click list = division.templates sequence = { step = division.template.update step = division.quote.invalidate step = production.refresh } }
@@ -950,6 +1004,10 @@ parameter = { name = "set.division.sort.next.speed" value = "false" }
 parameter = { name = "set.division.sort.next.sup" value = "false" }
 parameter = { name = "set.division.sort.next.sc" value = "false" }
 parameter = { name = "set.division.sort.next.fc" value = "false" }
+parameter = { name = "set.division.sort.next.off" value = "false" }
+parameter = { name = "set.division.sort.next.ic" value = "false" }
+parameter = { name = "set.division.sort.next.mp" value = "false" }
+parameter = { name = "set.division.sort.next.time" value = "false" }
 }
 action = { name = economy.ic_more.update phase = press local = select_item list = production_ic
 parameter = { name = "target" value = "production.ic.row" }
@@ -1032,7 +1090,7 @@ action = { name = economy.build_escort.program phase = click program = dillen.as
 role = { name = world query = production.world }
 input = { name = request query = production.batch.request }
 }
-action = { name = economy.cancel_production.program phase = click program = dillen.assembly.production::cancel_production subject = player
+action = { name = economy.cancel_production.program phase = click condition = production.automation.manual program = dillen.assembly.production::cancel_production subject = player
 role = { name = world query = production.world }
 input = { name = request query = build_queue field = command row = item }
 list = build_queue

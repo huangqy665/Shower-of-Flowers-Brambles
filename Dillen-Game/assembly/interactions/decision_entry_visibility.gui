@@ -10,6 +10,6 @@ guiBindings = {
         visibleWhen = item.visible
         widgetBinding = { name = name textSource = item.title localized = no tooltipSource = item.description onClick = player.decisions.inspect }
         widgetBinding = { name = info_icon tooltipSource = item.description onClick = player.decisions.inspect }
-        widgetBinding = { name = select_button enabledWhen = item.visible tooltipSource = item.description onClick = player.decisions.submit }
+        widgetBinding = { name = select_button enabledWhen = item.eligible tooltipSource = item.description onClick = player.decisions.submit }
     }
 }

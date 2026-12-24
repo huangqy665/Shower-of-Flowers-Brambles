@@ -1,0 +1,194 @@
+bg_event_temp = {
+    visible = temp_chi
+    guiTypes = {
+        windowType = {
+            name = EventBodyViewport
+            position = { x = 388 y = 125 } size = { x = 310 y = 399 }
+            listboxType = {
+                name = event_body position = { x = 0 y = 0 } size = { x = 310 y = 399 }
+                itemTemplate = EventBodyRow scrollbartype = standardlistbox_slider background = techslider_background
+            }
+        }
+        windowType = {
+            name = EventBodyRow
+            position = { x = 0 y = 0 } size = { x = 310 y = 18 }
+            instantTextBoxType = {
+                name = body_text position = { x = 0 y = 0 } maxWidth = 310 maxHeight = 18
+                font = Arial14_black format = left textSource = event.rendered_desc localized = no wrap = yes
+            }
+        }
+        windowType = {
+            name = EventChoiceViewport
+            position = { x = 406 y = 530 } size = { x = 250 y = 118 } clipChildren = yes
+            listboxType = {
+                name = event_options position = { x = 0 y = 0 } size = { x = 250 y = 118 }
+                itemTemplate = EventOptionButton dataSource = event.options spacing = 2
+            }
+        }
+    }
+}
+bg_event_temp = {
+    visible = temp_chc
+    guiTypes = {
+        windowType = {
+            name = EventBodyViewport
+            position = { x = 32 y = 334 } size = { x = 328 y = 190 }
+            listboxType = {
+                name = event_body position = { x = 0 y = 0 } size = { x = 328 y = 190 }
+                itemTemplate = EventBodyRow scrollbartype = standardlistbox_slider background = techslider_background
+            }
+        }
+        windowType = {
+            name = EventBodyRow
+            position = { x = 0 y = 0 } size = { x = 328 y = 18 }
+            instantTextBoxType = {
+                name = body_text position = { x = 0 y = 0 } maxWidth = 328 maxHeight = 18
+                font = Arial14_black format = left textSource = event.rendered_desc localized = no wrap = yes
+            }
+        }
+        windowType = {
+            name = EventChoiceViewport
+            position = { x = 72 y = 530 } size = { x = 250 y = 118 } clipChildren = yes
+            listboxType = {
+                name = event_options position = { x = 0 y = 0 } size = { x = 250 y = 118 }
+                itemTemplate = EventOptionButton dataSource = event.options spacing = 2
+            }
+        }
+    }
+}
+bg_event_temp = {
+    visible = temp_jap
+    guiTypes = {
+        windowType = {
+            name = EventBodyViewport
+            position = { x = 36 y = 44 } size = { x = 326 y = 480 }
+            listboxType = {
+                name = event_body position = { x = 0 y = 0 } size = { x = 326 y = 480 }
+                itemTemplate = EventBodyRow scrollbartype = standardlistbox_slider background = techslider_background
+            }
+        }
+        windowType = {
+            name = EventBodyRow
+            position = { x = 0 y = 0 } size = { x = 326 y = 18 }
+            instantTextBoxType = {
+                name = body_text position = { x = 0 y = 0 } maxWidth = 326 maxHeight = 18
+                font = Arial14_black format = left textSource = event.rendered_desc localized = no wrap = yes
+            }
+        }
+        windowType = {
+            name = EventChoiceViewport
+            position = { x = 64 y = 530 } size = { x = 250 y = 118 } clipChildren = yes
+            listboxType = {
+                name = event_options position = { x = 0 y = 0 } size = { x = 250 y = 118 }
+                itemTemplate = EventOptionButton dataSource = event.options spacing = 2
+            }
+        }
+    }
+}
+bg_event_temp = {
+    name = temp_normal default = yes
+    guiTypes = {
+        windowType = {
+            name = EventBodyViewport
+            position = { x = 200 y = 68 } size = { x = 240 y = 144 }
+            listboxType = {
+                name = event_body position = { x = 0 y = 0 } size = { x = 240 y = 144 }
+                itemTemplate = EventBodyRow scrollbartype = standardlistbox_slider background = techslider_background
+            }
+        }
+        windowType = {
+            name = EventBodyRow
+            position = { x = 0 y = 0 } size = { x = 240 y = 18 }
+            instantTextBoxType = {
+                name = body_text position = { x = 0 y = 0 } maxWidth = 240 maxHeight = 18
+                font = Arial14_black format = left textSource = event.rendered_desc localized = no wrap = yes
+            }
+        }
+        windowType = {
+            name = EventChoiceViewport
+            position = { x = 116 y = 218 } size = { x = 250 y = 118 } clipChildren = yes
+            listboxType = {
+                name = event_options position = { x = 0 y = 0 } size = { x = 250 y = 118 }
+                itemTemplate = EventOptionButton dataSource = event.options spacing = 2
+            }
+        }
+    }
+}
+guiTypes = {
+    windowType = {
+        name = ProvinceEventBodyViewport
+        position = { x = 318 y = 463 } size = { x = 563 y = 96 }
+        listboxType = {
+            name = event_province_body position = { x = 0 y = 0 } size = { x = 563 y = 96 }
+            itemTemplate = ProvinceEventBodyRow scrollbartype = standardlistbox_slider background = techslider_background
+        }
+    }
+    windowType = {
+        name = ProvinceEventBodyRow
+        position = { x = 0 y = 0 } size = { x = 563 y = 20 }
+        instantTextBoxType = {
+            name = body_text position = { x = 0 y = 0 } maxWidth = 563 maxHeight = 20
+            font = Arial16 format = right textSource = event.rendered_desc localized = no wrap = yes
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = DecisionPreviewBodyRow layoutFrom = EventBodyRow
+        widgetBinding = { name = body_text textSource = decisions.preview.description localized = no wrap = yes }
+    }
+    windowBinding = {
+        name = DecisionPreview
+        visibleWhen = "decisions.preview.open && !event.open"
+        widgetBinding = { name = Description visibleWhen = no }
+        mountBinding = { name = DecisionPreview template = EventBodyViewport }
+        widgetBinding = {
+            name = event_body slotName = decision_preview_body dataSource = decisions.preview.controls
+            itemTemplate = DecisionPreviewBodyRow wrap = yes clipHorizontal = yes
+        }
+    }
+    windowBinding = {
+        name = EventWindow
+        widgetBinding = { name = Description visibleWhen = "!event.option_shift.available" }
+        mountBinding = { name = EventWindow template = EventBodyViewport }
+        widgetBinding = {
+            name = event_body dataSource = event.options wrap = yes clipHorizontal = yes
+            itemFilterField = offset_y itemFilterValueSource = event.option_shift
+        }
+        widgetBinding = { name = event_options slotName = event_template_options visibleWhen = no }
+        widgetBinding = { name = EventOptionButton textSource = item.label localized = no }
+        mountBinding = { name = EventWindow template = EventChoiceViewport }
+        widgetBinding = { name = event_options itemTemplate = EventOptionButton yOffsetSource = event.option_shift clipHorizontal = yes }
+    }
+    windowBinding = {
+        name = Event_Province_Window
+        visibleWhen = "event.open && event.window == 'Event_Province_Window'"
+        widgetBinding = { name = Title textSource = event.rendered_title localized = no }
+        widgetBinding = { name = Subtitle textSource = event.rendered_subtitle localized = no }
+        widgetBinding = { name = Description textSource = event.rendered_desc localized = no wrap = yes visibleWhen = "!event.province_first_offset.available" }
+        widgetBinding = { name = event_images spriteSource = event.image }
+        mountBinding = { name = Event_Province_Window template = ProvinceEventBodyViewport }
+        widgetBinding = {
+            name = event_province_body dataSource = event.province_options wrap = yes clipHorizontal = yes
+            itemFilterField = offset_y itemFilterValueSource = event.province_first_offset
+        }
+        repeatBinding = {
+            name = event_province_options
+            template = EventPOptionButton
+            startPosition = event_province_option_offset
+            markerXSource = offset_x
+            markerYSource = offset_y
+            dataSource = event.province_options
+            textSource = item.label
+            tooltipSource = item.effect_tip
+            localized = no
+            enabledWhen = event.interactive
+            onClick = event.choose
+        }
+    }
+    windowBinding = {
+        name = diplomatic_decision_entry
+        widgetBinding = { name = info_icon tooltipSource = item.allow_tip }
+        widgetBinding = { name = select_button tooltipSource = item.effect_tip }
+    }
+}

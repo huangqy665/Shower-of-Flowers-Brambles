@@ -1,0 +1,201 @@
+presentation_asset = {
+    name = dillen.assembly.map.province_buildings
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = { name = map.building_graphics subject = world result = expression cardinality = exactly_one missing = fault
+            expression = { object = {
+                field = { name = air_base value = building_air_base }
+                field = { name = naval_base value = building_naval_base }
+                field = { name = coastal_fort value = building_coastal_fort }
+                field = { name = land_fort value = building_land_fort }
+                field = { name = anti_air value = building_anti_air }
+                field = { name = radar_station value = building_radar_station }
+                field = { name = underground value = building_underground }
+                field = { name = nuclear_reactor value = building_nuclear_reactor }
+                field = { name = rocket_test value = building_rocket_test }
+            } }
+        }
+        query = { name = map.building_inventory subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = graphics kind = object }
+            scope = { root = collection name = empty_icons collection = { list = { item = { aggregate = { scope = { root = collection name = layer collection = { input = graphics } } reduce = index missing = fault value = { object = {
+                   field = { name = key value = { object_get = { object = { scope_value = layer } key = key value_kind = string } } }
+                   field = { name = value value = 0 }
+            } } } } } } }
+            expression = { object = {
+                field = { name = sites value = { aggregate = {
+                    scope = { root = component_owners type = dillen.map.buildings name = cell
+                        where = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                            predicate = { compare = { left = { object_erase = { object = { object_erase = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = industry } } key = infra } } op = ne right = { object_get = { object = { scope_value = empty_icons } key = value value_kind = object } } } }
+                            predicate = { exists = {
+                                scope = { root = collection name = slot collection = { field = { source = component component = dillen.map.buildings name = levels context = cell } } }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = slot } key = value value_kind = integer } } op = gt right = 0 } }
+                                    predicate = { compare = { left = { object_contains = {
+                                        object = { input = graphics } key = { object_get = { object = { scope_value = slot } key = key value_kind = string } }
+                                    } } op = eq right = yes } }
+                                } }
+                            } }
+                        } }
+                    }
+                    reduce = collect missing = skip
+                    value = { object = {
+                        field = { name = cell value = { scope_value = cell } }
+                        field = { name = levels value = { field = { source = component component = dillen.map.buildings name = levels context = cell } } }
+                    } }
+                } } }
+            } }
+        }
+        query = { name = map.province_icons subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = graphics kind = object }
+            context_input = { name = inventory kind = object }
+            expression = { object = {
+                field = { name = icons value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.building.definition name = building
+                        where = { and = {
+                            predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = building } numeric = preserve } } key = onmap value_kind = boolean default = no } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { input = graphics } key = { field = { source = static_definition name = source_key context = building } } } } op = eq right = yes } }
+                        } }
+                    }
+                    reduce = collect missing = skip
+                    value = { object = {
+                        field = { name = graphic value = { object_get = { object = { input = graphics } key = { field = { source = static_definition name = source_key context = building } } value_kind = string } } }
+                        field = { name = anchor value = { field = { source = static_definition name = source_key context = building } } }
+                        field = { name = order value = { field = { source = static_definition name = source_order context = building } } }
+                        field = { name = cells value = { aggregate = {
+                            scope = { root = collection name = site collection = { object_get = { object = { input = inventory } key = sites value_kind = list } }
+                                where = { compare = { left = { object_get = {
+                                    object = { object_get = { object = { object_get = { object = { scope_value = site } key = value value_kind = object } } key = levels value_kind = object } }
+                                    key = { field = { source = static_definition name = source_key context = building } } value_kind = integer default = 0
+                                } } op = gt right = 0 } }
+                            }
+                            reduce = collect missing = skip
+                            value = { object_get = { object = { object_get = { object = { scope_value = site } key = value value_kind = object } } key = cell value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                        } } }
+                    } }
+                } } }
+            } }
+        }
+        query = { name = map.building_occupancy subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = sites kind = object }
+            expression = { object = {
+                field = { name = icons value = { aggregate = {
+                    scope = { root = collection name = group collection = { object_get = { object = { input = sites } key = icons value_kind = list } }
+                        where = { or = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = anchor value_kind = string } } op = eq right = air_base } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = anchor value_kind = string } } op = eq right = naval_base } }
+                        } }
+                    }
+                    reduce = collect missing = skip
+                    value = { object = {
+                        field = { name = graphic value = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = graphic value_kind = string } } }
+                        field = { name = detail_level value = 2 }
+                        field = { name = cells value = { aggregate = {
+                            scope = { root = collection name = site collection = { object_get = {
+                                object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = cells value_kind = list
+                            } }
+                                where = { exists = {
+                                    scope = { root = graph name = cell graph = {
+                                        start = { object_get = { object = { scope_value = site } key = value value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                        from = origin node_limit = 1 include_start = yes neighbors = { root = current }
+                                    } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = cell name = resident steps = { relation = { type = dillen.force.location direction = incoming } } }
+                                        predicate = { and = {
+                                            predicate = { or = {
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = anchor value_kind = string } } op = eq right = air_base } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = resident } } op = eq right = air } }
+                                                    predicate = { exists = {
+                                                        scope = { root = named context = resident name = home steps = { relation = { type = dillen.force.base direction = outgoing } } }
+                                                        predicate = { compare = { left = { scope_value = home } op = eq right = { scope_value = cell } } }
+                                                    } }
+                                                } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = anchor value_kind = string } } op = eq right = naval_base } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = resident } } op = eq right = navy } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                                                } }
+                                            } }
+                                            predicate = { not = { predicate = { exists = {
+                                                scope = { root = named context = resident name = carrier steps = { relation = { type = dillen.force.carried_by direction = outgoing } } }
+                                                predicate = { literal = yes }
+                                            } } } }
+                                        } }
+                                    } }
+                                } }
+                            }
+                            reduce = collect missing = skip
+                            value = { object = {
+                                field = { name = cell value = { object_get = { object = { scope_value = site } key = value value_kind = reference reference_kind = entity reference_type = dillen.map.region } } }
+                                field = { name = frame value = 1 }
+                            } }
+                        } } }
+                    } }
+                } } }
+            } }
+        }
+        query = { name = map.building_air_homes subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = country }
+                scope = { root = named context = country name = formation steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = air } }
+                        predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } maximum = 0 } }
+                        predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.base direction = outgoing } } } minimum = 1 maximum = 1 } }
+                        predicate = { exists = {
+                            scope = { root = named context = formation name = home steps = { relation = { type = dillen.force.base direction = outgoing } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = home } } op = gt right = 0 } }
+                        } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = formation } }
+                field = { name = source_id value = { aggregate = {
+                    scope = { root = named context = formation name = home steps = { relation = { type = dillen.force.base direction = outgoing } } }
+                    reduce = require_one missing = fault
+                    value = { field = { source = component component = dillen.map.geography name = source_id context = home } }
+                } } }
+            } }
+        }
+        query = { name = map.building_frames subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = occupancy kind = object }
+            context_input = { name = vision kind = object }
+            expression = { object = {
+                field = { name = levels value = { list = {
+                    item = { object = {
+                        field = { name = level value = 2 }
+                        field = { name = cells value = { list = {
+                            item = { object_get = { object = { input = vision } key = controlled value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = controlled_border value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = alliance value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = alliance_border value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = subjects value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = subjects_border value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = faction value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = faction_border value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = local value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = local_border value_kind = list } }
+                            item = { object_get = { object = { input = vision } key = observations value_kind = list } }
+                        } } }
+                    } }
+                } } }
+                field = { name = icons value = { object_get = { object = { input = occupancy } key = icons value_kind = list } } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = map.building_air_homes rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = source_id path = source_id }
+        }
+        input = { query = map.building_inventory name = graphics data = map.building_graphics }
+        input = { query = map.province_icons name = graphics data = map.building_graphics }
+        input = { query = map.province_icons name = inventory data = map.building_inventory }
+        input = { query = map.building_occupancy name = sites data = map.province_icons }
+        input = { query = map.building_frames name = occupancy data = map.building_occupancy }
+        input = { query = map.building_frames name = vision data = map.vision }
+    }
+}

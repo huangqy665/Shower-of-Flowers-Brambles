@@ -1,0 +1,11 @@
+guiBindings = {
+    windowBinding = {
+        name = province_view
+        widgetBinding = { name = day_night visibleWhen = province.weather.available frameSource = province.weather.day_night }
+        widgetBinding = { name = weather_icon visibleWhen = province.weather.available frameSource = province.weather.weather_icon tooltipSource = province.weather.condition_tip }
+        widgetBinding = { name = temperature_txt visibleWhen = province.weather.available textSource = province.weather.temperature_text tooltipSource = province.weather.temperature_tip localized = no }
+        widgetBinding = { name = wind_icon visibleWhen = province.weather.available tooltipSource = province.weather.wind_tip }
+        widgetBinding = { name = wind_status visibleWhen = province.weather.available valueSource = province.weather.wind_fraction tooltipSource = province.weather.wind_tip }
+        widgetBinding = { name = ground_status_icon visibleWhen = province.weather.available frameSource = province.weather.ground_status_icon tooltipSource = province.weather.ground_tip }
+    }
+}

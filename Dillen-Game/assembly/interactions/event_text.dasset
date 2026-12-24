@@ -1,0 +1,111 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.event_text kind = gui_text_binding
+    content = {
+        join = { name = event.option_shift source_list = event.options field = offset_y condition = "offset_y >= 0" limit = 1 }
+        join = { name = event.province_first_offset source_list = event.province_options field = offset_y limit = 1 }
+        format = { name = event.province_key source = event.context.province_id precision = 0 prefix = PROV }
+        format = { name = event.province_no_image source = event.context.province_id
+            variant = { condition = "event.context.province_id > 0" text = GFX_prov_event_no_image }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = event.province_name key_source = event.province_key key_echo_missing = yes }
+        text = { name = event.from_name key_source = event.context.from key_echo_missing = yes }
+        format = { name = event.from_adj_key source = event.context.zero prefix_source = event.context.from suffix = _ADJ
+            variant = { condition = yes text = "" }
+        }
+        text = { name = event.from_adj key_source = event.from_adj_key key_echo_missing = yes }
+        text = { name = event.owner_name key_source = event.context.owner key_echo_missing = yes }
+        text = { name = event.controller_name key_source = event.context.controller key_echo_missing = yes }
+        text = { name = event.country_name key_source = event.context.country key_echo_missing = yes fallback_source = event.controller_name }
+        format = { name = event.land_winner source = event.context.land_winner_losses precision = 0 rounding = truncate }
+        format = { name = event.land_loser source = event.context.land_loser_losses precision = 0 rounding = truncate }
+        text = { name = event.rendered_title key_source = event.fields.title fallback_source = event.fields.title
+            token = { name = FROMCOUNTRY source = event.from_name }
+            token = { name = FROMCOUNTRY_ADJ source = event.from_adj }
+            token = { name = PROVINCENAME source = event.province_name }
+            token = { name = OWNERNAME source = event.owner_name }
+            token = { name = COUNTRY source = event.country_name }
+            token = { name = COUNTRYNAME source = event.country_name }
+            token = { name = LAND_WINNER_LOSSES source = event.land_winner }
+            token = { name = LAND_LOSER_LOSSES source = event.land_loser }
+        }
+        text = { name = event.rendered_subtitle key_source = event.fields.subtitle fallback_source = event.fields.subtitle
+            token = { name = FROMCOUNTRY source = event.from_name }
+            token = { name = FROMCOUNTRY_ADJ source = event.from_adj }
+            token = { name = PROVINCENAME source = event.province_name }
+            token = { name = OWNERNAME source = event.owner_name }
+            token = { name = COUNTRY source = event.country_name }
+            token = { name = COUNTRYNAME source = event.country_name }
+            token = { name = LAND_WINNER_LOSSES source = event.land_winner }
+            token = { name = LAND_LOSER_LOSSES source = event.land_loser }
+        }
+        text = { name = event.rendered_desc key_source = event.fields.desc fallback_source = event.fields.desc
+            token = { name = FROMCOUNTRY source = event.from_name }
+            token = { name = FROMCOUNTRY_ADJ source = event.from_adj }
+            token = { name = PROVINCENAME source = event.province_name }
+            token = { name = OWNERNAME source = event.owner_name }
+            token = { name = COUNTRY source = event.country_name }
+            token = { name = COUNTRYNAME source = event.country_name }
+            token = { name = LAND_WINNER_LOSSES source = event.land_winner }
+            token = { name = LAND_LOSER_LOSSES source = event.land_loser }
+        }
+        text = { name = from_name list = event.options key_source = event.context.from key_echo_missing = yes }
+        text = { name = country_name list = event.options key_source = event.context.answering key_echo_missing = yes }
+        text = { name = controller_name list = event.options key_source = event.context.controller key_echo_missing = yes }
+        text = { name = scope_country list = event.options key_source = event.context.country key_echo_missing = yes fallback_source = controller_name }
+        format = { name = province_key list = event.options source = event.context.province_id precision = 0 prefix = PROV }
+        text = { name = province_name list = event.options key_source = province_key key_echo_missing = yes }
+        text = { name = owner_name list = event.options key_source = event.context.owner key_echo_missing = yes }
+        text = { name = label list = event.options key_source = fields.name fallback_source = fields.name
+            token = { name = FROMCOUNTRY source = from_name }
+            token = { name = PROVINCENAME source = province_name }
+            token = { name = OWNERNAME source = owner_name }
+            token = { name = COUNTRY source = scope_country }
+            token = { name = COUNTRYNAME source = scope_country }
+        }
+        text = { name = effect_details list = event.options template_source = projected.effects
+            token = { name = COUNTRY source = country_name }
+            token = { name = COUNTRYNAME source = country_name }
+            token = { name = FROMCOUNTRY source = country_name }
+            token = { name = PROVINCENAME source = province_name }
+            token = { name = OWNERNAME source = owner_name }
+        }
+        text = { name = from_effects list = event.options template_source = projected.from_effects
+            token = { name = RECIPIENT source = from_name }
+            token = { name = FROMCOUNTRY source = from_name }
+        }
+        join = { name = effect_tip list = event.options separator = "\n"
+            part = { source = effect_details optional = yes }
+            part = { source = from_effects optional = yes }
+            part = { source = projected.capital_units optional = yes }
+        }
+        text = { name = from_name list = event.province_options key_source = event.context.from key_echo_missing = yes }
+        text = { name = controller_name list = event.province_options key_source = event.context.controller key_echo_missing = yes }
+        text = { name = country_name list = event.province_options key_source = event.context.country key_echo_missing = yes fallback_source = controller_name }
+        format = { name = province_key list = event.province_options source = event.context.province_id precision = 0 prefix = PROV }
+        text = { name = province_name list = event.province_options key_source = province_key key_echo_missing = yes }
+        text = { name = owner_name list = event.province_options key_source = event.context.owner key_echo_missing = yes }
+        text = { name = answering_name list = event.province_options key_source = event.context.country key_echo_missing = yes fallback_source = owner_name }
+        text = { name = label list = event.province_options key_source = fields.name fallback_source = fields.name
+            token = { name = FROMCOUNTRY source = from_name }
+            token = { name = PROVINCENAME source = province_name }
+            token = { name = OWNERNAME source = owner_name }
+            token = { name = COUNTRY source = country_name }
+            token = { name = COUNTRYNAME source = country_name }
+        }
+        text = { name = effect_details list = event.province_options template_source = projected.effects
+            token = { name = COUNTRY source = answering_name }
+            token = { name = COUNTRYNAME source = answering_name }
+            token = { name = FROMCOUNTRY source = from_name }
+            token = { name = PROVINCENAME source = province_name }
+            token = { name = OWNERNAME source = owner_name }
+        }
+        text = { name = province_modifiers list = event.province_options template_source = projected.province_modifiers
+            token = { name = PROVINCENAME source = province_name }
+        }
+        join = { name = effect_tip list = event.province_options separator = "\n"
+            part = { source = effect_details optional = yes }
+            part = { source = province_modifiers optional = yes }
+        }
+    }
+}

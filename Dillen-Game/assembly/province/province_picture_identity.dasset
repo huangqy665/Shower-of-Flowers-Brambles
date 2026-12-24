@@ -11,6 +11,29 @@ presentation_asset = {
             } }
             expression = { input = source_id }
         }
+        query = { name = province.view.script_name subject = entity subject_type = dillen.map.region result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            scopes = {
+                scope = { root = subject name = province filters = { compare = { left = { input = source_id } op = gt right = 0 } } }
+                scope = { root = component_owners type = dillen.world.province_effects name = name_registry }
+            }
+            expression = { aggregate = {
+                scope = { root = collection name = display_name collection = { list_append = {
+                    list = { aggregate = {
+                        scope = { root = collection name = rename collection = { field = { source = component component = dillen.world.province_effects name = names context = name_registry } }
+                            filters = { compare = {
+                                left = { object_get = { object = { object_get = { object = { scope_value = rename } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                op = eq right = { scope_value = province }
+                            } }
+                        }
+                        reduce = collect missing = fault
+                        value = { object_get = { object = { object_get = { object = { scope_value = rename } key = value value_kind = object } } key = name value_kind = string } }
+                    } }
+                    value = ""
+                } } filters = { compare = { left = { object_get = { object = { scope_value = display_name } key = key value_kind = integer } } op = eq right = 0 } } }
+                reduce = require_one missing = fault value = { object_get = { object = { scope_value = display_name } key = value value_kind = string } }
+            } }
+        }
         query = { name = province.view.picture_terrain subject = entity subject_type = dillen.map.region result = expression cardinality = zero_or_one missing = empty
             context_input = { name = source_id kind = integer }
             context_input = { name = terrain kind = string }
@@ -24,6 +47,7 @@ presentation_asset = {
     content = {
         input = { query = province.view.source_id name = source_id data = province.source_id }
         input = { query = province.view.source_id name = selected data = province.selected_source_id }
+        input = { query = province.view.script_name name = source_id data = province.view.source_id }
         input = { query = province.view.picture_terrain name = source_id data = province.view.source_id }
         input = { query = province.view.picture_terrain name = terrain data = province.terrain }
     }
