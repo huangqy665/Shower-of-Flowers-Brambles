@@ -862,6 +862,39 @@ bool GuiDeclarativeDataStore::ApplyAction(
         }
         return true;
     }
+    if (operation == "select_list_ids")
+    {
+        const auto source = FindParameter(context, "source");
+        const auto primary = FindParameter(context, "primary");
+        const auto count = FindParameter(context, "count");
+        const auto many = FindParameter(context, "many");
+        const auto match = FindParameter(context, "match_field");
+        const auto expected = resolve(FindParameter(context, "match_value"));
+        const std::set<std::string> keys{source, target, primary, count, many};
+        const auto* rows = registry_->FindList(source);
+        if (!rows || keys.size() != 5 || keys.count("") || match.empty() || expected.empty()) return false;
+        std::set<std::uint64_t> seen;
+        GuiListModel selected;
+        for (const auto& item : rows->items)
+        {
+            const auto* value = item.Find(match);
+            if (!value || GuiDataValueToText(*value) != expected) continue;
+            if (!item.id || !seen.insert(item.id).second) return false;
+            if (const auto* enabled = item.Find("enabled"); enabled && !GuiDataValueToBool(*enabled)) return false;
+            selected.items.push_back({item.id, {}, {}});
+        }
+        if (selected.empty()) return false;
+        const auto first = selected.items.front().id;
+        const auto size = selected.size();
+        if (size == 1) selected.items.clear();
+        const auto* previous = registry_->FindList(target);
+        selected.revision = previous ? previous->revision + 1 : 1;
+        registry_->SetList(target, std::move(selected));
+        registry_->Set(primary, std::to_string(first));
+        registry_->Set(count, static_cast<std::int64_t>(size));
+        registry_->Set(many, size > 1);
+        return true;
+    }
     if (operation == "clear_list" || operation == "replace_list" || operation == "append_list_item")
     {
         const auto* existing = registry_->FindList(target);

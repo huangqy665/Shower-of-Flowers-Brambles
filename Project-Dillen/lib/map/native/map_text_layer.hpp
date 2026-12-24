@@ -9,6 +9,8 @@
 #include <vector>
 
 namespace dillen::host { class StandaloneSession; }
+namespace dillen::runtime { class WorldQuerySnapshot; }
+namespace dillen::kernel { class FrozenRuntimeCatalog; }
 namespace dillen::presentation_contract { struct PresentationAsset; }
 
 namespace dillen::map_native {
@@ -21,9 +23,11 @@ public:
     MapTextLayer(MapTextLayer&&) noexcept;
     MapTextLayer& operator=(MapTextLayer&&) noexcept;
 
-    void Bind(const std::vector<presentation_contract::PresentationAsset>& assets, host::StandaloneSession& session,
+    void Bind(const std::vector<presentation_contract::PresentationAsset>& assets, host::StandaloneSession& session);
+    void Publish(host::StandaloneSession& session,
         const std::function<std::string(std::string_view)>& localize);
-    double Opacity(host::StandaloneSession& session, double distance, std::int64_t nowMs);
+    double Opacity(const runtime::WorldQuerySnapshot& world, const kernel::FrozenRuntimeCatalog& catalog,
+        double distance, std::int64_t nowMs);
 
     std::vector<std::pair<std::uint32_t, std::string>> labels;
     std::string font, fallbackFont;

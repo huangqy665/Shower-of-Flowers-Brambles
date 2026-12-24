@@ -54,6 +54,10 @@ bool GuiCommandRouter::Bind(const std::vector<presentation_contract::Presentatio
     const kernel::FrozenRuntimeCatalog& catalog, std::string& message)
 {
     std::map<std::tuple<std::string, std::string, std::string>, Binding> candidate;
+    std::map<std::string, const presentation_contract::PresentationAsset*> previews;
+    std::map<std::string, GuiQueryPublisher> prepared;
+    for (const auto& asset : assets)
+        if (asset.kind == "gui_preview_queries") previews.emplace(asset.canonicalName, &asset);
     for (const auto& asset : assets)
     {
         if (asset.kind != "gui_action_binding") continue;
@@ -69,7 +73,7 @@ bool GuiCommandRouter::Bind(const std::vector<presentation_contract::Presentatio
             binding.subjectQuery = Property(node, "subject_query");
             binding.subjectField = Property(node, "subject_field");
             binding.subjectRow = Property(node, "subject_row") == "item";
-            binding.predicate = Property(node, "predicate");
+            const auto predicate = Property(node, "predicate");
             binding.list = Property(node, "list");
             binding.condition = Property(node, "condition");
             binding.sourceWidget = Property(node, "source_widget");
@@ -126,15 +130,17 @@ bool GuiCommandRouter::Bind(const std::vector<presentation_contract::Presentatio
             const auto previewAsset = Property(node, "preview_asset");
             if (!previewAsset.empty())
             {
-                const auto assetFound = std::find_if(assets.begin(), assets.end(), [&](const auto& candidateAsset) {
-                    return candidateAsset.canonicalName == previewAsset && candidateAsset.kind == "gui_preview_queries";
-                });
-                if (!compiled || assetFound == assets.end())
+                const auto assetFound = previews.find(previewAsset);
+                if (!compiled || assetFound == previews.end())
                 { message = "preview requires a frozen program and Query asset: " + name; return false; }
-                binding.previewQueries.emplace();
-                auto projectionAsset = *assetFound;
-                projectionAsset.kind = "gui_query_binding";
-                if (!binding.previewQueries->Bind({projectionAsset}, catalog, message)) return false;
+                auto [publisher, inserted] = prepared.try_emplace(previewAsset);
+                if (inserted)
+                {
+                    auto projectionAsset = *assetFound->second;
+                    projectionAsset.kind = "gui_query_binding";
+                    if (!publisher->second.Bind({projectionAsset}, catalog, message)) return false;
+                }
+                binding.previewQueries = publisher->second;
             }
             if (!program.empty())
             {
@@ -149,7 +155,8 @@ bool GuiCommandRouter::Bind(const std::vector<presentation_contract::Presentatio
                 if (std::none_of(compiled->entries.begin(), compiled->entries.end(), [&](const auto& item) {
                     return binding.entry ? item.id == *binding.entry : !item.id; }))
                 { message = "action entry is not registered: " + name; return false; }
-                if (!binding.predicate.empty() && !compiled->predicates.count(kernel::StableContextPredicateId(compiled->id, binding.predicate)))
+                if (!predicate.empty()) binding.predicate = kernel::StableContextPredicateId(compiled->id, predicate);
+                if (binding.predicate && !compiled->predicates.count(*binding.predicate))
                 { message = "action predicate is not registered: " + name; return false; }
             }
             for (const auto& child : node.children)
@@ -201,7 +208,7 @@ bool GuiCommandRouter::Bind(const std::vector<presentation_contract::Presentatio
             }
             else if (!binding.inputs.empty() || !binding.roles.empty() || !binding.subject.empty()
                 || !binding.subjectQuery.empty() || !binding.subjectField.empty() || !Property(node, "subject_row").empty()
-                || !binding.predicate.empty() || !Property(node, "entry").empty())
+                || !predicate.empty() || !Property(node, "entry").empty())
             { message = "non-program action cannot declare world bindings"; return false; }
             if (!binding.steps.empty() && !binding.parameters.empty())
             { message = "action sequence parameters belong to its child actions: " + name; return false; }
@@ -328,6 +335,7 @@ GuiCommandResult GuiCommandRouter::Dispatch(const presentation::gui::GuiActionCo
     if (!binding.steps.empty())
     {
         presentation::gui::GuiDataRegistry row;
+        if (data) row.SetConditions(data->Conditions());
         if (binding.dispatch && eventRow)
             for (const auto& field : eventRow->fields) row.Set("item." + field.first,field.second);
         for (const auto& route : binding.steps)
@@ -495,10 +503,10 @@ GuiCommandResult GuiCommandRouter::Dispatch(const presentation::gui::GuiActionCo
         }
         arguments.inputs.emplace(input.name, std::move(value));
     }
-    if (!binding.predicate.empty())
+    if (binding.predicate)
     {
         const auto eligible = runtime->QueryContextPredicate(binding.program,
-            kernel::StableContextPredicateId(binding.program, binding.predicate), arguments, policy);
+            *binding.predicate, arguments, policy);
         if (eligible.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match)
         { output.message = eligible.message.empty() ? "action predicate rejected" : eligible.message; return output; }
     }

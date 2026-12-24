@@ -1,7 +1,10 @@
 #pragma once
 
+#include <map>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "gui_interpreter.hpp"
@@ -37,33 +40,42 @@ public:
 
     const gui::GuiInterpreter& Interpreter() const noexcept
     {
-        return interpreter_;
+        return data_->interpreter;
     }
 
     gui::GuiDeclarativeDataStore CreateDataStore() const;
+    std::shared_ptr<const gui::GuiConditions> PrepareBindingConditions(
+        const std::vector<presentation_contract::PresentationAsset>& assets) const;
+    const std::shared_ptr<const gui::GuiConditions>& Conditions() const { return data_->defaults.Conditions(); }
+    const gui::GuiObject* FindGraphic(std::string_view group, std::string_view type, std::string_view name) const;
 
     const std::vector<std::string>& EntryWindows() const noexcept
     {
-        return entryWindows_;
+        return data_->entryWindows;
     }
 
     std::string_view DefaultWindow() const noexcept
     {
-        return entryWindows_.empty()
+        return EntryWindows().empty()
             ? std::string_view{}
-            : std::string_view(entryWindows_.front());
+            : std::string_view(EntryWindows().front());
     }
 
     const std::vector<std::string>& LoadedSources() const noexcept
     {
-        return loadedSources_;
+        return data_->loadedSources;
     }
 
 private:
-    gui::GuiInterpreter interpreter_;
-    gui::GuiDataRegistry defaults_;
-    std::vector<std::string> entryWindows_;
-    std::vector<std::string> loadedSources_;
+    struct Data
+    {
+        gui::GuiInterpreter interpreter;
+        gui::GuiDataRegistry defaults;
+        std::vector<std::string> entryWindows;
+        std::vector<std::string> loadedSources;
+        std::map<std::tuple<std::string_view, std::string_view, std::string_view>, const gui::GuiObject*> graphics;
+    };
+    std::shared_ptr<const Data> data_ = std::make_shared<const Data>();
 };
 
 }

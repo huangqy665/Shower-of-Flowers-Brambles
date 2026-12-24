@@ -55,6 +55,7 @@ int LineStart(const GuiTextCommand& command, const GuiRect& area, int boxWidth, 
 			return origin + command.rect.width - lineWidth;
 		return origin + widget.textBorderX;
 	}
+	case GuiTextPlacement::CenteredBox:
 	case GuiTextPlacement::FittedBox:
 		if (command.alignment == GuiTextAlignment::Center) return command.rect.x + boxWidth / 2 - lineWidth / 2;
 		if (command.alignment == GuiTextAlignment::Right)
@@ -458,13 +459,14 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 		}
 		const auto placement = command.definition->textPlacement;
 		const bool control = placement == GuiTextPlacement::Control;
-		const bool fitted = placement == GuiTextPlacement::FittedBox;
+		const bool centered = placement == GuiTextPlacement::CenteredBox;
+		const bool fitted = centered || placement == GuiTextPlacement::FittedBox;
 		const bool clipsToBox = fitted || placement == GuiTextPlacement::ContentBox;
 		const int boxWidth = control || command.rect.width != 0 ? command.rect.width
 			: (clipsToBox ? kTextBoxWidthIfUnset : kInstantWrapWidthIfUnset);
 		const auto lines = BreakLines(glyphs, std::max(0, boxWidth - 2 * command.definition->textBorderX), command.wrap);
 		const bool multiline = command.wrap || lines.size() > 1;
-		const std::int32_t lineTop = control && !multiline ? area.y + (area.height - metrics.lineHeight) / 2 : area.y;
+		const std::int32_t lineTop = (control || centered) && !multiline ? area.y + (area.height - metrics.lineHeight) / 2 : area.y;
 		const std::int32_t lineAdvance = std::max(1, metrics.lineHeight + command.lineSpacing);
 		const auto contentHeight = [&]
 		{

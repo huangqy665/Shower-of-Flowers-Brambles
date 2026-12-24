@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -76,11 +77,16 @@ public:
         const presentation_contract::PresentationAsset& asset,
         std::string& message
     );
+    MapEntityIndexStatus LoadSources(const presentation_contract::PresentationAsset& asset,
+        std::string& message, std::vector<std::uint8_t>* payload = nullptr);
+    MapEntityIndexStatus BindCatalog(const kernel::FrozenRuntimeCatalog& catalog, std::string& message);
 
     // Walks the world and builds both directions. Cheap enough to redo when
     // entities are created or destroyed; nothing here caches across a snapshot
     // it has not seen.
     MapEntityIndexStatus Resolve(const PresentationView& view);
+    void ClearResolution() noexcept;
+    std::uint64_t Resolution() const noexcept { return resolution_; }
 
     bool IsBound() const noexcept { return bound_; }
     std::uint32_t Count() const noexcept { return count_; }
@@ -93,6 +99,8 @@ public:
     std::uint32_t IndexFor(kernel::EntityId entity) const;
 
     std::uint32_t SourceIdFor(std::uint32_t rasterIndex) const noexcept;
+    std::uint32_t IndexForSource(std::uint32_t source) const noexcept;
+    const std::vector<std::uint32_t>& Sources() const noexcept { return sourceIdByIndex_; }
 
     // What the id-table asset declared. A caller that needs to read other
     // components off the same entities -- a projection filling a palette,
@@ -104,14 +112,19 @@ private:
     bool bound_ = false;
     std::uint32_t count_ = 0;
     std::uint32_t resolved_ = 0;
+    std::uint64_t resolution_ = 0;
     kernel::ComponentTypeId component_;
     kernel::ComponentFieldSlotId sourceIdSlot_;
     kernel::EntityTypeId entityType_;
     MapEntityIndexSpec spec_;
     // Index 0 is reserved for "no province", exactly as the raster is.
     std::vector<std::uint32_t> sourceIdByIndex_;
+    std::unordered_map<std::uint32_t, std::uint32_t> indexBySource_;
+    std::vector<std::uint32_t> nextBySource_;
     std::vector<kernel::EntityId> entityByIndex_;
     std::unordered_map<std::uint64_t, std::uint32_t> indexByEntity_;
+    PresentationView resolvedView_;
+    runtime::WorldQueryDependencies dependencies_;
 };
 
 }

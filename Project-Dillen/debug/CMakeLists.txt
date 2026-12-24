@@ -58,19 +58,16 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             dillen::persistence
         )
         if(TARGET project_dillen_map_gui)
+            target_link_libraries(map_mode_probe PRIVATE project_dillen_map_gui)
+            target_compile_definitions(map_mode_probe PRIVATE DILLEN_PROBE_DESKTOP_MAP_PROJECTOR)
             add_executable(gui_renderer_smoke gui_renderer_smoke.cpp)
             dillen_configure_target(gui_renderer_smoke)
             target_link_libraries(gui_renderer_smoke PRIVATE project_dillen_map_gui)
-            if(TARGET project_dillen_map_managed AND EXISTS "${DILLEN_GODOT_EXECUTABLE}")
+            if(TARGET project_dillen_graphics)
                 add_custom_target(map_host_smoke
-                    COMMAND "${CMAKE_COMMAND}"
-                        "-DGODOT=${DILLEN_GODOT_EXECUTABLE}"
-                        "-DHOST=${DILLEN_MAP_GODOT_PROJECT}"
-                        "-DNATIVE=$<TARGET_FILE:project_dillen_map_native>"
-                        "-DSESSION=${PROJECT_SOURCE_DIR}/../Dillen-Game/assembly/game.dsession"
-                        "-DOUTPUT=${PROJECT_BINARY_DIR}"
-                        -P "${CMAKE_CURRENT_SOURCE_DIR}/map_host_smoke.cmake"
-                    DEPENDS project_dillen_map_managed
+                    COMMAND "$<TARGET_FILE:project_dillen_cli>" --window --session "${DILLEN_GRAPHICS_SESSION}"
+                        --graphics-package "${PROJECT_BINARY_DIR}/bin/$<CONFIG>/map.dgl" --headless --smoke
+                    DEPENDS project_dillen_graphics
                     VERBATIM)
             endif()
         endif()

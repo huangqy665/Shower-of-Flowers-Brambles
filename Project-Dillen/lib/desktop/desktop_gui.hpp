@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -109,6 +110,9 @@ public:
     bool NeedsRedraw(int width, int height, std::uint64_t revision) const;
     bool Draw(const std::vector<std::string>& windows, const presentation::gui::GuiLayoutContext& context,
         int width, int height, std::string& message, std::uint64_t revision = 0);
+    std::size_t MapVertexCount() const;
+    std::uint64_t CoverRevision() const;
+    void VisitCovers(const std::function<void(presentation::gui::GuiRect, bool wheelOnly)>& visit) const;
     bool Input(const DesktopGuiInput& input,
         const std::function<void(const presentation::gui::GuiActionContext&)>& dispatch);
     bool WantsTextInput() const;

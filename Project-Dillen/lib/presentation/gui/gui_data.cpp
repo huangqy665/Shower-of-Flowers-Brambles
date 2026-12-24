@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <sstream>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -212,6 +213,14 @@ void GuiDataRegistry::Clear()
 {
     values_.clear();
     lists_.clear();
+}
+
+void GuiDataRegistry::PrepareListConditions(GuiConditions& conditions) const
+{
+    for (const auto& entry : lists_)
+        for (const auto& item : entry.second.items)
+            for (const auto* key : {"visiblewhen", "enabledwhen"})
+                if (const auto* expression = item.Find(key)) conditions.Prepare(ValueToText(*expression));
 }
 
 void GuiDataRegistry::Set(
@@ -419,107 +428,115 @@ bool GuiDataRegistry::ResolveBool(
     return value && IsTruthy(ValueToText(*value));
 }
 
-bool GuiDataRegistry::EvaluateCondition(
-    std::string_view expression,
-    const std::function<std::optional<bool>(std::string_view)>& resolveLeaf
-) const
+GuiCondition::GuiCondition(std::string expression)
 {
-    std::string value = Trim(std::string(expression));
+    auto value = Trim(std::move(expression));
     while (value.size() >= 2 && value.front() == '(' && value.back() == ')'
         && FindConditionOperator(value, ")") == value.size() - 1)
         value = Trim(value.substr(1, value.size() - 2));
-    if (value.empty())
+    if (value.empty()) return;
+    for (const auto op : {Op::Any, Op::All})
     {
-        return true;
+        auto parts = Split(value, op == Op::Any ? "||" : "&&");
+        if (parts.size() <= 1) continue;
+        op_ = op;
+        children_.reserve(parts.size());
+        for (auto& part : parts) children_.emplace_back(std::move(part));
+        return;
     }
-
-    const std::vector<std::string> orParts = Split(value, "||");
-    if (orParts.size() > 1)
+    if (value.front() == '!')
     {
-        for (const std::string& part : orParts)
-        {
-            if (EvaluateCondition(part, resolveLeaf))
-            {
-                return true;
-            }
-        }
-        return false;
+        op_ = Op::Not;
+        children_.emplace_back(value.substr(1));
+        return;
     }
-
-    const std::vector<std::string> andParts = Split(value, "&&");
-    if (andParts.size() > 1)
+    leaf_ = std::move(value);
+    static constexpr std::pair<std::string_view, Op> operators[] = {
+        {"==", Op::Equal}, {"!=", Op::Different}, {">=", Op::GreaterEqual},
+        {"<=", Op::LessEqual}, {">", Op::Greater}, {"<", Op::Less}
+    };
+    for (const auto& [symbol, op] : operators)
     {
-        for (const std::string& part : andParts)
-        {
-            if (!EvaluateCondition(part, resolveLeaf))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    if (!value.empty() && value.front() == '!')
-    {
-        return !EvaluateCondition(value.substr(1), resolveLeaf);
-    }
-
-    if (resolveLeaf)
-        if (const auto delegated = resolveLeaf(value)) return *delegated;
-
-    const size_t equalPosition = FindConditionOperator(value, "==");
-    const size_t notEqualPosition = FindConditionOperator(value, "!=");
-    const size_t operatorPosition = equalPosition != std::string::npos
-        ? equalPosition
-        : notEqualPosition;
-    if (operatorPosition != std::string::npos)
-    {
-        const bool notEqual = notEqualPosition != std::string::npos
-            && notEqualPosition == operatorPosition;
-        const std::string left = Normalize(
-            value.substr(0, operatorPosition)
-        );
-        std::string right = Trim(value.substr(
-            operatorPosition + 2
-        ));
-        if (right.size() >= 2
-            && ((right.front() == '"' && right.back() == '"')
-                || (right.front() == '\'' && right.back() == '\'')))
-        {
-            right = right.substr(1, right.size() - 2);
-        }
-
-        const GuiDataValue* actualValue = Find(ResolveDataPath(left));
-        const std::string actual = actualValue
-            ? Normalize(ValueToText(*actualValue))
-            : left;
-        const bool equal = actual == Normalize(std::move(right));
-        return notEqual ? !equal : equal;
-    }
-
-    for (const std::string_view operation : {">=", "<=", ">", "<"})
-    {
-        const auto position = FindConditionOperator(value, operation);
+        const auto position = FindConditionOperator(leaf_, symbol);
         if (position == std::string::npos) continue;
-        const auto left = Trim(value.substr(0, position));
-        const auto right = Trim(value.substr(position + operation.size()));
-        const auto* actual = Find(ResolveDataPath(left));
-        const auto literal = NumericLiteral(right);
-        const auto* expected = literal ? &*literal : Find(ResolveDataPath(right));
-        if (!actual || !expected) return false;
-        const auto comparison = CompareNumbers(*actual, *expected);
-        if (!comparison) return false;
-        if (operation == ">=") return *comparison >= 0;
-        if (operation == "<=") return *comparison <= 0;
-        if (operation == ">") return *comparison > 0;
-        return *comparison < 0;
+        op_ = op;
+        left_ = Trim(leaf_.substr(0, position));
+        right_ = Trim(leaf_.substr(position + symbol.size()));
+        if (op == Op::Equal || op == Op::Different)
+        {
+            left_ = Normalize(std::move(left_));
+            if (right_.size() >= 2 && ((right_.front() == '"' && right_.back() == '"')
+                || (right_.front() == '\'' && right_.back() == '\'')))
+                right_ = right_.substr(1, right_.size() - 2);
+            right_ = Normalize(std::move(right_));
+        }
+        else literal_ = NumericLiteral(right_);
+        return;
     }
+    op_ = Op::Truth;
+    left_ = Normalize(leaf_);
+}
 
-    std::string key = Normalize(std::move(value));
-    const GuiDataValue* actualValue = Find(ResolveDataPath(key));
-    return actualValue
-        ? IsTruthy(ValueToText(*actualValue))
-        : IsTruthy(key);
+bool GuiCondition::Evaluate(const GuiDataRegistry& data, const Resolver& resolveLeaf) const
+{
+    const auto evaluate = [&](const auto& child) { return child.Evaluate(data, resolveLeaf); };
+    if (op_ == Op::Empty) return true;
+    if (op_ == Op::Any) return std::any_of(children_.begin(), children_.end(), evaluate);
+    if (op_ == Op::All) return std::all_of(children_.begin(), children_.end(), evaluate);
+    if (op_ == Op::Not) return !evaluate(children_.front());
+    if (resolveLeaf)
+        if (const auto delegated = resolveLeaf(leaf_)) return *delegated;
+    const auto* actual = data.Find(data.ResolveDataPath(left_));
+    if (op_ == Op::Truth) return IsTruthy(actual ? ValueToText(*actual) : left_);
+    if (op_ == Op::Equal || op_ == Op::Different)
+    {
+        const bool same = (actual ? Normalize(ValueToText(*actual)) : left_) == right_;
+        return op_ == Op::Equal ? same : !same;
+    }
+    const auto* expected = literal_ ? &*literal_ : data.Find(data.ResolveDataPath(right_));
+    if (!actual || !expected) return false;
+    const auto comparison = CompareNumbers(*actual, *expected);
+    if (!comparison) return false;
+    if (op_ == Op::GreaterEqual) return *comparison >= 0;
+    if (op_ == Op::LessEqual) return *comparison <= 0;
+    if (op_ == Op::Greater) return *comparison > 0;
+    return *comparison < 0;
+}
+
+void GuiConditions::Prepare(const std::string& expression)
+{
+    if (expression.empty()) return;
+    const auto [entry, inserted] = expressions_.try_emplace(expression, expression);
+    if (!inserted) return;
+    const auto indexLeaves = [&](const auto& self, const GuiCondition& condition) -> void {
+        if (!condition.leaf_.empty()) expressions_.try_emplace(condition.leaf_, condition);
+        for (const auto& child : condition.children_) self(self, child);
+    };
+    indexLeaves(indexLeaves, entry->second);
+}
+
+const GuiCondition* GuiConditions::Find(std::string_view expression) const
+{
+    const auto found = expressions_.find(expression);
+    if (found != expressions_.end()) return &found->second;
+    return parent_ ? parent_->Find(expression) : nullptr;
+}
+
+bool GuiDataRegistry::EvaluateCondition(std::string_view expression, const GuiCondition::Resolver& resolveLeaf) const
+{
+    if (expression.empty()) return true;
+    if (conditions_)
+    {
+        if (const auto* prepared = conditions_->Find(expression)) return prepared->Evaluate(*this, resolveLeaf);
+        if (expression.find_first_of("!<>=&|()") != std::string_view::npos)
+            throw std::logic_error("GUI condition was not prepared: " + std::string(expression));
+        if (resolveLeaf)
+            if (const auto delegated = resolveLeaf(expression)) return *delegated;
+        const auto name = Normalize(std::string(expression));
+        const auto* actual = Find(ResolveDataPath(name));
+        return IsTruthy(actual ? ValueToText(*actual) : name);
+    }
+    return GuiCondition(std::string(expression)).Evaluate(*this, resolveLeaf);
 }
 
 gui::GuiLayoutContext GuiDataRegistry::MakeLayoutContext() const
@@ -544,6 +561,7 @@ gui::GuiLayoutContext GuiDataRegistry::MakeLayoutContext() const
         }
     };
     context.dataPathResolver = [this](std::string_view path) { return ResolveDataPath(path); };
+    context.conditions = conditions_;
     return context;
 }
 

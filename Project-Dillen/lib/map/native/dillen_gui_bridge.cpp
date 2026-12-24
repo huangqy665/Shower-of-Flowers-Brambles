@@ -136,9 +136,11 @@ struct GuiSession::Impl
     desktop::DesktopProfile profile;
     CaptureBackend backend;
     desktop::DesktopGui frontend;
+    std::vector<dillen_gui_cover> covers;
+    std::uint64_t coverRevision = 0;
     desktop::DesktopModel model;
     std::string status = "GUI has not been opened";
-    std::string modeSource, selectionSource;
+    std::string modeSource, selectionSource, hoverSource;
     bool available = false, dirty = true;
     bool clockEnabled = false;
     double clockElapsed = 0;
@@ -224,6 +226,7 @@ struct GuiSession::Impl
         if (!available) return;
         auto* world = session->Session();
         const auto snapshot = world ? world->Runtime().AcquireQuerySnapshot() : nullptr;
+        if (lastWorld != world && !hoverSource.empty()) model.Data().Set(hoverSource, std::int64_t{0});
         if (!dirty && lastWorld == world && lastSnapshot.lock() == snapshot
             && (!snapshot || (publication == snapshot->Publication() && worldRevision == snapshot->Revision()
                 && tick == snapshot->Tick()))) return;
@@ -255,6 +258,16 @@ GuiSession::GuiSession() : impl_(std::make_unique<Impl>()) {}
 GuiSession::~GuiSession() = default;
 
 void GuiSession::Open(host::DeclaredSession& session, const std::vector<Asset>& assets,
+    const std::filesystem::path& sessionPath, const std::filesystem::path& contentRoot,
+    const std::filesystem::path& saveRootOverride)
+{
+    GuiSession candidate;
+    candidate.Prepare(session, assets, sessionPath, contentRoot, saveRootOverride);
+    candidate.Activate();
+    impl_ = std::move(candidate.impl_);
+}
+
+void GuiSession::Prepare(host::DeclaredSession& session, const std::vector<Asset>& assets,
     const std::filesystem::path& sessionPath, const std::filesystem::path& contentRoot,
     const std::filesystem::path& saveRootOverride)
 {
@@ -295,15 +308,51 @@ void GuiSession::Open(host::DeclaredSession& session, const std::vector<Asset>& 
     // Retaining DesktopModel's legacy projection would reload static IDs.
     state.model.SetMapProjectionEnabled(false);
     Require(state.model.Bind(session, state.catalog, state.profile.contentRoot, state.profile.saveRoot, message), message);
+    auto& data = state.model.Data();
+    const auto& existing = data.Conditions();
+    std::shared_ptr<gui::GuiConditions> extra;
+    const auto prepare = [&](const std::string& expression) {
+        if (expression.empty() || (existing && existing->Find(expression))) return;
+        if (!extra) extra = std::make_shared<gui::GuiConditions>(existing);
+        extra->Prepare(expression);
+    };
+    prepare(state.profile.tickCondition);
+    for (const auto& entry : state.profile.windows) prepare(entry.condition);
+    for (const auto* actions : {&state.profile.keys, &state.profile.picks})
+        for (const auto& entry : *actions)
+        {
+            prepare(entry.condition);
+            prepare(entry.acceptCondition);
+        }
     for (const auto& asset : assets)
         if (asset.kind == "desktop_map")
         {
+            for (const auto& [key, value] : asset.properties)
+                if (key.size() >= 5 && key.compare(key.size() - 5, 5, "_when") == 0) prepare(value);
             const auto mode = asset.properties.find("mode_source"), selection = asset.properties.find("selection_source");
             if (mode != asset.properties.end()) state.modeSource = mode->second;
             if (selection != asset.properties.end()) state.selectionSource = selection->second;
+            const auto hover = asset.properties.find("hover_source");
+            if (hover != asset.properties.end() && !hover->second.empty())
+            {
+                state.hoverSource = hover->second;
+                data.Set(state.hoverSource, std::int64_t{0});
+            }
         }
+    if (extra) data.SetConditions(std::move(extra));
     state.available = true;
     state.status = "GUI ready";
+    impl_ = std::move(candidate);
+}
+
+void GuiSession::Activate()
+{
+    if (!Available()) return;
+    auto& state = *impl_;
+    auto& session = *state.session;
+    Require(session.Session() != nullptr, "Select a world before opening its declared GUI");
+    state.dirty = true;
+    state.clockElapsed = 0;
     state.Refresh();
     if (!state.profile.startupAction.empty())
     {
@@ -318,7 +367,6 @@ void GuiSession::Open(host::DeclaredSession& session, const std::vector<Asset>& 
         state.dirty = true;
         state.Refresh();
     }
-    impl_ = std::move(candidate);
 }
 
 bool GuiSession::Available() const { return impl_->available; }
@@ -381,7 +429,7 @@ void GuiSession::Info(dillen_gui_info& output) const
     output.text_width = rect.width; output.text_height = rect.height;
 }
 
-void GuiSession::Update(double elapsedSeconds)
+void GuiSession::Update(double elapsedSeconds, const map_host::TickDispatcher& dispatch)
 {
     Require(std::isfinite(elapsedSeconds) && elapsedSeconds >= 0, "GUI elapsed time must be finite and nonnegative");
     if (!Available()) return;
@@ -403,19 +451,25 @@ void GuiSession::Update(double elapsedSeconds)
     }
     impl_->clockElapsed = 0;
     impl_->dirty = true;
-    std::string message;
-    Require(impl_->model.Advance(1, message), message);
+    const auto advance = [session = impl_->session] {
+        std::string message;
+        std::uint64_t completed = 0;
+        if (!session->Advance(1, completed, message))
+            throw std::runtime_error("desktop advance stopped after " + std::to_string(completed) + " tick(s): " + message);
+    };
+    if (dispatch) dispatch(advance);
+    else advance();
     Refresh();
 }
 
-void GuiSession::Draw(std::uint32_t width, std::uint32_t height, dillen_gui_frame& output)
+void GuiSession::Draw(std::uint32_t width, std::uint32_t height, dillen_gui_frame& output, bool refresh)
 {
     Require(width > 0 && height > 0 && width <= 32768 && height <= 32768, "Invalid GUI framebuffer dimensions");
     output = {};
     output.struct_size = sizeof(output);
     output.width = width; output.height = height;
     if (!Available()) return;
-    Refresh();
+    if (refresh) Refresh();
     if (impl_->frontend.NeedsRedraw(static_cast<int>(width), static_cast<int>(height), impl_->dataRevision))
     {
         std::vector<std::string> names;
@@ -432,6 +486,16 @@ void GuiSession::Draw(std::uint32_t width, std::uint32_t height, dillen_gui_fram
         std::string message;
         Require(impl_->frontend.Draw(names, context, static_cast<int>(width), static_cast<int>(height), message, impl_->dataRevision), message);
     }
+    const auto coverRevision = impl_->frontend.CoverRevision();
+    if (impl_->coverRevision != coverRevision)
+    {
+        impl_->covers.clear();
+        impl_->frontend.VisitCovers([&](gui::GuiRect rect, bool wheelOnly) {
+            impl_->covers.push_back({rect.x, rect.y, rect.width, rect.height, wheelOnly ? 1u : 0u});
+        });
+        Require(impl_->covers.size() <= UINT32_MAX, "GUI cover count exceeds the native ABI limit");
+        impl_->coverRevision = coverRevision;
+    }
     const auto& capture = impl_->backend;
     output.available = 1;
     output.vertices = capture.vertices.empty() ? nullptr : capture.vertices.data();
@@ -440,6 +504,9 @@ void GuiSession::Draw(std::uint32_t width, std::uint32_t height, dillen_gui_fram
     output.batch_count = static_cast<std::uint32_t>(capture.batches.size());
     output.texture_count = static_cast<std::uint32_t>(capture.textures.size());
     output.revision = capture.revision;
+    output.covers = impl_->covers.empty() ? nullptr : impl_->covers.data();
+    output.cover_count = static_cast<std::uint32_t>(impl_->covers.size());
+    output.map_vertex_count = static_cast<std::uint32_t>(impl_->frontend.MapVertexCount());
 }
 
 void GuiSession::Texture(std::uint32_t textureId, dillen_gui_texture& output) const

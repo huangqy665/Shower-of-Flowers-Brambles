@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -26,7 +27,7 @@ public:
 private:
     struct FormatVariant
     {
-        std::string condition;
+        presentation::gui::GuiCondition condition;
         std::vector<std::string> dependencies;
         std::optional<int> precision;
         std::optional<std::string> prefix, suffix, text;
@@ -51,6 +52,7 @@ private:
         std::string list, keySource;
         std::string fallbackSource, noTokenSource;
         bool keyEchoMissing = false, firstTokenOnly = false;
+        bool templateSource = false;
     };
     struct Join
     {
@@ -58,12 +60,13 @@ private:
         std::vector<std::string> parts;
         std::vector<bool> optionalParts;
         std::string list;
-        std::string sourceList, field, condition, matchField;
+        std::string sourceList, field, matchField;
+        std::optional<presentation::gui::GuiCondition> condition;
         std::vector<std::string> dependencies;
         std::size_t limit = 0;
     };
     using Binding = std::variant<Format, Text, Join>;
-    std::vector<Binding> bindings_;
+    std::shared_ptr<const std::vector<Binding>> bindings_ = std::make_shared<const std::vector<Binding>>();
     std::vector<std::string> published_;
     std::map<std::string, std::set<std::string>> publishedRows_;
 };

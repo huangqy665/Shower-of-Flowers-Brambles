@@ -256,11 +256,10 @@ bool GuiTextPublisher::Bind(const std::vector<presentation_contract::Presentatio
                     if (child.key == "variant")
                     {
                         if (!Shape(child, {"condition", "precision", "prefix", "suffix", "text"}, {}, message)) return false;
-                        FormatVariant variant;
-                        variant.condition = Property(child, "condition");
-                        if (variant.condition.find_first_not_of(" \t\r\n") == std::string::npos)
+                        const auto condition = Property(child, "condition");
+                        if (condition.find_first_not_of(" \t\r\n") == std::string::npos)
                         { message = "text variant requires a condition"; return false; }
-                        variant.dependencies = ConditionSources(variant.condition);
+                        FormatVariant variant{presentation::gui::GuiCondition(condition), ConditionSources(condition)};
                         const auto overridePrecision = OptionalProperty(child, "precision");
                         if (overridePrecision)
                         {
@@ -277,7 +276,7 @@ bool GuiTextPublisher::Bind(const std::vector<presentation_contract::Presentatio
             }
             else if (node.key == "text")
             {
-                if (!Shape(node, {"name", "key", "key_source", "list", "fallback_source", "no_token_source", "key_echo_missing", "token_mode"}, "token", message)) return false;
+                if (!Shape(node, {"name", "key", "key_source", "template_source", "list", "fallback_source", "no_token_source", "key_echo_missing", "token_mode"}, "token", message)) return false;
                 Text text{name, Property(node, "key"), {}};
                 text.list = scope;
                 text.fallbackSource = Property(node, "fallback_source");
@@ -292,10 +291,17 @@ bool GuiTextPublisher::Bind(const std::vector<presentation_contract::Presentatio
                 text.keyEchoMissing = keyEcho == "yes";
                 text.firstTokenOnly = tokenMode == "first";
                 const auto key = OptionalProperty(node, "key");
-                const auto keySource = OptionalProperty(node, "key_source");
+                auto keySource = OptionalProperty(node, "key_source");
+                if (const auto source = OptionalProperty(node, "template_source"))
+                {
+                    if (keySource || !keyEcho.empty())
+                    { message = "template_source cannot use a localization key source or key echo"; return false; }
+                    keySource = source;
+                    text.templateSource = true;
+                }
                 if (key.has_value() == keySource.has_value() || (key && key->empty())
                     || (keySource && !Key(*keySource)))
-                { message = "localized text requires either key or key_source"; return false; }
+                { message = "text requires exactly one key, key_source or template_source"; return false; }
                 text.keySource = keySource.value_or("");
                 for (const auto& child : node.children)
                     if (child.key == "token")
@@ -326,9 +332,12 @@ bool GuiTextPublisher::Bind(const std::vector<presentation_contract::Presentatio
                     { message = "list join requires source_list/field and paired list/match_field"; return false; }
                     join.sourceList = *sourceList;
                     join.field = *field;
-                    join.condition = condition.value_or("");
                     join.matchField = matchField.value_or("");
-                    join.dependencies = ConditionSources(join.condition);
+                    if (condition)
+                    {
+                        join.condition.emplace(*condition);
+                        join.dependencies = ConditionSources(*condition);
+                    }
                     if (limit)
                     {
                         const auto parsed = std::from_chars(limit->data(), limit->data() + limit->size(), join.limit);
@@ -416,10 +425,10 @@ bool GuiTextPublisher::Bind(const std::vector<presentation_contract::Presentatio
         std::vector<Binding> before, after;
         for (std::size_t index = 0; index < bindings.size(); ++index)
             (deferred[index] ? after : before).push_back(std::move(bindings[index]));
-        afterViews->bindings_ = std::move(after);
-        bindings_ = std::move(before);
+        afterViews->bindings_ = std::make_shared<const std::vector<Binding>>(std::move(after));
+        bindings_ = std::make_shared<const std::vector<Binding>>(std::move(before));
     }
-    else bindings_ = std::move(bindings);
+    else bindings_ = std::make_shared<const std::vector<Binding>>(std::move(bindings));
     message.clear();
     return true;
 }
@@ -502,7 +511,7 @@ void GuiTextPublisher::Publish(presentation::gui::GuiDataRegistry& data, const L
             if (std::any_of(variant.dependencies.begin(), variant.dependencies.end(),
                     [&](const auto& source) { return !available(source); }))
             { publish(format.name, {}, "missing"); return; }
-            if (conditions.EvaluateCondition(variant.condition))
+            if (variant.condition.Evaluate(conditions))
             {
                 selected = &variant;
                 break;
@@ -586,8 +595,9 @@ void GuiTextPublisher::Publish(presentation::gui::GuiDataRegistry& data, const L
             if (selectedKey->empty()) { fallback(text.fallbackSource); return; }
             key = *selectedKey;
         }
-        const auto source = localize ? localize(key) : std::nullopt;
-        echo(source && *source == key);
+        const auto source = text.templateSource ? std::optional<std::string>{std::move(key)}
+            : localize ? localize(key) : std::nullopt;
+        echo(!text.templateSource && source && *source == key);
         if (!source || (text.keyEchoMissing && *source == key) || (!text.fallbackSource.empty() && source->empty()))
         { fallback(text.fallbackSource); return; }
         if (!text.noTokenSource.empty() && std::none_of(text.tokens.begin(), text.tokens.end(),
@@ -653,11 +663,11 @@ void GuiTextPublisher::Publish(presentation::gui::GuiDataRegistry& data, const L
                 if (std::any_of(join.dependencies.begin(), join.dependencies.end(),
                         [&](const auto& dependency) { return !fieldAvailable(dependency); }))
                 { publish(join.name, {}, "missing"); return; }
-                if (!join.condition.empty())
+                if (join.condition)
                 {
                     presentation::gui::GuiDataRegistry conditions;
                     for (const auto& field : item.fields) conditions.Set(field.first, field.second);
-                    if (!conditions.EvaluateCondition(join.condition)) continue;
+                    if (!join.condition->Evaluate(conditions)) continue;
                 }
                 if (!fieldAvailable(join.field)) { publish(join.name, {}, "missing"); return; }
                 if (count) value += join.separator;
@@ -690,7 +700,7 @@ void GuiTextPublisher::Publish(presentation::gui::GuiDataRegistry& data, const L
         else if (const auto* text = std::get_if<Text>(&binding)) publishText(*text);
         else publishJoin(std::get<Join>(binding));
     };
-    for (const auto& binding : bindings_)
+    for (const auto& binding : *bindings_)
     {
         rowList = std::visit([](const auto& item) { return item.list; }, binding);
         if (rowList.empty()) publishBinding(binding);

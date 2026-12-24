@@ -29,7 +29,7 @@
     },
     {
       "name": "dillen-map-renderer-windows-x64",
-      "displayName": "Dillen with the Godot .NET map renderer (Windows x64)",
+      "displayName": "Dillen with the SDL3 / OpenGL map renderer (Windows x64)",
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build-render",
@@ -38,7 +38,7 @@
         "DILLEN_BUILD_STANDALONE_RUNTIME": "ON",
         "DILLEN_BUILD_PRESENTATION": "ON",
         "DILLEN_BUILD_MAP_RENDERER": "ON",
-        "DILLEN_BUILD_MANAGED_MAP": "ON"
+        "DILLEN_GRAPHICS_SESSION": "${sourceDir}/../Dillen-Game/assembly/game.dsession"
       }
     },
     {

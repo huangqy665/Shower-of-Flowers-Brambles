@@ -49,7 +49,8 @@ private:
     };
     struct Binding
     {
-        std::string phase, subject, operation, predicate, list;
+        std::string phase, subject, operation, list;
+        std::optional<kernel::ContextPredicateId> predicate;
         std::string subjectQuery, subjectField;
         std::string condition, sourceWidget, sourceWidgetSource, eventSource, contextSubject;
         struct Step { std::string action, condition, list, rowSource; };

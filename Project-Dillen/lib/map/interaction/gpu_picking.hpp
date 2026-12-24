@@ -1,7 +1,5 @@
 #pragma once
 
-// The CPU province-index contract for the independent GPU picking module.
-// No SDL/OpenGL dependency; the texture upload is in gl/gpu_picking_gl.cpp.
 
 #include <cstdint>
 #include <string>

@@ -206,6 +206,7 @@ public:
     explicit MapCameraController(MapProjection projection) noexcept;
 
     void Reset(const MapCamera& camera) noexcept;
+    const MapProjection& Projection() const noexcept { return projection_; }
     const MapCamera& Camera() const noexcept { return camera_; }
     MapCameraMode Mode() const noexcept;
     MapCameraLimits& Limits() noexcept { return limits_; }

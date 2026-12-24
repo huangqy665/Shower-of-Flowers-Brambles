@@ -5,7 +5,7 @@
 # no module and would either fail that check or force a hole in it. Keeping it
 # outside means the guard stays exact.
 #
-# FreeType is configured for presentation; SDL is an optional legacy helper.
+# FreeType is configured for presentation; SDL is used by the native desktop.
 # See the note in the top-level CMakeLists: FreeType has no display dependency,
 # so the text layer built on it is gated headless like everything else here,
 # while SDL is a platform backend a headless build must not carry.
@@ -35,9 +35,7 @@ add_subdirectory(presentation)
 
 # SDL, pinned at release-3.4.14.
 #
-# This branch only builds the independent legacy GL helpers. The main map
-# renderer uses Godot and does not link SDL or create a second window.
-if(DILLEN_BUILD_LEGACY_GL_HELPERS)
+if(DILLEN_BUILD_MAP_RENDERER)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -57,9 +55,9 @@ set(SDL_DIALOG OFF CACHE BOOL "" FORCE)
 
 set(SDL_OPENGL ON CACHE BOOL "" FORCE)
 set(SDL_RENDER OFF CACHE BOOL "" FORCE)
+set(SDL_GPU OFF CACHE BOOL "" FORCE)
 add_subdirectory(SDL)
 add_subdirectory(presentation/gl)
-# The old SDL desktop is not a map host. Godot is registered after src/host.
 endif()
 # Register map sources after their owning presentation and optional GL targets.
 add_subdirectory(map)

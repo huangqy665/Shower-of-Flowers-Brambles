@@ -101,12 +101,13 @@ bool GuiListPublisher::Bind(const std::vector<presentation_contract::Presentatio
 {
     std::vector<Binding> candidate;
     std::map<std::string, std::size_t> names;
+    std::set<std::string> counts;
     for (const auto& asset : assets)
     {
         if (asset.kind != "gui_list_binding") continue;
         for (const auto& node : asset.content)
         {
-            if (node.key != "view" || !Shape(node, {"name", "source", "parent", "collapsed", "collapsed_match_field", "collapsed_match_source"}, {"sort", "merge", "group"}))
+            if (node.key != "view" || !Shape(node, {"name", "source", "parent", "collapsed", "collapsed_match_field", "collapsed_match_source", "preserve_order"}, {"sort", "merge", "group", "when_any"}))
             { message = "invalid list view"; return false; }
             Binding binding;
             binding.name = Property(node, "name"); binding.source = Property(node, "source");
@@ -121,6 +122,26 @@ bool GuiListPublisher::Bind(const std::vector<presentation_contract::Presentatio
             { message = "list view requires distinct source and unique output"; return false; }
             for (const auto& child : node.children)
             {
+                if (child.key == "when_any")
+                {
+                    if (!binding.matchSource.empty() || !Shape(child, {"source", "count"}, {"require"}))
+                    { message = "invalid or duplicate list match"; return false; }
+                    binding.matchSource = Property(child, "source");
+                    binding.matchCount = Property(child, "count");
+                    if (binding.matchSource.empty() || binding.matchCount.empty()
+                        || binding.matchCount == binding.matchSource || binding.matchCount == binding.source
+                        || !counts.insert(binding.matchCount).second)
+                    { message = "list match requires a source and unique count output"; return false; }
+                    for (const auto& test : child.children)
+                    {
+                        if (test.key != "require") continue;
+                        const auto field = Property(test, "field");
+                        if (!Shape(test, {"field"}, {}) || field.empty()
+                            || std::find(binding.requiredFlags.begin(), binding.requiredFlags.end(), field) != binding.requiredFlags.end())
+                        { message = "invalid or duplicate list match field"; return false; }
+                        binding.requiredFlags.push_back(field);
+                    }
+                }
                 if (child.key == "group")
                 {
                     Group group{Property(child, "field"), Property(child, "ordinal"), Property(child, "include"),
@@ -163,9 +184,16 @@ bool GuiListPublisher::Bind(const std::vector<presentation_contract::Presentatio
                     binding.keys.push_back({field, fieldSource, directionSource, direction == "descending", emptyAsMissing == "yes", comparator == "natural"});
                 }
             }
+            const auto preserve = Property(node, "preserve_order");
+            binding.preserveOrder = preserve == "yes";
+            if ((!preserve.empty() && !binding.preserveOrder && preserve != "no")
+                || (binding.preserveOrder && !binding.keys.empty()))
+            { message = "preserve_order requires yes/no and cannot override a sort"; return false; }
             candidate.push_back(std::move(binding));
         }
     }
+    for (const auto& count : counts)
+        if (names.count(count)) { message = "list match count conflicts with view: " + count; return false; }
     std::vector<Binding> ordered;
     std::set<std::string> emitted;
     while (ordered.size() < candidate.size())
@@ -175,7 +203,7 @@ bool GuiListPublisher::Bind(const std::vector<presentation_contract::Presentatio
         {
             if (emitted.count(binding.name)) continue;
             const auto ready = [&](const std::string& source) { return !names.count(source) || emitted.count(source); };
-            if (!ready(binding.source) || !ready(binding.collapsed)
+            if (!ready(binding.source) || !ready(binding.collapsed) || !ready(binding.matchSource)
                 || !std::all_of(binding.merges.begin(), binding.merges.end(),
                     [&](const auto& merge) { return ready(merge.source); })) continue;
             ordered.push_back(binding); emitted.insert(binding.name); progress = true;
@@ -194,6 +222,11 @@ std::set<std::string> GuiListPublisher::ViewNames() const
 
 bool GuiListPublisher::Publish(presentation::gui::GuiDataRegistry& data, std::string& message) const
 {
+    const auto clearCount = [&](const Binding& binding) {
+        if (binding.matchCount.empty()) return;
+        data.Remove(binding.matchCount);
+        data.Set(binding.matchCount + ".available", false);
+    };
     for (const auto& binding : bindings_)
     {
         const auto fail = [&](const std::string& reason) {
@@ -201,6 +234,7 @@ bool GuiListPublisher::Publish(presentation::gui::GuiDataRegistry& data, std::st
             for (const auto* unpublished = &binding; unpublished != bindings_.data() + bindings_.size(); ++unpublished)
             {
                 data.RemoveList(unpublished->name);
+                clearCount(*unpublished);
                 data.Set(unpublished->name + ".available", false);
                 data.Set(unpublished->name + ".message", message);
             }
@@ -215,16 +249,21 @@ bool GuiListPublisher::Publish(presentation::gui::GuiDataRegistry& data, std::st
             value = *text;
             return true;
         };
-        const auto* source = data.FindList(binding.source);
-        const auto* available = data.Find(binding.source + ".available");
-        const auto* rawStatus = data.Find(binding.source + ".status");
-        const auto* status = rawStatus ? std::get_if<std::string>(rawStatus) : nullptr;
-        const bool empty = status && *status == "empty" && source && source->items.empty();
-        if (!source || (!empty && available && (!std::get_if<bool>(available) || !std::get<bool>(*available))))
+        const auto readList = [&](const std::string& key) -> const presentation::gui::GuiListModel* {
+            const auto* list = data.FindList(key);
+            if (!list) return nullptr;
+            const auto* available = data.Find(key + ".available");
+            if (!available || (std::get_if<bool>(available) && std::get<bool>(*available))) return list;
+            return list->items.empty() && data.ResolveText(key + ".status") == "empty" ? list : nullptr;
+        };
+        const auto* source = readList(binding.source);
+        const auto* matches = binding.matchSource.empty() ? nullptr : readList(binding.matchSource);
+        if (!source || (!binding.matchSource.empty() && !matches))
         {
+            clearCount(binding);
             data.RemoveList(binding.name);
             data.Set(binding.name + ".available", false);
-            data.Set(binding.name + ".message", "unavailable list source: " + binding.source);
+            data.Set(binding.name + ".message", "unavailable list source: " + (source ? binding.matchSource : binding.source));
             continue;
         }
         auto keys = binding.keys;
@@ -313,7 +352,7 @@ bool GuiListPublisher::Publish(presentation::gui::GuiDataRegistry& data, std::st
             }
             return left.id < right.id;
         };
-        std::stable_sort(output.items.begin(), output.items.end(), less);
+        if (!binding.preserveOrder) std::stable_sort(output.items.begin(), output.items.end(), less);
         for (const auto& group : binding.groups)
         {
             std::map<Value, std::int64_t> ordinals;
@@ -405,6 +444,27 @@ bool GuiListPublisher::Publish(presentation::gui::GuiDataRegistry& data, std::st
             }
             if (visited.size() != output.items.size()) return fail("list tree has a cyclic component");
             output.items = std::move(tree);
+        }
+        if (matches)
+        {
+            if (matches->items.size() > 100000) return fail("list match exceeds row budget");
+            std::int64_t count = 0;
+            for (const auto& row : matches->items)
+            {
+                bool include = true;
+                for (const auto& field : binding.requiredFlags)
+                {
+                    const auto* value = std::get_if<bool>(row.Find(field));
+                    const auto* flag = row.Find(field + ".available");
+                    if (!value || (flag && (!std::get_if<bool>(flag) || !std::get<bool>(*flag))))
+                        return fail("list match requires an available Boolean field: " + field);
+                    include = include && *value;
+                }
+                if (include) ++count;
+            }
+            data.Set(binding.matchCount, count);
+            data.Set(binding.matchCount + ".available", true);
+            if (!count) output.items.clear();
         }
         const auto* previous = data.FindList(binding.name);
         output.revision = previous ? previous->revision + (previous->items != output.items) : 1;

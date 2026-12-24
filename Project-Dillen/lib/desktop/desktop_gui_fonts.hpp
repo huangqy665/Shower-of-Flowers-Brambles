@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -165,10 +166,10 @@ public:
         return true;
     }
 
-    void Flush(GuiTextures& textures, const std::string& key, bool linear)
+    void Flush(GuiTextures& textures, const std::string& key)
     {
         if (!dirty_) return;
-        textures.Upload(key, Width, height_, rgba_, linear);
+        textures.Upload(key, Width, height_, rgba_, false);
         dirty_ = false;
     }
 
@@ -186,7 +187,8 @@ private:
     HFONT font_ = nullptr;
     HGDIOBJ previous_ = nullptr;
     int height_ = 64, penX_ = 1, penY_ = 1, shelf_ = 0;
-    bool dirty_ = false, restricted_ = false;
+    bool dirty_ = false;
+    bool restricted_ = false;
     std::vector<std::pair<char32_t, char32_t>> ranges_;
     std::vector<std::uint8_t> rgba_;
 };
@@ -197,7 +199,8 @@ class GuiFonts
 public:
     enum class BitmapInk { Coverage, Native };
 
-    GuiFonts(GuiTextures& textures, const std::vector<FontAsset>& assets) : textures_(textures)
+    GuiFonts(GuiTextures& textures, const std::vector<FontAsset>& assets, const gui::GuiInterpreter& interpreter)
+        : textures_(textures)
     {
         for (const auto& asset : assets)
         {
@@ -208,19 +211,34 @@ public:
                 key = OutlineKey(asset.properties.at("family"), asset.properties.at("pixel_size"), asset.properties.at("charset"));
             providers_[key].push_back(asset);
         }
+        PrepareBitmaps();
+        for (const auto& entry : interpreter.OutlineFonts())
+        {
+            const auto& style = entry.second;
+            const auto key = OutlineKey(style.fontName, std::to_string(style.height), style.charset);
+            if (!providers_.count(key) || failures_.count(key) || pages_.count(key)) continue;
+            try
+            {
+                std::string face;
+                gui::GuiFontFace metrics;
+                Resolve(key, &style, face, metrics);
+            }
+            catch (const std::bad_alloc&) { throw; }
+            catch (const std::exception& error) { failures_.emplace(key, error.what()); }
+        }
     }
 
-    gui::GuiFontSource Source(bool linear = false, BitmapInk ink = BitmapInk::Coverage)
+    gui::GuiFontSource Source(BitmapInk ink = BitmapInk::Coverage)
     {
         gui::GuiFontSource source;
-        source.face = [this, linear, ink](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
-            return Resolve("font:" + std::string(style), nullptr, face, metrics, linear, ink);
+        source.face = [this, ink](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
+            return Resolve("font:" + std::string(style), nullptr, face, metrics, ink);
         };
-        source.outlineFace = [this, linear](const gui::OutlineFontResource& style, std::string& face, gui::GuiFontFace& metrics) {
-            return Resolve(OutlineKey(style.fontName, std::to_string(style.height), style.charset), &style, face, metrics, linear);
+        source.outlineFace = [this](const gui::OutlineFontResource& style, std::string& face, gui::GuiFontFace& metrics) {
+            return Resolve(OutlineKey(style.fontName, std::to_string(style.height), style.charset), &style, face, metrics);
         };
         source.glyph = [this](std::string_view face, char32_t codepoint) -> const gui::GuiGlyphBox* {
-            auto& page = pages_.find(face)->second;
+            auto& page = *pages_.find(face)->second;
             if (const auto found = page.glyphs.find(codepoint); found != page.glyphs.end()) return &found->second;
             if (page.missing.count(codepoint)) return nullptr;
             gui::GuiGlyphBox box;
@@ -244,22 +262,55 @@ public:
         return source;
     }
 
-    void Flush(bool linear = false)
+    void Flush()
     {
 #ifdef _WIN32
         for (auto& [key, page] : pages_)
-            if (page.outline && page.linear == linear) page.outline->Flush(textures_, key, linear);
-#else
-        static_cast<void>(linear);
+            if (page->outline) page->outline->Flush(textures_, key);
 #endif
     }
 
 private:
+    struct Bitmap
+    {
+        presentation::TextAtlas atlas;
+        std::vector<std::uint8_t> rgba;
+    };
+    void PrepareBitmaps()
+    {
+        using Key = std::tuple<std::string, std::string, std::string, std::map<std::string, std::string>>;
+        static std::mutex mutex;
+        static std::map<Key, std::weak_ptr<const Bitmap>> prepared;
+        const std::lock_guard<std::mutex> guard(mutex);
+        for (auto item = prepared.begin(); item != prepared.end();)
+            if (item->second.expired()) item = prepared.erase(item);
+            else ++item;
+        for (const auto& [name, providers] : providers_)
+        {
+            if (providers.size() != 1 || name.compare(0, 5, "font:") != 0) continue;
+            const auto& asset = providers.front();
+            auto& cache = prepared[{asset.source.physicalDirectory, asset.assetPath, asset.assetDigest, asset.properties}];
+            auto bitmap = cache.lock();
+            if (!bitmap)
+            {
+                auto loaded = std::make_shared<Bitmap>();
+                std::string message;
+                if (loaded->atlas.Load(asset, message, &loaded->rgba) != presentation::TextAtlasStatus::Ok)
+                {
+                    failures_.emplace(name, std::move(message));
+                    continue;
+                }
+                bitmap = std::move(loaded);
+                cache = bitmap;
+            }
+            bitmaps_.emplace(name, std::move(bitmap));
+        }
+    }
+
     struct Page
     {
-        bool linear = false;
         gui::GuiFontFace metrics;
-        std::unique_ptr<presentation::TextAtlas> bitmap;
+        const presentation::TextAtlas* bitmap = nullptr;
 #ifdef _WIN32
         std::unique_ptr<OutlinePage> outline;
 #endif
@@ -271,53 +322,54 @@ private:
         return "outline:" + family + ":" + height + ":" + charset;
     }
     bool Resolve(const std::string& providerKey, const gui::OutlineFontResource* style, std::string& face,
-        gui::GuiFontFace& metrics, bool linear, BitmapInk ink = BitmapInk::Coverage)
+        gui::GuiFontFace& metrics, BitmapInk ink = BitmapInk::Coverage)
     {
-        const auto pageKey = ink == BitmapInk::Native ? "rgba:" + providerKey : providerKey;
-        const auto key = linear ? "linear:" + pageKey : pageKey;
+        const auto key = ink == BitmapInk::Native ? "rgba:" + providerKey : providerKey;
         auto found = pages_.find(key);
         if (found == pages_.end())
         {
             const auto provider = providers_.find(providerKey);
             if (provider == providers_.end()) return false;
             if (provider->second.size() != 1) throw std::runtime_error("ambiguous native font provider: " + key);
-            const auto& asset = provider->second.front();
-            Page page;
-            page.linear = linear;
+            if (const auto failed = failures_.find(providerKey); failed != failures_.end())
+                throw std::runtime_error(failed->second);
+            auto storage = std::make_unique<Page>();
+            auto& page = *storage;
             if (style)
             {
 #ifdef _WIN32
                 page.outline = std::make_unique<OutlinePage>();
-                page.outline->Open(asset, *style, page.metrics);
+                page.outline->Open(provider->second.front(), *style, page.metrics);
 #else
                 throw std::runtime_error("native system font provider unavailable: " + key);
 #endif
             }
             else
             {
-                page.bitmap = std::make_unique<presentation::TextAtlas>();
-                std::string message;
-                std::vector<std::uint8_t> rgba;
-                if (page.bitmap->Load(asset, message, ink == BitmapInk::Native ? &rgba : nullptr) != presentation::TextAtlasStatus::Ok)
-                    throw std::runtime_error(message);
+                const auto& bitmap = *bitmaps_.at(providerKey);
+                page.bitmap = &bitmap.atlas;
                 page.metrics = {page.bitmap->LineHeight(), page.bitmap->Ascender()};
-                if (rgba.empty())
+                if (ink == BitmapInk::Native && !bitmap.rgba.empty())
+                    textures_.Upload(key, page.bitmap->Width(), page.bitmap->Height(), bitmap.rgba, false);
+                else
                 {
                     const auto& mask = page.bitmap->Bitmap();
-                    rgba.resize(mask.size() * 4, 255);
+                    std::vector<std::uint8_t> rgba(mask.size() * 4, 255);
                     for (std::size_t pixel = 0; pixel < mask.size(); ++pixel) rgba[pixel * 4 + 3] = mask[pixel];
+                    textures_.Upload(key, page.bitmap->Width(), page.bitmap->Height(), rgba, false);
                 }
-                textures_.Upload(key, page.bitmap->Width(), page.bitmap->Height(), rgba, linear);
             }
-            found = pages_.emplace(key, std::move(page)).first;
+            found = pages_.emplace(key, std::move(storage)).first;
         }
         face = key;
-        metrics = found->second.metrics;
+        metrics = found->second->metrics;
         return true;
     }
     GuiTextures& textures_;
     std::map<std::string, std::vector<FontAsset>> providers_;
-    std::map<std::string, Page, std::less<>> pages_;
+    std::map<std::string, std::shared_ptr<const Bitmap>> bitmaps_;
+    std::map<std::string, std::string> failures_;
+    std::map<std::string, std::unique_ptr<Page>, std::less<>> pages_;
 };
 
 }

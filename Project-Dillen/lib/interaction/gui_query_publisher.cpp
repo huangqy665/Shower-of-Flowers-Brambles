@@ -10,6 +10,7 @@
 #include <iostream>
 #include <iterator>
 #include <type_traits>
+#include <unordered_map>
 #include <limits>
 
 #include "algorithm_execution_budget.hpp"
@@ -36,7 +37,8 @@ std::uint64_t ElapsedMicroseconds(std::chrono::steady_clock::time_point started)
 
 bool SameSnapshotStorage(const runtime::WorldQuerySnapshot& first, const runtime::WorldQuerySnapshot& second)
 {
-    return &first.Entities().All() == &second.Entities().All()
+    return first.SameLineage(second)
+        && &first.Entities().All() == &second.Entities().All()
         && &first.Components().All() == &second.Components().All()
         && &first.Relations().All() == &second.Relations().All()
         && &first.Mechanisms().All() == &second.Mechanisms().All()
@@ -106,6 +108,38 @@ presentation::gui::GuiDataValue Scalar(const kernel::MechanismValue& value)
     }, value.data);
 }
 
+std::vector<std::string> FieldPath(std::string_view path)
+{
+    std::vector<std::string> segments;
+    if (path.empty()) return segments;
+    for (;;)
+    {
+        const auto separator = path.find('/');
+        segments.emplace_back(path.substr(0, separator));
+        if (separator == std::string_view::npos) return segments;
+        path.remove_prefix(separator + 1);
+    }
+}
+
+const kernel::MechanismValue* Member(const kernel::MechanismValue& value, const std::string& key)
+{
+    const auto* object = std::get_if<kernel::MechanismValue::Object>(&value.data);
+    if (!object || key.empty()) return nullptr;
+    const auto found = object->find(key);
+    return found == object->end() ? nullptr : &found->second;
+}
+
+const kernel::MechanismValue* ProjectPath(const kernel::MechanismValue& value, const std::vector<std::string>& path)
+{
+    const auto* current = &value;
+    for (const auto& segment : path)
+    {
+        current = Member(*current, segment);
+        if (!current) break;
+    }
+    return current;
+}
+
 const kernel::MechanismValue* Member(const kernel::MechanismValue& value, std::string_view path)
 {
     const auto* current = &value;
@@ -113,11 +147,8 @@ const kernel::MechanismValue* Member(const kernel::MechanismValue& value, std::s
     {
         const auto separator = path.find('/');
         const auto key = path.substr(0, separator);
-        const auto* object = std::get_if<kernel::MechanismValue::Object>(&current->data);
-        if (!object || key.empty()) return nullptr;
-        const auto found = object->find(std::string(key));
-        if (found == object->end()) return nullptr;
-        current = &found->second;
+        current = Member(*current, std::string(key));
+        if (!current) return nullptr;
         if (separator == std::string_view::npos) break;
         path.remove_prefix(separator + 1);
         if (path.empty()) return nullptr;
@@ -361,27 +392,44 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
             continue;
         }
         if (asset.kind != "gui_query_binding") continue;
+        using Node = presentation_contract::PresentationAssetNode;
+        using Selector = std::pair<std::string, std::string>;
+        std::map<std::string, std::vector<const Node*>> projections, parameters;
+        std::map<Selector, std::vector<std::string>> inputs, roles;
+        for (const auto& declared : asset.queries)
+        {
+            projections.try_emplace(declared.name);
+            const auto registerField = [&](auto& fields, const std::string& name) {
+                for (const auto& selector : {std::string{}, declared.name})
+                {
+                    auto& matches = fields[{selector, name}];
+                    if (matches.empty() || matches.back() != declared.name) matches.push_back(declared.name);
+                }
+            };
+            for (const auto& field : declared.binding.inputs) registerField(inputs, field.name);
+            for (const auto& role : declared.binding.roles) registerField(roles, role.schema.name);
+        }
         for (const auto& projection : asset.content)
         {
             if (projection.key == "input" || projection.key == "role")
             {
                 const bool input = projection.key == "input";
-                if (!Properties(projection, input ? std::initializer_list<std::string_view>{"query", "name", "data", "list", "projected_list"}
+                if (!Properties(projection, input ? std::initializer_list<std::string_view>{"query", "name", "data", "list", "projected_list", "selected_by"}
                     : std::initializer_list<std::string_view>{"query", "name", "source"}, message)) return false;
                 const auto query = Property(projection, "query"), name = Property(projection, "name");
-                if (name.empty() || std::none_of(asset.queries.begin(), asset.queries.end(), [&](const auto& declared) {
-                    if (!query.empty() && query != declared.name) return false;
-                    if (input) return std::any_of(declared.binding.inputs.begin(), declared.binding.inputs.end(),
-                        [&](const auto& field) { return field.name == name; });
-                    return std::any_of(declared.binding.roles.begin(), declared.binding.roles.end(),
-                        [&](const auto& role) { return role.schema.name == name; });
-                })) { message = "Query input/role binding has no matching declaration: " + name; return false; }
+                const auto& fields = input ? inputs : roles;
+                const auto matches = fields.find({query, name});
+                if (name.empty() || matches == fields.end())
+                { message = "Query input/role binding has no matching declaration: " + name; return false; }
+                for (const auto& target : matches->second) parameters[target].push_back(&projection);
                 continue;
             }
             if (projection.key != "projection") continue;
             const auto name = Property(projection, "query");
-            if (std::none_of(asset.queries.begin(), asset.queries.end(), [&](const auto& declared) { return declared.name == name; }))
+            const auto target = projections.find(name);
+            if (target == projections.end())
             { message = "projection names an undeclared Query: " + name; return false; }
+            target->second.push_back(&projection);
             std::set<std::string> properties;
             for (const auto& property : projection.children)
                 if (property.key != "field" && ((property.key != "query" && property.key != "rows" && property.key != "row_key")
@@ -401,9 +449,9 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
             Binding binding{declared.name, subject == asset.properties.end() ? std::string{} : subject->second, {}};
             binding.asset = asset.canonicalName;
             bool projected = false;
-            for (const auto& projection : asset.content)
+            for (const auto* selected : projections.at(declared.name))
             {
-                if (projection.key != "projection" || Property(projection, "query") != declared.name) continue;
+                const auto& projection = *selected;
                 if (projected) { message = "duplicate query projection: " + declared.name; return false; }
                 projected = true;
                 const auto mode = Property(projection, "rows");
@@ -411,6 +459,7 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
                 { message = "invalid query projection rows: " + declared.name; return false; }
                 binding.listValue = mode == "list";
                 binding.rowKey = Property(projection, "row_key");
+                binding.rowPath = FieldPath(binding.rowKey);
                 if (binding.listValue && binding.rowKey.empty())
                 { message = "value list requires explicit row_key: " + declared.name; return false; }
                 for (const auto& field : projection.children)
@@ -421,20 +470,23 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
                         const auto source = Property(field, "definition_source");
                         if (!source.empty() && source != "virtual_path" && source != "source_name" && source != "line" && source != "column")
                         { message = "unknown Definition source projection: " + source; return false; }
-                        if (!source.empty()) binding.definitionSources.emplace(name, source);
                         if (name.empty() || name != DataKey(name) || path.empty()
-                            || !binding.fields.emplace(name, path).second)
+                            || !binding.fields.emplace(name, Binding::Field{path, source, FieldPath(path)}).second)
                         { message = "invalid or duplicate query projection field: " + declared.name; return false; }
                     }
             }
-            for (const auto& node : asset.content)
+            std::set<std::string> inputNames;
+            std::map<std::string, std::string> aliases;
+            for (const auto* selected : parameters[declared.name])
             {
-                const auto query = Property(node, "query"), name = Property(node, "name");
-                if (!query.empty() && query != declared.name) continue;
-                if (node.key == "input" && std::any_of(declared.binding.inputs.begin(), declared.binding.inputs.end(),
-                    [&](const auto& field) { return field.name == name; }))
+                const auto& node = *selected;
+                const auto name = Property(node, "name");
+                if (node.key == "input")
                 {
                     Binding::Input input{name, Property(node, "data"), Property(node, "list")};
+                    input.selectedBy = DataKey(Property(node, "selected_by"));
+                    if (!input.selectedBy.empty() && (input.list.empty() || input.selectedBy == DataKey(input.list)))
+                    { message = "selected_by requires a distinct typed list: " + name; return false; }
                     const auto projection = Property(node, "projected_list");
                     if (!projection.empty())
                     {
@@ -442,16 +494,15 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
                         input.list = projection;
                         input.projected = true;
                     }
-                    if (input.data.empty() == input.list.empty() || std::any_of(binding.inputs.begin(), binding.inputs.end(),
-                        [&](const auto& previous) { return previous.name == name; }))
+                    if (input.data.empty() == input.list.empty() || !inputNames.insert(name).second)
                     { message = "invalid or duplicate Query input source: " + name; return false; }
+                    input.key = DataKey(input.data.empty() ? input.list : input.data);
                     binding.inputs.push_back(std::move(input));
                 }
-                else if (node.key == "role" && std::any_of(declared.binding.roles.begin(), declared.binding.roles.end(),
-                    [&](const auto& role) { return role.schema.name == name; }))
+                else if (node.key == "role")
                 {
                     const auto source = Property(node, "source");
-                    if (source.empty() || !binding.roles.emplace(name, source).second)
+                    if (source.empty() || !aliases.emplace(name, source).second)
                     { message = "invalid or duplicate Query role source: " + name; return false; }
                 }
             }
@@ -472,6 +523,11 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
             {
                 message = asset.canonicalName + "/" + binding.name + ": " + message;
                 return false;
+            }
+            for (const auto& role : binding.query.roles)
+            {
+                const auto alias = aliases.find(role.schema.name);
+                binding.roles.push_back({alias == aliases.end() ? role.schema.name : alias->second, false});
             }
             queryOrder.push_back(declarationOrder++);
             candidate.push_back(std::move(binding));
@@ -527,26 +583,23 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
         };
         if (index < candidate.size())
         {
-            const auto& binding = candidate[index];
+            auto& binding = candidate[index];
             for (const auto& input : binding.inputs)
             {
-                if (input.projected)
+                if (input.projected || !input.selectedBy.empty())
                 {
-                    const auto owner = names.find(DataKey(input.list));
+                    const auto owner = names.find(input.key);
                     if (owner == names.end() || owner->second >= candidate.size()
-                        || candidate[owner->second].name != DataKey(input.list)
+                        || candidate[owner->second].name != input.key
                         || (!candidate[owner->second].listValue
                             && candidate[owner->second].query.cardinality != kernel::QueryCardinality::Many))
-                    { message = "projected_list requires a collection Query: " + input.list; return false; }
+                    { message = (input.projected ? "projected_list" : std::string("selected_by")) + " requires a collection Query: " + input.list; return false; }
                 }
+                if (!input.selectedBy.empty()) dataDependency(input.selectedBy);
                 dataDependency(input.data.empty() ? input.list : input.data);
             }
-            if (binding.query.subject != kernel::QuerySubjectKind::World) subjectDependency(binding.subject);
-            for (const auto& role : binding.query.roles)
-            {
-                const auto mapped = binding.roles.find(role.schema.name);
-                subjectDependency(mapped == binding.roles.end() ? role.schema.name : mapped->second);
-            }
+            binding.declaredSubject = binding.query.subject != kernel::QuerySubjectKind::World && subjectDependency(binding.subject);
+            for (auto& role : binding.roles) role.declared = subjectDependency(role.name);
         }
         else for (auto& source : subjectBindings[index - candidate.size()].candidates)
         {
@@ -554,12 +607,14 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
             {
                 if (!subjectDependency(source.source))
                 { message = "subject fallback source is not a declared alias: " + source.source; return false; }
+                source.queryIndex = subjectNames.at(source.source);
             }
             else
             {
                 const auto producer = queryNames.find(source.query);
                 if (producer == queryNames.end()) { message = "subject names an undeclared Query: " + source.query; return false; }
                 source.queryIndex = producer->second;
+                source.fieldPath = FieldPath(source.field);
                 if (!source.rowSource.empty() && !candidate[producer->second].listValue
                     && candidate[producer->second].query.cardinality != kernel::QueryCardinality::Many)
                 { message = "subject row_source requires a Query with stable collection rows: " + source.query; return false; }
@@ -595,18 +650,21 @@ bool GuiQueryPublisher::Bind(const std::vector<presentation_contract::Presentati
     std::vector<PublicationStep> publicationOrder;
     for (const auto index : order) publicationOrder.push_back({index >= candidate.size(),
         index < candidate.size() ? index : index - candidate.size()});
-    outputNames_.clear();
+    auto plan = std::make_shared<Plan>();
+    std::vector<std::optional<CachedEvaluation>> evaluations(candidate.size());
     for (const auto& [key, index] : names)
-        outputNames_.emplace(key, index < candidate.size() ? candidate[index].name : subjectBindings[index - candidate.size()].name);
-    bindings_ = std::move(candidate);
-    subjectBindings_ = std::move(subjectBindings);
-    subjectNames_ = std::move(subjectNames);
-    publicationOrder_ = std::move(publicationOrder);
-    subjectDependencies_ = std::move(subjectDependencies);
+        plan->outputNames.emplace(key, index < candidate.size() ? candidate[index].name : subjectBindings[index - candidate.size()].name);
+    plan->bindings = std::move(candidate);
+    plan->subjectBindings = std::move(subjectBindings);
+    plan->subjectNames = std::move(subjectNames);
+    plan->publicationOrder = std::move(publicationOrder);
+    plan->subjectDependencies = std::move(subjectDependencies);
+    plan->invalidations = std::move(invalidations);
+    plan->contextInvalidations = std::move(contextInvalidations);
+    plan_ = std::move(plan);
+    evaluations_ = std::move(evaluations);
     subjects_.clear();
     subjectResults_.clear();
-    invalidations_ = std::move(invalidations);
-    contextInvalidations_ = std::move(contextInvalidations);
     results_.clear();
     rows_.clear();
     lists_.clear();
@@ -624,8 +682,8 @@ void GuiQueryPublisher::ClearPublication(presentation::gui::GuiDataRegistry& dat
     for (const auto& key : published_) { data.Remove(key); data.RemoveList(key); }
     if (publishedWorld_)
     {
-        ResetValues(invalidations_, data);
-        for (const auto& context : contextInvalidations_) ResetValues(context.second, data);
+        ResetValues(plan_->invalidations, data);
+        for (const auto& context : plan_->contextInvalidations) ResetValues(context.second, data);
     }
     published_.clear();
     subjects_.clear();
@@ -693,7 +751,7 @@ bool GuiQueryPublisher::WithTemporaryPublication(std::function<bool()> callback)
 
 void GuiQueryPublisher::ClearEvaluations()
 {
-    for (auto& binding : bindings_) binding.evaluation.reset();
+    for (auto& evaluation : evaluations_) evaluation.reset();
 }
 
 void GuiQueryPublisher::ReportProfile(std::uint64_t elapsedMicroseconds) const
@@ -708,7 +766,7 @@ void GuiQueryPublisher::ReportProfile(std::uint64_t elapsedMicroseconds) const
         misses += entry.second.evaluated;
         skipped += !entry.second.cacheHit && !entry.second.evaluated;
     }
-    for (const auto& binding : bindings_) cached += binding.evaluation.has_value();
+    for (const auto& evaluation : evaluations_) cached += evaluation.has_value();
     std::clog << "gui_query_publish elapsed_us=" << elapsedMicroseconds << " hits=" << hits
         << " misses=" << misses << " skipped=" << skipped << " cached=" << cached
         << " publication=" << publication_ << " revision=" << revision_ << " tick=" << tick_ << '\n';
@@ -807,6 +865,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
     const bool currentWorld = IsCurrent(world, catalog);
     const bool stampChanged = world.Revision() != revision_ || world.Tick() != tick_ || world.Publication() != publication_;
     const bool resetContext = !publishedWorld_ || &catalog != catalog_
+        || (!currentWorld && snapshotGuard_ && !snapshotGuard_->SameLineage(world))
         || (!stampChanged && !currentWorld)
         || world.Revision() < revision_ || world.Tick() < tick_
         || (snapshot_ != &world && world.Publication() <= publication_)
@@ -814,8 +873,17 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             || (world.Revision() == revision_ && world.Tick() == tick_)));
     if (!currentWorld)
     {
-        ClearEvaluations();
-        ResetValues(invalidations_, data);
+        if (resetContext || !snapshotGuard_) ClearEvaluations();
+        else
+        {
+            const runtime::WorldQueryTransition transition(*snapshotGuard_, world);
+            for (auto& evaluation : evaluations_)
+            {
+                if (evaluation && !evaluation->dependencies->Unchanged(transition))
+                    evaluation.reset();
+            }
+        }
+        ResetValues(plan_->invalidations, data);
         snapshotGuard_ = std::make_shared<const runtime::WorldQuerySnapshot>(world);
     }
     const auto previousSubjects = std::move(subjects_);
@@ -830,39 +898,77 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
     tick_ = world.Tick();
     publication_ = world.Publication();
     snapshot_ = &world;
-    std::vector<bool> enabledQueries(bindings_.size(), true), enabledSubjects(subjectBindings_.size(), true);
+    std::vector<bool> enabledQueries(plan_->bindings.size(), true), enabledSubjects(plan_->subjectBindings.size(), true);
     if (selectedAssets)
     {
-        for (std::size_t index = 0; index < bindings_.size(); ++index)
-            enabledQueries[index] = selectedAssets->count(bindings_[index].asset) != 0;
-        for (const auto& step : publicationOrder_)
+        for (std::size_t index = 0; index < plan_->bindings.size(); ++index)
+            enabledQueries[index] = selectedAssets->count(plan_->bindings[index].asset) != 0;
+        for (const auto& step : plan_->publicationOrder)
         {
             if (!step.subject) continue;
-            const auto& candidates = subjectBindings_[step.index].candidates;
+            const auto& candidates = plan_->subjectBindings[step.index].candidates;
             enabledSubjects[step.index] = std::any_of(candidates.begin(), candidates.end(), [&](const auto& candidate) {
                 return candidate.source.empty() ? bool(enabledQueries[candidate.queryIndex])
-                    : bool(enabledSubjects[subjectNames_.at(candidate.source)]);
+                    : bool(enabledSubjects[candidate.queryIndex]);
             });
         }
-        for (auto step = publicationOrder_.rbegin(); step != publicationOrder_.rend(); ++step)
+        for (auto step = plan_->publicationOrder.rbegin(); step != plan_->publicationOrder.rend(); ++step)
         {
             if (step->subject ? !enabledSubjects[step->index] : !enabledQueries[step->index]) continue;
-            for (const auto alias : subjectDependencies_[step->subject ? bindings_.size() + step->index : step->index])
+            for (const auto alias : plan_->subjectDependencies[step->subject ? plan_->bindings.size() + step->index : step->index])
                 enabledSubjects[alias] = true;
         }
     }
     std::map<std::string, kernel::MechanismValue> typedData, typedLists;
+    std::map<std::string, std::unordered_map<std::uint64_t, std::size_t>> rowIndices;
     const auto readInput = [&](const Binding::Input& input, kernel::MechanismValue& value,
                                runtime::AlgorithmExecutionBudget& budget, std::string& message) {
-        const auto key = DataKey(input.data.empty() ? input.list : input.data);
-        const auto owner = outputNames_.find(key);
-        if (owner != outputNames_.end())
+        const auto& key = input.key;
+        const auto owner = plan_->outputNames.find(key);
+        if (owner != plan_->outputNames.end())
         {
             if (!budget.Consume()) { message = "Query input budget exhausted"; return runtime::QueryEvaluationStatus::BudgetExceeded; }
             const auto& values = input.list.empty() ? typedData : typedLists;
             const auto found = values.find(key);
             if (found != values.end())
             {
+                if (!input.selectedBy.empty())
+                {
+                    const auto* selection = data.FindList(input.selectedBy);
+                    const auto* available = data.Find(input.selectedBy + ".available");
+                    if (!selection || (available && !presentation::gui::GuiDataValueToBool(*available)))
+                    { message = "missing selection: " + input.selectedBy; return runtime::QueryEvaluationStatus::Missing; }
+                    const auto* model = data.FindList(key);
+                    const auto& rows = std::get<kernel::MechanismValue::List>(found->second.data);
+                    if (!model || model->size() != rows.size())
+                    { message = "selection source mismatch: " + key; return runtime::QueryEvaluationStatus::Fault; }
+                    kernel::MechanismValue::List picked;
+                    if (!selection->empty())
+                    {
+                        auto& indices = rowIndices[key];
+                        if (indices.empty())
+                            for (std::size_t index = 0; index < model->size(); ++index)
+                            {
+                                if (!budget.Consume())
+                                { indices.clear(); message = "selection index budget exhausted"; return runtime::QueryEvaluationStatus::BudgetExceeded; }
+                                indices.emplace(model->items[index].id, index);
+                            }
+                        std::set<std::uint64_t> seen;
+                        for (const auto& item : selection->items)
+                        {
+                            if (!budget.Consume())
+                            { message = "selection input budget exhausted"; return runtime::QueryEvaluationStatus::BudgetExceeded; }
+                            if (!item.id || !seen.insert(item.id).second)
+                            { message = "invalid selection identity: " + input.selectedBy; return runtime::QueryEvaluationStatus::Fault; }
+                            const auto index = indices.find(item.id);
+                            if (index == indices.end())
+                            { message = "selection identity expired: " + key; return runtime::QueryEvaluationStatus::Missing; }
+                            picked.push_back(rows[index->second]);
+                        }
+                    }
+                    value = kernel::MechanismValue(std::move(picked));
+                    return runtime::QueryEvaluationStatus::Ok;
+                }
                 if (input.projected && !std::get<kernel::MechanismValue::List>(found->second.data).empty())
                 {
                     if (ReadGuiBindingValue(data, {}, key, budget, value, message)) return runtime::QueryEvaluationStatus::Ok;
@@ -935,12 +1041,12 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             {
                 result = {};
                 result.status = runtime::QueryEvaluationStatus::Fault;
-                result.message = "subject requires an inactive query package: " + bindings_[candidate.queryIndex].asset;
+                result.message = "subject requires an inactive query package: " + plan_->bindings[candidate.queryIndex].asset;
                 break;
             }
             const auto& source = producer->second;
             result = {};
-            result.span = bindings_[candidate.queryIndex].query.declaration;
+            result.span = plan_->bindings[candidate.queryIndex].query.declaration;
             result.status = source.status;
             result.message = source.message;
             if (!source && !Absent(source.status)) break;
@@ -948,7 +1054,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             if (!candidate.rowSource.empty())
             {
                 kernel::MechanismValue selected;
-                auto status = readInput(Binding::Input{{}, candidate.rowSource, {}}, selected, budget, result.message);
+                auto status = readInput(Binding::Input{{}, candidate.rowSource, {}, candidate.rowSource}, selected, budget, result.message);
                 if (status == runtime::QueryEvaluationStatus::Ok)
                 {
                     std::uint64_t identity = 0;
@@ -973,7 +1079,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             if (!row && source.items.size() != 1)
             { result.status = runtime::QueryEvaluationStatus::Fault; result.message = "subject Query must return one value: " + candidate.query; break; }
             const auto* whole = FindValue(candidate.query, row);
-            const auto* value = whole ? Member(*whole, candidate.field) : nullptr;
+            const auto* value = whole ? ProjectPath(*whole, candidate.fieldPath) : nullptr;
             if (whole && !candidate.field.empty() && whole->Kind() != kernel::MechanismValueKind::Object
                 && whole->Kind() != kernel::MechanismValueKind::Null)
             { result.status = runtime::QueryEvaluationStatus::Fault; result.message = "subject field requires an Object Query value"; break; }
@@ -1007,8 +1113,8 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
         typedData.emplace(binding.name + ".available", kernel::MechanismValue(static_cast<bool>(result)));
         batch.Record(binding.name, true, result, budget, prior);
         subjectResults_.emplace(binding.name, std::move(result));
-        const auto resets = contextInvalidations_.find(binding.name);
-        if (resets != contextInvalidations_.end())
+        const auto resets = plan_->contextInvalidations.find(binding.name);
+        if (resets != plan_->contextInvalidations.end())
         {
             const auto previous = previousSubjects.find(binding.name);
             const auto current = subjects_.find(binding.name);
@@ -1024,20 +1130,20 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
         profile.elapsedMicroseconds = ElapsedMicroseconds(subjectStarted);
         profiles_.emplace(binding.name, profile);
     };
-    for (const auto& step : publicationOrder_)
+    for (const auto& step : plan_->publicationOrder)
     {
         if (step.subject)
         {
-            const auto& binding = subjectBindings_[step.index];
+            const auto& binding = plan_->subjectBindings[step.index];
             if (enabledSubjects[step.index]) publishSubject(binding);
             else if (resetContext || previousSubjects.count(binding.name))
             {
-                const auto resets = contextInvalidations_.find(binding.name);
-                if (resets != contextInvalidations_.end()) ResetValues(resets->second, data);
+                const auto resets = plan_->contextInvalidations.find(binding.name);
+                if (resets != plan_->contextInvalidations.end()) ResetValues(resets->second, data);
             }
             continue;
         }
-        auto& binding = bindings_[step.index];
+        const auto& binding = plan_->bindings[step.index];
         if (!enabledQueries[step.index])
         {
             lists_.erase(binding.name);
@@ -1060,21 +1166,21 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
         runtime::QueryEvaluationResult result;
         const auto project = [&](const kernel::MechanismValue& value, const auto& field,
                                  kernel::MechanismValue& metadata) -> const kernel::MechanismValue* {
-            const auto source = binding.definitionSources.find(field.first);
-            const auto* member = field.second == "." ? &value : Member(value, field.second);
-            if (source == binding.definitionSources.end()) return member;
+            const auto& source = field.second.definitionSource;
+            const auto* member = field.second.path == "." ? &value : ProjectPath(value, field.second.segments);
+            if (source.empty()) return member;
             const auto* reference = member ? std::get_if<kernel::MechanismReference>(&member->data) : nullptr;
             const auto* definition = definitions && reference ? definitions->Resolve(*reference) : nullptr;
             const auto* frozen = definition ? catalog.FindStaticDefinition(definition->id) : nullptr;
             if (!definition || !frozen || frozen->type != definition->type) return nullptr;
-            if (source->second == "virtual_path") metadata = kernel::MechanismValue(definition->source.virtualPath);
-            else if (source->second == "source_name") metadata = kernel::MechanismValue(definition->source.sourceName);
-            else if (source->second == "line") metadata = kernel::MechanismValue(static_cast<std::int64_t>(definition->source.line));
+            if (source == "virtual_path") metadata = kernel::MechanismValue(definition->source.virtualPath);
+            else if (source == "source_name") metadata = kernel::MechanismValue(definition->source.sourceName);
+            else if (source == "line") metadata = kernel::MechanismValue(static_cast<std::int64_t>(definition->source.line));
             else metadata = kernel::MechanismValue(static_cast<std::int64_t>(definition->source.column));
             return &metadata;
         };
         const auto subject = subjects.find(binding.subject);
-        const bool declaredSubject = binding.query.subject != kernel::QuerySubjectKind::World && HasSubjectBinding(binding.subject);
+        const bool declaredSubject = binding.declaredSubject;
         const auto declared = subjects_.find(binding.subject);
         const auto selectedSubject = declaredSubject && declared != subjects_.end() ? QuerySubject(declared->second)
             : binding.query.subject == kernel::QuerySubjectKind::World || subject == subjects.end()
@@ -1104,9 +1210,9 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
             for (const auto& role : binding.query.roles)
             {
-                const auto alias = binding.roles.find(role.schema.name);
-                const auto& name = alias == binding.roles.end() ? role.schema.name : alias->second;
-                if (HasSubjectBinding(name))
+                const auto& alias = binding.roles[roles.size()];
+                const auto& name = alias.name;
+                if (alias.declared)
                 {
                     const auto& declaredRole = subjectResults_.at(name);
                     if (declaredRole) roles.push_back(std::vector<kernel::MechanismReference>{std::get<kernel::MechanismReference>(declaredRole.items.front().value.data)});
@@ -1179,7 +1285,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             if (result)
             {
                 const auto evaluationStarted = std::chrono::steady_clock::now();
-                auto& cached = binding.evaluation;
+                auto& cached = evaluations_[step.index];
                 if (cached && (cached->subject.kind != selectedSubject.kind || cached->subject.id != selectedSubject.id
                     || cached->roles != roles || !SameTypedInputs(cached->inputs, selectedInputs))) cached.reset();
                 const auto evaluationBefore = budget.Report().instructionsConsumed;
@@ -1193,17 +1299,33 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
                 else
                 {
                     profile.evaluated = true;
-                    result = runtime::EvaluateQueryBinding(binding.query, world, catalog, selectedSubject, budget, roles, &selectedInputs);
+                    auto dependencies = std::make_shared<runtime::WorldQueryDependencies>();
+                    {
+                        const kernel::WorldReadScope observe(&dependencies->Log());
+                        result = runtime::EvaluateQueryBinding(binding.query, world, catalog, selectedSubject, budget, roles, &selectedInputs);
+                    }
                     if ((result || result.status == runtime::QueryEvaluationStatus::Empty)
                         && budget.Status() == runtime::AlgorithmBudgetStatus::Available)
-                        cached = CachedEvaluation{selectedSubject, std::move(roles), std::move(selectedInputs), result,
+                    {
+                        dependencies->Seal();
+                        if (ElapsedMicroseconds(evaluationStarted) >= 10000 && std::getenv("DILLEN_DESKTOP_PROFILE"))
+                        {
+                            const auto& log = dependencies->Log();
+                            std::clog << "gui_query_dependencies name=" << binding.name
+                                << " keys=" << log.query->accesses.size() << " overflow=" << log.overflowed
+                                << " unbounded=" << log.everything << " tick=" << log.query->tick << '\n';
+                        }
+                        cached = CachedEvaluation{std::move(dependencies), selectedSubject, std::move(roles),
+                            std::move(selectedInputs), result,
                             static_cast<std::uint32_t>(budget.Report().instructionsConsumed - evaluationBefore)};
+                    }
+                    else cached.reset();
                 }
                 profile.evaluationMicroseconds = ElapsedMicroseconds(evaluationStarted);
             }
             else result.span = binding.query.declaration;
         }
-        if (!profile.evaluated && !profile.cacheHit) binding.evaluation.reset();
+        if (!profile.evaluated && !profile.cacheHit) evaluations_[step.index].reset();
         const auto projectionStarted = std::chrono::steady_clock::now();
         if ((result || result.status == runtime::QueryEvaluationStatus::Empty)
             && (binding.query.cardinality == kernel::QueryCardinality::Many || binding.listValue))
@@ -1215,7 +1337,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
             const auto append = [&](const kernel::MechanismValue& value, std::uint64_t identity) {
                 if (!budget.Consume())
                 { exceeded = true; result.message = "GUI collection projection exceeded the instruction budget"; return false; }
-                if (!binding.rowKey.empty()) identity = Identity(Member(value, binding.rowKey), binding.name);
+                if (!binding.rowKey.empty()) identity = Identity(ProjectPath(value, binding.rowPath), binding.name);
                 if (!identity)
                 { result.message = "GUI collection requires a nonzero subject identity or Integer/Reference/String row_key: " + binding.name; return false; }
                 if (!identities.insert(identity).second)
@@ -1242,13 +1364,13 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
                         kernel::MechanismValue metadata;
                         const auto* member = project(value, field, metadata);
                         if (!member || member->Kind() == kernel::MechanismValueKind::Null)
-                        { result.message = "missing projected field: " + field.second; return false; }
+                        { result.message = "missing projected field: " + field.second.path; return false; }
                         row.fields[field.first] = Scalar(*member);
                         typedFields[field.first] = *member;
                     }
                 if (!binding.rowKey.empty())
                 {
-                    const auto root = binding.rowKey.substr(0, binding.rowKey.find('/'));
+                    const auto& root = binding.rowPath.front();
                     const auto* key = Member(value, root);
                     const auto prior = typedFields.find(root);
                     if (!key || (binding.fields.count(root) && prior != typedFields.end() && prior->second != *key))
@@ -1309,7 +1431,7 @@ void GuiQueryPublisher::Publish(const runtime::WorldQuerySnapshot& world, const 
                 if (!value || value->Kind() == kernel::MechanismValueKind::Null)
                 {
                     result.status = runtime::QueryEvaluationStatus::Fault;
-                    result.message = "missing projected field: " + field.second;
+                    result.message = "missing projected field: " + field.second.path;
                     result.span = binding.query.declaration;
                     break;
                 }
@@ -1372,7 +1494,7 @@ bool GuiQueryPublisher::PublishesKey(std::string_view key) const
 
 bool GuiQueryPublisher::HasSubjectBinding(std::string_view name) const
 {
-    return subjectNames_.find(std::string(name)) != subjectNames_.end();
+    return plan_->subjectNames.find(std::string(name)) != plan_->subjectNames.end();
 }
 
 }

@@ -16,6 +16,11 @@
 
 namespace dillen::adapter {
 
+struct NativePendingAudience;
+struct NativeFieldProjection;
+struct NativeInteractionOutline;
+class GuiQueryPublisher;
+
 struct NativeInteractionPanelSpec
 {
     std::string dataPrefix;
@@ -29,6 +34,12 @@ struct NativeInteractionPanelSpec
     std::string directSubmitWidget;
     std::uint64_t contextCallSequence = 0;
     std::string title, description;
+    bool hideIneligible = false;
+    std::shared_ptr<const NativePendingAudience> pendingAudience;
+    std::shared_ptr<const presentation_contract::PresentationAsset> contextQueries;
+    std::shared_ptr<const NativeFieldProjection> rowFields;
+    std::int64_t choiceLastOffset = 0, choiceStride = 0;
+    std::vector<std::map<std::string, std::string>> choiceText;
 };
 
 class NativeInteractionPanel
@@ -68,6 +79,7 @@ public:
     ) const;
     void Close();
     const parser::NativeInteraction* Interaction() const noexcept;
+    const NativeInteractionPanelSpec& Spec() const noexcept { return spec_; }
     const presentation::gui::GuiDataRegistry& Data() const noexcept;
     void Project(presentation::gui::GuiDataRegistry& destination, bool remove = false) const;
     const std::string& Message() const noexcept;
@@ -75,14 +87,17 @@ public:
 
 private:
     bool ValidateProgram(const kernel::FrozenRuntimeCatalog& catalog);
+    void PublishContext(const runtime::KernelRuntime& runtime, const kernel::AlgorithmExecutionPolicy& policy);
     void PublishChoices(bool enabled);
 
     std::shared_ptr<const parser::NativeSourceDocument> document_;
     std::size_t interactionIndex_ = 0;
     NativeInteractionPanelSpec spec_;
     runtime::SemanticEffectArguments arguments_;
+    std::shared_ptr<GuiQueryPublisher> contextQueries_;
     presentation::gui::GuiDataRegistry data_;
     std::vector<std::uint64_t> itemIds_;
+    std::vector<kernel::ContextEntryId> choiceEntries_;
     kernel::ContextProgramId program_;
     runtime::SemanticPredicateResult eligibility_;
     std::string message_;
@@ -98,12 +113,16 @@ public:
     bool Bind(const presentation_contract::PresentationAsset& asset,
         const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>& documents,
         std::string& message);
+    bool LinkLayout(const std::map<std::string, NativeInteractionBinding>& bindings, std::string& message);
     bool Publish(const runtime::KernelRuntime& runtime, const Subjects& subjects,
         presentation::gui::GuiDataRegistry& data, const kernel::AlgorithmExecutionPolicy& policy,
-        const Localize& localize, std::string& message) const;
+        const Localize& localize, std::string& message, bool sameOpenDirectory = false) const;
+    bool RetainsDirectory() const noexcept { return disableOnly_; }
+    bool CanSubmit(const presentation::gui::GuiListItem& item) const;
     bool Open(std::uint64_t row, const Subjects& subjects, NativeInteractionPanel& panel,
         std::string& message, std::uint64_t pendingSequence = 0, const Localize& localize = {}) const;
-    bool OpenPending(const runtime::PendingContextCall& call, NativeInteractionPanel& panel,
+    bool AcceptsPending(const runtime::PendingContextCall& call, const runtime::KernelRuntime& runtime) const;
+    bool OpenPending(const runtime::PendingContextCall& call, const runtime::KernelRuntime& runtime, NativeInteractionPanel& panel,
         const Localize& localize, std::string& message) const;
     std::uint64_t FindIdentity(std::string_view identity) const;
     bool Contains(std::uint64_t row) const;
@@ -119,12 +138,19 @@ private:
         std::uint64_t id = 0;
         std::string titleKey, descriptionKey;
     };
-    NativeInteractionPanelSpec SpecFor(const Row& row, const Localize& localize) const;
+    NativeInteractionPanelSpec SpecFor(const Row& row, const Localize& localize, bool includeChoices = true) const;
     bool OpenRow(const Row& row, const Subjects& subjects, NativeInteractionPanel& panel,
+        NativeInteractionPanelSpec spec, std::string& message) const;
+    bool OpenWithArguments(const Row& row, runtime::SemanticEffectArguments arguments, NativeInteractionPanel& panel,
         NativeInteractionPanelSpec spec, std::string& message) const;
     NativeInteractionPanelSpec spec_;
     std::string listName_, subject_;
+    std::string layoutRole_, layoutBinding_;
+    std::shared_ptr<const NativeInteractionPanelSpec> alternateLayout_;
+    std::shared_ptr<const NativeInteractionOutline> outline_;
     bool inspectDisabled_ = false;
+    bool eligibleReverseFirst_ = false;
+    bool disableOnly_ = false;
     std::map<std::string, std::string> roles_;
     std::vector<Row> rows_;
     std::map<std::uint64_t, std::size_t> rowIndex_;

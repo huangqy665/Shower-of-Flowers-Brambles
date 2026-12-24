@@ -1,109 +1,64 @@
 #include "gui_renderer.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <unordered_map>
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
 
 namespace dillen::presentation::gl {
 
 namespace {
 
-// GL types and entry points, declared here rather than pulled from a loader
-// library or from map_renderer_impl.hpp.
-//
-// The map renderer declares its own set for the reason its header states: a
-// generated loader would be a second vendored dependency for about thirty
-// entry points. This file repeats that choice rather than including the map
-// renderer's private header, because doing so would drag MapRenderer::Impl and
-// the whole map surface into a file that draws rectangles -- and would make
-// "delete the GUI renderer" stop being a one-directory operation.
-using GLenum = unsigned int;
-using GLuint = unsigned int;
-using GLint = int;
-using GLsizei = int;
-using GLfloat = float;
-using GLchar = char;
-using GLsizeiptr = std::intptr_t;
-
-constexpr GLenum GL_TRIANGLES = 0x0004;
-constexpr GLenum GL_DEPTH_TEST = 0x0B71;
-constexpr GLenum GL_BLEND = 0x0BE2;
-constexpr GLenum GL_SCISSOR_TEST = 0x0C11;
-constexpr GLenum GL_SRC_ALPHA = 0x0302;
-constexpr GLenum GL_ONE_MINUS_SRC_ALPHA = 0x0303;
-constexpr GLenum GL_ARRAY_BUFFER = 0x8892;
-constexpr GLenum GL_DYNAMIC_DRAW = 0x88E8;
-constexpr GLenum GL_FLOAT = 0x1406;
-constexpr GLenum GL_FALSE_ = 0;
-constexpr GLenum GL_VERTEX_SHADER = 0x8B31;
-constexpr GLenum GL_FRAGMENT_SHADER = 0x8B30;
-constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
-constexpr GLenum GL_LINK_STATUS = 0x8B82;
-constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
-constexpr GLenum GL_TEXTURE0 = 0x84C0;
-constexpr GLenum GL_RGBA = 0x1908;
-constexpr GLenum GL_RGBA8 = 0x8058;
-constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
-constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
-constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
-constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
-constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
-constexpr GLenum GL_NEAREST = 0x2600;
-constexpr GLenum GL_LINEAR = 0x2601;
-constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
-constexpr GLenum GL_REPEAT = 0x2901;
-constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
-
 struct Api
 {
-    void (*Viewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
-    void (*Enable)(GLenum) = nullptr;
-    void (*Disable)(GLenum) = nullptr;
-    void (*Scissor)(GLint, GLint, GLsizei, GLsizei) = nullptr;
-    void (*BlendFunc)(GLenum, GLenum) = nullptr;
-    void (*PixelStorei)(GLenum, GLint) = nullptr;
-    void (*DrawArrays)(GLenum, GLint, GLsizei) = nullptr;
-    void (*GenVertexArrays)(GLsizei, GLuint*) = nullptr;
-    void (*BindVertexArray)(GLuint) = nullptr;
-    void (*DeleteVertexArrays)(GLsizei, const GLuint*) = nullptr;
-    void (*GenBuffers)(GLsizei, GLuint*) = nullptr;
-    void (*BindBuffer)(GLenum, GLuint) = nullptr;
-    void (*BufferData)(GLenum, GLsizeiptr, const void*, GLenum) = nullptr;
-    void (*DeleteBuffers)(GLsizei, const GLuint*) = nullptr;
-    void (*VertexAttribPointer)(
-        GLuint, GLint, GLenum, unsigned char, GLsizei, const void*) = nullptr;
-    void (*EnableVertexAttribArray)(GLuint) = nullptr;
-    GLuint (*CreateShader)(GLenum) = nullptr;
-    void (*ShaderSource)(
-        GLuint, GLsizei, const GLchar* const*, const GLint*) = nullptr;
-    void (*CompileShader)(GLuint) = nullptr;
-    void (*GetShaderiv)(GLuint, GLenum, GLint*) = nullptr;
-    void (*GetShaderInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
-    GLuint (*CreateProgram)() = nullptr;
-    void (*AttachShader)(GLuint, GLuint) = nullptr;
-    void (*LinkProgram)(GLuint) = nullptr;
-    void (*GetProgramiv)(GLuint, GLenum, GLint*) = nullptr;
-    void (*GetProgramInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
-    void (*UseProgram)(GLuint) = nullptr;
-    void (*DeleteShader)(GLuint) = nullptr;
-    void (*DeleteProgram)(GLuint) = nullptr;
-    GLint (*GetUniformLocation)(GLuint, const GLchar*) = nullptr;
-    void (*Uniform1i)(GLint, GLint) = nullptr;
-    void (*Uniform2f)(GLint, GLfloat, GLfloat) = nullptr;
-    void (*Uniform4f)(GLint, GLfloat, GLfloat, GLfloat, GLfloat) = nullptr;
-    void (*GenTextures)(GLsizei, GLuint*) = nullptr;
-    void (*BindTexture)(GLenum, GLuint) = nullptr;
-    void (*DeleteTextures)(GLsizei, const GLuint*) = nullptr;
-    void (*TexParameteri)(GLenum, GLenum, GLint) = nullptr;
-    void (*GenSamplers)(GLsizei, GLuint*) = nullptr;
-    void (*SamplerParameteri)(GLuint, GLenum, GLint) = nullptr;
-    void (*BindSampler)(GLuint, GLuint) = nullptr;
-    void (*DeleteSamplers)(GLsizei, const GLuint*) = nullptr;
-    void (*ActiveTexture)(GLenum) = nullptr;
-    void (*TexImage2D)(
-        GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum,
-        const void*) = nullptr;
+    decltype(&glViewport) Viewport = nullptr;
+    decltype(&glEnable) Enable = nullptr;
+    decltype(&glDisable) Disable = nullptr;
+    decltype(&glScissor) Scissor = nullptr;
+    decltype(&glPixelStorei) PixelStorei = nullptr;
+    decltype(&glDrawArrays) DrawArrays = nullptr;
+    PFNGLGENVERTEXARRAYSPROC GenVertexArrays = nullptr;
+    PFNGLBINDVERTEXARRAYPROC BindVertexArray = nullptr;
+    PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays = nullptr;
+    PFNGLGENBUFFERSPROC GenBuffers = nullptr;
+    PFNGLBINDBUFFERPROC BindBuffer = nullptr;
+    PFNGLBUFFERDATAPROC BufferData = nullptr;
+    PFNGLDELETEBUFFERSPROC DeleteBuffers = nullptr;
+    PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer = nullptr;
+    PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray = nullptr;
+    PFNGLCREATESHADERPROC CreateShader = nullptr;
+    PFNGLSHADERSOURCEPROC ShaderSource = nullptr;
+    PFNGLCOMPILESHADERPROC CompileShader = nullptr;
+    PFNGLGETSHADERIVPROC GetShaderiv = nullptr;
+    PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog = nullptr;
+    PFNGLCREATEPROGRAMPROC CreateProgram = nullptr;
+    PFNGLATTACHSHADERPROC AttachShader = nullptr;
+    PFNGLLINKPROGRAMPROC LinkProgram = nullptr;
+    PFNGLGETPROGRAMIVPROC GetProgramiv = nullptr;
+    PFNGLGETPROGRAMINFOLOGPROC GetProgramInfoLog = nullptr;
+    PFNGLUSEPROGRAMPROC UseProgram = nullptr;
+    PFNGLDELETESHADERPROC DeleteShader = nullptr;
+    PFNGLDELETEPROGRAMPROC DeleteProgram = nullptr;
+    PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation = nullptr;
+    PFNGLUNIFORM1IPROC Uniform1i = nullptr;
+    PFNGLUNIFORM2FPROC Uniform2f = nullptr;
+    PFNGLUNIFORM4FPROC Uniform4f = nullptr;
+    decltype(&glGenTextures) GenTextures = nullptr;
+    decltype(&glBindTexture) BindTexture = nullptr;
+    decltype(&glDeleteTextures) DeleteTextures = nullptr;
+    decltype(&glTexParameteri) TexParameteri = nullptr;
+    PFNGLGENSAMPLERSPROC GenSamplers = nullptr;
+    PFNGLSAMPLERPARAMETERIPROC SamplerParameteri = nullptr;
+    PFNGLBINDSAMPLERPROC BindSampler = nullptr;
+    PFNGLDELETESAMPLERSPROC DeleteSamplers = nullptr;
+    PFNGLACTIVETEXTUREPROC ActiveTexture = nullptr;
+    decltype(&glTexImage2D) TexImage2D = nullptr;
+    PFNGLBUFFERSUBDATAPROC BufferSubData = nullptr;
+    decltype(&glTexSubImage2D) TexSubImage2D = nullptr;
+    PFNGLBLENDEQUATIONPROC BlendEquation = nullptr;
+    PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate = nullptr;
 };
 
 template <typename T>
@@ -177,9 +132,21 @@ struct GuiRenderer::Impl
     GLint textureUniform = -1;
     GLint additiveUniform = -1;
     GLint grayscaleUniform = -1;
-    std::unordered_map<std::string, GLuint> textures;
-    std::unordered_map<std::string, bool> uploaded;
+    struct Page
+    {
+        GLuint texture = 0;
+        int width = 0;
+        int height = 0;
+    };
+    std::unordered_map<std::string, Page> textures;
+    std::vector<Page> pages;
+    std::size_t capacity = 0;
+    int viewportHeight = 0;
+    bool scissorOn = false;
     bool open = false;
+
+    void Upload(Page& page, int width, int height, const std::vector<std::uint8_t>& rgba, bool linearFilter);
+    void DrawBatch(GLuint texture, const gui::GuiVertexBatch& batch);
 };
 
 GuiRenderer::GuiRenderer() = default;
@@ -218,7 +185,10 @@ bool GuiRenderer::Open(std::string& message)
         && Load(api.Enable, "glEnable")
         && Load(api.Disable, "glDisable")
         && Load(api.Scissor, "glScissor")
-        && Load(api.BlendFunc, "glBlendFunc")
+        && Load(api.BlendEquation, "glBlendEquation")
+        && Load(api.BlendFuncSeparate, "glBlendFuncSeparate")
+        && Load(api.BufferSubData, "glBufferSubData")
+        && Load(api.TexSubImage2D, "glTexSubImage2D")
         && Load(api.PixelStorei, "glPixelStorei")
         && Load(api.DrawArrays, "glDrawArrays")
         && Load(api.GenVertexArrays, "glGenVertexArrays")
@@ -332,7 +302,7 @@ bool GuiRenderer::Open(std::string& message)
             index,
             size,
             GL_FLOAT,
-            static_cast<unsigned char>(GL_FALSE_),
+            GL_FALSE,
             stride,
             reinterpret_cast<const void*>(offset * sizeof(float))
         );
@@ -370,8 +340,11 @@ void GuiRenderer::Close()
         api.DeleteSamplers(1, &impl_->linearWrapSampler);
         for (const auto& entry : impl_->textures)
         {
-            GLuint texture = entry.second;
-            api.DeleteTextures(1, &texture);
+            api.DeleteTextures(1, &entry.second.texture);
+        }
+        for (const auto& page : impl_->pages)
+        {
+            if (page.texture) api.DeleteTextures(1, &page.texture);
         }
         if (impl_->buffer != 0)
         {
@@ -411,42 +384,48 @@ bool GuiRenderer::UploadTexture(
             + "' is not width * height * 4 bytes";
         return false;
     }
-    Api& api = impl_->api;
-    const std::string key(name);
-    GLuint texture = 0;
-    const auto existing = impl_->textures.find(key);
-    if (existing != impl_->textures.end())
+    impl_->Upload(impl_->textures[std::string(name)], width, height, rgba, linearFilter);
+    return true;
+}
+
+bool GuiRenderer::UploadTexture(
+    std::uint32_t id, int width, int height, const std::vector<std::uint8_t>& rgba,
+    std::string& message, bool linearFilter)
+{
+    if (!IsOpen() || !id || width <= 0 || height <= 0
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u)
     {
-        texture = existing->second;
+        message = "Invalid indexed GUI texture upload";
+        return false;
+    }
+    if (impl_->pages.size() < id) impl_->pages.resize(id);
+    impl_->Upload(impl_->pages[id - 1], width, height, rgba, linearFilter);
+    return true;
+}
+
+void GuiRenderer::Impl::Upload(Page& page, int width, int height,
+    const std::vector<std::uint8_t>& rgba, bool linearFilter)
+{
+    if (!page.texture) api.GenTextures(1, &page.texture);
+    api.ActiveTexture(GL_TEXTURE0);
+    api.BindTexture(GL_TEXTURE_2D, page.texture);
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    api.PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    if (page.width == width && page.height == height)
+    {
+        api.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
     }
     else
     {
-        api.GenTextures(1, &texture);
-        impl_->textures.emplace(key, texture);
+        api.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        page.width = width;
+        page.height = height;
     }
-    api.BindTexture(GL_TEXTURE_2D, texture);
-    // A sprite page's rows are four bytes per pixel, so the default unpack
-    // alignment of four never bites here -- set anyway, because the one place
-    // it would (a single-channel page) is a change away and the failure is a
-    // drifting row offset rather than an error.
-    api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    api.TexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width),
-        static_cast<GLsizei>(height),
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_BYTE,
-        rgba.data()
-    );
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linearFilter ? GL_LINEAR : GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linearFilter ? GL_LINEAR : GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     api.BindTexture(GL_TEXTURE_2D, 0);
-    return true;
 }
 
 void GuiRenderer::Draw(
@@ -462,99 +441,117 @@ void GuiRenderer::Draw(
     {
         return;
     }
-    Api& api = impl_->api;
-
-    api.Viewport(0, 0,
-        static_cast<GLsizei>(viewportWidth),
-        static_cast<GLsizei>(viewportHeight));
-    api.Disable(GL_DEPTH_TEST);
-    api.Enable(GL_BLEND);
-    api.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    api.UseProgram(impl_->program);
-    api.Uniform2f(
-        impl_->viewportUniform,
-        static_cast<GLfloat>(viewportWidth),
-        static_cast<GLfloat>(viewportHeight)
-    );
-    api.Uniform1i(impl_->textureUniform, 0);
-    api.ActiveTexture(GL_TEXTURE0);
-    api.BindVertexArray(impl_->vao);
-    api.BindBuffer(GL_ARRAY_BUFFER, impl_->buffer);
-    api.BufferData(
-        GL_ARRAY_BUFFER,
-        static_cast<GLsizeiptr>(buffer.vertices.size() * sizeof(float)),
-        buffer.vertices.data(),
-        GL_DYNAMIC_DRAW
-    );
-
-    bool scissorOn = false;
-    for (const gui::GuiVertexBatch& batch : buffer.batches)
+    BeginDraw(viewportWidth, viewportHeight, buffer.VertexCount());
+    UpdateVertices(0, buffer.vertices);
+    for (const auto& batch : buffer.batches)
     {
-        if (batch.vertexCount == 0)
-        {
-            continue;
-        }
+        if (!batch.vertexCount) continue;
         GLuint texture = 0;
         if (!batch.texture.empty())
         {
             const auto found = impl_->textures.find(batch.texture);
             if (found == impl_->textures.end())
             {
-                // Never uploaded. Skipped rather than drawn with whatever is
-                // still bound from the previous batch, which would paint this
-                // sprite with the last one's page.
                 ++report.skippedBatches;
                 continue;
             }
-            texture = found->second;
+            texture = found->second.texture;
         }
-        api.BindTexture(GL_TEXTURE_2D, texture);
-        const auto& effect = batch.effect;
-        const GLuint sampler = effect.sampler == gui::GuiSampler::PointWrap ? impl_->pointWrapSampler
-            : effect.sampler == gui::GuiSampler::LinearWrap ? impl_->linearWrapSampler : 0;
-        api.BindSampler(0, sampler);
-        api.Uniform4f(impl_->additiveUniform, effect.additive[0], effect.additive[1],
-            effect.additive[2], effect.additive[3]);
-        api.Uniform4f(impl_->grayscaleUniform, effect.grayscaleWeights[0], effect.grayscaleWeights[1],
-            effect.grayscaleWeights[2], effect.grayscale ? 1.0f : 0.0f);
-
-        if (batch.hasClip)
-        {
-            if (!scissorOn)
-            {
-                api.Enable(GL_SCISSOR_TEST);
-                scissorOn = true;
-            }
-            // GL's scissor origin is the BOTTOM left; the clip rect, like
-            // everything else here, is top-left with y down. Flipped once,
-            // here, rather than anywhere the rect is computed.
-            api.Scissor(
-                static_cast<GLint>(batch.clip.x),
-                static_cast<GLint>(
-                    viewportHeight - batch.clip.y - batch.clip.height),
-                static_cast<GLsizei>(batch.clip.width),
-                static_cast<GLsizei>(batch.clip.height)
-            );
-        }
-        else if (scissorOn)
-        {
-            api.Disable(GL_SCISSOR_TEST);
-            scissorOn = false;
-        }
-
-        api.DrawArrays(
-            GL_TRIANGLES,
-            static_cast<GLint>(batch.firstVertex),
-            static_cast<GLsizei>(batch.vertexCount)
-        );
+        impl_->DrawBatch(texture, batch);
         ++report.batches;
         report.vertices += batch.vertexCount;
     }
+    EndDraw();
+}
 
-    if (scissorOn)
+bool GuiRenderer::BeginDraw(int viewportWidth, int viewportHeight, std::size_t vertexCount)
+{
+    Api& api = impl_->api;
+    impl_->viewportHeight = viewportHeight;
+    impl_->scissorOn = false;
+    api.Viewport(0, 0, viewportWidth, viewportHeight);
+    api.Disable(GL_DEPTH_TEST);
+    api.Disable(GL_CULL_FACE);
+    api.Disable(GL_SCISSOR_TEST);
+    api.Enable(GL_BLEND);
+    api.BlendEquation(GL_FUNC_ADD);
+    api.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    api.UseProgram(impl_->program);
+    api.Uniform2f(impl_->viewportUniform, static_cast<GLfloat>(viewportWidth), static_cast<GLfloat>(viewportHeight));
+    api.Uniform1i(impl_->textureUniform, 0);
+    api.ActiveTexture(GL_TEXTURE0);
+    api.BindVertexArray(impl_->vao);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->buffer);
+    if (vertexCount <= impl_->capacity) return false;
+    impl_->capacity = (std::max)(vertexCount, impl_->capacity * 2);
+    api.BufferData(GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(impl_->capacity * gui::GuiVertexBuffer::kFloatsPerVertex * sizeof(float)),
+        nullptr, GL_DYNAMIC_DRAW);
+    return true;
+}
+
+void GuiRenderer::UpdateVertices(std::size_t firstVertex, const std::vector<float>& vertices)
+{
+    impl_->api.BufferSubData(GL_ARRAY_BUFFER,
+        static_cast<GLintptr>(firstVertex * gui::GuiVertexBuffer::kFloatsPerVertex * sizeof(float)),
+        static_cast<GLsizeiptr>(vertices.size() * sizeof(float)), vertices.data());
+}
+
+void GuiRenderer::DrawBatch(std::uint32_t textureId, const gui::GuiVertexBatch& batch)
+{
+    if (textureId > impl_->pages.size() || !batch.vertexCount) return;
+    const GLuint texture = textureId ? impl_->pages[textureId - 1].texture : 0;
+    if (textureId && !texture) return;
+    impl_->DrawBatch(texture, batch);
+}
+
+void GuiRenderer::Impl::DrawBatch(GLuint texture, const gui::GuiVertexBatch& batch)
+{
+    api.BindTexture(GL_TEXTURE_2D, texture);
+    const auto& effect = batch.effect;
+    const GLuint sampler = effect.sampler == gui::GuiSampler::PointWrap ? pointWrapSampler
+        : effect.sampler == gui::GuiSampler::LinearWrap ? linearWrapSampler : 0;
+    api.BindSampler(0, sampler);
+    api.Uniform4f(additiveUniform, effect.additive[0], effect.additive[1],
+        effect.additive[2], effect.additive[3]);
+    api.Uniform4f(grayscaleUniform, effect.grayscaleWeights[0], effect.grayscaleWeights[1],
+        effect.grayscaleWeights[2], effect.grayscale ? 1.0f : 0.0f);
+
+    if (batch.hasClip)
+    {
+        if (!scissorOn)
+        {
+            api.Enable(GL_SCISSOR_TEST);
+            scissorOn = true;
+        }
+        // GL's scissor origin is the BOTTOM left; the clip rect, like
+        // everything else here, is top-left with y down. Flipped once,
+        // here, rather than anywhere the rect is computed.
+        api.Scissor(
+            static_cast<GLint>(batch.clip.x),
+            static_cast<GLint>(
+                viewportHeight - batch.clip.y - batch.clip.height),
+            (std::max)(0, batch.clip.width),
+            (std::max)(0, batch.clip.height)
+        );
+    }
+    else if (scissorOn)
     {
         api.Disable(GL_SCISSOR_TEST);
+        scissorOn = false;
     }
+
+    api.DrawArrays(
+        GL_TRIANGLES,
+        static_cast<GLint>(batch.firstVertex),
+        static_cast<GLsizei>(batch.vertexCount)
+    );
+}
+
+void GuiRenderer::EndDraw()
+{
+    Api& api = impl_->api;
+    if (impl_->scissorOn) api.Disable(GL_SCISSOR_TEST);
     api.BindVertexArray(0);
     api.BindSampler(0, 0);
     api.BindTexture(GL_TEXTURE_2D, 0);

@@ -1,7 +1,11 @@
 #include "dillen_map_bridge.h"
 #include "dillen_gui_session.hpp"
+#ifdef DILLEN_DESKTOP_SMOKE
+#include "map_icon_smoke.hpp"
+#endif
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -11,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <locale>
 #include <map>
 #include <memory>
 #include <optional>
@@ -18,6 +23,7 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <iterator>
 #include "desktop_profile.hpp"
@@ -26,12 +32,12 @@
 #include <utility>
 #include <vector>
 
-#include "algorithm_execution_budget.hpp"
 #include "declared_session.hpp"
 #include "desktop_gui.hpp"
 #include "desktop_map_projection.hpp"
 #include "desktop_model.hpp"
 #include "gpu_picking.hpp"
+#include "language_syntax.hpp"
 #include "map_area_layout.hpp"
 #include "map_byte_raster.hpp"
 #include "map_camera.hpp"
@@ -42,7 +48,6 @@
 #include "package_content_digest.hpp"
 #include "parse_unsigned.hpp"
 #include "province_centroids.hpp"
-#include "query_evaluator.hpp"
 
 namespace {
 
@@ -130,13 +135,12 @@ Asset Located(Asset asset, const std::filesystem::path& root)
     return asset;
 }
 
-std::vector<std::uint8_t> ReadPayload(const Asset& asset,
-    std::optional<std::uint64_t> expected = {})
+std::vector<std::uint8_t> ReadPayload(const Asset& asset)
 {
     const auto path = std::filesystem::path(asset.source.physicalDirectory) / asset.assetPath;
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     const auto size = input.tellg();
-    if (!input || size < 0 || (expected && static_cast<std::uint64_t>(size) != *expected))
+    if (!input || size < 0)
         throw std::runtime_error(asset.canonicalName + ": missing or incorrectly sized payload " + Utf8(path));
     if (static_cast<std::uint64_t>(size) > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()))
         throw std::runtime_error(asset.canonicalName + ": payload exceeds addressable size");
@@ -184,7 +188,6 @@ struct AreaCaptions
         map_native::AreaLayout::Cells cells;
         std::vector<map_native::AreaGlyph> glyphs;
     };
-    map_native::AreaLayout layout;
     std::map<std::string, Run> runs;
     std::optional<kernel::MechanismValue> snapshot;
     std::optional<presentation::MapCameraGpuState> previous;
@@ -211,9 +214,49 @@ struct MarkerCaptionStyle
     bool clockwise = false;
 };
 
+struct OverlayBindings
+{
+    struct Badge
+    {
+        std::string texture, font;
+        double scale = 0;
+        int frames = 0;
+    };
+    std::map<std::string, std::vector<MarkerCaptionStyle>> captions;
+    std::map<std::pair<std::string, std::string>, Badge> icons;
+    Badge nearBadge, farBadge;
+};
+
+struct IconProjection
+{
+    struct Hit
+    {
+        double centreX, centreY, radius;
+        const presentation::MapModeIcon* source;
+    };
+    struct Item
+    {
+        const OverlayBindings::Badge* graphic;
+        const presentation::MapModeIcon* source;
+        double longitude, latitude, diameter;
+        std::int32_t right, down, frame;
+    };
+    std::shared_ptr<const desktop::DesktopMapProjection::Icons> source;
+    std::shared_ptr<const desktop::DesktopMapProjection::IconFrames> frames;
+    std::vector<std::pair<std::size_t, const presentation::MapModeIcon*>> animated;
+    std::vector<Hit> hits;
+    bool shown = false;
+    std::vector<Item> items;
+    std::vector<std::vector<std::size_t>> bands;
+    std::vector<std::size_t> visible;
+    std::optional<presentation::MapCameraGpuState> view;
+    std::vector<desktop::DesktopImage> images;
+    int width = 0, height = 0;
+};
+
 struct MapOverlay
 {
-    std::map<std::string, std::vector<MarkerCaptionStyle>> captionStyles;
+    IconProjection baseIcons, modeIcons;
     struct Stack
     {
         presentation::gui::GuiRect rect;
@@ -234,6 +277,13 @@ struct MapOverlay
     std::uint64_t pathsRevision = 0;
     std::vector<std::uint64_t> selection;
     std::uint64_t selectionRevision = 0;
+    struct IconChoice
+    {
+        std::string graphic;
+        std::uint32_t dense;
+        std::uint64_t id;
+        bool front;
+    };
     struct Gesture
     {
         int startX, startY;
@@ -241,46 +291,78 @@ struct MapOverlay
         bool append, descend;
         presentation::gui::GuiRect box{};
         bool dragging = false;
+        std::optional<IconChoice> icon{};
     };
     std::optional<Gesture> gesture;
     presentation::gui::GuiRect inset{};
     std::optional<presentation::MapCameraGpuState> view;
+    using ListStamps = std::array<std::pair<std::uint64_t, std::size_t>, 4>;
+    ListStamps lists{};
+    std::uint64_t projectedSelection = 0;
+    std::uint64_t primary = 0;
+    bool enabled = false;
     std::uint64_t revision = 0;
     int width = 0, height = 0;
     bool pressed = false;
+};
+
+struct MapBrush
+{
+    const Asset* active = nullptr;
+    std::optional<kernel::MechanismValue> bands, groups;
+    std::vector<std::uint32_t> colours, palette, pattern, selection;
+    std::vector<std::vector<std::uint32_t>> clusters;
+    std::vector<std::uint32_t> membership;
+    std::vector<bool> inside;
+    std::tuple<std::uint32_t, std::uint32_t, double, double, double, double, bool, bool, bool, bool, bool,
+        std::uint64_t, std::uint64_t> frame;
 };
 
 struct Bridge
 {
     std::unique_ptr<host::DeclaredSession> declared;
     std::unique_ptr<map_native::GuiSession> gui;
+    std::unique_ptr<map_native::GuiSession> preparedGui;
     std::unique_ptr<MapCaptions> captions;
     AreaCaptions areas;
-    std::vector<map_native::AreaLayout::Cells> areaLinks;
     MapOverlay overlay;
-    std::optional<kernel::MechanismValue> visionSource;
-    std::vector<std::uint8_t> vision;
+    OverlayBindings overlayBindings;
+    bool guiOpen = false;
+    std::vector<std::string> modeOrder;
+    std::string pendingMode;
     std::filesystem::path contentRoot, sessionPath;
-    Asset profile, rasterAsset, idsAsset, modesAsset;
+    std::optional<parser::NativeStateDate> initialDate;
+    Asset profile, rasterAsset;
+    std::vector<Asset> brushes;
+    MapBrush brush;
     std::vector<Resource> resources;
     presentation::MapIndexRaster raster;
-    std::vector<std::uint32_t> sources, palette, pattern;
-    std::map<std::uint32_t, std::uint32_t> denseBySource;
     std::vector<std::uint64_t> entities;
-    std::vector<std::uint16_t> groups;
-    presentation::MapEntityIndex identity;
-    presentation::MapModeSet modes;
+    desktop::DesktopMapProjector projector;
+    std::shared_ptr<const desktop::DesktopMapProjection> projected = std::make_shared<desktop::DesktopMapProjection>();
+    std::shared_ptr<const desktop::DesktopMapProjection> cleared = projected;
+    const host::StandaloneSession* mapWorld = nullptr;
+    std::uint64_t identityRevision = 0;
+    map_native::AreaLayout layout;
+    std::unordered_map<std::string, std::uint32_t> numbers;
+    std::string resourcesJson, mapDigest;
     presentation::ProvinceCentroids centroids;
+    using Anchors = std::map<std::string, std::vector<std::optional<presentation::MapModeIcon::Point>>>;
+    Anchors anchors;
     presentation::MapProjection projection{1, 1};
     presentation::MapCameraController camera{projection};
     std::string currentMode, metadata, error;
     std::uint32_t selected = 0;
     std::uint64_t publication = 0, revision = 0, guiRevision = 0;
     std::uint64_t mapWorldRevision = 0, mapTick = 0;
-    std::uint64_t paletteVersion = 0, groupVersion = 0, modeVersion = 0;
+    std::uint64_t paletteVersion = 0, visibilityVersion = 0, groupVersion = 0, modeVersion = 0;
     std::weak_ptr<const runtime::WorldQuerySnapshot> mapSnapshot;
-    const kernel::FrozenRuntimeCatalog* boundCatalog = nullptr;
-    bool prepared = false, bound = false;
+    bool prepared = false, hoverEnabled = false;
+
+    std::uint32_t Dense(std::uint32_t source) const
+    {
+        return source ? projector.Identity().IndexForSource(source) : 0;
+    }
 
     Resource& ResourceAt(std::uint32_t index)
     {
@@ -291,17 +373,20 @@ struct Bridge
 
 void ClearPublishedMap(Bridge& bridge) noexcept
 {
-    std::fill(bridge.palette.begin(), bridge.palette.end(), 0);
-    std::fill(bridge.pattern.begin(), bridge.pattern.end(), 0);
-    std::fill(bridge.groups.begin(), bridge.groups.end(), 0);
+    if (!bridge.projected->visibility.empty()) ++bridge.visibilityVersion;
+    bridge.brush = {};
+    bridge.projected = bridge.cleared;
+    bridge.overlay.modeIcons = {};
+    bridge.overlay.baseIcons = {};
+    bridge.projector.ClearPublication();
+    bridge.identityRevision = 0;
+    bridge.mapWorld = nullptr;
     std::fill(bridge.entities.begin(), bridge.entities.end(), 0);
     bridge.selected = 0;
     bridge.publication = 0;
     bridge.mapSnapshot.reset();
     bridge.areas = {};
-    bridge.areaLinks.clear();
-    bridge.vision.clear();
-    bridge.visionSource.reset();
+    bridge.overlay.view.reset();
     ++bridge.paletteVersion;
     ++bridge.groupVersion;
     ++bridge.revision;
@@ -364,6 +449,24 @@ const Asset& FindAsset(const std::vector<Asset>& assets, const std::string& name
     return *found;
 }
 
+void LoadResource(Resource& resource)
+{
+    if (resource.bufferKind == DILLEN_MAP_BYTE_RESOURCE && !resource.raster)
+    {
+        auto decoded = presentation::LoadMapByteRaster(resource.asset);
+        if (!decoded) throw std::runtime_error(resource.asset.canonicalName + ": " + decoded.message);
+        resource.raster = std::move(decoded);
+    }
+    else if (resource.bufferKind == DILLEN_MAP_TEXTURE_RESOURCE && !resource.texture)
+    {
+        auto decoded = presentation::LoadMapTexture(resource.asset);
+        if (!decoded) throw std::runtime_error(resource.asset.canonicalName + ": " + decoded.message);
+        resource.texture = std::move(decoded);
+    }
+    else if (resource.bufferKind == DILLEN_MAP_RAW_RESOURCE && !resource.raw)
+        resource.raw = ReadPayload(resource.asset);
+}
+
 void LoadStatic(Bridge& bridge)
 {
     const auto& assets = bridge.declared->PresentationAssets();
@@ -374,39 +477,42 @@ void LoadStatic(Bridge& bridge)
             if (profile) throw std::runtime_error("Multiple desktop_map declarations");
             profile = &candidate;
         }
+        else if (candidate.kind == "desktop_map_brush") bridge.brushes.push_back(candidate);
+        else if (candidate.kind == "desktop_view")
+        {
+            const auto initial = candidate.properties.find("initial_date");
+            if (initial == candidate.properties.end() || initial->second.empty()) continue;
+            if (bridge.initialDate || !parser::ParseNativeStateDate(initial->second, bridge.initialDate.emplace()))
+                throw std::runtime_error("Invalid or ambiguous desktop_view.initial_date");
+        }
     if (!profile) throw std::runtime_error("No desktop_map presentation asset was declared");
     bridge.profile = Located(*profile, bridge.contentRoot);
     bridge.rasterAsset = Located(FindAsset(assets, Required(*profile, "raster"), "map_index_raster"), bridge.contentRoot);
-    bridge.idsAsset = Located(FindAsset(assets, Required(*profile, "source_ids"), "map_province_ids"), bridge.contentRoot);
-    bridge.modesAsset = Located(FindAsset(assets, Required(*profile, "mode_set"), "map_mode_set"), bridge.contentRoot);
+    std::vector<std::uint8_t> sourcePayload;
+    std::string why;
+    if (!bridge.projector.Prepare(assets, bridge.contentRoot, why, &sourcePayload)) throw std::runtime_error(why);
+    for (const auto& [key, text] : profile->properties)
+    {
+        std::uint64_t number = 0;
+        if (presentation::ParseUnsignedDecimal(text, UINT32_MAX, number))
+            bridge.numbers.emplace(key, static_cast<std::uint32_t>(number));
+    }
     bridge.raster = presentation::LoadMapIndexRaster(bridge.rasterAsset);
     if (!bridge.raster) throw std::runtime_error(bridge.rasterAsset.canonicalName + ": " + bridge.raster.message);
     if (bridge.raster.provinceCount == 0 || bridge.raster.provinceCount > 65534)
         throw std::runtime_error("Province count is outside Dillen's 16-bit dense identity contract (1..65534)");
-    if (Required(bridge.idsAsset, "format") != "source_id32"
-        || Number(bridge.idsAsset, "count", 0, true) != bridge.raster.provinceCount)
-        throw std::runtime_error("Province source-ID table does not match the map raster");
-    const std::size_t count = static_cast<std::size_t>(bridge.raster.provinceCount) + 1;
-    const auto bytes = ReadPayload(bridge.idsAsset, count * 4);
-    bridge.sources.assign(count, 0);
-    for (std::size_t index = 0; index < count; ++index)
-    {
-        for (unsigned byte = 0; byte != 4; ++byte)
-            bridge.sources[index] |= static_cast<std::uint32_t>(bytes[index * 4 + byte]) << (8 * byte);
-        if (index != 0 && bridge.sources[index] != 0
-            && !bridge.denseBySource.emplace(bridge.sources[index], static_cast<std::uint32_t>(index)).second)
+    const auto& sources = bridge.projector.Identity().Sources();
+    if (sources[0] != 0) throw std::runtime_error("Province index 0 must map to no source province");
+    for (std::size_t index = 1; index < sources.size(); ++index)
+        if (sources[index] && bridge.Dense(sources[index]) != index)
             throw std::runtime_error("Duplicate source ID in province mapping");
-    }
-    if (bridge.sources[0] != 0) throw std::runtime_error("Province index 0 must map to no source province");
-    bridge.entities.assign(count, 0);
-    bridge.palette.clear();
-    bridge.pattern.clear();
-    bridge.groups.clear();
+    bridge.entities.assign(sources.size(), 0);
     if (!bridge.centroids.Build(bridge.raster)) throw std::runtime_error("Cannot build map centroids");
     bridge.projection = {bridge.raster.width, bridge.raster.height};
     bridge.camera = presentation::MapCameraController(bridge.projection);
     bridge.camera.Reset({});
     bridge.resources.clear();
+    const auto& sourceName = Required(*profile, "source_ids");
     for (const auto& asset : assets)
         if (asset.kind.compare(0, 4, "map_") == 0 || asset.kind == "desktop_map")
         {
@@ -415,91 +521,49 @@ void LoadStatic(Bridge& bridge)
             resource.bufferKind = IsByteRaster(asset.kind) ? static_cast<std::uint32_t>(DILLEN_MAP_BYTE_RESOURCE)
                 : IsTexture(asset.kind) ? static_cast<std::uint32_t>(DILLEN_MAP_TEXTURE_RESOURCE)
                 : asset.assetPath.empty() ? 0u : static_cast<std::uint32_t>(DILLEN_MAP_RAW_RESOURCE);
+            if (asset.canonicalName == sourceName)
+                resource.raw = std::move(sourcePayload);
             bridge.resources.push_back(std::move(resource));
         }
     bridge.currentMode = Required(*profile, "initial_mode");
+    bridge.modeOrder.clear();
+    bridge.pendingMode.clear();
     bridge.prepared = true;
-    bridge.bound = false;
     bridge.selected = 0;
     bridge.publication = 0;
     ++bridge.revision;
 }
 
-std::vector<std::uint16_t> ProjectGroups(const Asset& profile,
-    const kernel::FrozenRuntimeCatalog& catalog, const presentation::MapEntityIndex& index,
-    const runtime::WorldQuerySnapshot& world)
+void BindMap(Bridge& bridge, const kernel::FrozenRuntimeCatalog& catalog)
 {
-    std::vector<std::uint16_t> groups(static_cast<std::size_t>(index.Count()) + 1);
-    const auto query = std::find_if(profile.queries.begin(), profile.queries.end(),
-        [](const auto& item) { return item.name == "boundary_group"; });
-    if (query == profile.queries.end()) return groups;
-    kernel::CompiledQueryBinding compiled;
+    if (bridge.projector.Catalog() == &catalog && !bridge.modeOrder.empty()) return;
     std::string why;
-    if (query->binding.subject != kernel::QuerySubjectKind::Entity
-        || query->binding.cardinality != kernel::QueryCardinality::ZeroOrOne
-        || !kernel::CompileQueryBinding(query->binding, catalog, compiled, why))
-        throw std::runtime_error(profile.canonicalName + ": expected zero_or_one entity boundary_group query: " + why);
-    std::map<std::tuple<kernel::MechanismReferenceKind, std::uint64_t, std::uint64_t>, std::uint16_t> partitions;
-    const kernel::AlgorithmExecutionPolicy policy;
-    for (std::uint32_t dense = 1; dense <= index.Count(); ++dense)
+    if (!bridge.projector.BindCatalog(catalog, why)) throw std::runtime_error("Map binding: " + why);
+    const auto& modes = bridge.projector.Modes();
+    std::vector<std::string> order;
+    const auto declared = bridge.profile.properties.find("mode_order");
+    if (declared != bridge.profile.properties.end())
     {
-        const auto subject = index.EntityFor(dense);
-        if (!subject) continue;
-        runtime::AlgorithmExecutionBudget budget(policy);
-        const auto result = runtime::EvaluateQueryBinding(compiled, world, catalog,
-            {kernel::QuerySubjectKind::Entity, subject.value}, budget);
-        if (result.status == runtime::QueryEvaluationStatus::Empty || result.status == runtime::QueryEvaluationStatus::Missing
-            || (result && result.items.empty())) continue;
-        const auto* key = result && result.items.size() == 1
-            ? std::get_if<kernel::MechanismReference>(&result.items.front().value.data) : nullptr;
-        if (!key || !key->value)
-            throw std::runtime_error(profile.canonicalName + ": invalid boundary_group for source "
-                + std::to_string(index.SourceIdFor(dense)) + ": " + result.message);
-        const auto partition = std::make_tuple(key->kind, key->type, key->value);
-        auto found = partitions.find(partition);
-        if (found == partitions.end())
+        std::istringstream names(declared->second);
+        for (std::string name; names >> name;)
         {
-            if (partitions.size() >= UINT16_MAX) throw std::runtime_error("Too many map boundary groups");
-            found = partitions.emplace(partition, static_cast<std::uint16_t>(partitions.size() + 1)).first;
+            const auto base = desktop::MapBaseMode(bridge.profile, name);
+            if (modes.Find(base) == modes.Count() || std::find(order.begin(), order.end(), name) != order.end()
+                || (base != name && !bridge.profile.properties.count("mode_rows." + name)
+                    && !bridge.profile.properties.count("mode_layers." + name)))
+                throw std::runtime_error("Invalid map mode declaration: " + name);
+            order.push_back(name);
         }
-        groups[dense] = found->second;
     }
-    return groups;
+    else for (std::size_t index = 0; index < modes.Count(); ++index) order.push_back(modes.Mode(index).id);
+    if (std::find(order.begin(), order.end(), bridge.currentMode) == order.end())
+        throw std::runtime_error("Initial map mode is unavailable: " + bridge.currentMode);
+    bridge.modeOrder = std::move(order);
+    bridge.metadata.clear();
+    if (bridge.profile.properties.count("area_query")) bridge.layout.Bind(bridge.raster, {}, {});
 }
 
-std::vector<map_native::AreaLayout::Cells> ProjectAreaLinks(const Asset& profile,
-    const kernel::FrozenRuntimeCatalog& catalog, const presentation::MapEntityIndex& index,
-    const runtime::WorldQuerySnapshot& world)
-{
-    const auto query = std::find_if(profile.queries.begin(), profile.queries.end(),
-        [](const auto& item) { return item.name == "area_static_links"; });
-    kernel::CompiledQueryBinding compiled;
-    std::string why;
-    if (query == profile.queries.end() || query->binding.subject != kernel::QuerySubjectKind::Entity
-        || query->binding.cardinality != kernel::QueryCardinality::Many
-        || !kernel::CompileQueryBinding(query->binding, catalog, compiled, why))
-        throw std::runtime_error(profile.canonicalName + ": expected many entity area_static_links query: " + why);
-    const kernel::AlgorithmExecutionPolicy policy;
-    std::vector<map_native::AreaLayout::Cells> links(static_cast<std::size_t>(index.Count()) + 1);
-    for (std::uint32_t dense = 1; dense <= index.Count(); ++dense)
-    {
-        const auto subject = index.EntityFor(dense);
-        if (!subject) continue;
-        runtime::AlgorithmExecutionBudget budget(policy);
-        const auto result = runtime::EvaluateQueryBinding(compiled, world, catalog,
-            {kernel::QuerySubjectKind::Entity, subject.value}, budget);
-        if (result.status == runtime::QueryEvaluationStatus::Empty || result.status == runtime::QueryEvaluationStatus::Missing) continue;
-        if (!result) throw std::runtime_error(profile.canonicalName + ": area_static_links: " + result.message);
-        for (const auto& item : result.items)
-        {
-            const auto* key = std::get_if<kernel::MechanismReference>(&item.value.data);
-            if (!key || key->kind != kernel::MechanismReferenceKind::Entity)
-                throw std::runtime_error(profile.canonicalName + ": expected entity links for map labels");
-            if (const auto neighbor = index.IndexFor(kernel::EntityId{key->value})) links[dense].push_back(neighbor);
-        }
-    }
-    return links;
-}
+void PublishCaptions(Bridge& bridge);
 
 void Refresh(Bridge& bridge, const char* requested)
 {
@@ -518,51 +582,69 @@ void Refresh(Bridge& bridge, const char* requested)
     const auto snapshot = session.Runtime().AcquireQuerySnapshot();
     if (!snapshot || !snapshot->IsPublished()) throw std::runtime_error("The Dillen world has no published snapshot");
     const std::string mode = requested && *requested ? requested : bridge.currentMode;
-    const presentation::PresentationView view(snapshot);
-    if (!bridge.bound || bridge.boundCatalog != &session.Catalog())
+    if (bridge.projector.Catalog() != &session.Catalog()) throw std::runtime_error("Map content has not been bound");
+    const auto previous = bridge.mapSnapshot.lock();
+    const bool current = previous == snapshot;
+    std::string why;
+    const auto previousLinks = bridge.projector.LinksRevision();
+    auto* model = bridge.gui && bridge.gui->Available() ? &bridge.gui->Model() : nullptr;
+    const auto next = bridge.projector.Project(snapshot, why, mode, model ? &model->Data() : nullptr, {
+        [&](const std::string& name) { return model ? model->PublishedValue(name) : nullptr; },
+        [&](const std::string& condition) { return model && model->Evaluate(condition, model->Data()); }
+    });
+    if (!next) throw std::runtime_error("Map projection: " + why);
+    checkpoint(bridge.projected == next ? "projection_reused" : "projection");
+    const auto& identity = bridge.projector.Identity();
+    if (!current)
     {
-        std::string why;
-        if (bridge.identity.Bind(session.Catalog(), bridge.idsAsset, why) != presentation::MapEntityIndexStatus::Ok)
-            throw std::runtime_error("Map identity binding: " + why);
-        if (bridge.modes.Bind(session.Catalog(), bridge.modesAsset, why) != presentation::MapModeStatus::Ok)
-            throw std::runtime_error("Map mode binding: " + why);
-        bridge.bound = true;
-        bridge.boundCatalog = &session.Catalog();
-        bridge.areas = {};
-        bridge.areaLinks.clear();
+        if (bridge.mapWorld != &session || bridge.publication >= snapshot->Publication()
+            || !previous || !previous->SameLineage(*snapshot))
+        {
+            bridge.overlay.view.reset();
+            bridge.areas = {};
+            PublishCaptions(bridge);
+        }
+        bool changed = false;
+        if (bridge.identityRevision != identity.Resolution())
+            for (std::uint32_t dense = 1; dense <= identity.Count(); ++dense)
+                if (bridge.entities[dense] != identity.EntityFor(dense).value)
+                {
+                    changed = true;
+                    break;
+                }
+        if (changed || previousLinks != bridge.projector.LinksRevision()) bridge.areas = {};
+        if (changed) bridge.brush.bands.reset();
+        if (changed)
+            for (std::uint32_t dense = 1; dense <= identity.Count(); ++dense)
+                bridge.entities[dense] = identity.EntityFor(dense).value;
+        bridge.identityRevision = identity.Resolution();
+        checkpoint("area_links");
     }
-    const auto modeIndex = bridge.modes.Find(desktop::MapBaseMode(bridge.profile, mode));
-    if (modeIndex >= bridge.modes.Count()) throw std::runtime_error("Unknown map mode: " + mode);
-    if (bridge.identity.Count() != bridge.raster.provinceCount
-        || bridge.identity.Resolve(view) != presentation::MapEntityIndexStatus::Ok || !bridge.identity.Resolved())
-        throw std::runtime_error("The current world does not resolve the declared province identity table");
-    checkpoint("identity");
-    if (bridge.areaLinks.empty() && bridge.profile.properties.count("area_query"))
-        bridge.areaLinks = ProjectAreaLinks(bridge.profile, session.Catalog(), bridge.identity, *snapshot);
-    if (bridge.modes.Refresh(view, bridge.identity, modeIndex) != presentation::MapModeStatus::Ok)
-        throw std::runtime_error("Cannot evaluate map mode " + mode);
-    checkpoint("palette");
-    auto groups = ProjectGroups(bridge.profile, session.Catalog(), bridge.identity, *snapshot);
-    checkpoint("groups");
-    std::vector<std::uint64_t> entities(static_cast<std::size_t>(bridge.identity.Count()) + 1);
-    for (std::uint32_t dense = 1; dense <= bridge.identity.Count(); ++dense)
-        entities[dense] = bridge.identity.EntityFor(dense).value;
-    auto palette = bridge.modes.Palette();
-    auto pattern = bridge.modes.PatternPalette();
-    desktop::ProjectMapColours(bridge.profile, mode, bridge.identity,
-        bridge.gui && bridge.gui->Available() ? &bridge.gui->Model().Data() : nullptr, palette, pattern);
-    if (bridge.palette != palette || bridge.pattern != pattern)
+    if (bridge.projected != next)
     {
-        bridge.palette = std::move(palette);
-        bridge.pattern = std::move(pattern);
-        ++bridge.paletteVersion;
+        if (bridge.projected->icons != next->icons || bridge.projected->overlayIcons != next->overlayIcons
+            || bridge.projected->overlayFrames != next->overlayFrames)
+            bridge.overlay.view.reset();
+        if (bridge.cleared->palette.size() != next->palette.size() || bridge.cleared->pattern.size() != next->pattern.size())
+        {
+            auto empty = std::make_shared<desktop::DesktopMapProjection>();
+            empty->palette.resize(next->palette.size());
+            empty->pattern.resize(next->pattern.size());
+            empty->groups.resize(next->groups.size());
+            bridge.cleared = std::move(empty);
+        }
+        if (bridge.projected->palette != next->palette || bridge.projected->pattern != next->pattern)
+            ++bridge.paletteVersion;
+        if (bridge.projected->groups != next->groups) ++bridge.groupVersion;
+        if (bridge.projected->visibility != next->visibility)
+        {
+            ++bridge.visibilityVersion;
+            if (profiling && bridge.projected->visibility.empty())
+                std::clog << "DILLEN_MAP_VISION cells=" << std::count(next->visibility.begin(), next->visibility.end(), 1)
+                    << " total=" << identity.Count() << std::endl;
+        }
+        bridge.projected = next;
     }
-    if (bridge.groups != groups)
-    {
-        bridge.groups = std::move(groups);
-        ++bridge.groupVersion;
-    }
-    bridge.entities = std::move(entities);
     if (bridge.currentMode != mode)
     {
         bridge.currentMode = mode;
@@ -573,6 +655,7 @@ void Refresh(Bridge& bridge, const char* requested)
     bridge.mapWorldRevision = snapshot->Revision();
     bridge.mapTick = snapshot->Tick();
     bridge.mapSnapshot = snapshot;
+    bridge.mapWorld = &session;
     ++bridge.revision;
 }
 
@@ -598,14 +681,9 @@ std::string Categories(const Asset& asset)
     return out + ']';
 }
 
-std::string Metadata(const Bridge& bridge)
+std::string ResourceMetadata(const Bridge& bridge)
 {
     std::ostringstream out;
-    out << "{\"schema\":1,\"content_root\":" << Quoted(Utf8(bridge.contentRoot))
-        << ",\"map\":{\"width\":" << bridge.raster.width
-        << ",\"height\":" << bridge.raster.height << ",\"province_count\":" << bridge.raster.provinceCount
-        << ",\"profile\":" << Properties(bridge.profile.properties) << "},\"current_mode\":"
-        << Quoted(bridge.currentMode) << ",\"resources\":[";
     for (std::size_t i = 0; i < bridge.resources.size(); ++i)
     {
         const auto& resource = bridge.resources[i];
@@ -622,15 +700,31 @@ std::string Metadata(const Bridge& bridge)
         out << ",\"properties\":" << Properties(asset.properties)
             << ",\"categories\":" << Categories(asset) << '}';
     }
-    out << "],\"modes\":[";
-    for (std::size_t i = 0; i < bridge.modes.Count(); ++i)
+    return out.str();
+}
+
+std::string Metadata(const Bridge& bridge)
+{
+    std::ostringstream out;
+    out << "{\"schema\":1,\"content_root\":" << Quoted(Utf8(bridge.contentRoot))
+        << ",\"width\":" << bridge.raster.width << ",\"height\":" << bridge.raster.height
+        << ",\"province_count\":" << bridge.raster.provinceCount << ",\"map_digest\":" << Quoted(bridge.mapDigest)
+        << ",\"map\":{\"width\":" << bridge.raster.width
+        << ",\"height\":" << bridge.raster.height << ",\"province_count\":" << bridge.raster.provinceCount
+        << ",\"profile\":" << Properties(bridge.profile.properties) << "},\"current_mode\":"
+        << Quoted(bridge.currentMode) << ",\"resources\":[";
+    out << bridge.resourcesJson << "],\"modes\":[";
+    for (std::size_t index = 0; index < bridge.modeOrder.size(); ++index)
     {
-        if (i) out << ',';
-        const auto& mode = bridge.modes.Mode(i);
-        out << "{\"id\":" << Quoted(mode.id) << ",\"label\":" << Quoted(mode.label) << '}';
+        if (index) out << ',';
+        const auto& id = bridge.modeOrder[index];
+        const auto& modes = bridge.projector.Modes();
+        const auto base = modes.Find(id);
+        const auto& label = base < modes.Count() ? modes.Mode(base).label : id;
+        out << "{\"id\":" << Quoted(id) << ",\"label\":" << Quoted(label) << '}';
     }
     out << "],\"polar_colour\":";
-    if (bridge.modes.HasPolarColour()) out << bridge.modes.PolarColour();
+    if (bridge.projector.Modes().HasPolarColour()) out << bridge.projector.Modes().PolarColour();
     else out << "null";
     out << '}';
     return out.str();
@@ -662,49 +756,30 @@ std::string Setting(const Bridge& bridge, const std::string& key)
     return found == bridge.profile.properties.end() ? std::string{} : found->second;
 }
 
+std::uint32_t Number(const Bridge& bridge, const std::string& key, std::uint32_t fallback = 0, bool required = false)
+{
+    const auto found = bridge.numbers.find(key);
+    if (found != bridge.numbers.end()) return found->second;
+    if (bridge.profile.properties.count(key)) throw std::runtime_error(bridge.profile.canonicalName + ": invalid " + key);
+    if (required) throw std::runtime_error(bridge.profile.canonicalName + ": missing " + key);
+    return fallback;
+}
+
 bool Enabled(Bridge& bridge, const char* property)
 {
     const auto condition = Setting(bridge, property);
     return !condition.empty() && bridge.gui->Model().Evaluate(condition, bridge.gui->Model().Data());
 }
 
-void UpdateVision(Bridge& bridge)
+bool SameValue(const kernel::MechanismValue& first, const kernel::MechanismValue& second)
 {
-    const auto query = Setting(bridge, "visibility_query");
-    if (query.empty()) return;
-    std::vector<std::uint8_t> next;
-    if (Enabled(bridge, "visibility_when"))
-    {
-        const auto* value = bridge.gui->Model().PublishedValue(query);
-        const auto* sources = value ? std::get_if<kernel::MechanismValue::Object>(&value->data) : nullptr;
-        if (!sources) throw std::runtime_error(query + ": expected grouped visibility references");
-        if (bridge.visionSource && *bridge.visionSource == *value && bridge.vision.size() == bridge.entities.size()) return;
-        std::unordered_set<std::uint64_t> visible;
-        for (const auto& source : *sources)
-        {
-            const auto* cells = std::get_if<kernel::MechanismValue::List>(&source.second.data);
-            if (!cells) throw std::runtime_error(query + ": expected a list of entity references");
-            for (const auto& cell : *cells)
-            {
-                const auto* entity = std::get_if<kernel::MechanismReference>(&cell.data);
-                if (!entity || entity->kind != kernel::MechanismReferenceKind::Entity)
-                    throw std::runtime_error(query + ": invalid entity reference");
-                visible.insert(entity->value);
-            }
-        }
-        next.resize(bridge.entities.size());
-        for (std::size_t index = 1; index < next.size(); ++index)
-            next[index] = visible.count(bridge.entities[index]) != 0;
-        bridge.visionSource = *value;
-        if (std::getenv("DILLEN_DESKTOP_PROFILE") && bridge.vision.empty())
-            std::clog << "DILLEN_MAP_VISION cells=" << visible.size() << " total=" << bridge.entities.size()-1 << std::endl;
-    }
-    else bridge.visionSource.reset();
-    if (bridge.vision != next)
-    {
-        bridge.vision = std::move(next);
-        ++bridge.paletteVersion;
-    }
+    using Value = kernel::MechanismValue;
+    if (first.data.index() != second.data.index()) return false;
+    if (const auto* object = std::get_if<Value::Object>(&first.data))
+        if (object->StorageIdentity() == std::get<Value::Object>(second.data).StorageIdentity()) return true;
+    if (const auto* list = std::get_if<Value::List>(&first.data))
+        if (list->StorageIdentity() == std::get<Value::List>(second.data).StorageIdentity()) return true;
+    return first == second;
 }
 
 void Centre(Bridge& bridge, double longitude, double latitude)
@@ -723,9 +798,9 @@ void ApplyFocus(Bridge& bridge)
     const auto* raw = data.Find(key);
     const auto* source = raw ? std::get_if<std::int64_t>(raw) : nullptr;
     if (!source || *source <= 0 || *source > UINT32_MAX) return;
-    const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(*source));
+    const auto found = bridge.Dense(static_cast<std::uint32_t>(*source));
     double longitude = 0, latitude = 0;
-    if (found != bridge.denseBySource.end() && bridge.centroids.Find(found->second, longitude, latitude))
+    if (found && bridge.centroids.Find(found, longitude, latitude))
         Centre(bridge, longitude, latitude);
     data.Set(key, 0);
 }
@@ -779,8 +854,8 @@ bool MarkerPoint(const Bridge& bridge, const OverlayRow& row, const std::string&
 {
     const auto source = IntegerValue(row.Find(field));
     if (source <= 0 || source > UINT32_MAX) return false;
-    const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(source));
-    return found != bridge.denseBySource.end() && bridge.centroids.Find(found->second, longitude, latitude);
+    const auto found = bridge.Dense(static_cast<std::uint32_t>(source));
+    return found && bridge.centroids.Find(found, longitude, latitude);
 }
 
 std::string MarkerClass(const Bridge& bridge, const OverlayRow& row)
@@ -793,9 +868,9 @@ std::string MarkerClass(const Bridge& bridge, const OverlayRow& row)
 int MarkerFrame(const Bridge& bridge, const OverlayRow& row)
 {
     const auto name = MarkerClass(bridge, row);
-    auto frame = Number(bridge.profile, ("marker_frame." + name).c_str());
+    auto frame = Number(bridge, ("marker_frame." + name));
     if (IntegerValue(row.Find(Setting(bridge, "marker_count"))) > 1)
-        frame = Number(bridge.profile, ("marker_multi_frame." + name).c_str(), frame);
+        frame = Number(bridge, ("marker_multi_frame." + name), frame);
     return static_cast<int>(frame);
 }
 
@@ -814,10 +889,10 @@ std::vector<float> MarkerLinks(const Bridge& bridge, const Rows& rows, std::uint
     if (!selected || parent.empty()) return links;
     const auto location = Setting(bridge, "marker_location");
     const auto parentLocation = Setting(bridge, "marker_parent_location");
-    const auto width = static_cast<float>(Number(bridge.profile, "marker_link_width_milli", 0, true)) / 1000.f;
-    const auto fallback = Number(bridge.profile, "marker_link_tint.default", 0, true);
-    std::map<std::uint64_t, std::vector<const OverlayRow*>> children;
-    std::map<std::uint64_t, const OverlayRow*> index;
+    const auto width = static_cast<float>(Number(bridge, "marker_link_width_milli", 0, true)) / 1000.f;
+    const auto fallback = Number(bridge, "marker_link_tint.default", 0, true);
+    std::unordered_map<std::uint64_t, std::vector<const OverlayRow*>> children;
+    std::unordered_map<std::uint64_t, const OverlayRow*> index;
     const auto& selection = bridge.overlay.selection;
     const std::unordered_set<std::uint64_t> roots(selection.begin(), selection.end());
     std::vector<std::pair<const OverlayRow*, std::size_t>> pending;
@@ -857,7 +932,7 @@ std::vector<float> MarkerLinks(const Bridge& bridge, const Rows& rows, std::uint
         if (!MarkerPoint(bridge, *row, location, fromU, fromV) || !MarkerPoint(bridge, *row, parentLocation, toU, toV)
             || (fromU == toU && fromV == toV)) continue;
         toU -= std::round(toU - fromU);
-        const auto tint = Number(bridge.profile, ("marker_link_tint." + std::to_string(depth)).c_str(), fallback);
+        const auto tint = Number(bridge, ("marker_link_tint." + std::to_string(depth)), fallback);
         links.insert(links.end(), {static_cast<float>(fromU * bridge.raster.width), static_cast<float>((1 - fromV) * bridge.raster.height),
             static_cast<float>(toU * bridge.raster.width), static_cast<float>((1 - toV) * bridge.raster.height),
             width * (MarkerFrame(bridge, *row) + 1), static_cast<float>(tint)});
@@ -881,7 +956,7 @@ struct MarkerStyle
 
 double MarkerMilli(const Bridge& bridge, const std::string& key)
 {
-    return Number(bridge.profile, key.c_str()) / 1000.0;
+    return Number(bridge, key) / 1000.0;
 }
 
 struct MarkerGraphic
@@ -889,9 +964,11 @@ struct MarkerGraphic
     std::string name;
     const presentation::gui::GuiObject* graphic;
 
-    MarkerGraphic(Bridge& bridge, const std::string& type, const std::string& key)
-        : name(Required(bridge.profile, key.c_str())),
-          graphic(bridge.gui->Frontend().FindGraphic(Setting(bridge, "marker_gfx_section"), Setting(bridge, type), name))
+    MarkerGraphic(const Bridge& bridge, map_native::GuiSession& gui, const std::string& type, const std::string& id,
+        const std::string& graphicType = {})
+        : name(id),
+          graphic(gui.Frontend().FindGraphic(Setting(bridge, "marker_gfx_section"),
+              graphicType.empty() ? Setting(bridge, type) : graphicType, name))
     {
         if (!graphic) throw std::runtime_error("Missing marker graphic: " + name);
     }
@@ -914,14 +991,13 @@ struct MarkerGraphic
     }
 };
 
-const std::vector<MarkerCaptionStyle>& MarkerCaptions(Bridge& bridge, const std::string& prefix)
+std::vector<MarkerCaptionStyle> BindMarkerCaptions(const Bridge& bridge, map_native::GuiSession& gui,
+    const std::string& prefix)
 {
-    auto& styles = bridge.overlay.captionStyles;
-    if (const auto cached = styles.find(prefix); cached != styles.end()) return cached->second;
     std::vector<MarkerCaptionStyle> result;
-    const auto count = Number(bridge.profile, (prefix + "labels").c_str());
-    if (!count) return styles.emplace(prefix, std::move(result)).first->second;
-    const MarkerGraphic graphic(bridge, "marker_gfx_type", prefix + "gfx");
+    const auto count = Number(bridge, prefix + "labels");
+    if (!count) return result;
+    const MarkerGraphic graphic(bridge, gui, "marker_gfx_type", Required(bridge.profile, (prefix + "gfx").c_str()));
     const auto unit = MarkerMilli(bridge, "marker_gfx_unit_milli");
     const auto line = MarkerMilli(bridge, "marker_line_milli");
     for (unsigned index = 0; index < count; ++index)
@@ -938,12 +1014,52 @@ const std::vector<MarkerCaptionStyle>& MarkerCaptions(Bridge& bridge, const std:
         style.down = -graphic.Metric(offset->fields[2].value.scalar) * unit;
         style.height = (size.empty() ? MarkerMilli(bridge, key + "size_milli") : graphic.Metric(graphic.Field(size).scalar)) * unit * line;
         style.maxWidth = MarkerMilli(bridge, key + "max_width_milli");
-        style.limit = Number(bridge.profile, (key + "limit").c_str());
+        style.limit = Number(bridge, (key + "limit"));
         style.clockwise = Setting(bridge, key + "clockwise") == "yes";
         if (style.height <= 0 || style.font.empty()) throw std::runtime_error("Invalid marker label: " + key);
         result.push_back(std::move(style));
     }
-    return styles.emplace(prefix, std::move(result)).first->second;
+    return result;
+}
+
+OverlayBindings::Badge BindBillboard(const Bridge& bridge, map_native::GuiSession& gui,
+    const std::string& id, bool caption, const std::string& graphicType = {})
+{
+    const MarkerGraphic graphic(bridge, gui, "badge_type", id, graphicType);
+    OverlayBindings::Badge badge;
+    badge.scale = graphic.Metric(graphic.Field("scale").scalar);
+    double frames = 1;
+    for (const auto& field : graphic.graphic->fields)
+        if (field.name == "noOfFrames") frames = graphic.Metric(field.value.scalar);
+    if (frames < 1 || frames > INT32_MAX || frames != std::floor(frames) || badge.scale <= 0)
+        throw std::runtime_error("Invalid billboard geometry: " + graphic.name);
+    badge.frames = static_cast<int>(frames);
+    badge.texture = graphic.Field("textureFile").scalar;
+    std::replace(badge.texture.begin(), badge.texture.end(), '\\', '/');
+    badge.texture = std::filesystem::path(badge.texture).lexically_normal().generic_string();
+    if (caption) badge.font = graphic.Field("font").scalar;
+    return badge;
+}
+
+OverlayBindings BindOverlay(const Bridge& bridge, map_native::GuiSession& gui)
+{
+    OverlayBindings result;
+    if (!bridge.profile.properties.count("overlay_when")) return result;
+    for (const std::string prefix : {"marker_near.", "marker_far."})
+    {
+        const auto& frontend = gui.Frontend();
+        if (!Setting(bridge, prefix + "icons").empty() && !Setting(bridge, prefix + "sprite").empty()
+            && frontend.ResourceMetadata("texture", Setting(bridge, prefix + "base"))
+            && frontend.ResourceMetadata("texture", Setting(bridge, prefix + "mask"))
+            && frontend.ResourceMetadata("texture", Setting(bridge, prefix + "ranks")))
+            result.captions.emplace(prefix, BindMarkerCaptions(bridge, gui, prefix));
+    }
+    if (!Setting(bridge, "badge_list").empty())
+    {
+        result.nearBadge = BindBillboard(bridge, gui, Required(bridge.profile, "badge_near"), true);
+        result.farBadge = BindBillboard(bridge, gui, Required(bridge.profile, "badge_far"), true);
+    }
+    return result;
 }
 
 double MarkerScale(const Bridge& bridge, const presentation::MapCameraGpuState& gpu, int height)
@@ -968,8 +1084,8 @@ std::optional<MarkerStyle> ProjectMarkerStyle(Bridge& bridge, const presentation
     style.zoom = MarkerScale(bridge, gpu, height);
     const double altitude = MapAltitude(bridge, style.zoom, height);
     if (altitude <= 0) return std::nullopt;
-    if (altitude >= Number(bridge.profile, "marker_hide_at", 0, true)) return std::nullopt;
-    const bool close = altitude < Number(bridge.profile, "marker_near_below", 0, true);
+    if (altitude >= Number(bridge, "marker_hide_at", 0, true)) return std::nullopt;
+    const bool close = altitude < Number(bridge, "marker_near_below", 0, true);
     std::string prefix;
     const auto family = [&](const char* name) {
         prefix = name;
@@ -978,23 +1094,21 @@ std::optional<MarkerStyle> ProjectMarkerStyle(Bridge& bridge, const presentation
         style.ranks = Setting(bridge, prefix + "ranks");
         style.icons = Setting(bridge, prefix + "icons");
         style.sprite = Setting(bridge, prefix + "sprite");
-        const auto& frontend = bridge.gui->Frontend();
-        return !style.icons.empty() && !style.sprite.empty()
-            && frontend.ResourceMetadata("texture", style.base)
-            && frontend.ResourceMetadata("texture", style.mask)
-            && frontend.ResourceMetadata("texture", style.ranks);
+        const auto found = bridge.overlayBindings.captions.find(prefix);
+        if (found == bridge.overlayBindings.captions.end()) return false;
+        style.captions = &found->second;
+        return true;
     };
     if (!family(close ? "marker_near." : "marker_far.") && !family(close ? "marker_far." : "marker_near."))
         return std::nullopt;
     style.halfHeight = style.zoom * MarkerMilli(bridge, prefix + "scale_milli");
-    if (2 * style.halfHeight < Number(bridge.profile, "marker_min_pixels", 0, true)) return std::nullopt;
-    style.captions = &MarkerCaptions(bridge, prefix);
-    style.minTextPixels = Number(bridge.profile, "marker_min_text_pixels");
+    if (2 * style.halfHeight < Number(bridge, "marker_min_pixels", 0, true)) return std::nullopt;
+    style.minTextPixels = Number(bridge, "marker_min_text_pixels");
     style.aspect = MarkerMilli(bridge, prefix + "aspect_milli");
     style.levelScale = MarkerMilli(bridge, prefix + "level_scale_milli") * MarkerMilli(bridge, "marker_counter_scale_milli");
-    style.frames = static_cast<int>(Number(bridge.profile, "marker_frames", 0, true));
-    style.referenceFrame = static_cast<int>(Number(bridge.profile, "marker_reference_frame", 0, true));
-    style.limit = Number(bridge.profile, "marker_fan_limit", 0, true);
+    style.frames = static_cast<int>(Number(bridge, "marker_frames", 0, true));
+    style.referenceFrame = static_cast<int>(Number(bridge, "marker_reference_frame", 0, true));
+    style.limit = Number(bridge, "marker_fan_limit", 0, true);
     if (style.frames <= 0 || style.referenceFrame < 0 || style.referenceFrame >= style.frames || !style.limit
         || style.aspect <= 0 || style.referenceFrame * style.levelScale >= 1) return std::nullopt;
     style.fanWest = style.zoom * MarkerMilli(bridge, "marker_fan_west_milli");
@@ -1009,7 +1123,7 @@ std::optional<MarkerStyle> ProjectMarkerStyle(Bridge& bridge, const presentation
     style.badgeHeight = length("badge_height_milli");
     style.badgeBorder = length("badge_border_milli");
     if (style.badgeBorder)
-        style.badgeBorderColour = VertexTint(Number(bridge.profile, (prefix + "badge_border_colour").c_str(), 0, true));
+        style.badgeBorderColour = VertexTint(Number(bridge, (prefix + "badge_border_colour"), 0, true));
     return style;
 }
 
@@ -1127,17 +1241,22 @@ void DrawMarkerBadge(const Bridge& bridge, const MarkerStyle& style, const Overl
     images.push_back({path, left, top, style.badgeWidth, style.badgeHeight});
 }
 
-bool MarkerBelowSelection(const std::map<std::uint64_t, std::uint64_t>& parents, std::uint64_t id,
-    const std::unordered_set<std::uint64_t>& selected)
+bool MarkerBelowSelection(const std::unordered_map<std::uint64_t, std::uint64_t>& parents, std::uint64_t id,
+    const std::unordered_set<std::uint64_t>& selected, std::unordered_map<std::uint64_t, bool>& below)
 {
-    for (auto remaining = parents.size(); remaining && !selected.empty(); --remaining)
+    if (selected.empty()) return false;
+    const auto start = id;
+    while (!selected.count(id))
     {
+        const auto [cached, inserted] = below.emplace(id, false);
+        if (!inserted && !cached->second) return false;
+        if (!inserted) break;
         const auto found = parents.find(id);
-        if (found == parents.end()) break;
+        if (found == parents.end()) return false;
         id = found->second;
-        if (selected.count(id)) return true;
     }
-    return false;
+    for (auto current = start; current != id; current = parents.at(current)) below.at(current) = true;
+    return true;
 }
 
 void PublishPaths(MapOverlay& overlay, std::vector<float> paths)
@@ -1180,9 +1299,9 @@ std::vector<float> MarkerPaths(const Bridge& bridge, const presentation::gui::Gu
         const auto point = [&](const OverlayRow& row, const std::string& field, bool first) {
             const auto source = IntegerValue(row.Find(field));
             if (source <= 0 || source > UINT32_MAX) return false;
-            const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(source));
+            const auto found = bridge.Dense(static_cast<std::uint32_t>(source));
             double longitude = 0, latitude = 0;
-            if (found == bridge.denseBySource.end() || !bridge.centroids.Find(found->second, longitude, latitude)) return false;
+            if (!found || !bridge.centroids.Find(found, longitude, latitude)) return false;
             if (first && marker != markers.end())
             {
                 longitude += marker->second->east / bridge.raster.width;
@@ -1215,6 +1334,198 @@ bool VisibleBadge(const OverlayRow& row, const std::string& field)
     return field.empty() || (flag ? *flag : IntegerValue(value) != 0);
 }
 
+Bridge::Anchors ReadIconAnchors(const Bridge& bridge)
+{
+    Bridge::Anchors anchors;
+    const auto path = Setting(bridge, "icon_anchor_path");
+    if (path.empty()) return anchors;
+    const auto relative = std::filesystem::u8path(path);
+    const auto file = std::filesystem::weakly_canonical(bridge.contentRoot / relative);
+    const auto within = file.lexically_relative(bridge.contentRoot);
+    if (relative.has_root_path() || within.empty() || *within.begin() == "..")
+        throw std::runtime_error("Invalid map icon anchor path");
+    auto asset = bridge.profile;
+    asset.source.physicalDirectory = bridge.contentRoot.string();
+    asset.assetPath = within.string();
+    asset.assetDigest = Required(bridge.profile, "icon_anchor_digest");
+    const auto bytes = ReadPayload(asset);
+    const auto& group = Required(bridge.profile, "icon_anchor_group");
+    const auto& origin = Required(bridge.profile, "icon_anchor_origin");
+    if (origin != "north" && origin != "south") throw std::runtime_error("Invalid map anchor origin");
+    const auto document = std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    const auto count = bridge.projector.Identity().Sources().size();
+    for (const auto& entry : frontend::ParseNamedCoordinates(document, group))
+    {
+        std::uint64_t source = 0;
+        if (!presentation::ParseUnsignedDecimal(std::string(entry.owner), UINT32_MAX, source)) continue;
+        const auto dense = bridge.Dense(static_cast<std::uint32_t>(source));
+        if (!dense) continue;
+        auto& points = anchors[std::string(entry.name)];
+        if (points.empty()) points.resize(count);
+        const double row = entry.vertical + 0.5;
+        if (!points[dense]) points[dense] = presentation::MapModeIcon::Point{
+            entry.horizontal + 0.5, origin == "south" ? bridge.raster.height - row : row};
+    }
+    return anchors;
+}
+
+std::string ExportIconAnchors(const Bridge& bridge)
+{
+    const auto groups = ReadIconAnchors(bridge);
+    std::ostringstream data;
+    data.imbue(std::locale::classic());
+    data.precision(std::numeric_limits<double>::max_digits10);
+    data << '{';
+    bool firstGroup = true;
+    for (const auto& [key, points] : groups)
+    {
+        if (!firstGroup) data << ',';
+        firstGroup = false;
+        data << Quoted(key) << ":[";
+        bool first = true;
+        for (std::size_t dense = 1; dense < points.size(); ++dense)
+        {
+            if (!points[dense]) continue;
+            if (!first) data << ',';
+            first = false;
+            data << '[' << dense << ',' << points[dense]->horizontal << ',' << points[dense]->vertical << ']';
+        }
+        data << ']';
+    }
+    data << '}';
+    return std::move(data).str();
+}
+
+constexpr std::size_t iconBandHeight = 64;
+
+void IndexIcons(Bridge& bridge, IconProjection& layer,
+    const std::shared_ptr<const desktop::DesktopMapProjection::Icons>& source)
+{
+    layer = {};
+    if (!source) return;
+    const auto& projection = bridge.projection;
+    auto& bindings = bridge.overlayBindings.icons;
+    layer.bands.resize((projection.height + iconBandHeight - 1) / iconBandHeight);
+    layer.items.reserve(source->size());
+    for (const auto& icon : *source)
+    {
+        auto centre = icon.centre;
+        if (!centre)
+        {
+            const auto found = icon.anchor.empty()
+                ? bridge.anchors.find(Setting(bridge, "icon_anchor_for." + icon.graphic))
+                : bridge.anchors.find(icon.anchor);
+            if (found != bridge.anchors.end()) centre = found->second.at(icon.dense);
+        }
+        double longitude = 0, latitude = 0;
+        if (centre)
+        {
+            longitude = centre->horizontal / projection.width;
+            latitude = centre->vertical / projection.height;
+        }
+        else if (!bridge.centroids.Find(icon.dense, longitude, latitude)) continue;
+        const auto key = std::make_pair(icon.graphicType, icon.graphic);
+        auto found = bindings.find(key);
+        if (found == bindings.end())
+            found = bindings.emplace(key, BindBillboard(bridge, *bridge.gui, icon.graphic, false, icon.graphicType)).first;
+        const auto& graphic = found->second;
+        if (icon.frame >= static_cast<std::uint32_t>(graphic.frames))
+            throw std::runtime_error("Invalid map icon frame: " + icon.graphic);
+        const auto band = static_cast<std::size_t>(std::clamp(latitude * projection.height / iconBandHeight,
+            0.0, static_cast<double>(layer.bands.size() - 1)));
+        layer.bands[band].push_back(layer.items.size());
+        layer.items.push_back({&graphic, &icon, longitude, latitude, 2 * graphic.scale * icon.scaleMilli / 1000,
+            icon.right, icon.down, static_cast<std::int32_t>(icon.frame)});
+    }
+    layer.source = source;
+}
+
+void ProjectIconLayer(Bridge& bridge, IconProjection& layer,
+    const std::shared_ptr<const desktop::DesktopMapProjection::Icons>& source,
+    const std::shared_ptr<const desktop::DesktopMapProjection::IconFrames>& frames,
+    const presentation::MapCameraGpuState& gpu, double zoom, std::vector<desktop::DesktopImage>& images)
+{
+    if (layer.source != source) IndexIcons(bridge, layer, source);
+    if (!source) return;
+    layer.shown = true;
+    const int width = bridge.overlay.width, height = bridge.overlay.height;
+    if (!layer.view || layer.width != width || layer.height != height || layer.view->mapOffset != gpu.mapOffset
+        || layer.view->bend != gpu.bend || layer.view->viewProjection != gpu.viewProjection)
+    {
+        layer.images.clear();
+        layer.animated.clear();
+        layer.hits.clear();
+        layer.frames.reset();
+        const double hitShare = Number(bridge, "icon_pick_radius_milli") / 1000.0;
+        const auto emit = [&](const IconProjection::Item& icon) {
+            int horizontal, vertical;
+            if (!ScreenPoint(bridge, gpu, icon.longitude, icon.latitude, width, height, horizontal, vertical)) return;
+            const double diameter = zoom * icon.diameter;
+            const double left = horizontal + icon.right * zoom - diameter / 2;
+            const double top = vertical + icon.down * zoom - diameter / 2;
+            if (diameter < 0.5 || left + diameter < 0 || top + diameter < 0 || left >= width || top >= height) return;
+            if (diameter > INT32_MAX / 4) throw std::runtime_error("Invalid map icon size");
+            const auto size = static_cast<int>(std::lround(diameter));
+            if (hitShare > 0)
+                layer.hits.push_back({left + diameter / 2, top + diameter / 2, hitShare * diameter / 2, icon.source});
+            if (icon.graphic->frames > 1) layer.animated.emplace_back(layer.images.size(), icon.source);
+            layer.images.push_back({icon.graphic->texture, static_cast<int>(std::lround(left)),
+                static_cast<int>(std::lround(top)), size, size, 0xFFFFFFFFu, {}, icon.frame, icon.graphic->frames});
+        };
+        const auto& camera = bridge.camera.Camera();
+        const double half = height / (2 * zoom);
+        if (camera.bend == 0 && half * 2 < bridge.projection.height)
+        {
+            const double middle = camera.lookAtV * bridge.projection.height;
+            const auto band = [&](double row) {
+                return static_cast<std::size_t>(std::clamp(row / iconBandHeight, 0.0,
+                    static_cast<double>(layer.bands.size() - 1)));
+            };
+            auto& visible = layer.visible;
+            visible.clear();
+            for (auto index = band(middle - half - 1); index <= band(middle + half + 1); ++index)
+                visible.insert(visible.end(), layer.bands[index].begin(), layer.bands[index].end());
+            std::sort(visible.begin(), visible.end());
+            for (const auto index : visible) emit(layer.items[index]);
+        }
+        else for (const auto& icon : layer.items) emit(icon);
+        layer.width = width;
+        layer.height = height;
+        layer.view = gpu;
+    }
+    if (layer.frames != frames)
+    {
+        for (const auto& [index, icon] : layer.animated)
+        {
+            auto& image = layer.images[index];
+            image.frame = static_cast<int>(icon->frame);
+            if (!frames) continue;
+            const auto group = frames->find(icon->graphic);
+            if (group == frames->end()) continue;
+            const auto found = group->second.find(icon->dense);
+            if (found == group->second.end()) continue;
+            if (found->second >= static_cast<std::uint32_t>(image.frames))
+                throw std::runtime_error("Invalid map icon frame: " + icon->graphic);
+            image.frame = static_cast<int>(found->second);
+        }
+        layer.frames = frames;
+    }
+    images.insert(images.end(), layer.images.begin(), layer.images.end());
+}
+
+void ProjectModeIcons(Bridge& bridge, const presentation::MapCameraGpuState& gpu,
+    std::vector<desktop::DesktopImage>& images)
+{
+    auto& layer = bridge.overlay;
+    layer.baseIcons.shown = layer.modeIcons.shown = false;
+    const double zoom = MarkerScale(bridge, gpu, layer.height);
+    if (zoom <= 0) return;
+    const auto hide = Number(bridge, "icon_hide_at");
+    if (!hide || MapAltitude(bridge, zoom, layer.height) < hide)
+        ProjectIconLayer(bridge, layer.baseIcons, bridge.projected->overlayIcons, bridge.projected->overlayFrames, gpu, zoom, images);
+    ProjectIconLayer(bridge, layer.modeIcons, bridge.projected->icons, {}, gpu, zoom, images);
+}
+
 void ProjectBadges(Bridge& bridge, const presentation::MapCameraGpuState& gpu,
     std::vector<desktop::DesktopImage>& images)
 {
@@ -1227,18 +1538,15 @@ void ProjectBadges(Bridge& bridge, const presentation::MapCameraGpuState& gpu,
     const double field = MarkerMilli(bridge, "marker_fov_milliradians");
     if (zoom <= 0 || field <= 0) return;
     const double altitude = layer.height / (2 * std::tan(field * 0.5) * zoom);
-    const bool nearView = altitude < Number(bridge.profile, "marker_near_below", 0, true);
-    const MarkerGraphic graphic(bridge, "badge_type", nearView ? "badge_near" : "badge_far");
-    const double half = zoom * graphic.Metric(graphic.Field("scale").scalar);
-    const auto frames = graphic.Metric(graphic.Field("noOfFrames").scalar);
-    if (frames < 1 || frames > INT32_MAX || frames != std::floor(frames) || half <= 0 || half > INT32_MAX / 4)
-        throw std::runtime_error("Invalid badge geometry: " + graphic.name);
+    const bool nearView = altitude < Number(bridge, "marker_near_below", 0, true);
+    const auto& badge = nearView ? bridge.overlayBindings.nearBadge : bridge.overlayBindings.farBadge;
+    const double half = zoom * badge.scale;
+    if (half <= 0 || half > INT32_MAX / 4) throw std::runtime_error("Invalid badge geometry");
     const auto size = static_cast<int>(std::lround(half * 2));
     if (size == 0) return;
-    auto texture = graphic.Field("textureFile").scalar;
-    std::replace(texture.begin(), texture.end(), '\\', '/');
-    texture = std::filesystem::path(texture).lexically_normal().generic_string();
-    const auto& font = graphic.Field("font").scalar;
+    const auto frames = badge.frames;
+    const auto& texture = badge.texture;
+    const auto& font = badge.font;
     const auto fromField = Setting(bridge, "badge_from"), toField = Setting(bridge, "badge_to");
     const auto visible = Setting(bridge, "badge_visible"), label = Setting(bridge, "badge_text");
     const auto frameField = Setting(bridge, "badge_frame");
@@ -1266,7 +1574,7 @@ void ProjectBadges(Bridge& bridge, const presentation::MapCameraGpuState& gpu,
         image.frames = static_cast<int>(frames);
         image.frame = static_cast<int>(frame);
         image.rotationDegrees = static_cast<float>(angle * 180 / 3.14159265358979323846);
-        if (fontSize >= Number(bridge.profile, "marker_min_text_pixels") && row.Find(label))
+        if (fontSize >= Number(bridge, "marker_min_text_pixels") && row.Find(label))
         {
             auto text = MarkerText(row, label);
             if (text.empty() && std::get_if<std::int64_t>(row.Find(label)))
@@ -1287,18 +1595,46 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
     auto& layer = bridge.overlay;
     const auto& camera = bridge.camera.Camera();
     const auto gpu = presentation::BuildMapCameraGpuState(bridge.projection, camera, width, height);
-    if (layer.view && layer.width == width && layer.height == height && layer.revision == bridge.guiRevision
+    auto& gui = *bridge.gui;
+    const auto& data = gui.Model().Data();
+    bool dataChanged = !layer.view || layer.projectedSelection != layer.selectionRevision;
+    if (dataChanged || layer.revision != bridge.guiRevision)
+    {
+        const auto enabled = Enabled(bridge, "overlay_when");
+        const auto primary = MarkerIdentity(data.Find(Setting(bridge, "marker_selection")));
+        MapOverlay::ListStamps lists{};
+        if (enabled)
+        {
+            std::size_t index = 0;
+            for (const auto* key : {"marker_list", "marker_passive_list", "marker_path_list", "badge_list"})
+            {
+                const auto source = Setting(bridge, key);
+                const auto* list = source.empty() ? nullptr : data.FindList(source);
+                if (list)
+                {
+                    lists[index] = {list->revision, list->size() + 1};
+                    if (!list->revision && !list->empty()) dataChanged = true;
+                }
+                ++index;
+            }
+        }
+        dataChanged = dataChanged || enabled != layer.enabled || primary != layer.primary || lists != layer.lists;
+        layer.lists = lists;
+        layer.primary = primary;
+        layer.enabled = enabled;
+        layer.projectedSelection = layer.selectionRevision;
+        layer.revision = bridge.guiRevision;
+    }
+    if (!dataChanged && layer.width == width && layer.height == height
         && layer.view->mapOffset == gpu.mapOffset && layer.view->bend == gpu.bend && layer.view->viewProjection == gpu.viewProjection) return;
     if (layer.width != width || layer.height != height) layer.gesture.reset();
     layer.view = gpu;
     layer.width = width;
     layer.height = height;
-    layer.revision = bridge.guiRevision;
     layer.stacks.clear();
     layer.badges.clear();
     layer.inset = {};
-    auto& gui = *bridge.gui;
-    if (!Enabled(bridge, "overlay_when"))
+    if (!layer.enabled)
     {
         layer.pressed = false;
         layer.gesture.reset();
@@ -1307,15 +1643,15 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
         gui.Frontend().SetImages({});
         return;
     }
-    const auto& data = gui.Model().Data();
     const auto scale = std::min(double(width) / gui.Profile().width, double(height) / gui.Profile().height);
     const auto pixels = [&](int value) { return static_cast<int>(std::lround(scale * value)); };
-    const auto dimension = [&](const char* key) { return pixels(static_cast<int>(Number(bridge.profile, key, 0, true))); };
-    const auto selected = MarkerIdentity(data.Find(Setting(bridge, "marker_selection")));
+    const auto dimension = [&](const char* key) { return pixels(static_cast<int>(Number(bridge, key, 0, true))); };
+    const auto selected = layer.primary;
     const std::unordered_set<std::uint64_t> selection(layer.selection.begin(), layer.selection.end());
     std::vector<desktop::DesktopImage> images;
+    ProjectModeIcons(bridge, gpu, images);
     const auto* rows = data.FindList(Setting(bridge, "marker_list"));
-    auto links = rows ? MarkerLinks(bridge, rows->items, selected) : std::vector<float>{};
+    if (dataChanged) PublishLinks(layer, rows ? MarkerLinks(bridge, rows->items, selected) : std::vector<float>{});
     if (const auto projected = rows ? ProjectMarkerStyle(bridge, gpu, height) : std::nullopt)
     {
         const auto& style = *projected;
@@ -1326,8 +1662,8 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
         const auto parent = Setting(bridge, "marker_parent");
         const auto status = Setting(bridge, "marker_status");
         const auto visibility = Setting(bridge, "marker_visible");
-        const auto selectedTint = VertexTint(Number(bridge.profile, "marker_selected_colour", 0, true));
-        const auto subordinateTint = VertexTint(Number(bridge.profile, "marker_subordinate_colour", 0, true));
+        const auto selectedTint = VertexTint(Number(bridge, "marker_selected_colour", 0, true));
+        const auto subordinateTint = VertexTint(Number(bridge, "marker_subordinate_colour", 0, true));
         struct Member
         {
             const OverlayRow* row;
@@ -1335,28 +1671,29 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
         };
         std::map<std::pair<std::uint32_t, std::uint32_t>, std::vector<Member>> groups;
         std::unordered_set<std::uint32_t> selectable;
-        std::map<std::uint64_t, std::uint64_t> parents;
+        std::unordered_map<std::uint64_t, std::uint64_t> parents;
+        std::unordered_map<std::uint64_t, bool> below;
         std::map<std::string, std::string> icons;
         const auto append = [&](const auto& list, bool interactive) {
             for (const auto& row : list.items)
             {
                 const auto source = IntegerValue(row.Find(location));
                 if (source <= 0 || source > UINT32_MAX || !row.id) continue;
-                const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(source));
-                if (found == bridge.denseBySource.end()) continue;
+                const auto found = bridge.Dense(static_cast<std::uint32_t>(source));
+                if (!found) continue;
                 if (interactive)
                 {
                     if (!visibility.empty() && !IntegerValue(row.Find(visibility))) continue;
-                    selectable.insert(found->second);
+                    selectable.insert(found);
                     if (selected)
                         if (const auto id = MarkerIdentity(row.Find(parent))) parents.emplace(row.id, id);
                 }
-                else if (selectable.count(found->second)) continue;
+                else if (selectable.count(found)) continue;
                 const auto kind = MarkerClass(bridge, row);
-                const auto activity = Number(bridge.profile, ("marker_stack_status." + MarkerText(row, status)).c_str());
-                const auto band = Number(bridge.profile, ("marker_stack_class." + kind).c_str(), activity);
-                const auto order = Number(bridge.profile, ("marker_order." + kind).c_str(), UINT32_MAX);
-                groups[{band, found->second}].push_back({&row, order});
+                const auto activity = Number(bridge, ("marker_stack_status." + MarkerText(row, status)));
+                const auto band = Number(bridge, ("marker_stack_class." + kind), activity);
+                const auto order = Number(bridge, ("marker_order." + kind), UINT32_MAX);
+                groups[{band, found}].push_back({&row, order});
             }
         };
         append(*rows, true);
@@ -1414,7 +1751,7 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
                 if (validFrame)
                     images.push_back({style.ranks, rect.x, rect.y, rect.width, rect.height, 0xFFFFFFFFu, {}, frame, style.frames});
                 const bool chosen = selection.count(active->id) != 0;
-                if (!hit.rows.empty() && (chosen || MarkerBelowSelection(parents, active->id, selection)))
+                if (!hit.rows.empty() && (chosen || MarkerBelowSelection(parents, active->id, selection, below)))
                     images.push_back({style.mask, rect.x, rect.y, rect.width, rect.height,
                         chosen ? selectedTint : subordinateTint, {}, 0, 1, true});
                 if (!topmost) continue;
@@ -1427,7 +1764,6 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
             if (hit.rect.width > 0 && !hit.rows.empty()) layer.stacks.push_back(std::move(hit));
         }
     }
-    PublishLinks(layer, std::move(links));
     PublishPaths(layer, MarkerPaths(bridge, data.FindList(Setting(bridge, "marker_path_list")), selection));
     ProjectBadges(bridge, gpu, images);
     if (!Setting(bridge, "inset_image").empty())
@@ -1457,7 +1793,8 @@ void SetMarkerSelection(Bridge& bridge, std::vector<std::uint64_t> ids, bool fro
     presentation::gui::GuiListModel model;
     if (ids.size() > 1)
     {
-        const auto rows = data.FindList(Setting(bridge, "marker_list"));
+        const auto roster = Setting(bridge, "marker_selection_roster");
+        const auto rows = data.FindList(!fromMap && !roster.empty() ? roster : Setting(bridge, "marker_list"));
         std::unordered_set<std::uint64_t> valid;
         if (rows)
             for (const auto& row : rows->items) valid.insert(row.id);
@@ -1493,6 +1830,40 @@ void SetMarkerSelection(Bridge& bridge, std::vector<std::uint64_t> ids, bool fro
     else gui.Invalidate();
 }
 
+void ExtendMarkerSelection(const Bridge& bridge, std::vector<std::uint64_t>& ids)
+{
+    if (ids.empty()) return;
+    const auto* markers = bridge.gui->Model().Data().FindList(Setting(bridge, "marker_list"));
+    if (!markers) return;
+    const auto selected = std::find_if(markers->items.begin(), markers->items.end(),
+        [&](const auto& row) { return row.id == ids.front(); });
+    if (selected == markers->items.end()) return;
+    const auto family = Number(bridge, "marker_group." + MarkerClass(bridge, *selected));
+    if (!family) return;
+    const auto parent = Setting(bridge, "marker_parent");
+    std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> children;
+    for (const auto& row : markers->items)
+    {
+        const auto superior = MarkerIdentity(row.Find(parent));
+        if (superior && Number(bridge, "marker_group." + MarkerClass(bridge, row)) == family)
+            children[superior].push_back(row.id);
+    }
+    std::unordered_set<std::uint64_t> seen;
+    std::vector<std::uint64_t> pending(ids.rbegin(), ids.rend());
+    ids.clear();
+    while (!pending.empty())
+    {
+        const auto current = pending.back();
+        pending.pop_back();
+        if (!seen.insert(current).second) continue;
+        ids.push_back(current);
+        const auto found = children.find(current);
+        if (found == children.end()) continue;
+        for (auto child = found->second.rbegin(); child != found->second.rend(); ++child)
+            if (!seen.count(*child)) pending.push_back(*child);
+    }
+}
+
 void ReconcileMarkerSelection(Bridge& bridge)
 {
     const auto key = Setting(bridge, "marker_selection");
@@ -1500,11 +1871,28 @@ void ReconcileMarkerSelection(Bridge& bridge)
     const auto& data = bridge.gui->Model().Data();
     const auto primary = MarkerIdentity(data.Find(key));
     const auto remove = MarkerIdentity(data.Find(Setting(bridge, "marker_selection_remove")));
-    auto ids = bridge.overlay.selection;
-    if (!primary || ids.empty() || ids.front() != primary || !data.ResolveBool(Setting(bridge, "marker_selection_many")))
+    std::vector<std::uint64_t> ids;
+    if (primary)
     {
-        ids.clear();
-        if (primary) ids.push_back(primary);
+        ids.push_back(primary);
+        const auto* group = data.FindList(Setting(bridge, "marker_selection_list"));
+        if (group && group->size() > 1 && group->items.front().id == primary
+            && data.ResolveBool(Setting(bridge, "marker_selection_many")))
+        {
+            ids.reserve(group->size());
+            for (std::size_t index = 1; index < group->size(); ++index) ids.push_back(group->items[index].id);
+        }
+    }
+    const auto extension = Setting(bridge, "marker_selection_extend");
+    if (!extension.empty())
+    {
+        const auto request = MarkerIdentity(data.Find(extension));
+        if (request)
+        {
+            if (request == primary) ExtendMarkerSelection(bridge, ids);
+            bridge.gui->Model().Data().Set(extension, std::string("0"));
+            bridge.gui->Invalidate();
+        }
     }
     if (remove) ids.erase(std::remove(ids.begin(), ids.end(), remove), ids.end());
     SetMarkerSelection(bridge, std::move(ids), false);
@@ -1520,7 +1908,7 @@ void CompleteMarkerGesture(Bridge& bridge, const MapOverlay::Gesture& gesture, d
     const auto group = [&](std::uint64_t id) {
         const auto at = index.find(id);
         if (at == index.end()) return 0u;
-        return Number(bridge.profile, ("marker_group." + MarkerClass(bridge, *at->second)).c_str());
+        return Number(bridge, ("marker_group." + MarkerClass(bridge, *at->second)));
     };
     std::vector<std::uint64_t> ids;
     if (gesture.append) ids = layer.selection;
@@ -1530,16 +1918,18 @@ void CompleteMarkerGesture(Bridge& bridge, const MapOverlay::Gesture& gesture, d
         const auto& box = gesture.box;
         std::map<std::uint32_t, std::vector<std::uint64_t>> candidates;
         const auto location = Setting(bridge, "marker_location");
+        const auto exclude = Setting(bridge, "marker_box_exclude");
         for (const auto& row : current->items)
         {
+            if (!exclude.empty() && IntegerValue(row.Find(exclude)) > 0) continue;
             const auto kind = group(row.id);
             if (!kind || (family && family != kind)) continue;
             const auto source = IntegerValue(row.Find(location));
             if (source <= 0 || source > UINT32_MAX) continue;
-            const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(source));
+            const auto found = bridge.Dense(static_cast<std::uint32_t>(source));
             double longitude = 0, latitude = 0;
             int centreX = 0, centreY = 0;
-            if (found == bridge.denseBySource.end() || !bridge.centroids.Find(found->second, longitude, latitude)
+            if (!found || !bridge.centroids.Find(found, longitude, latitude)
                 || !ScreenPoint(bridge, *layer.view, longitude, latitude, layer.width, layer.height, centreX, centreY)) continue;
             if (centreX >= box.x - margin && centreX <= box.x + box.width + margin
                 && centreY >= box.y - margin && centreY <= box.y + box.height + margin) candidates[kind].push_back(row.id);
@@ -1549,33 +1939,75 @@ void CompleteMarkerGesture(Bridge& bridge, const MapOverlay::Gesture& gesture, d
             auto& chosen = candidates.begin()->second;
             std::unordered_set<std::uint64_t> taken(ids.begin(), ids.end());
             for (const auto id : chosen) if (taken.insert(id).second) ids.push_back(id);
-            family = candidates.begin()->first;
         }
     }
     else
     {
         const auto kind = group(gesture.pressed);
         if (!kind || (family && family != kind)) return;
-        family = kind;
         const auto found = std::find(ids.begin(), ids.end(), gesture.pressed);
         if (found == ids.end()) ids.push_back(gesture.pressed);
         else ids.erase(found);
     }
-    if (gesture.descend && !gesture.dragging && !gesture.append && !ids.empty())
+    if (gesture.descend && !gesture.dragging && !gesture.append) ExtendMarkerSelection(bridge, ids);
+    SetMarkerSelection(bridge, std::move(ids), true);
+}
+
+std::optional<MapOverlay::IconChoice> IconMarkerAt(Bridge& bridge, int horizontal, int vertical)
+{
+    const auto& levels = bridge.projected->iconLevels;
+    if (!levels || !bridge.overlay.enabled || bridge.guiRevision != bridge.gui->DataRevision()
+        || !Enabled(bridge, "icon_pick_when")) return {};
+    const auto minimum = Number(bridge, "icon_pick_min_level", 0, true);
+    const auto& layer = bridge.overlay;
+    const auto& data = bridge.gui->Model().Data();
+    const auto* markers = data.FindList(Setting(bridge, "marker_list"));
+    if (!markers) return {};
+    const auto& sources = bridge.projector.Identity().Sources();
+    for (const auto* projection : {&layer.modeIcons, &layer.baseIcons})
     {
-        const auto parent = Setting(bridge, "marker_parent");
-        std::multimap<std::uint64_t, std::uint64_t> children;
-        for (const auto& row : current->items)
-            if (auto id = MarkerIdentity(row.Find(parent)); id && group(row.id) == family) children.emplace(id, row.id);
-        std::unordered_set<std::uint64_t> taken(ids.begin(), ids.end());
-        for (std::size_t cursor = 0; cursor < ids.size(); ++cursor)
+        if (!projection->shown) continue;
+        for (auto hit = projection->hits.rbegin(); hit != projection->hits.rend(); ++hit)
         {
-            const auto [first, last] = children.equal_range(ids[cursor]);
-            for (auto child = first; child != last; ++child)
-                if (taken.insert(child->second).second) ids.push_back(child->second);
+            const double across = horizontal - hit->centreX, down = vertical - hit->centreY;
+            if (across * across + down * down > hit->radius * hit->radius) continue;
+            const auto& icon = *hit->source;
+            const auto kind = Setting(bridge, "icon_pick_class." + icon.graphic);
+            if (kind.empty())
+            {
+                if (projection == &layer.modeIcons) continue;
+                break;
+            }
+            if (!icon.dense || icon.dense >= levels->size() || icon.dense >= sources.size()
+                || (*levels)[icon.dense] < minimum || !sources[icon.dense]) break;
+            const auto* locations = data.FindList(Setting(bridge, "icon_pick_list." + kind));
+            const auto field = Setting(bridge, "icon_pick_field." + kind);
+            if (!locations || field.empty()) break;
+            const auto source = sources[icon.dense];
+            std::unordered_set<std::uint64_t> matches;
+            if (locations != markers)
+            {
+                for (const auto& row : locations->items)
+                    if (IntegerValue(row.Find(field)) == source) matches.insert(row.id);
+                if (matches.empty()) break;
+            }
+            std::vector<std::uint64_t> ids;
+            for (const auto& row : markers->items)
+            {
+                if (locations == markers ? IntegerValue(row.Find(field)) != source : !matches.count(row.id)) continue;
+                if (row.id && MarkerClass(bridge, row) == kind) ids.push_back(row.id);
+            }
+            if (ids.empty()) break;
+            std::sort(ids.begin(), ids.end());
+            const auto current = layer.selection.size() == 1
+                ? std::find(ids.begin(), ids.end(), layer.selection.front()) : ids.end();
+            const auto next = current == ids.end() ? static_cast<std::size_t>(Number(bridge, "icon_pick_start"))
+                : static_cast<std::size_t>(current - ids.begin()) + 1;
+            return MapOverlay::IconChoice{icon.graphic, icon.dense, ids[next % ids.size()],
+                Setting(bridge, "icon_pick_front." + icon.graphic) == "yes"};
         }
     }
-    SetMarkerSelection(bridge, std::move(ids), true);
+    return {};
 }
 
 void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t flags, double wheel, std::uint32_t& consumed)
@@ -1606,17 +2038,26 @@ void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t 
             return;
         }
         const int distanceX = std::abs(horizontal - gesture.startX), distanceY = std::abs(vertical - gesture.startY);
-        if (std::hypot(distanceX, distanceY) >= zoom * Number(bridge.profile, "marker_drag_threshold", 0, true))
+        if (std::hypot(distanceX, distanceY) >= zoom * Number(bridge, "marker_drag_threshold", 0, true))
             gesture.dragging = true;
         if (gesture.dragging)
             gesture.box = {std::min(horizontal, gesture.startX), std::min(vertical, gesture.startY), distanceX, distanceY};
-        const bool take = gesture.dragging || gesture.pressed;
+        const bool blocked = consumed != 0;
+        const bool take = gesture.dragging || gesture.pressed || gesture.icon;
         if (take) consumed = 1;
         if (flags == DILLEN_GUI_RELEASE)
         {
             const auto completed = gesture;
             layer.gesture.reset();
-            if (take) CompleteMarkerGesture(bridge, completed, zoom * Number(bridge.profile, "marker_box_margin", 0, true));
+            if (completed.icon && !completed.dragging)
+            {
+                if (blocked || (completed.append && !Enabled(bridge, "icon_pick_shift_when"))) return;
+                const auto hit = IconMarkerAt(bridge, horizontal, vertical);
+                if (hit && hit->dense == completed.icon->dense && hit->graphic == completed.icon->graphic
+                    && hit->id == completed.icon->id)
+                    SetMarkerSelection(bridge, {hit->id}, true);
+            }
+            else if (take) CompleteMarkerGesture(bridge, completed, zoom * Number(bridge, "marker_box_margin", 0, true));
         }
         return;
     }
@@ -1653,6 +2094,13 @@ void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t 
     }
     if (!Enabled(bridge, "marker_box_when")) return;
     layer.gesture = MapOverlay::Gesture{horizontal, vertical, 0, (modifiers & 0x100u) != 0, (modifiers & 0x200u) != 0};
+    auto icon = IconMarkerAt(bridge, horizontal, vertical);
+    if (icon && icon->front)
+    {
+        layer.gesture->icon = std::move(icon);
+        consumed = 1;
+        return;
+    }
     for (auto stack = layer.stacks.rbegin(); stack != layer.stacks.rend(); ++stack)
     {
         if (!inside(stack->rect) || stack->rows.empty()) continue;
@@ -1663,13 +2111,242 @@ void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t 
         layer.gesture->pressed = *next;
         return;
     }
+    if (icon)
+    {
+        layer.gesture->icon = std::move(icon);
+        consumed = 1;
+    }
+}
+
+bool BrushEnabled(Bridge& bridge, const Asset& asset, const char* property)
+{
+    const auto found = asset.properties.find(property);
+    auto& model = bridge.gui->Model();
+    return found != asset.properties.end() && model.Evaluate(found->second, model.Data());
+}
+
+bool MapOffset(const Bridge& bridge, std::uint32_t origin, std::uint32_t target, double& east, double& north)
+{
+    double fromU = 0, fromV = 0, toU = 0, toV = 0;
+    if (!origin || !bridge.centroids.Find(origin, fromU, fromV) || !bridge.centroids.Find(target, toU, toV)) return false;
+    east = (toU - fromU) * bridge.raster.width;
+    north = (fromV - toV) * bridge.raster.height;
+    return true;
+}
+
+double MapLength(const Bridge& bridge, double east, double north, bool wrap)
+{
+    if (wrap)
+        east = std::remainder(east, static_cast<double>(bridge.raster.width));
+    return std::hypot(east, north);
+}
+
+double MapBearing(double east, double north)
+{
+    return std::atan2(east, north) * 180.0 / 3.14159265358979323846;
+}
+
+void AppendBrushCells(const MapBrush& brush, std::uint32_t dense, bool grouped, std::vector<std::uint32_t>& cells)
+{
+    if (grouped && brush.membership.at(dense))
+    {
+        const auto& group = brush.clusters.at(brush.membership[dense] - 1);
+        for (auto member : group)
+            if (brush.inside[member] || member == dense) cells.push_back(member);
+    }
+    else cells.push_back(dense);
+}
+
+void RefreshBrush(Bridge& bridge)
+{
+    using Value = kernel::MechanismValue;
+    auto& brush = bridge.brush;
+    auto& model = bridge.gui->Model();
+    const auto source = bridge.gui->SelectedSource().value_or(0);
+    const auto centre = bridge.Dense(source);
+    const auto clear = [&]() {
+        if (!brush.active) return;
+        brush = {};
+        ++bridge.paletteVersion;
+        ++bridge.revision;
+    };
+    if (!centre || bridge.brushes.empty() || !Enabled(bridge, "overlay_when")) return clear();
+    const auto found = std::find_if(bridge.brushes.begin(), bridge.brushes.end(), [&](const Asset& asset) {
+        return BrushEnabled(bridge, asset, "when");
+    });
+    if (found == bridge.brushes.end()) return clear();
+    const auto& asset = *found;
+    const auto& query = Required(asset, "geometry");
+    const auto* bands = model.PublishedValue(Required(asset, "bands"));
+    const bool grouped = BrushEnabled(bridge, asset, "group_when");
+    const bool radial = BrushEnabled(bridge, asset, "radial_when");
+    const bool sector = BrushEnabled(bridge, asset, "sector_when");
+    const bool connected = radial && BrushEnabled(bridge, asset, "connected_when");
+    const bool unbounded = BrushEnabled(bridge, asset, "unbounded_when");
+    const auto* groups = grouped ? model.PublishedValue(Required(asset, "groups")) : nullptr;
+    const auto* anchor = model.PublishedValue(query, "origin");
+    if (!bands || !anchor || (grouped && !groups)) return clear();
+    const auto id = std::get<std::int64_t>(anchor->data);
+    const auto origin = id > 0 && id <= UINT32_MAX ? bridge.Dense(static_cast<std::uint32_t>(id)) : 0;
+    const auto* rows = model.Data().FindList(Required(asset, "selection_list"));
+    if ((!origin && !unbounded) || !rows) return clear();
+    const auto number = [&](const char* name) {
+        const auto* field = model.PublishedValue(query, name);
+        if (!field) throw std::runtime_error(query + ": missing " + name);
+        return std::get<double>(field->data);
+    };
+    const auto scale = Number(asset, "units_per_pixel", 0, true);
+    if (!scale) throw std::runtime_error(asset.canonicalName + ": invalid units_per_pixel");
+    const auto reach = number("reach");
+    const auto radius = radial ? number("radius") : 0.0;
+    const auto angle = sector ? number("angle") : 0.0;
+    const auto width = sector ? number("width") : 0.0;
+    const auto frame = std::make_tuple(origin, centre, reach, radius, angle, width, grouped, radial, sector, connected,
+        unbounded, rows->revision, bridge.projector.LinksRevision());
+    const bool recolour = brush.active != &asset || !brush.bands || !SameValue(*brush.bands, *bands);
+    const bool regroup = groups && (brush.active != &asset || !brush.groups || !SameValue(*brush.groups, *groups));
+    if (!recolour && !regroup && brush.frame == frame) return;
+    if (recolour)
+    {
+        presentation::ComposeMapLayers(*bands, bridge.projector.Identity(), bridge.projector.AreaLinks(),
+            brush.colours, brush.pattern);
+        brush.pattern.clear();
+        brush.bands = *bands;
+    }
+    const auto count = bridge.entities.size();
+    if (regroup)
+    {
+        brush.membership.assign(count, 0);
+        brush.clusters.clear();
+        for (const auto& cluster : std::get<Value::List>(std::get<Value::Object>(groups->data).at("groups").data))
+        {
+            auto& members = brush.clusters.emplace_back();
+            for (const auto& cell : std::get<Value::List>(cluster.data))
+            {
+                const auto code = std::get<std::int64_t>(cell.data);
+                if (code <= 0 || code > UINT32_MAX) continue;
+                const auto dense = bridge.Dense(static_cast<std::uint32_t>(code));
+                if (!dense) continue;
+                if (!brush.membership[dense]) brush.membership[dense] = static_cast<std::uint32_t>(brush.clusters.size());
+                members.push_back(dense);
+            }
+        }
+        brush.groups = *groups;
+    }
+    brush.selection.clear();
+    brush.inside.assign(count, false);
+    brush.palette.assign(count, 0);
+    const bool wraps = Number(asset, "wrap_distance") != 0;
+    const auto distance = [&](double east, double north) {
+        return std::floor(MapLength(bridge, east, north, wraps) * scale);
+    };
+    const auto low = std::fmod(angle - width * 0.5, 360.0);
+    const auto high = std::fmod(angle + width * 0.5, 360.0);
+    std::vector<bool> included(connected ? count : 0);
+    for (std::uint32_t dense = 1; dense < count; ++dense)
+    {
+        double east = 0, north = 0;
+        if (!bridge.entities[dense] || (!unbounded && (!MapOffset(bridge, origin, dense, east, north)
+            || distance(east, north) > reach))) continue;
+        brush.inside[dense] = true;
+        brush.palette[dense] = brush.colours.at(dense);
+        if (!radial || !rows->empty() || dense == centre || !MapOffset(bridge, centre, dense, east, north)
+            || distance(east, north) > radius) continue;
+        if (sector)
+        {
+            const auto bearing = std::fmod(MapBearing(east, north) + 360.0, 360.0);
+            if (high > low ? (bearing < low || bearing > high) : (bearing < low && bearing > high)) continue;
+        }
+        if (connected) included[dense] = true;
+        else brush.selection.push_back(dense);
+    }
+    if (rows->empty())
+    {
+        if (connected)
+        {
+            const auto& links = bridge.projector.AreaLinks();
+            std::vector<std::uint32_t> pending{centre};
+            while (!pending.empty())
+            {
+                const auto next = pending.back();
+                pending.pop_back();
+                if (next != centre && !included[next]) continue;
+                included[next] = false;
+                brush.selection.push_back(next);
+                if (next >= links.size()) continue;
+                for (auto neighbor = links[next].rbegin(); neighbor != links[next].rend(); ++neighbor)
+                    if (included.at(*neighbor)) pending.push_back(*neighbor);
+            }
+        }
+        else if (radial) brush.selection.insert(brush.selection.begin(), centre);
+        else AppendBrushCells(brush, centre, grouped, brush.selection);
+    }
+    else for (const auto& row : rows->items)
+    {
+        const auto dense = bridge.Dense(static_cast<std::uint32_t>(row.id));
+        if (dense) brush.selection.push_back(dense);
+    }
+    const auto colour = [&](const char* key) {
+        const auto rgb = Number(asset, key, 0, true);
+        return 0xff000000u | ((rgb & 255u) << 16) | (rgb & 0xff00u) | ((rgb >> 16) & 255u);
+    };
+    const auto selected = colour("selected_colour"), outside = colour("outside_colour");
+    for (auto dense : brush.selection)
+        brush.palette[dense] = brush.inside[dense] ? selected : outside;
+    brush.frame = frame;
+    brush.active = &asset;
+    ++bridge.paletteVersion;
+    ++bridge.revision;
+}
+
+bool ExtendBrush(Bridge& bridge, std::uint32_t dense, std::uint32_t modifiers, const char* condition)
+{
+    const auto& brush = bridge.brush;
+    if (!(modifiers & 0x100u) || !brush.active || !BrushEnabled(bridge, *brush.active, condition)) return false;
+    if (brush.active->properties.count("edit_when") && !BrushEnabled(bridge, *brush.active, "edit_when")) return true;
+    if (!brush.inside.at(dense)) return true;
+    const auto& key = Required(*brush.active, "selection_list");
+    auto& data = bridge.gui->Model().Data();
+    const auto* previous = data.FindList(key);
+    if (!previous) return true;
+    auto cells = brush.selection;
+    const auto existing = std::find(cells.begin(), cells.end(), dense);
+    if (BrushEnabled(bridge, *brush.active, "toggle_when") && existing != cells.end())
+    {
+        if (bridge.gui->SelectedSource() == bridge.projector.Identity().Sources().at(dense)) return true;
+        cells.erase(existing);
+    }
+    else AppendBrushCells(brush, dense, BrushEnabled(bridge, *brush.active, "group_when"), cells);
+    presentation::gui::GuiListModel result;
+    std::unordered_set<std::uint32_t> seen;
+    for (auto cell : cells)
+    {
+        const auto source = bridge.projector.Identity().Sources().at(cell);
+        if (source && seen.insert(source).second)
+            result.items.push_back({source, {}, {{"id", static_cast<std::int64_t>(source)}}});
+    }
+    if (result.items == previous->items || (previous->empty() && result.items.size() == brush.selection.size())) return true;
+    result.revision = previous->revision + 1;
+    data.SetList(key, std::move(result));
+    bridge.gui->Invalidate();
+    return true;
 }
 
 void SyncGui(Bridge& bridge)
 {
     if (!bridge.gui || !bridge.gui->Available()) return;
     bridge.gui->Refresh();
+    if (!bridge.pendingMode.empty() && Enabled(bridge, "mode_layers_when"))
+    {
+        bridge.gui->SetMode(bridge.pendingMode);
+        bridge.pendingMode.clear();
+        bridge.gui->Refresh();
+    }
     if (bridge.guiRevision == bridge.gui->DataRevision()) return;
+    const bool hoverEnabled = bridge.profile.properties.count("hover_source")
+        && (!bridge.profile.properties.count("hover_when") || Enabled(bridge, "hover_when"));
+    if (bridge.hoverEnabled && !hoverEnabled) map_host::PublishMapHover(&bridge, 0);
+    bridge.hoverEnabled = hoverEnabled;
     ReconcileMarkerSelection(bridge);
     bridge.gui->Refresh();
     if (bridge.declared && bridge.declared->Session())
@@ -1678,14 +2355,16 @@ void SyncGui(Bridge& bridge)
         const auto snapshot = bridge.declared->Session()->Runtime().AcquireQuerySnapshot();
         if (!snapshot || bridge.mapSnapshot.lock() != snapshot || bridge.publication != snapshot->Publication()
             || bridge.mapWorldRevision != snapshot->Revision() || bridge.mapTick != snapshot->Tick()
-            || (mode && *mode != bridge.currentMode))
+            || (mode && *mode != bridge.currentMode)
+            || bridge.profile.properties.count("mode_rows." + (mode ? *mode : bridge.currentMode))
+            || bridge.profile.properties.count("mode_layers." + (mode ? *mode : bridge.currentMode))
+            || bridge.profile.properties.count("visibility_query") || bridge.profile.properties.count("icon_query"))
             Refresh(bridge, mode ? mode->c_str() : nullptr);
-        UpdateVision(bridge);
+        RefreshBrush(bridge);
         ApplyFocus(bridge);
         if (const auto source = bridge.gui->SelectedSource())
         {
-            const auto found = bridge.denseBySource.find(*source);
-            const auto dense = found == bridge.denseBySource.end() ? 0u : found->second;
+            const auto dense = bridge.Dense(*source);
             if (bridge.selected != dense) { bridge.selected = dense; ++bridge.revision; }
         }
     }
@@ -1741,23 +2420,28 @@ void BindCamera(Bridge& bridge, map_native::GuiSession& gui)
     bridge.camera.Reset(initial);
 }
 
-std::unique_ptr<MapCaptions> BindCaptions(Bridge& bridge, map_native::GuiSession& gui, const std::vector<Asset>& assets)
+void PublishCaptions(Bridge& bridge)
 {
-    if (!bridge.declared->Session()) return {};
-    auto captions = std::make_unique<MapCaptions>();
-    captions->layer.Bind(assets, *bridge.declared->Session(),
+    auto& captions = bridge.captions;
+    if (!captions) return;
+    auto& gui = bridge.guiOpen ? *bridge.gui : *bridge.preparedGui;
+    const auto& layer = captions->layer;
+    gui.Frontend().SetLabels({}, layer.font, layer.fallbackFont, layer.pixels, layer.padding,
+        layer.maxLabels, layer.placeholderX, layer.placeholderY, 0);
+    captions->previous.reset();
+    captions->visible.clear();
+    captions->anchors.clear();
+    captions->layer.Publish(*bridge.declared->Session(),
         [&](std::string_view key) { return gui.Model().Localize(key); });
     for (const auto& [source, text] : captions->layer.labels)
     {
-        const auto found = bridge.denseBySource.find(source);
+        const auto found = bridge.Dense(source);
         double longitude = 0, latitude = 0;
-        if (found != bridge.denseBySource.end() && bridge.centroids.Find(found->second, longitude, latitude))
+        if (found && bridge.centroids.Find(found, longitude, latitude))
             captions->anchors.push_back({longitude, latitude, text});
     }
-    if (captions->anchors.empty()) return {};
     if (std::getenv("DILLEN_DESKTOP_PROFILE"))
         std::clog << "DILLEN_MAP_LABELS anchors=" << captions->anchors.size() << std::endl;
-    return captions;
 }
 
 bool RefreshAreas(Bridge& bridge, const std::string& query)
@@ -1772,23 +2456,28 @@ bool RefreshAreas(Bridge& bridge, const std::string& query)
         labels.runs.clear();
         return true;
     }
-    if (labels.snapshot && *labels.snapshot == *published) return false;
+    if (labels.snapshot && SameValue(*labels.snapshot, *published))
+    {
+        labels.snapshot = *published;
+        return false;
+    }
     const auto denseCells = [&](const Value& list) {
         map_native::AreaLayout::Cells cells;
         for (const auto& source : std::get<Value::List>(list.data))
         {
             const auto code = std::get<std::int64_t>(source.data);
             if (code <= 0 || code > UINT32_MAX) continue;
-            const auto found = bridge.denseBySource.find(static_cast<std::uint32_t>(code));
-            if (found != bridge.denseBySource.end()) cells.push_back(found->second);
+            const auto found = bridge.Dense(static_cast<std::uint32_t>(code));
+            if (found) cells.push_back(found);
         }
         return cells;
     };
     const auto& data = std::get<Value::Object>(published->data);
     const auto* previous = labels.snapshot ? std::get_if<Value::Object>(&labels.snapshot->data) : nullptr;
-    const bool terrainChanged = !previous || previous->at("water") != data.at("water") || previous->at("blocked") != data.at("blocked");
+    const bool terrainChanged = !previous || !SameValue(previous->at("water"), data.at("water"))
+        || !SameValue(previous->at("blocked"), data.at("blocked"));
     if (terrainChanged)
-        labels.layout.Bind(bridge.raster, denseCells(data.at("water")), denseCells(data.at("blocked")));
+        bridge.layout.Bind(bridge.raster, denseCells(data.at("water")), denseCells(data.at("blocked")));
     std::map<std::string, AreaCaptions::Run> fresh;
     for (const auto& area : std::get<Value::List>(data.at("areas").data))
     {
@@ -1802,13 +2491,13 @@ bool RefreshAreas(Bridge& bridge, const std::string& query)
         if (run.text.empty()) continue;
         if (!styles.empty()) run.font = Setting(bridge, "area_font." + std::get<std::string>(styles.at(0).data));
         if (run.font.empty()) run.font = Setting(bridge, "area_font.default");
-        run.cells = labels.layout.Connected(anchors.front(), denseCells(fields.at("members")), bridge.areaLinks);
+        run.cells = bridge.layout.Connected(anchors.front(), denseCells(fields.at("members")), bridge.projector.AreaLinks());
         const auto old = labels.runs.find(key);
         if (!terrainChanged && old != labels.runs.end() && old->second.cells == run.cells
             && old->second.font == run.font && old->second.text == run.text)
             run.glyphs = std::move(old->second.glyphs);
         else
-            run.glyphs = labels.layout.Lay(run.cells, bridge.gui->Frontend().BitmapRun(run.font, run.text));
+            run.glyphs = bridge.layout.Lay(run.cells, bridge.gui->Frontend().BitmapRun(run.font, run.text));
         fresh.emplace(key, std::move(run));
     }
     labels.runs.swap(fresh);
@@ -1819,7 +2508,7 @@ bool RefreshAreas(Bridge& bridge, const std::string& query)
     return true;
 }
 
-void ProjectAreas(Bridge& bridge, std::uint32_t width, std::uint32_t height)
+void ProjectAreas(Bridge& bridge, std::uint32_t width, std::uint32_t height, bool refresh = true)
 {
     if (!bridge.gui || !bridge.gui->Available() || !width || !height || width > 32768 || height > 32768) return;
     const auto query = Setting(bridge, "area_query");
@@ -1829,14 +2518,14 @@ void ProjectAreas(Bridge& bridge, std::uint32_t width, std::uint32_t height)
     const auto gpu = presentation::BuildMapCameraGpuState(bridge.projection, camera, width, height);
     const auto& matrix = gpu.viewProjection;
     const auto altitude = MapAltitude(bridge, MarkerScale(bridge, gpu, height), height);
-    if (altitude <= Number(bridge.profile, "area_above", 0, true) || !Enabled(bridge, "area_when"))
+    if (altitude <= Number(bridge, "area_above", 0, true) || !Enabled(bridge, "area_when"))
     {
         if (labels.previous) bridge.gui->Frontend().SetOrientedGlyphs({});
         labels.previous.reset();
         return;
     }
-    const bool changed = (!labels.snapshot || labels.revision != bridge.guiRevision) && RefreshAreas(bridge, query);
-    labels.revision = bridge.guiRevision;
+    const bool changed = refresh && (!labels.snapshot || labels.revision != bridge.guiRevision) && RefreshAreas(bridge, query);
+    if (refresh) labels.revision = bridge.guiRevision;
     if (!changed && labels.previous && labels.previous->bend == gpu.bend && labels.previous->mapOffset == gpu.mapOffset
         && labels.previous->viewProjection == matrix && labels.width == width && labels.height == height) return;
     using Point = std::complex<double>;
@@ -1875,14 +2564,16 @@ void ProjectAreas(Bridge& bridge, std::uint32_t width, std::uint32_t height)
 
 void ProjectCaptions(Bridge& bridge, std::uint32_t width, std::uint32_t height)
 {
-    if (!bridge.captions || !width || !height || width > 32768 || height > 32768) return;
+    if (!bridge.gui || !bridge.gui->Available() || !bridge.captions || bridge.captions->anchors.empty()
+        || !width || !height || width > 32768 || height > 32768) return;
     auto& captions = *bridge.captions;
     auto& layer = captions.layer;
     const auto& camera = bridge.camera.Camera();
     const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
-    auto* session = bridge.declared->Session();
-    const double opacity = session ? layer.Opacity(*session, camera.distance, now) : 0;
+    const auto world = bridge.mapSnapshot.lock();
+    const auto* catalog = bridge.projector.Catalog();
+    const double opacity = world && catalog ? layer.Opacity(*world, *catalog, camera.distance, now) : 0;
     if (opacity <= 0)
     {
         if (!captions.previous) return;
@@ -1924,11 +2615,16 @@ bool MapOperation(Bridge& bridge, const std::string& operation,
     };
     if (operation == "cycle_view" && parameter("view") == "map")
     {
-        const auto current = bridge.modes.Find(bridge.currentMode);
-        if (current >= bridge.modes.Count()) { message = "Current map mode is unavailable"; return false; }
-        const auto& next = bridge.modes.Mode((current + 1) % bridge.modes.Count()).id;
-        Refresh(bridge, next.c_str());
-        bridge.gui->SetMode(next);
+        const auto& order = bridge.modeOrder;
+        const auto current = std::find(order.begin(), order.end(), bridge.currentMode);
+        if (current == order.end()) { message = "Current map mode is unavailable"; return false; }
+        auto next = current;
+        const bool includeLayers = !bridge.profile.properties.count("mode_layers_when") || Enabled(bridge, "mode_layers_when");
+        do
+        {
+            if (++next == order.end()) next = order.begin();
+        } while (next != current && !includeLayers && bridge.projector.Modes().Find(*next) == bridge.projector.Modes().Count());
+        bridge.gui->SetMode(*next);
         return true;
     }
     if (operation == "focus")
@@ -1937,10 +2633,10 @@ bool MapOperation(Bridge& bridge, const std::string& operation,
         const auto* ref = value ? std::get_if<kernel::MechanismReference>(&value->data) : nullptr;
         if (ref && ref->kind == kernel::MechanismReferenceKind::Entity && ref->value)
         {
-            const auto found = std::find(bridge.entities.begin(), bridge.entities.end(), ref->value);
+            const auto dense = bridge.projector.Identity().IndexFor(kernel::EntityId{ref->value});
             double longitude = 0, latitude = 0;
-            if (found != bridge.entities.end() && bridge.centroids.Find(
-                static_cast<std::uint32_t>(found - bridge.entities.begin()), longitude, latitude))
+            if (bridge.publication && dense && bridge.entities[dense] == ref->value
+                && bridge.centroids.Find(dense, longitude, latitude))
             {
                 auto camera = bridge.camera.Camera();
                 camera.lookAtU = longitude;
@@ -1956,7 +2652,143 @@ bool MapOperation(Bridge& bridge, const std::string& operation,
     return false;
 }
 
-} // namespace
+void PrepareGui(Bridge& bridge)
+{
+    if (bridge.guiOpen || bridge.preparedGui) return;
+    std::vector<Asset> assets;
+    assets.reserve(bridge.declared->PresentationAssets().size());
+    for (const auto& asset : bridge.declared->PresentationAssets()) assets.push_back(Located(asset, bridge.contentRoot));
+    auto candidate = std::make_unique<map_native::GuiSession>();
+    candidate->Prepare(*bridge.declared, assets, bridge.sessionPath, bridge.contentRoot);
+    if (candidate->Available())
+    {
+        bridge.overlay.modeIcons = {};
+        bridge.overlay.baseIcons = {};
+        bridge.overlayBindings = BindOverlay(bridge, *candidate);
+        auto captions = std::make_unique<MapCaptions>();
+        captions->layer.Bind(assets, *bridge.declared->Session());
+        if (!captions->layer.font.empty()) bridge.captions = std::move(captions);
+    }
+    bridge.preparedGui = std::move(candidate);
+}
+
+void RefreshWorld(Bridge& bridge)
+{
+    if (bridge.guiOpen && bridge.gui->Available())
+    {
+        InvalidateGui(bridge);
+        SyncGui(bridge);
+    }
+    else Refresh(bridge, nullptr);
+}
+
+}
+
+namespace dillen::map_host {
+
+#ifdef DILLEN_DESKTOP_SMOKE
+MapIconSmokeFrame ReadMapIconSmoke(dillen_map_handle handle)
+{
+    auto& bridge = *static_cast<Bridge*>(handle);
+    const auto& layer = bridge.overlay;
+    MapIconSmokeFrame result;
+    if (layer.selection.size() == 1) result.selected = layer.selection.front();
+    for (const auto* projection : {&layer.modeIcons, &layer.baseIcons})
+    {
+        if (!projection->shown) continue;
+        result.visible += projection->hits.size();
+        for (const auto& visible : projection->hits)
+        {
+            if (Setting(bridge, "icon_pick_class." + visible.source->graphic).empty()) continue;
+            const auto across = static_cast<int>(std::lround(visible.centreX));
+            const auto down = static_cast<int>(std::lround(visible.centreY));
+            const auto hit = IconMarkerAt(bridge, across, down);
+            if (hit && hit->dense == visible.source->dense && hit->graphic == visible.source->graphic)
+                result.targets.push_back({across, down, visible.radius, hit->dense, hit->id, hit->front});
+        }
+    }
+    return result;
+}
+#endif
+
+void UpdateFrame(dillen_map_handle handle, double elapsed, const TickDispatcher& dispatch)
+{
+    auto& bridge = *static_cast<Bridge*>(handle);
+    Gui(bridge).Update(elapsed, dispatch);
+    SyncGui(bridge);
+}
+
+void DrawProjected(dillen_map_handle handle, const presentation::MapCameraController& camera,
+    std::uint32_t width, std::uint32_t height, dillen_gui_frame& output)
+{
+    auto& bridge = *static_cast<Bridge*>(handle);
+    struct Restore
+    {
+        Bridge& bridge;
+        presentation::MapCameraController saved;
+        ~Restore() { bridge.camera = std::move(saved); }
+    } restore{bridge, std::exchange(bridge.camera, camera)};
+    ProjectAreas(bridge, width, height, false);
+    ProjectCaptions(bridge, width, height);
+    ProjectOverlay(bridge, width, height);
+    Gui(bridge).Draw(width, height, output, false);
+}
+
+MapLayerVersions ReadLayerVersions(dillen_map_handle handle)
+{
+    const auto& bridge = *static_cast<const Bridge*>(handle);
+    return {bridge.paletteVersion, bridge.visibilityVersion, bridge.groupVersion, bridge.modeVersion, bridge.mapTick,
+        bridge.projected->treeVariants, bridge.hoverEnabled};
+}
+
+void PublishMapHover(dillen_map_handle handle, std::uint32_t dense)
+{
+    auto& bridge = *static_cast<Bridge*>(handle);
+    if (!bridge.gui || !bridge.gui->Available() || !bridge.hoverEnabled) return;
+    const auto target = Setting(bridge, "hover_source");
+    if (target.empty()) return;
+    const auto& sources = bridge.projector.Identity().Sources();
+    const std::int64_t source = dense < sources.size() && bridge.mapWorld ? sources[dense] : 0;
+    auto& data = bridge.gui->Model().Data();
+    if (data.Find(target) && IntegerValue(data.Find(target)) == source) return;
+    data.Set(target, source);
+    bridge.gui->Invalidate();
+}
+
+presentation::MapCameraController ReadCamera(dillen_map_handle handle)
+{
+    return static_cast<Bridge*>(handle)->camera;
+}
+
+presentation::ProvinceCentroids ReadAnchors(dillen_map_handle handle)
+{
+    return static_cast<Bridge*>(handle)->centroids;
+}
+
+dillen_map_camera_state ProjectCamera(const presentation::MapCameraController& controller,
+    std::uint32_t viewport_width, std::uint32_t viewport_height)
+{
+    const auto& camera = controller.Camera();
+    const auto view = presentation::BuildMapViewMatrix(controller.Projection(), presentation::CameraInGridSpace(camera));
+    const auto gpu = presentation::BuildMapCameraGpuState(controller.Projection(), camera, viewport_width, viewport_height);
+    dillen_map_camera_state result{};
+    result.struct_size = sizeof(result);
+    result.abi_version = kAbi;
+    result.look_at_u = camera.lookAtU; result.look_at_v = camera.lookAtV;
+    result.distance = camera.distance; result.bend = camera.bend;
+    result.orientation_v = camera.orientationV;
+    result.map_aspect = controller.Projection().Aspect();
+    result.map_offset = presentation::WrapMapLongitude(camera.lookAtU - 0.5);
+    result.latitude_degrees = controller.LookAtLatitudeDegrees();
+    result.polar_padding = presentation::MapPolarPadding(controller.Projection(), camera.bend);
+    result.orientation_locked = camera.orientationLocked ? 1u : 0u;
+    result.mode = static_cast<std::uint32_t>(controller.Mode());
+    std::copy(view.begin(), view.end(), result.view_row_major);
+    std::copy(gpu.viewProjection.begin(), gpu.viewProjection.end(), result.gl_view_projection_column_major);
+    return result;
+}
+
+}
 
 extern "C" {
 
@@ -2007,9 +2839,89 @@ std::int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
                 }
         candidate->contentRoot = std::filesystem::weakly_canonical(candidate->contentRoot);
         LoadStatic(*candidate);
+        std::string manifest = Properties(candidate->profile.properties);
+        for (const auto& resource : candidate->resources)
+            manifest += Quoted(resource.asset.canonicalName) + Quoted(resource.asset.kind)
+                + Quoted(resource.asset.assetDigest) + Properties(resource.asset.properties);
+        candidate->mapDigest = kernel::ComputeContentDigest(manifest);
+        candidate->resourcesJson = ResourceMetadata(*candidate);
         candidate->metadata = Metadata(*candidate);
         bridge.gui.reset();
+        bridge.preparedGui.reset();
         bridge = std::move(*candidate);
+    });
+}
+
+const char* DILLEN_MAP_CALL dillen_map_graphical_mode(dillen_map_handle handle)
+{
+    const auto& properties = static_cast<Bridge*>(handle)->profile.properties;
+    const auto found = properties.find("graphical_mode");
+    return found == properties.end() ? "" : found->second.c_str();
+}
+
+const char* DILLEN_MAP_CALL dillen_map_current_mode(dillen_map_handle handle)
+{
+    return static_cast<Bridge*>(handle)->currentMode.c_str();
+}
+
+const char* DILLEN_MAP_CALL dillen_map_digest(dillen_map_handle handle)
+{
+    return static_cast<Bridge*>(handle)->mapDigest.c_str();
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_map_export_inputs(dillen_map_handle handle, const char* directory)
+{
+    return Call(handle, [&](Bridge& bridge) {
+        if (!bridge.prepared || !directory || !*directory) throw std::runtime_error("Missing map input destination");
+        const auto folder = std::filesystem::u8path(directory);
+        std::filesystem::create_directories(folder);
+        const auto write = [&](const std::string& name, const void* data, std::size_t count) {
+            std::ofstream output(folder / name, std::ios::binary | std::ios::trunc);
+            output.exceptions(std::ios::failbit | std::ios::badbit);
+            output.write(static_cast<const char*>(data), static_cast<std::streamsize>(count));
+            output.close();
+        };
+        const auto anchors = ExportIconAnchors(bridge);
+        write("icon-anchors.json", anchors.data(), anchors.size());
+        write("metadata.json", bridge.metadata.data(), bridge.metadata.size());
+        const auto buffer = [&](const std::string& name, std::uint32_t kind, std::uint32_t index) {
+            dillen_map_buffer data{};
+            data.struct_size = sizeof(data);
+            if (!dillen_map_get_buffer(handle, kind, index, &data)) throw std::runtime_error(bridge.error);
+            write(name, data.data, data.byte_count);
+        };
+        buffer("1.bin", DILLEN_MAP_PROVINCE_INDICES, 0);
+        buffer("2.bin", DILLEN_MAP_SOURCE_IDS, 0);
+        for (std::uint32_t index = 0; index < bridge.resources.size(); ++index)
+        {
+            auto& resource = bridge.resources[index];
+            if (resource.bufferKind != DILLEN_MAP_TEXTURE_RESOURCE && resource.asset.kind != "map_terrain_raw"
+                && resource.asset.kind != "map_pattern_mask") continue;
+            buffer("resource-" + std::to_string(index) + ".bin", resource.bufferKind, index);
+            dillen_map_release_resource(handle, index);
+        }
+    });
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_map_set_icon_anchors(dillen_map_handle handle,
+    const char* key, const std::uint32_t* indices, const double* coordinates, std::uint32_t count)
+{
+    return Call(handle, [&](Bridge& bridge) {
+        const auto extent = bridge.projector.Identity().Sources().size();
+        if (!bridge.prepared || !key || !*key || !indices || !coordinates || !count || count >= extent
+            || bridge.anchors.count(key))
+            throw std::runtime_error("Invalid prepared map icon anchor group");
+        Bridge::Anchors::mapped_type points(extent);
+        for (std::uint32_t index = 0; index < count; ++index)
+        {
+            const auto dense = indices[index];
+            const auto horizontal = coordinates[2 * index];
+            const auto vertical = coordinates[2 * index + 1];
+            if (!dense || dense >= extent || points[dense] || !std::isfinite(horizontal) || !std::isfinite(vertical))
+                throw std::runtime_error("Invalid prepared map icon anchor");
+            points[dense] = presentation::MapModeIcon::Point{horizontal, vertical};
+        }
+        bridge.anchors.emplace(key, std::move(points));
     });
 }
 
@@ -2025,17 +2937,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_select(dillen_map_handle handle,
                 throw std::runtime_error("Invalid selected date");
             date = parser::NativeStateDate{static_cast<std::uint32_t>(year), static_cast<std::uint32_t>(month), static_cast<std::uint32_t>(day)};
         }
-        else
-        {
-            for (const auto& asset : bridge.declared->PresentationAssets())
-            {
-                if (asset.kind != "desktop_view") continue;
-                const auto initial = asset.properties.find("initial_date");
-                if (initial == asset.properties.end() || initial->second.empty()) continue;
-                if (date || !parser::ParseNativeStateDate(initial->second, date.emplace()))
-                    throw std::runtime_error("Invalid or ambiguous desktop_view.initial_date");
-            }
-        }
+        else date = bridge.initialDate;
         host::StandaloneSessionReport report;
         const auto started = std::chrono::steady_clock::now();
         const bool profiling = std::getenv("DILLEN_DESKTOP_PROFILE") != nullptr;
@@ -2046,10 +2948,12 @@ std::int32_t DILLEN_MAP_CALL dillen_map_select(dillen_map_handle handle,
         };
         if (!bridge.declared->Select(date, report, phase)) throw std::runtime_error(Report(report));
         phase("preview");
-        Refresh(bridge, nullptr);
-        bridge.metadata = Metadata(bridge);
+        BindMap(bridge, bridge.declared->Session()->Catalog());
+        phase("map_bound");
+        PrepareGui(bridge);
+        phase("gui_bound");
+        RefreshWorld(bridge);
         phase("published");
-        InvalidateGui(bridge);
     });
 }
 
@@ -2058,10 +2962,10 @@ std::int32_t DILLEN_MAP_CALL dillen_map_begin(dillen_map_handle handle)
     return Call(handle, [&](Bridge& bridge) {
         if (!bridge.declared) throw std::runtime_error("No prepared session");
         host::StandaloneSessionReport report;
+        if (!bridge.mapWorld || bridge.mapWorld != bridge.declared->Session())
+            throw std::runtime_error("Select and bind a world before beginning");
         if (!bridge.declared->Begin(report)) throw std::runtime_error(Report(report));
-        Refresh(bridge, nullptr);
-        bridge.metadata = Metadata(bridge);
-        InvalidateGui(bridge);
+        RefreshWorld(bridge);
     });
 }
 
@@ -2083,17 +2987,35 @@ std::int32_t DILLEN_MAP_CALL dillen_map_advance(dillen_map_handle handle,
         if (!bridge.declared) throw std::runtime_error("No prepared session");
         std::string message;
         if (!bridge.declared->Advance(ticks, *completed, message)) throw std::runtime_error(message);
-        if (*completed) Refresh(bridge, nullptr);
-        if (*completed) InvalidateGui(bridge);
+        if (*completed) RefreshWorld(bridge);
     });
 }
 
 std::int32_t DILLEN_MAP_CALL dillen_map_refresh(dillen_map_handle handle, const char* mode_id)
 {
     return Call(handle, [&](Bridge& bridge) {
-        Refresh(bridge, mode_id);
-        bridge.metadata = Metadata(bridge);
-        if (mode_id && *mode_id && bridge.gui) bridge.gui->SetMode(mode_id);
+        if (mode_id && *mode_id && !bridge.modeOrder.empty())
+        {
+            const std::string requested(mode_id);
+            if (std::find(bridge.modeOrder.begin(), bridge.modeOrder.end(), requested) == bridge.modeOrder.end())
+                throw std::invalid_argument("Unknown map mode: " + requested);
+            bridge.pendingMode.clear();
+            if (bridge.profile.properties.count("mode_layers_when")
+                && bridge.projector.Modes().Find(requested) == bridge.projector.Modes().Count()
+                && ((bridge.preparedGui && bridge.preparedGui->Available())
+                    || (bridge.gui && bridge.gui->Available() && !Enabled(bridge, "mode_layers_when"))))
+            {
+                bridge.pendingMode = requested;
+                return;
+            }
+        }
+        if (bridge.gui && bridge.gui->Available() && bridge.declared && bridge.declared->Session())
+        {
+            if (mode_id && *mode_id) bridge.gui->SetMode(mode_id);
+            else bridge.gui->Invalidate();
+            SyncGui(bridge);
+        }
+        else Refresh(bridge, mode_id);
     });
 }
 
@@ -2108,7 +3030,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_get_info(dillen_map_handle handle, dille
         output->height = bridge.raster.height;
         output->province_count = bridge.raster.provinceCount;
         output->resource_count = static_cast<std::uint32_t>(bridge.resources.size());
-        output->mode_count = static_cast<std::uint32_t>(bridge.modes.Count());
+        output->mode_count = static_cast<std::uint32_t>(bridge.modeOrder.size());
         output->selected_dense = bridge.selected;
         output->prepared = bridge.prepared ? 1u : 0u;
         output->world_selected = bridge.declared && bridge.declared->Session() ? 1u : 0u;
@@ -2124,7 +3046,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_layer_versions(dillen_map_handle handle,
 {
     return Call(handle, [&](Bridge& bridge) {
         if (!palette || !groups || !mode) throw std::invalid_argument("Missing map layer revision output");
-        *palette = bridge.paletteVersion;
+        *palette = bridge.paletteVersion + bridge.visibilityVersion;
         *groups = bridge.groupVersion;
         *mode = bridge.modeVersion;
     });
@@ -2186,44 +3108,32 @@ std::int32_t DILLEN_MAP_CALL dillen_map_get_buffer(dillen_map_handle handle,
         switch (kind)
         {
         case DILLEN_MAP_PROVINCE_INDICES: Buffer(bridge.raster.indices, *output, bridge.raster.width, bridge.raster.height); return;
-        case DILLEN_MAP_SOURCE_IDS: Buffer(bridge.sources, *output); return;
+        case DILLEN_MAP_SOURCE_IDS: Buffer(bridge.projector.Identity().Sources(), *output); return;
         case DILLEN_MAP_ENTITY_IDS: Buffer(bridge.entities, *output); return;
-        case DILLEN_MAP_PALETTE: Buffer(bridge.palette, *output); return;
-        case DILLEN_MAP_PATTERN_PALETTE: Buffer(bridge.pattern, *output); return;
-        case DILLEN_MAP_VISIBILITY: Buffer(bridge.vision, *output); return;
+        case DILLEN_MAP_PALETTE: Buffer(bridge.brush.active ? bridge.brush.palette : bridge.projected->palette, *output); return;
+        case DILLEN_MAP_PATTERN_PALETTE: Buffer(bridge.brush.active ? bridge.brush.pattern : bridge.projected->pattern, *output); return;
+        case DILLEN_MAP_VISIBILITY: Buffer(bridge.projected->visibility, *output); return;
         case DILLEN_MAP_OVERLAY_LINKS: Buffer(bridge.overlay.links, *output); return;
         case DILLEN_MAP_OVERLAY_PATHS: Buffer(bridge.overlay.paths, *output); return;
-        case DILLEN_MAP_BOUNDARY_GROUPS: Buffer(bridge.groups, *output); return;
+        case DILLEN_MAP_BOUNDARY_GROUPS: Buffer(bridge.projected->groups, *output); return;
         default: break;
         }
         auto& resource = bridge.ResourceAt(resource_index);
         if (kind != resource.bufferKind || kind == 0)
             throw std::runtime_error("Requested buffer kind does not match this map resource");
+        LoadResource(resource);
         if (kind == DILLEN_MAP_BYTE_RESOURCE)
         {
-            if (!resource.raster)
-            {
-                auto decoded = presentation::LoadMapByteRaster(resource.asset);
-                if (!decoded) throw std::runtime_error(resource.asset.canonicalName + ": " + decoded.message);
-                resource.raster = std::move(decoded);
-            }
             Buffer(resource.raster->values, *output, resource.raster->width, resource.raster->height);
         }
         else if (kind == DILLEN_MAP_TEXTURE_RESOURCE)
         {
-            if (!resource.texture)
-            {
-                auto decoded = presentation::LoadMapTexture(resource.asset);
-                if (!decoded) throw std::runtime_error(resource.asset.canonicalName + ": " + decoded.message);
-                resource.texture = std::move(decoded);
-            }
             const auto& texture = *resource.texture;
             const auto layers = texture.gridColumns && texture.gridRows ? texture.gridColumns * texture.gridRows : 1;
             Buffer(texture.rgba, *output, texture.width, texture.height, layers);
         }
         else if (kind == DILLEN_MAP_RAW_RESOURCE)
         {
-            if (!resource.raw) resource.raw = ReadPayload(resource.asset);
             Buffer(*resource.raw, *output);
         }
         else throw std::runtime_error("Unknown map buffer kind");
@@ -2298,23 +3208,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_get_camera(dillen_map_handle handle,
     return Call(handle, [&](Bridge& bridge) {
         CheckOutput(output);
         if (!viewport_width || !viewport_height) throw std::runtime_error("Camera viewport has no area");
-        const auto& camera = bridge.camera.Camera();
-        const auto view = presentation::BuildMapViewMatrix(bridge.projection, presentation::CameraInGridSpace(camera));
-        const auto gpu = presentation::BuildMapCameraGpuState(bridge.projection, camera, viewport_width, viewport_height);
-        *output = {};
-        output->struct_size = sizeof(*output);
-        output->abi_version = kAbi;
-        output->look_at_u = camera.lookAtU; output->look_at_v = camera.lookAtV;
-        output->distance = camera.distance; output->bend = camera.bend;
-        output->orientation_v = camera.orientationV;
-        output->map_aspect = bridge.projection.Aspect();
-        output->map_offset = presentation::WrapMapLongitude(camera.lookAtU - 0.5);
-        output->latitude_degrees = bridge.camera.LookAtLatitudeDegrees();
-        output->polar_padding = presentation::MapPolarPadding(bridge.projection, camera.bend);
-        output->orientation_locked = camera.orientationLocked ? 1u : 0u;
-        output->mode = static_cast<std::uint32_t>(bridge.camera.Mode());
-        std::copy(view.begin(), view.end(), output->view_row_major);
-        std::copy(gpu.viewProjection.begin(), gpu.viewProjection.end(), output->gl_view_projection_column_major);
+        *output = dillen::map_host::ProjectCamera(bridge.camera, viewport_width, viewport_height);
     });
 }
 
@@ -2343,7 +3237,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_pick(dillen_map_handle handle,
         *output = {};
         output->struct_size = sizeof(*output);
         output->dense_index = dense_index;
-        output->source_id = dense_index < bridge.sources.size() ? bridge.sources[dense_index] : 0;
+        output->source_id = dense_index < bridge.projector.Identity().Sources().size() ? bridge.projector.Identity().Sources()[dense_index] : 0;
         output->entity_id = dense_index < bridge.entities.size() ? bridge.entities[dense_index] : 0;
         output->resolved = output->entity_id != 0 ? 1u : 0u;
         bridge.centroids.Find(dense_index, output->centroid_u, output->centroid_v);
@@ -2356,21 +3250,23 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_open(dillen_map_handle handle)
 {
     return Call(handle, [&](Bridge& bridge) {
         if (!bridge.prepared || !bridge.declared) throw std::runtime_error("Prepare a session before opening its GUI");
-        std::vector<Asset> assets;
-        assets.reserve(bridge.declared->PresentationAssets().size());
-        for (const auto& asset : bridge.declared->PresentationAssets()) assets.push_back(Located(asset, bridge.contentRoot));
-        auto candidate = std::make_unique<map_native::GuiSession>();
-        candidate->Open(*bridge.declared, assets, bridge.sessionPath, bridge.contentRoot);
-        auto captions = candidate->Available() ? BindCaptions(bridge, *candidate, assets) : nullptr;
-        if (candidate->Available())
+        if (bridge.guiOpen) return;
+        if (!bridge.preparedGui)
         {
-            BindCamera(bridge, *candidate);
-            candidate->Model().SetHostOperation([&bridge](const auto& operation, const auto& action, auto& message) {
+            if (bridge.declared->Session()) throw std::runtime_error("GUI preparation did not complete");
+            PrepareGui(bridge);
+        }
+        auto& candidate = *bridge.preparedGui;
+        candidate.Activate();
+        if (candidate.Available())
+        {
+            BindCamera(bridge, candidate);
+            candidate.Model().SetHostOperation([&bridge](const auto& operation, const auto& action, auto& message) {
                 return MapOperation(bridge, operation, action, message);
             });
         }
-        bridge.gui = std::move(candidate);
-        bridge.captions = std::move(captions);
+        bridge.gui = std::move(bridge.preparedGui);
+        bridge.guiOpen = true;
         bridge.areas = {};
         bridge.guiRevision = 0;
         SyncGui(bridge);
@@ -2379,7 +3275,35 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_open(dillen_map_handle handle)
 
 std::int32_t DILLEN_MAP_CALL dillen_gui_close(dillen_map_handle handle)
 {
-    return Call(handle, [&](Bridge& bridge) { bridge.gui.reset(); bridge.captions.reset(); bridge.areas = {}; bridge.overlay = {}; bridge.guiRevision = 0; });
+    return Call(handle, [&](Bridge& bridge) {
+        if (bridge.guiOpen)
+        {
+            if (bridge.gui->Available())
+            {
+                auto& frontend = bridge.gui->Frontend();
+                frontend.SetImages({});
+                frontend.SetOrientedGlyphs({});
+                if (bridge.captions)
+                {
+                    const auto& layer = bridge.captions->layer;
+                    frontend.SetLabels({}, layer.font, layer.fallbackFont, layer.pixels, layer.padding,
+                        layer.maxLabels, layer.placeholderX, layer.placeholderY, 0);
+                }
+            }
+            if (bridge.brush.active)
+            {
+                bridge.brush = {};
+                ++bridge.paletteVersion;
+                ++bridge.revision;
+            }
+            bridge.preparedGui = std::move(bridge.gui);
+            bridge.guiOpen = false;
+        }
+        if (bridge.captions) bridge.captions->previous.reset();
+        bridge.areas = {};
+        bridge.overlay = {};
+        bridge.guiRevision = 0;
+    });
 }
 
 const char* DILLEN_MAP_CALL dillen_gui_status(dillen_map_handle handle)
@@ -2397,8 +3321,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_get_info(dillen_map_handle handle, dille
 std::int32_t DILLEN_MAP_CALL dillen_gui_update(dillen_map_handle handle, double elapsed_seconds)
 {
     return Call(handle, [&](Bridge& bridge) {
-        Gui(bridge).Update(elapsed_seconds);
-        SyncGui(bridge);
+        dillen::map_host::UpdateFrame(&bridge, elapsed_seconds, {});
     });
 }
 
@@ -2481,9 +3404,44 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_secondary_pick_modified(dillen_map_handl
         if (!consumed) throw std::runtime_error("GUI consumed output is null");
         SyncGui(bridge);
         if (!dense || dense >= bridge.entities.size() || !bridge.entities[dense] || !bridge.gui
-            || !bridge.gui->Available() || !Enabled(bridge, "overlay_when") || !Enabled(bridge, "secondary_when")) return;
+            || !bridge.gui->Available() || !Enabled(bridge, "overlay_when")) return;
+        const auto* brush = bridge.brush.active;
+        const bool capture = brush && BrushEnabled(bridge, *brush, "secondary_when");
+        if (!capture && !Enabled(bridge, "secondary_when")) return;
+        if (ExtendBrush(bridge, dense, modifiers, "shift_secondary_when"))
+        {
+            *consumed = 1;
+            SyncGui(bridge);
+            return;
+        }
         const auto previous = bridge.gui->SelectedSource();
-        bridge.gui->SetSelectedSource(bridge.sources.at(dense));
+        const auto selected = bridge.projector.Identity().Sources().at(dense);
+        const bool retarget = capture || Enabled(bridge, "secondary_retarget_when");
+        if (retarget && Enabled(bridge, "secondary_relative_when"))
+        {
+            *consumed = 1;
+            if (!previous || *previous == selected) return;
+            const auto origin = bridge.Dense(*previous);
+            double east = 0, north = 0;
+            if (!MapOffset(bridge, origin, dense, east, north)) return;
+            const double bearing = MapBearing(east, north);
+            auto& data = bridge.gui->Model().Data();
+            if (capture)
+            {
+                const auto& key = Required(*brush, "selection_list");
+                if (const auto* rows = data.FindList(key); rows && !rows->empty())
+                    data.SetList(key, {{}, rows->revision + 1});
+            }
+            data.Set(Required(bridge.profile, "secondary_distance_milli"),
+                static_cast<std::int64_t>(std::llround(MapLength(bridge, east, north, capture && Number(*brush, "wrap_distance")) * 1000.0)));
+            if (Enabled(bridge, "secondary_bearing_when"))
+                data.Set(Required(bridge.profile, "secondary_bearing_milli"),
+                    static_cast<std::int64_t>(std::llround((bearing + 360.0) * 1000.0) % 360000));
+            bridge.gui->Invalidate();
+            SyncGui(bridge);
+            return;
+        }
+        bridge.gui->SetSelectedSource(selected);
         try
         {
             const bool group = bridge.overlay.selection.size() > 1;
@@ -2491,7 +3449,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_secondary_pick_modified(dillen_map_handl
             const char* action = alternate
                 ? (group && bridge.profile.properties.count("secondary_ctrl_group_action") ? "secondary_ctrl_group_action" : "secondary_ctrl_action")
                 : (group ? "secondary_group_action" : "secondary_action");
-            bridge.gui->Action(Required(bridge.profile, action));
+            bridge.gui->Action(Required(bridge.profile, retarget ? "secondary_retarget_action" : action));
             SyncGui(bridge);
             *consumed = 1;
         }
@@ -2506,14 +3464,22 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_secondary_pick_modified(dillen_map_handl
 std::int32_t DILLEN_MAP_CALL dillen_gui_map_pick(dillen_map_handle handle,
     std::uint32_t dense, std::int32_t x, std::int32_t y, std::uint32_t* consumed)
 {
+    return dillen_gui_map_pick_modified(handle, dense, x, y, 0, consumed);
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_gui_map_pick_modified(dillen_map_handle handle,
+    std::uint32_t dense, std::int32_t x, std::int32_t y, std::uint32_t modifiers, std::uint32_t* consumed)
+{
     if (consumed) *consumed = 0;
     return Call(handle, [&](Bridge& bridge) {
         if (!consumed) throw std::runtime_error("GUI consumed output is null");
         if (dense > bridge.raster.provinceCount) throw std::runtime_error("Picked province index is outside the identity raster");
         if (!dense) return;
-        if (dense >= bridge.sources.size() || dense >= bridge.entities.size() || !bridge.entities[dense])
+        if (dense >= bridge.projector.Identity().Sources().size() || dense >= bridge.entities.size() || !bridge.entities[dense])
             throw std::runtime_error("Picked province has no current Dillen Entity");
-        Gui(bridge).Pick(bridge.sources[dense], x, y, *consumed);
+        if (modifiers & 0x100u) SyncGui(bridge);
+        if (ExtendBrush(bridge, dense, modifiers, "shift_primary_when")) *consumed = 1;
+        else Gui(bridge).Pick(bridge.projector.Identity().Sources()[dense], x, y, *consumed);
         SyncGui(bridge);
     });
 }

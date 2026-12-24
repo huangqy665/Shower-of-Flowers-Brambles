@@ -67,6 +67,13 @@ public:
     bool HasTexture(std::string_view name) const;
     std::size_t TextureCount() const noexcept;
 
+    bool UploadTexture(std::uint32_t id, int width, int height,
+        const std::vector<std::uint8_t>& rgba, std::string& message, bool linearFilter);
+    bool BeginDraw(int viewportWidth, int viewportHeight, std::size_t vertexCount);
+    void UpdateVertices(std::size_t firstVertex, const std::vector<float>& vertices);
+    void DrawBatch(std::uint32_t textureId, const gui::GuiVertexBatch& batch);
+    void EndDraw();
+
     // Draws a built vertex buffer into the current framebuffer, in viewport
     // pixels with y down. Batches naming a texture that was never uploaded
     // are SKIPPED, and counted in `skippedBatches` -- drawing them with

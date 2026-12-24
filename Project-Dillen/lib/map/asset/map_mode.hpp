@@ -1,17 +1,40 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "algorithm_program.hpp"
 #include "frozen_runtime_catalog.hpp"
 #include "map_entity_index.hpp"
+#include "mechanism_value.hpp"
 #include "presentation_asset.hpp"
 #include "presentation_view.hpp"
 #include "query_binding.hpp"
 
 namespace dillen::presentation {
+
+struct MapModeIcon
+{
+    std::string graphic;
+    std::uint32_t dense = 0;
+    std::uint32_t frame = 0;
+    std::uint32_t scaleMilli = 1000;
+    std::int32_t right = 0, down = 0;
+    std::string graphicType, anchor;
+    struct Point { double horizontal, vertical; };
+    std::optional<Point> centre;
+};
+
+std::vector<MapModeIcon> ComposeMapIcons(const kernel::MechanismValue& document, const MapEntityIndex& map,
+    std::vector<std::uint32_t>* levels = nullptr);
+std::vector<std::uint8_t> ComposeMapVariants(const kernel::MechanismValue& document, const MapEntityIndex& map);
+
+void ComposeMapLayers(const kernel::MechanismValue& document, const MapEntityIndex& map,
+    const std::vector<std::vector<std::uint32_t>>& links, std::vector<std::uint32_t>& palette,
+    std::vector<std::uint32_t>& pattern, std::vector<MapModeIcon>* icons = nullptr);
 
 // Map modes, declared by content rather than written in C++.
 //
@@ -59,6 +82,7 @@ struct CompiledMapMode
     std::vector<kernel::CompiledQueryBinding> patternQueries;
     MapModeMappingKind mapping = MapModeMappingKind::Value;
     std::vector<MapModeLookupEntry> lookup;
+    std::unordered_map<std::int64_t, std::uint32_t> colourByValue;
     std::int64_t rampLow = 0;
     std::int64_t rampHigh = 0;
     std::uint32_t rampLowColour = 0;
@@ -152,6 +176,7 @@ public:
 
 private:
     std::vector<CompiledMapMode> modes_;
+    std::unordered_map<std::string, std::size_t> modeById_;
     std::vector<std::uint32_t> palette_;
     std::vector<std::uint32_t> patternPalette_;
     std::uint32_t absent_ = 0;

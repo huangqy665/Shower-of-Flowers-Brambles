@@ -1,6 +1,6 @@
 # Dillen map native bridge
 
-`dillen_map_bridge.h` is the C ABI used by the Godot .NET map host. It calls
+`../contracts/dillen_map_bridge.h` is the in-process API of the native map host. It calls
 the existing Dillen resource loaders, `DeclaredSession`, `MapEntityIndex`,
 `MapModeSet`, projection functions and `MapCameraController`. It contains no
 SDL dependency, no map drawing implementation and no HOI3 simulation rules.
@@ -8,19 +8,20 @@ SDL dependency, no map drawing implementation and no HOI3 simulation rules.
 ## Lifetime and calls
 
 Call `dillen_map_create`, then `dillen_map_prepare(session_path, content_root)`.
-Preparation compiles the session's content, resolves its `desktop_map` asset
-and verifies the province raster and source-ID payload digests. Large visual
-resources are decoded lazily by `dillen_map_get_buffer`; camera changes do
-not decode or reload them. A failed prepare leaves an already loaded handle
-unchanged.
+Preparation uses the initialization layer to load the declared session, resolve
+its `desktop_map` and verify the raster and source-ID digests. The build tool
+calls `dillen_map_export_inputs` at this point, without opening a window or
+selecting a player. It exports metadata and native buffers for offline processing.
+During desktop startup, the surface checks the package signature, map digest,
+dimensions and entire source table before uploading buffers. A failed session
+prepare leaves an already loaded handle unchanged.
 
 A nonempty `content_root` argument overrides the authored location. Otherwise
 the root is `desktop_view.content_root` relative to the session file, or the
 session's directory for map-only content without that property.
 
 Call `dillen_map_select(year, month, day)` to build and publish the selected
-world. Year 0 means an undated world and is rejected by a session with a
-declared clock. The bridge resolves the actual dense-index → source-ID →
+world. A zero date uses the declared initial selection where available. The bridge resolves the actual dense-index → source-ID →
 Entity mapping and evaluates the declared map mode and boundary-group query.
 It does not derive Entities from index arithmetic or invent ownership.
 
@@ -35,7 +36,7 @@ Use a handle on one owner thread at a time. Ownership can move after a worker
 finishes preparing/loading; concurrent calls on that handle are unsupported.
 All exported operations catch exceptions.
 On a zero status, read `dillen_map_error` immediately, before another bridge
-call clears the last error. Destroy handles before unloading the DLL.
+call clears the last error. Stop the worker before destroying the handle.
 
 ## Buffers and metadata
 
@@ -75,10 +76,9 @@ equatorial flattening limits and orientation locking. `camera_bend` returning
 0 with the equatorial-band message is a refused input, not a graphics fault.
 
 `view_row_major` is a right-handed view matrix in camera-centred grid space.
-`map_offset` is the independent periodic longitude offset. The additional
-`gl_view_projection_column_major` field uses OpenGL clip coordinates; a
-Godot backend must apply its own projection convention rather than uploading
-this matrix unchanged. `dillen_map_project` exposes the same CPU surface and
+`map_offset` is the independent periodic longitude offset. The
+`gl_view_projection_column_major` field goes directly to the shared GL surface
+and identity pass. `dillen_map_project` exposes the same CPU surface and
 normal used as the specification for shader deformation.
 
 `dillen_map_camera_configure` supports an isolated rendering harness before
@@ -87,7 +87,7 @@ province identities. Once prepared, map dimensions come from the raster.
 
 ## Existing Dillen GUI and commands
 
-`dillen_gui_bridge.h` extends the same handle. After select, call
+`../contracts/dillen_gui_bridge.h` extends the same handle. After select, call
 `dillen_gui_open`. Missing `desktop_view` or `gui_source` declarations are an
 optional unavailable state (`available == 0`, reason from `dillen_gui_status`);
 malformed declared GUI returns an error. GUI close/reopen does not replace
@@ -96,9 +96,9 @@ the Dillen session. Preparing a different session closes the prior GUI.
 This path reuses `DesktopGui` layout, text, lists, masks, nine-slice sprites,
 hover/drag routing and edit-box handling, plus `DesktopModel` query publication,
 conditions, localization and declared commands. `GuiBackend` is the small
-texture-upload/ordered-draw interface shared with the optional GL GUI helper.
-The native implementation captures these CPU outputs for Godot Canvas, with
-no SDL window, SDL runtime linkage or GL context. Bitmap/TrueType fonts use
+texture-upload/ordered-draw interface of the GL GUI renderer.
+The session worker captures these CPU outputs for an immutable render snapshot;
+only the main thread touches GL and the SDL window. Bitmap/TrueType fonts use
 the existing text atlas; authored native system font providers retain their
 existing Windows-only behavior. JPEG sprites use the bundled stb decoder.
 
@@ -139,12 +139,8 @@ the world identity and palette buffers are cleared until a world is selected.
 
 ## Build
 
-Configure the normal project with `DILLEN_BUILD_MAP_RENDERER=ON`. CMake target
-`project_dillen_map_native` builds `dillen_map_bridge` as a shared library and
-includes the map bridge, CPU GUI adapter, and reused desktop model sources.
-It links `dillen::host`, `dillen::presentation`, and `dillen::interaction_adapter`;
-static dependencies require PIC on ELF platforms. Windows also links `gdi32`
-for the existing native system-font provider. The optional GL `GuiRenderer`
-still implements the same CPU backend interface but is not linked by this
-native bridge. The host resolves `dillen_map_bridge.dll`,
-`libdillen_map_bridge.so`, or `libdillen_map_bridge.dylib`.
+See [native desktop](../../../MAP_PORT_README.md). CMake statically links
+`project_dillen_map_gui`, `project_dillen_map_native` and
+`project_dillen_desktop` into `project-dillen`. Only the desktop target uses the
+surface and window. The platform font provider uses GDI on Windows. The
+build-time graphics compiler is neither loaded nor invoked by the desktop.

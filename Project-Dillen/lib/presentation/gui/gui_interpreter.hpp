@@ -11,6 +11,8 @@
 
 #include "gui_list_model.hpp"
 
+namespace dillen::presentation { class GuiAssetCatalog; }
+
 namespace dillen::presentation::gui
 {
 
@@ -295,6 +297,7 @@ enum class GuiTextPlacement
 	Control,
 	Instant,
 	FittedBox,
+	CenteredBox,
 	ContentBox
 };
 
@@ -303,6 +306,8 @@ struct GuiListBoxFrame
 	int inset = 0;
 	int scrollbarOffsetX = 0;
 	int scrollbarOffsetY = 0;
+	bool fitRows = false;
+	std::optional<int> emptyTop;
 };
 
 struct WidgetDefinition
@@ -404,7 +409,10 @@ struct WidgetDefinition
 	std::string dragValueSource;
     std::string visibleWhen;
     std::string enabledWhen;
+    std::string xOffsetSource;
     std::string yOffsetSource;
+    std::string revealItemSource;
+    std::string revealRequestSource;
     GuiActionBinding actions;
     GuiRect rect;
 	GuiRect markerRect;
@@ -529,6 +537,8 @@ struct GuiTextExtent
     int lineAdvance = 0;
 };
 
+class GuiConditions;
+
 struct GuiLayoutContext
 {
     std::function<bool(std::string_view)> conditionEvaluator;
@@ -545,6 +555,7 @@ struct GuiLayoutContext
     bool localizeStaticText = false;
     std::function<GuiTextExtent(const GuiTextCommand&)> measureText;
     std::function<std::string(std::string_view)> dataPathResolver;
+    std::shared_ptr<const GuiConditions> conditions;
 
     std::string ResolveCaption(const WidgetDefinition& definition, uint64_t itemId = 0,
         std::optional<std::string> rowValue = {}) const;
@@ -797,8 +808,12 @@ public:
 
 	const std::vector<WindowDefinition>& Windows() const
 	{
-		return windows_;
+		return layouts_->definitions;
 	}
+
+	const std::vector<std::size_t>& WindowIndices(const std::string& name) const;
+	GuiListDefinitionParts ListDefinition(const WidgetDefinition& owner,
+		std::string_view name, const WidgetDefinition* slot) const;
 
 	const WindowDefinition* FindWindow(
 		const std::string& name
@@ -807,6 +822,7 @@ public:
 	bool ValidateWindowSprites(const std::string& name, const GuiLayoutContext& context, std::string& error) const;
 
 	const WidgetDefinition* FindTemplate(const std::string& name, const std::string& variant = {}) const;
+	const auto& Templates() const noexcept { return templates_; }
 
 	const GuiEffectResource* FindEffect(
 		const std::string& name
@@ -874,6 +890,9 @@ public:
 	) const;
 
 private:
+	friend class dillen::presentation::GuiAssetCatalog;
+	bool AppendSource(const std::filesystem::path& path, std::string_view source, std::string& error);
+	void PrepareLayouts();
 	void RegisterResources(const GuiObject& object);
 	void RegisterLayouts(
 		const GuiObject& object,
@@ -891,7 +910,27 @@ private:
 	std::unordered_map<std::string, PositionResource> positions_;
 	std::unordered_map<std::string, BitmapFontResource> bitmapFonts_;
 	std::unordered_map<std::string, OutlineFontResource> outlineFonts_;
-	std::vector<WindowDefinition> windows_;
+	std::unordered_map<std::string, std::vector<std::size_t>> windowIndices_;
+	struct PreparedList
+	{
+		const WidgetDefinition* owner;
+		GuiListDefinitionParts parts;
+	};
+	struct LayoutNode
+	{
+		const WidgetDefinition* definition;
+		std::size_t lexicalParent, parent;
+		std::optional<std::size_t> track, prototype;
+	};
+	struct LayoutIndex
+	{
+		std::vector<WindowDefinition> definitions;
+		std::unordered_map<const WindowDefinition*, std::vector<LayoutNode>> windows;
+		std::unordered_map<const WidgetDefinition*, PreparedList> lists;
+		std::unordered_map<const WidgetDefinition*, std::unordered_map<std::string, const WidgetDefinition*>> namedLists;
+	};
+	static std::vector<LayoutNode> PrepareLayout(const WindowDefinition& window, LayoutIndex& index);
+	std::shared_ptr<LayoutIndex> layouts_ = std::make_shared<LayoutIndex>();
 	std::unordered_map<std::string, WidgetDefinition> templates_;
 	bool strictLegacyFiles_ = false;
 };

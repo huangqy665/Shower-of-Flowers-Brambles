@@ -3375,7 +3375,10 @@ WidgetDefinition BuildWidgetDefinition(
 		object,
 		{"enabledWhen", "enabled_if"}
 	);
+	widget.xOffsetSource = GetScalar(object, "xOffsetSource");
 	widget.yOffsetSource = GetScalar(object, "yOffsetSource");
+	widget.revealItemSource = GetScalar(object, "revealItemSource");
+	widget.revealRequestSource = GetScalar(object, "revealRequestSource");
 	widget.actions.onClick = GetFirstScalar(
 		object,
 		{"onClick", "onclick", "clickAction", "action", "callback"}
@@ -5069,14 +5072,16 @@ bool GuiInterpreter::LoadFiles(
 	GuiInterpreter candidate = *this;
 	for (const std::filesystem::path& path : paths)
 	{
-		std::string fileError;
-		if (!candidate.LoadFile(path, fileError))
+		const auto source = ReadFile(path);
+		if (source.empty())
 		{
-			error = fileError;
+			error = "cannot read GUI file: " + path.string();
 			return false;
 		}
+		if (!candidate.AppendSource(path, source, error)) return false;
 	}
 
+	candidate.PrepareLayouts();
 	*this = std::move(candidate);
 	error.clear();
 	return true;
@@ -5101,6 +5106,13 @@ bool GuiInterpreter::LoadSource(
 	std::string_view source,
 	std::string& error
 )
+{
+	const bool success = AppendSource(path, source, error);
+	PrepareLayouts();
+	return success;
+}
+
+bool GuiInterpreter::AppendSource(const std::filesystem::path& path, std::string_view source, std::string& error)
 {
 	GuiDocument document;
 	document.path = path;
@@ -5132,12 +5144,7 @@ bool GuiInterpreter::LoadSource(
 	std::set<std::pair<std::string, std::string>> windowVariants;
 	std::set<std::string> defaultWindows;
 	std::set<std::string> unconditionalWindows;
-	for (const auto& window : windows_)
-	{
-		windowVariants.emplace(window.name, window.layoutVariant);
-		if (window.defaultLayout) defaultWindows.insert(window.name);
-		if (window.layoutVariant.empty()) unconditionalWindows.insert(window.name);
-	}
+	std::unordered_set<std::string> indexed;
 	std::function<bool(const GuiObject&, const std::string&, bool)> validateVariants = [&](const auto& block, const auto& variant, bool defaultLayout) {
 		for (const auto& field : block.fields)
 		{
@@ -5177,6 +5184,14 @@ bool GuiInterpreter::LoadSource(
 			if (field.value.block && GetWidgetType(field.name) == WidgetType::Window)
 			{
 				const auto name = GetScalar(*field.value.block, "name");
+				if (indexed.insert(name).second)
+					for (const auto position : WindowIndices(name))
+					{
+						const auto& window = Windows()[position];
+						windowVariants.emplace(window.name, window.layoutVariant);
+						if (window.defaultLayout) defaultWindows.insert(name);
+						if (window.layoutVariant.empty()) unconditionalWindows.insert(name);
+					}
 				if (!variant.empty() && (name.empty() || !windowVariants.emplace(name, variant).second))
 				{ error = path.string() + ": missing or duplicate template window: " + variant + "::" + name; return false; }
 				if (defaultLayout && !defaultWindows.insert(name).second)
@@ -5192,16 +5207,32 @@ bool GuiInterpreter::LoadSource(
 		if (unconditionalWindows.count(name))
 		{ error = path.string() + ": default and unconditional windows cannot share a name: " + name; return false; }
 	RegisterResources(document.root);
-	const std::size_t firstWindow = windows_.size();
-	RegisterLayouts(document.root, path);
-	if (!RegisterBindings(document.root, error))
+	if (layouts_.use_count() != 1)
 	{
+		auto copy = std::make_shared<LayoutIndex>();
+		copy->definitions = Windows();
+		layouts_ = std::move(copy);
+	}
+	auto& windows = layouts_->definitions;
+	const std::size_t firstWindow = windows.size();
+	RegisterLayouts(document.root, path);
+	const bool bindings = FindValue(document.root, "guiBindings") != nullptr;
+	if (bindings || windows.size() != firstWindow)
+	{
+		layouts_->windows.clear();
+		layouts_->lists.clear();
+		layouts_->namedLists.clear();
+	}
+	if (bindings && !RegisterBindings(document.root, error))
+	{
+		windows.resize(firstWindow);
 		error = path.string() + ": " + error;
 		return false;
 	}
-	for (std::size_t index = firstWindow; index < windows_.size(); ++index)
+	for (std::size_t index = firstWindow; index < windows.size(); ++index)
 	{
-		ValidateWidgetDefinition(windows_[index], path, loadDiagnostics_);
+		windowIndices_[windows[index].name].push_back(index);
+		ValidateWidgetDefinition(windows[index], path, loadDiagnostics_);
 	}
     documents_.push_back(std::move(document));
     return true;
@@ -5227,6 +5258,7 @@ void GuiInterpreter::RegisterLayouts(
 	const std::filesystem::path& path
 )
 {
+	auto& windows = layouts_->definitions;
 	std::function<void(const GuiObject&, const std::string&, bool)> collect = [&](const GuiObject& block, const std::string& variant, bool defaultLayout) {
 		for (const auto& field : block.fields)
 		{
@@ -5242,12 +5274,12 @@ void GuiInterpreter::RegisterLayouts(
 			{
 				GuiObject single;
 				single.fields.push_back(field);
-				const auto first = windows_.size();
-				CollectWindows(single, windows_, path, loadDiagnostics_);
-				for (auto index = first; index < windows_.size(); ++index)
+				const auto first = windows.size();
+				CollectWindows(single, windows, path, loadDiagnostics_);
+				for (auto index = first; index < windows.size(); ++index)
 				{
-					windows_[index].layoutVariant = variant;
-					windows_[index].defaultLayout = defaultLayout;
+					windows[index].layoutVariant = variant;
+					windows[index].defaultLayout = defaultLayout;
 				}
 				continue;
 			}
@@ -5341,7 +5373,15 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 	const auto* declarations = FindValue(object, "guiBindings");
 	if (!declarations) return true;
 	if (!declarations->block) { error = "guiBindings must be a block"; return false; }
-	auto candidate = windows_;
+	std::unordered_map<std::string, std::vector<std::size_t>> byName;
+	for (std::size_t position = 0; position < Windows().size(); ++position)
+		byName[Windows()[position].name].push_back(position);
+	std::unordered_map<std::size_t, WindowDefinition> changes;
+	auto nextWindow = Windows().size();
+	const auto current = [&](std::size_t position) -> const WindowDefinition& {
+		const auto changed = changes.find(position);
+		return changed == changes.end() ? Windows()[position] : changed->second;
+	};
 	const auto resolvePath = [](WidgetDefinition& root, std::string_view path) -> WidgetDefinition* {
 		if (path.empty() || path.front() == '/' || path.back() == '/'
 			|| path.find('\\') != std::string_view::npos) return nullptr;
@@ -5388,7 +5428,18 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 				continue;
 			}
 			if (key == "path" && allowPath) continue;
+			if ((key == "slotname" || key == "emptytop") && allowPath && target.type == WidgetType::ListBox) continue;
 			if (key == "textsource") target.textSource = value;
+			else if (key == "verticalalign" && target.textPlacement == GuiTextPlacement::FittedBox && ToLower(value) == "center")
+				target.textPlacement = GuiTextPlacement::CenteredBox;
+			else if (key == "xoffsetsource") target.xOffsetSource = value;
+			else if (key == "yoffsetsource") target.yOffsetSource = value;
+			else if (key == "revealitemsource" && target.type == WidgetType::ListBox) target.revealItemSource = value;
+			else if (key == "revealrequestsource" && target.type == WidgetType::ListBox) target.revealRequestSource = value;
+			else if (key == "fitrows" && allowPath && target.listBoxFrame)
+			{
+				if (!ParseGuiBoolean(value, target.listBoxFrame->fitRows)) return false;
+			}
 			else if (key == "localizationkey" || key == "localisationkey") target.localizationKey = value;
 			else if (key == "tooltipsource") target.tooltipSource = value;
 			else if (key == "itemfilterfield") target.itemFilterField = value;
@@ -5505,30 +5556,46 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 				|| std::count_if(block.fields.begin(), block.fields.end(), [](const auto& field) {
 					return ToLower(field.name) == "layoutfrom";
 				}) != 1
-				|| std::any_of(candidate.begin(), candidate.end(), [&](const auto& window) { return window.name == name; }))
+				|| byName.count(name))
 			{ error = "layoutFrom requires a single source and a new window name: " + name; return false; }
-			const auto before = candidate.size();
-			for (const auto& source : windows_)
-				if (source.name == layout->scalar)
-				{
-					candidate.push_back(source);
-					candidate.back().name = name;
-				}
-			if (candidate.size() == before)
+			auto& added = byName[name];
+			const auto original = byName.find(layout->scalar);
+			if (original == byName.end() || original->second.empty() || original->second.front() >= Windows().size())
 			{ error = "layoutFrom references missing window: " + layout->scalar; return false; }
+			for (const auto position : original->second)
+			{
+				auto& cloned = changes.emplace(nextWindow, Windows()[position]).first->second;
+				cloned.name = name;
+				added.push_back(nextWindow++);
+			}
 		}
 		std::vector<WindowDefinition*> targets;
 		std::set<std::string> variants;
-		for (auto& value : candidate)
-			if (value.name == name)
-			{
-				if (!variants.insert(value.layoutVariant).second) { error = "GUI binding references ambiguous window: " + name; return false; }
-				targets.push_back(&value);
-			}
+		for (const auto position : byName[name])
+		{
+			auto& value = changes.try_emplace(position, current(position)).first->second;
+			if (!variants.insert(value.layoutVariant).second) { error = "GUI binding references ambiguous window: " + name; return false; }
+			targets.push_back(&value);
+		}
 		if (targets.empty()) { error = "GUI binding references missing window: " + name; return false; }
 		if (targets.size() > 1 && variants.count("")) { error = "GUI binding mixes conditional and unconditional windows: " + name; return false; }
 		for (auto* window : targets)
 		{
+		std::size_t capacity = window->children.size();
+		for (const auto& field : block.fields)
+		{
+			const auto key = ToLower(field.name);
+			if (key == "mountbinding") ++capacity;
+			if (key == "repeatbinding") capacity += 2;
+		}
+		window->children.reserve(capacity);
+		std::unordered_map<std::string, WidgetDefinition*> widgets;
+		const auto indexWidget = [&](const auto& self, WidgetDefinition& widget) -> void {
+			auto [entry, inserted] = widgets.emplace(widget.name, &widget);
+			if (!inserted) entry->second = nullptr;
+			for (auto& child : widget.children) self(self, child);
+		};
+		indexWidget(indexWidget, *window);
 		for (const auto& field : block.fields)
 		{
 			const auto key = ToLower(field.name);
@@ -5538,13 +5605,8 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 			if (!field.value.block) { error = "invalid window binding field: " + field.name; return false; }
 			const auto& binding = *field.value.block;
 			const auto targetName = GetScalar(binding, "name");
-			WidgetDefinition* target = nullptr;
-			int matches = 0;
-			std::function<void(WidgetDefinition&)> find = [&](auto& definition) {
-				if (definition.name == targetName) { target = &definition; ++matches; }
-				for (auto& child : definition.children) find(child);
-			};
-			find(*window);
+			const auto found = widgets.find(targetName);
+			auto* target = found == widgets.end() ? nullptr : found->second;
 			if (key == "widgetbinding")
 			{
 				if (const auto* path = FindValue(binding, "path"))
@@ -5557,9 +5619,8 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 					target = resolvePath(*window, path->scalar);
 					if (!target || targetName.empty() || target->name != targetName)
 					{ error = "missing, ambiguous or invalid widget binding path: " + path->scalar + " for " + targetName; return false; }
-					matches = 1;
 				}
-				if (matches != 1 || !bind(*target, binding, true))
+				if (!target || !bind(*target, binding, true))
 				{ error = "missing, ambiguous or invalid widget binding: " + targetName; return false; }
 				if (FindValue(binding, "template") || FindValue(binding, "itemTemplate"))
 				{
@@ -5569,12 +5630,33 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 					bool valid = local && local != window && local != target;
 					if (!local)
 					{
-						for (const auto& source : candidate)
-							if (source.name == reference && !sources.insert(source.layoutVariant).second)
+						for (const auto position : byName[reference])
+							if (!sources.insert(current(position).layoutVariant).second)
 							{ error = "ambiguous list item template: " + reference; return false; }
 						valid = !sources.empty() && (sources.size() == 1 || !sources.count(""));
 					}
 					if (!valid) { error = "invalid list item template for " + targetName + ": " + reference; return false; }
+				}
+				const bool fitRows = target->listBoxFrame && target->listBoxFrame->fitRows;
+				if (fitRows && (target->templateName.empty() || !target->wholeRows
+					|| target->wrap || target->columnSpacing || !target->layoutMode.empty() || !target->rowStepPosition.empty()
+					|| ResolveGuiListDefinition(*window, targetName, target).localTemplate))
+				{ error = "fitRows requires wholeRows and a fixed external item template: " + targetName; return false; }
+				if (const auto* emptyTop = FindValue(binding, "emptyTop"))
+				{
+					const auto* anchor = resolvePath(*window, emptyTop->scalar);
+					if (!fitRows || !anchor || anchor == target || anchor->rect.y > target->rect.y
+						|| emptyTop->scalar.find('/') != std::string::npos || resolvePath(*window, targetName) != target)
+					{ error = "emptyTop requires an earlier sibling of a fitted list: " + targetName; return false; }
+					target->listBoxFrame->emptyTop = anchor->rect.y;
+				}
+				if (const auto* slot = FindValue(binding, "slotName"))
+				{
+					if (slot->scalar.empty() || widgets.count(slot->scalar))
+					{ error = "missing or duplicate list slot name: " + slot->scalar; return false; }
+					target->name = slot->scalar;
+					if (found != widgets.end() && found->second == target) widgets.erase(found);
+					widgets.emplace(target->name, target);
 				}
 			}
 			else if (key == "repeatbinding" || key == "mountbinding")
@@ -5584,27 +5666,47 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 				if (!prototype)
 				{
 					const WidgetDefinition* fallback = nullptr;
-					for (const auto& source : candidate)
-						if (source.name == templateName)
-						{
-							if (source.layoutVariant == window->layoutVariant) prototype = &source;
-							else if (source.layoutVariant.empty()) fallback = &source;
-						}
+					for (const auto position : byName[templateName])
+					{
+						const auto& source = current(position);
+						if (source.layoutVariant == window->layoutVariant) prototype = &source;
+						else if (source.layoutVariant.empty()) fallback = &source;
+					}
 					if (!prototype) prototype = fallback;
 				}
 			if (key == "mountbinding")
 			{
-				if (matches != 1 || !target || target->type != WidgetType::Image || !target->children.empty()
+				const auto* alignTop = FindValue(binding, "alignTop");
+				const bool append = target && (target == window || target->type == WidgetType::ListBox);
+				if (!target || (!append && (target->type != WidgetType::Image || !target->children.empty()))
 					|| !prototype || prototype == window || prototype->name == window->name
-					|| binding.fields.size() != 2 || targetName.empty() || templateName.empty())
-				{ error = "mount binding requires one image anchor and a distinct template: " + targetName; return false; }
+					|| (append && prototype->type != WidgetType::Window)
+					|| binding.fields.size() != (alignTop ? 3 : 2) || targetName.empty() || templateName.empty())
+				{ error = "mount binding requires a unique anchor and a distinct template: " + targetName; return false; }
 				WidgetDefinition mounted = *prototype;
-				mounted.rect.x = target->rect.x;
-				mounted.rect.y = target->rect.y;
-				mounted.orientation = target->orientation;
-				mounted.parent = window->name;
-				target->visible = false;
+				if (alignTop)
+				{
+					const auto* anchor = resolvePath(mounted, alignTop->scalar);
+					if (!target->listBoxFrame || !target->listBoxFrame->fitRows || !anchor
+						|| alignTop->scalar.find('/') != std::string::npos || anchor->rect.y < 0)
+					{ error = "alignTop requires a fitted list and a direct template child: " + targetName; return false; }
+					mounted.parent = target->name;
+					mounted.orientation = "lower_left";
+					mounted.rect.y = -anchor->rect.y;
+				}
+				else if (append) mounted.parent = target->name;
+				else
+				{
+					mounted.rect.x = target->rect.x;
+					mounted.rect.y = target->rect.y;
+					mounted.orientation = target->orientation;
+					if (!target->xOffsetSource.empty()) mounted.xOffsetSource = target->xOffsetSource;
+					if (!target->yOffsetSource.empty()) mounted.yOffsetSource = target->yOffsetSource;
+					mounted.parent = window->name;
+					target->visible = false;
+				}
 				window->children.push_back(std::move(mounted));
+				indexWidget(indexWidget, window->children.back());
 				continue;
 			}
 				const auto stepName = GetScalar(binding, "stepPosition");
@@ -5627,17 +5729,11 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 				if (markers && (!start || !stepName.empty() || GetScalar(binding, "markerXSource").empty()
 					|| GetScalar(binding, "markerYSource").empty()))
 				{ error = "marker binding requires an origin and both coordinate sources: " + targetName; return false; }
-				if (targetName.empty() || matches || !prototype || prototype == window || (!markers && (!step || (!across && step->y <= 0))))
+				if (targetName.empty() || found != widgets.end() || !prototype || prototype == window || (!markers && (!step || (!across && step->y <= 0))))
 				{ error = "repeat binding requires a unique name, non-recursive template and positive step position: " + targetName; return false; }
                 WidgetDefinition row = *prototype;
                 if (!bind(row, binding)) { error = "invalid repeat binding: " + targetName; return false; }
-                matches = 0;
-                std::function<void(const WidgetDefinition&)> findRow = [&](const auto& definition) {
-                    if (definition.name == row.name) ++matches;
-                    for (const auto& child : definition.children) findRow(child);
-                };
-                findRow(*window);
-                if (matches || row.dataSource.empty())
+                if (widgets.count(row.name) || row.dataSource.empty())
                 { error = "repeat binding requires a unique prototype and explicit dataSource"; return false; }
 				WidgetDefinition list;
 				list.type = WidgetType::ListBox;
@@ -5652,16 +5748,27 @@ bool GuiInterpreter::RegisterBindings(const GuiObject& object, std::string& erro
 					list.rowStartPosition = start->name;
 					if (end) list.rowEndPosition = end->name;
 					list.rect = {0, 0, window->rect.width, window->rect.height};
+					if (across && !end && !window->clipChildren && row.rect.height > 0)
+					{
+						if (start->y > std::numeric_limits<int>::max() - row.rect.height)
+						{ error = "repeat binding exceeds the layout range: " + targetName; return false; }
+						list.rect.height = std::max(list.rect.height, start->y + row.rect.height);
+					}
 				}
 				else list.rect = {step->x, row.rect.y, row.rect.width, std::max(0, window->rect.height - row.rect.y)};
 				window->children.push_back(std::move(row));
+				indexWidget(indexWidget, window->children.back());
 				window->children.push_back(std::move(list));
+				indexWidget(indexWidget, window->children.back());
 			}
 			else { error = "unknown GUI binding kind: " + field.name; return false; }
 		}
 		}
 	}
-	windows_ = std::move(candidate);
+	auto& windows = layouts_->definitions;
+	windows.resize(nextWindow);
+	for (auto& [position, window] : changes)
+		windows[position] = std::move(window);
 	return true;
 }
 
@@ -5715,28 +5822,98 @@ const IndexedMapResource* GuiInterpreter::FindIndexedMap(
 		: &iterator->second;
 }
 
+const std::vector<std::size_t>& GuiInterpreter::WindowIndices(const std::string& name) const
+{
+	static const std::vector<std::size_t> empty;
+	const auto found = windowIndices_.find(name);
+	return found == windowIndices_.end() ? empty : found->second;
+}
+
+std::vector<GuiInterpreter::LayoutNode> GuiInterpreter::PrepareLayout(const WindowDefinition& window, LayoutIndex& index)
+{
+	std::vector<LayoutNode> nodes;
+	std::vector<std::size_t> ends;
+	std::unordered_map<std::string, std::vector<std::size_t>> names;
+	const auto visit = [&](const auto& self, const WidgetDefinition& widget, std::size_t parent) -> void {
+		const auto position = nodes.size();
+		nodes.push_back({&widget, parent, parent, {}, {}});
+		ends.push_back(0);
+		if (!widget.name.empty()) names[widget.name].push_back(position);
+		for (const auto& child : widget.children) self(self, child, position);
+		ends[position] = nodes.size();
+	};
+	visit(visit, window, 0);
+	for (std::size_t position = 1; position < nodes.size(); ++position)
+	{
+		auto& node = nodes[position];
+		const auto& widget = *node.definition;
+		if (const auto parent = names.find(widget.parent); parent != names.end() && parent->second.back() != position)
+			node.parent = parent->second.back();
+		if (const auto track = names.find(widget.dragTrackName); track != names.end()) node.track = track->second.back();
+		if (widget.type != WidgetType::ListBox || widget.name.empty()) continue;
+		const auto reference = [&](const std::string& name) -> std::optional<std::size_t> {
+			const auto found = names.find(name);
+			if (found == names.end()) return {};
+			const auto& positions = found->second;
+			for (auto scope = position;; scope = nodes[scope].lexicalParent)
+			{
+				const auto end = std::lower_bound(positions.begin(), positions.end(), ends[scope]);
+				if (end != positions.begin() && *(end - 1) >= scope) return *(end - 1);
+				if (!scope) return {};
+			}
+		};
+		node.prototype = reference(widget.templateName);
+		const auto bar = reference(widget.scrollBarName);
+		const GuiListDefinitionParts parts{&widget, node.prototype ? nodes[*node.prototype].definition : nullptr,
+			bar ? nodes[*bar].definition : nullptr};
+		index.lists.emplace(&widget, PreparedList{&window, parts});
+		if (!widget.templateName.empty() || names.at(widget.name).back() == position)
+		{
+			auto& selected = index.namedLists[&window][widget.name];
+			if (!selected || !widget.templateName.empty()) selected = &widget;
+		}
+	}
+	return nodes;
+}
+
+void GuiInterpreter::PrepareLayouts()
+{
+	if (layouts_->windows.size() == Windows().size()) return;
+	for (const auto& window : Windows())
+		layouts_->windows.emplace(&window, PrepareLayout(window, *layouts_));
+}
+
+GuiListDefinitionParts GuiInterpreter::ListDefinition(const WidgetDefinition& owner,
+	std::string_view name, const WidgetDefinition* slot) const
+{
+	if (!slot)
+	{
+		const auto lists = layouts_->namedLists.find(&owner);
+		if (lists == layouts_->namedLists.end()) return {};
+		const auto found = lists->second.find(std::string(name));
+		if (found == lists->second.end()) return {};
+		slot = found->second;
+	}
+	const auto found = layouts_->lists.find(slot);
+	if (found == layouts_->lists.end() || found->second.owner != &owner || slot->name != name) return {};
+	return found->second.parts;
+}
+
 const WindowDefinition* GuiInterpreter::FindWindow(
 	const std::string& name
 ) const
 {
-	for (const WindowDefinition& window : windows_)
-	{
-		if (window.name == name)
-		{
-			return &window;
-		}
-	}
-
-	return nullptr;
+	const auto& indices = WindowIndices(name);
+	return indices.empty() ? nullptr : &Windows()[indices.front()];
 }
 
 const WindowDefinition* GuiInterpreter::FindWindow(const std::string& name, const GuiLayoutContext& context) const
 {
 	const WindowDefinition* selected = nullptr;
 	const WindowDefinition* fallback = nullptr;
-	for (const auto& window : windows_)
+	for (const auto index : WindowIndices(name))
 	{
-		if (window.name != name) continue;
+		const auto& window = Windows()[index];
 		if (window.defaultLayout)
 		{
 			if (fallback) return nullptr;
@@ -5932,8 +6109,8 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 		bool resolvedAlready = false;
 	};
 
-	std::vector<LayoutEntry> entries;
-	std::unordered_map<std::string, std::size_t> names;
+	const auto& nodes = layouts_->windows.at(window);
+	std::vector<LayoutEntry> entries(nodes.size());
 	const auto sizingSprite = [](const LayoutEntry& entry) -> const std::string& {
 		const auto& definition = *entry.definition;
 		return !entry.resolved.spriteName.empty()
@@ -5941,40 +6118,14 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 			? entry.resolved.spriteName : definition.spriteName;
 	};
 
-	entries.push_back({});
-	entries[0].definition = window;
-	entries[0].resolved.definition = window;
-	entries[0].resolved.order = 0;
-	if (!window->name.empty())
+	for (std::size_t index = 0; index < nodes.size(); ++index)
 	{
-		names[window->name] = 0;
+		auto& entry = entries[index];
+		entry.definition = entry.resolved.definition = nodes[index].definition;
+		entry.lexicalParent = nodes[index].lexicalParent;
+		entry.parent = nodes[index].parent;
+		entry.resolved.order = index;
 	}
-
-	std::function<void(
-		const WidgetDefinition&,
-		std::size_t
-	)> collect = [&](
-		const WidgetDefinition& parent,
-		std::size_t parentIndex
-	)
-	{
-		for (const WidgetDefinition& child : parent.children)
-		{
-			const std::size_t index = entries.size();
-			entries.push_back({});
-			entries[index].definition = &child;
-			entries[index].lexicalParent = parentIndex;
-			entries[index].resolved.definition = &child;
-			entries[index].resolved.order = index;
-			if (!child.name.empty())
-			{
-				names[child.name] = index;
-			}
-			collect(child, index);
-		}
-	};
-
-	collect(*window, 0);
 
 	for (auto& entry : entries)
 	{
@@ -6008,27 +6159,6 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 			else if (context.valueResolver) value = context.valueResolver(definition.valueSource);
 			else continue;
 			if (value >= 0.0 && value <= 1.0) entry.resolved.progressValue = value;
-		}
-	}
-
-	for (std::size_t index = 1;
-		 index < entries.size();
-		 ++index)
-	{
-		const WidgetDefinition& definition =
-			*entries[index].definition;
-		entries[index].parent = entries[index].lexicalParent;
-
-		if (!definition.parent.empty())
-		{
-			const auto parentIterator = names.find(
-				definition.parent
-			);
-			if (parentIterator != names.end()
-				&& parentIterator->second != index)
-			{
-				entries[index].parent = parentIterator->second;
-			}
 		}
 	}
 
@@ -6151,11 +6281,7 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 				std::string sprite = sizingSprite(entry);
 				if (definition.type == WidgetType::ListBox && !definition.templateName.empty())
 				{
-					const auto* local = ResolveGuiListDefinition(*window, definition.name, &definition).localTemplate;
-					if (local)
-						if (const auto item = std::find_if(entries.begin(), entries.end(),
-							[local](const auto& other) { return other.definition == local; }); item != entries.end())
-							sprite = sizingSprite(*item);
+					if (const auto prototype = nodes[index].prototype) sprite = sizingSprite(entries[*prototype]);
 				}
 				int width = 0, height = 0;
 				if (const auto* bar = FindProgressBar(sprite); bar && !definition.valueSource.empty())
@@ -6187,12 +6313,30 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
                     entry.resolved.rect = ResolveChildRect(parent.rect, sized, context.orientationUsesParentOrigin);
 				}
 			}
-			if (!definition.yOffsetSource.empty() && context.valueResolver)
+			if (context.valueResolver)
 			{
-				const double shifted = entry.resolved.rect.y + context.valueResolver(definition.yOffsetSource);
-				if (!(shifted >= std::numeric_limits<int>::min() && shifted <= std::numeric_limits<int>::max()))
-					throw std::overflow_error("GUI vertical offset outside coordinate range");
-				entry.resolved.rect.y = static_cast<int>(std::round(shifted));
+				const auto offset = [&](int& coordinate, const std::string& source) {
+					if (source.empty()) return;
+					const double shifted = coordinate + context.valueResolver(source);
+					if (!(shifted >= std::numeric_limits<int>::min() && shifted <= std::numeric_limits<int>::max()))
+						throw std::overflow_error("GUI offset outside coordinate range");
+					coordinate = static_cast<int>(std::round(shifted));
+				};
+				offset(entry.resolved.rect.x, definition.xOffsetSource);
+				offset(entry.resolved.rect.y, definition.yOffsetSource);
+			}
+			if (definition.listBoxFrame && definition.listBoxFrame->fitRows)
+			{
+				const auto* rows = context.listResolver
+					? context.listResolver(definition.dataSource.empty() ? definition.name : definition.dataSource) : nullptr;
+				const auto* row = FindWindow(definition.templateName, context);
+				if (!row || row->rect.height <= 0) throw std::runtime_error("Missing fixed row height: " + definition.name);
+				const auto maximum = std::max(0, entry.resolved.rect.height);
+				const auto capacity = maximum / row->rect.height;
+				const auto count = rows ? std::min<std::size_t>(rows->items.size(), capacity) : 0;
+				entry.resolved.rect.height = static_cast<int>(count) * row->rect.height;
+				if (!count && definition.listBoxFrame->emptyTop)
+					entry.resolved.rect.y = parent.rect.y + *definition.listBoxFrame->emptyTop;
 			}
 			entry.resolved.visible =
 				parent.visible
@@ -6288,12 +6432,9 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 		{
 			continue;
 		}
-		const auto track = names.find(definition.dragTrackName);
-		if (track == names.end())
-		{
-			continue;
-		}
-		const GuiRect& trackRect = entries[track->second].resolved.rect;
+		const auto track = nodes[index].track;
+		if (!track) continue;
+		const GuiRect& trackRect = entries[*track].resolved.rect;
 		double minimum = definition.dragMinimum;
 		double maximum = definition.dragMaximum;
 		if (maximum < minimum)
@@ -6384,7 +6525,7 @@ bool ResolveListParts(const GuiInterpreter& interpreter, const std::string& wind
 {
 	const auto* owner = interpreter.FindWindow(windowName, context);
 	if (!owner) return false;
-	const auto definitions = ResolveGuiListDefinition(*owner, listName, listSlot);
+	const auto definitions = interpreter.ListDefinition(*owner, listName, listSlot);
 	if (!definitions.slot || definitions.slot->templateName.empty()) return false;
 	for (const auto& widget : interpreter.ResolveWindowLayout(windowName, context))
 	{
@@ -6505,7 +6646,7 @@ bool RenderExternalList(const GuiInterpreter& interpreter, const std::string& wi
 {
 	const auto* owner = interpreter.FindWindow(windowName, context);
 	if (!owner) return false;
-	const auto definitions = ResolveGuiListDefinition(*owner, listName, listSlot);
+	const auto definitions = interpreter.ListDefinition(*owner, listName, listSlot);
 	const auto* slot = definitions.slot;
 	const auto* source = ExternalListWindow(interpreter, definitions, context);
 	if (!source) return false;
@@ -6528,6 +6669,7 @@ bool RenderExternalList(const GuiInterpreter& interpreter, const std::string& wi
 		if (!entry.visible) continue;
 		const auto& item = model->items[entry.itemIndex];
 		GuiDataRegistry fields;
+		fields.SetConditions(context.conditions);
 		fields.Set("item.text", item.text);
 		for (const auto& [key, value] : item.fields) fields.Set("item." + key, value);
 		fields.Set("item.id", std::to_string(item.id));
@@ -6987,7 +7129,7 @@ std::vector<GuiTextCommand> GuiInterpreter::BuildListTextCommands(
 	{
 		return {};
 	}
-	const auto definitions = ResolveGuiListDefinition(*window, listName, listSlot);
+	const auto definitions = ListDefinition(*window, listName, listSlot);
 	const auto* listDefinition = definitions.slot;
 	const auto* templateDefinition = definitions.localTemplate;
 	if (!listDefinition || !templateDefinition)

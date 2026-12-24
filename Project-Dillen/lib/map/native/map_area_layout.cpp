@@ -54,57 +54,90 @@ void AreaLayout::Bind(const presentation::MapIndexRaster& raster, const Cells& w
         raster_ = &raster;
         const int width = static_cast<int>(raster.width), height = static_cast<int>(raster.height);
         bounds_.assign(raster.provinceCount + 1, {width, height, -1, -1});
+        marks_.assign(bounds_.size(), 0);
+        water_.clear();
         for (int row = 0; row < height; ++row)
             for (int column = 0; column < width; ++column)
                 bounds_.at(At(column, row)).Include(column, row);
     }
-    water_.assign(bounds_.size(), false);
+    std::vector<bool> nextWater(bounds_.size());
+    for (auto cell : water) nextWater.at(cell) = true;
+    if (water_ != nextWater)
+    {
+        moments_.assign(bounds_.size(), std::nullopt);
+        water_.swap(nextWater);
+    }
     blocked_.assign(bounds_.size(), false);
-    for (auto cell : water) water_.at(cell) = true;
     for (auto cell : blocked) blocked_.at(cell) = true;
 }
 
-AreaLayout::Cells AreaLayout::Connected(std::uint32_t anchor, const Cells& members, const std::vector<Cells>& links) const
+void AreaLayout::NextGeneration()
+{
+    if (++generation_ != 0) return;
+    std::fill(marks_.begin(), marks_.end(), 0);
+    ++generation_;
+}
+
+AreaLayout::Cells AreaLayout::Connected(std::uint32_t anchor, const Cells& members, const std::vector<Cells>& links)
 {
     Cells cells{anchor};
-    std::vector<bool> available(bounds_.size());
-    for (const auto member : members) available.at(member) = !water_.at(member);
-    available.at(anchor) = false;
+    NextGeneration();
+    for (const auto member : members)
+        if (!water_.at(member)) marks_[member] = generation_;
+    marks_.at(anchor) = 0;
     for (std::size_t next = 0; next < cells.size(); ++next)
         for (const auto neighbor : links.at(cells[next]))
-            if (available.at(neighbor))
+            if (marks_.at(neighbor) == generation_)
             {
-                available[neighbor] = false;
+                marks_[neighbor] = 0;
                 cells.push_back(neighbor);
             }
     return cells;
 }
 
-std::vector<AreaGlyph> AreaLayout::Lay(const Cells& cells, const desktop::DesktopGlyphRun& run) const
+const AreaLayout::Moments& AreaLayout::Measure(std::uint32_t cell)
+{
+    auto& cached = moments_.at(cell);
+    if (cached) return *cached;
+    const auto& box = bounds_[cell];
+    Moments sample{{box.right, box.top, box.left, box.bottom}};
+    for (int row = box.bottom; row <= box.top; row += 2)
+        for (int column = box.left; column <= box.right; column += 2)
+        {
+            const auto hit = At(column, row);
+            if (hit != cell && !water_[hit]) continue;
+            sample.extent.Include(column, row);
+            ++sample.count;
+            sample.sumX += column;
+            sample.sumY += row;
+            sample.sumXX += double(column) * column;
+            sample.sumYY += double(row) * row;
+            sample.sumXY += double(column) * row;
+        }
+    return cached.emplace(sample);
+}
+
+std::vector<AreaGlyph> AreaLayout::Lay(const Cells& cells, const desktop::DesktopGlyphRun& run)
 {
     if (!raster_ || cells.empty() || run.glyphs.empty() || run.metrics.lineHeight <= 0) return {};
     const int width = static_cast<int>(raster_->width), height = static_cast<int>(raster_->height);
     Bounds extent{width, height, -1, -1};
-    std::vector<bool> inside(bounds_.size());
+    NextGeneration();
     double count = 0, sumX = 0, sumY = 0, sumXX = 0, sumXY = 0, sumYY = 0;
     for (auto cell : cells)
     {
-        if (inside.at(cell)) continue;
-        inside[cell] = true;
-        const auto& box = bounds_[cell];
-        for (int row = box.bottom; row <= box.top; row += 2)
-            for (int column = box.left; column <= box.right; column += 2)
-            {
-                const auto hit = At(column, row);
-                if (hit != cell && !water_[hit]) continue;
-                extent.Include(column, row);
-                ++count;
-                sumX += column;
-                sumY += row;
-                sumXX += double(column) * column;
-                sumYY += double(row) * row;
-                sumXY += double(column) * row;
-            }
+        if (marks_.at(cell) == generation_) continue;
+        marks_[cell] = generation_;
+        const auto& sample = Measure(cell);
+        if (!sample.count) continue;
+        extent.Include(sample.extent.left, sample.extent.bottom);
+        extent.Include(sample.extent.right, sample.extent.top);
+        count += sample.count;
+        sumX += sample.sumX;
+        sumY += sample.sumY;
+        sumXX += sample.sumXX;
+        sumYY += sample.sumYY;
+        sumXY += sample.sumXY;
     }
     if (!count) return {};
     const auto trim = [&](Point start, Point end, bool crossWater) -> std::optional<Segment> {
@@ -123,18 +156,19 @@ std::vector<AreaGlyph> AreaLayout::Lay(const Cells& cells, const desktop::Deskto
         {
             const bool valid = column >= 0 && column < width && row >= 0 && row < height;
             const auto cell = valid ? At(column, row) : 0;
-            if (inside[cell])
+            const bool inside = marks_[cell] == generation_;
+            if (inside)
             {
                 if (beyond) return {};
                 started = true;
             }
             if (started && !valid) beyond = true;
-            const bool allowed = cell && (water_[cell] ? crossWater : inside[cell] || !blocked_[cell]);
+            const bool allowed = cell && (water_[cell] ? crossWater : inside || !blocked_[cell]);
             if (started && allowed)
             {
                 const Point point{double(column), double(row)};
                 if (current++ == 0) first = point;
-                if (inside[cell] && current > longest)
+                if (inside && current > longest)
                 {
                     longest = current;
                     best = Segment{first, point};

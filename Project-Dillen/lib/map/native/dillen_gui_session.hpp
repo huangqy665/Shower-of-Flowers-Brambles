@@ -26,6 +26,11 @@ public:
         const std::vector<presentation_contract::PresentationAsset>& locatedAssets,
         const std::filesystem::path& sessionPath, const std::filesystem::path& contentRoot,
         const std::filesystem::path& saveRootOverride = {});
+    void Prepare(host::DeclaredSession& session,
+        const std::vector<presentation_contract::PresentationAsset>& locatedAssets,
+        const std::filesystem::path& sessionPath, const std::filesystem::path& contentRoot,
+        const std::filesystem::path& saveRootOverride = {});
+    void Activate();
     bool Available() const;
     desktop::DesktopGui& Frontend();
     desktop::DesktopModel& Model();
@@ -40,8 +45,8 @@ public:
     void SetSelectedSource(std::uint32_t source);
 
     void Info(dillen_gui_info& output) const;
-    void Update(double elapsedSeconds);
-    void Draw(std::uint32_t width, std::uint32_t height, dillen_gui_frame& output);
+    void Update(double elapsedSeconds, const map_host::TickDispatcher& dispatch = {});
+    void Draw(std::uint32_t width, std::uint32_t height, dillen_gui_frame& output, bool refresh = true);
     void Texture(std::uint32_t textureId, dillen_gui_texture& output) const;
     void Pointer(int x, int y, std::uint32_t flags, double wheel, std::uint32_t& consumed);
     void Key(std::uint32_t key, std::uint32_t flags, std::uint32_t scancode, std::uint32_t& consumed);

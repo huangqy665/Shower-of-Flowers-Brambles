@@ -96,8 +96,7 @@ std::int64_t Integer(const gui::GuiDataRegistry& data, const std::string& key)
 void ReadStyle(MapTextLayer& layer, const Assets& assets, const Asset& style)
 {
     const auto& properties = style.properties;
-    const auto& filter = Required(properties, "font_filter");
-    if ((filter != "linear" && filter != "nearest") || Required(properties, "visibility") != "distance_band"
+    if (Required(properties, "font_filter") != "nearest" || Required(properties, "visibility") != "distance_band"
         || Required(properties, "anchor") != "entity_centroid" || Required(properties, "collision") != "stable_id")
         Fail(style.canonicalName + ": unsupported label style");
     if (Reference(assets, properties, "font_asset", "font").assetPath.empty()) Fail("missing font payload");
@@ -125,6 +124,9 @@ void ReadStyle(MapTextLayer& layer, const Assets& assets, const Asset& style)
 
 struct MapTextLayer::Impl
 {
+    adapter::GuiQueryPublisher sources;
+    adapter::GuiTextPublisher text;
+    std::string role, query, invalid, textName;
     adapter::GuiQueryPublisher fade;
     adapter::GuiTextPublisher visibility;
     gui::GuiDataRegistry frame;
@@ -139,8 +141,7 @@ MapTextLayer::~MapTextLayer() = default;
 MapTextLayer::MapTextLayer(MapTextLayer&&) noexcept = default;
 MapTextLayer& MapTextLayer::operator=(MapTextLayer&&) noexcept = default;
 
-void MapTextLayer::Bind(const Assets& assets, host::StandaloneSession& session,
-    const std::function<std::string(std::string_view)>& localize)
+void MapTextLayer::Bind(const Assets& assets, host::StandaloneSession& session)
 {
     MapTextLayer next;
     const Asset* desktop = nullptr;
@@ -194,13 +195,27 @@ void MapTextLayer::Bind(const Assets& assets, host::StandaloneSession& session,
     state.frame.Set("map.layer.fade_in_milliseconds", Read(properties, "fade_in_milliseconds", 1, 60000));
     state.frame.Set("map.layer.fade_out_milliseconds", Read(properties, "fade_out_milliseconds", 1, 60000));
     std::string message;
-    adapter::GuiQueryPublisher queries;
-    adapter::GuiTextPublisher captions;
-    if (!queries.Bind({rows, sources}, session.Catalog(), message) || !captions.Bind({text}, message)
+    state.role = role;
+    state.query = query;
+    state.invalid = invalid;
+    state.textName = text.canonicalName;
+    if (!state.sources.Bind({rows, sources}, session.Catalog(), message) || !state.text.Bind({text}, message)
         || !state.fade.Bind({fade}, session.Catalog(), message) || !state.visibility.Bind({visibility}, message))
         Fail(message);
+    *this = std::move(next);
+}
+
+void MapTextLayer::Publish(host::StandaloneSession& session,
+    const std::function<std::string(std::string_view)>& localize)
+{
+    if (!impl_) return;
+    auto& state = *impl_;
+    const auto& query = state.query;
+    const auto& invalid = state.invalid;
+    auto queries = state.sources;
+    auto captions = state.text;
     gui::GuiDataRegistry data;
-    queries.Publish(session.Runtime().Query(), session.Catalog(), {{role, {kernel::QuerySubjectKind::World, 0}}},
+    queries.Publish(session.Runtime().Query(), session.Catalog(), {{state.role, {kernel::QuerySubjectKind::World, 0}}},
         data, state.policy);
     for (const auto& [name, result] : queries.Results())
         if (!result && !(name == query && result.status == runtime::QueryEvaluationStatus::Empty))
@@ -218,25 +233,31 @@ void MapTextLayer::Bind(const Assets& assets, host::StandaloneSession& session,
     ordered.reserve(list->items.size());
     for (const auto& row : list->items) ordered.push_back(&row);
     std::sort(ordered.begin(), ordered.end(), [](const auto* left, const auto* right) { return left->id < right->id; });
-    next.labels.reserve(ordered.size());
+    decltype(labels) next;
+    next.reserve(ordered.size());
     for (const auto* row : ordered)
     {
         const auto* source = std::get_if<std::int64_t>(row->Find("value"));
         const auto* present = std::get_if<std::string>(row->Find("has_label"));
         if (!source || *source <= 0 || *source > std::numeric_limits<std::uint32_t>::max()) Fail(query + ": invalid source ID");
-        if (!present || (*present != "yes" && *present != "no")) Fail(text.canonicalName + ": invalid has_label");
+        if (!present || (*present != "yes" && *present != "no")) Fail(state.textName + ": invalid has_label");
         if (*present == "no") continue;
         const auto* label = std::get_if<std::string>(row->Find("label"));
-        if (!label || label->empty()) Fail(text.canonicalName + ": missing label");
-        next.labels.emplace_back(static_cast<std::uint32_t>(*source), *label);
+        if (!label || label->empty()) Fail(state.textName + ": missing label");
+        next.emplace_back(static_cast<std::uint32_t>(*source), *label);
     }
-    *this = std::move(next);
+    labels = std::move(next);
+    state.initialized = false;
+    state.previousInBand = true;
+    state.previousTime = 0;
+    state.previousUnits = 0;
 }
 
-double MapTextLayer::Opacity(host::StandaloneSession& session, double distance, std::int64_t nowMs)
+double MapTextLayer::Opacity(const runtime::WorldQuerySnapshot& world, const kernel::FrozenRuntimeCatalog& catalog,
+    double distance, std::int64_t nowMs)
 {
     if (!impl_) return 0;
-    if (!session.IsReady() || !std::isfinite(distance) || nowMs < 0) Fail("invalid frame inputs");
+    if (!world.IsPublished() || !std::isfinite(distance) || nowMs < 0) Fail("invalid frame inputs");
     auto& state = *impl_;
     auto& data = state.frame;
     data.Set("map.frame.distance", distance);
@@ -245,7 +266,7 @@ double MapTextLayer::Opacity(host::StandaloneSession& session, double distance, 
     data.Set("map.frame.previous_units", state.previousUnits);
     data.Set("map.frame.previous_ms", state.previousTime);
     data.Set("map.frame.now_ms", nowMs);
-    state.fade.Publish(session.Runtime().Query(), session.Catalog(), {}, data, state.policy);
+    state.fade.Publish(world, catalog, {}, data, state.policy);
     const auto& result = state.fade.Results().at(state.fadeName);
     if (!result) Fail(state.fadeName + ": " + result.message);
     const auto scale = Integer(data, state.fadeName + ".scale");

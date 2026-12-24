@@ -25,7 +25,7 @@ class GuiPaint
 public:
     GuiPaint(const gui::GuiInterpreter& interpreter, GuiTextures& textures, GuiFonts& fonts,
         const Viewport& viewport, std::uint64_t time)
-        : interpreter_(interpreter), textures_(textures), fonts_(fonts), viewport_(viewport), fontSource_(fonts.Source(viewport.scale != 1.0))
+        : interpreter_(interpreter), textures_(textures), fonts_(fonts), viewport_(viewport), fontSource_(fonts.Source())
     {
         draw_.animationTimeMilliseconds = time;
         draw_.textureSize = [&](auto name, int& width, int& height) { return textures_.Size(name, width, height); };
@@ -88,7 +88,7 @@ public:
     {
         if (layer.candidates.empty() || layer.pixels <= 0 || layer.maxLabels <= 0
             || !std::isfinite(layer.opacity) || layer.opacity <= 0) return;
-        const auto source = fonts_.Source(true);
+        const auto& source = fontSource_;
         struct Face
         {
             std::string key;
@@ -345,8 +345,7 @@ public:
 
     void FlushFonts()
     {
-        fonts_.Flush(true);
-        if (viewport_.scale == 1.0) fonts_.Flush();
+        fonts_.Flush();
     }
 
     const gui::GuiVertexBuffer& Vertices(Layer& layer)
@@ -391,7 +390,7 @@ public:
 private:
     void ImageCaption(const DesktopCaption& caption)
     {
-        const auto source = fonts_.Source(true);
+        const auto& source = fontSource_;
         const auto* bitmap = interpreter_.FindBitmapFont(caption.font);
         const auto* outline = bitmap ? nullptr : interpreter_.FindOutlineFont(caption.font);
         std::string face;

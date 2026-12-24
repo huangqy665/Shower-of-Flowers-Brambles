@@ -7,7 +7,9 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -23,6 +25,11 @@
 #include "query_evaluator.hpp"
 #include "standalone_session.hpp"
 #include "package_content_digest.hpp"
+
+#ifdef DILLEN_PROBE_DESKTOP_MAP_PROJECTOR
+#include "desktop_map_projection.hpp"
+#include "world_transaction.hpp"
+#endif
 
 namespace
 {
@@ -51,6 +58,75 @@ std::uint32_t Pack(std::uint64_t declared)
         | ((declared & 0xFFull) << 16)
         | static_cast<std::uint32_t>(declared & 0xFF00ull)
         | static_cast<std::uint32_t>((declared >> 16) & 0xFFull);
+}
+
+void CheckLayers(const presentation::MapEntityIndex& map)
+{
+    using Value = kernel::MechanismValue;
+    using List = Value::List;
+    using Object = Value::Object;
+    const auto number = [](std::int64_t value) { return Value(value); };
+    const Value first(kernel::MechanismReference{kernel::MechanismReferenceKind::Entity, 0, map.EntityFor(1).value});
+    const Value second = number(map.SourceIdFor(2));
+    const Value third = number(map.SourceIdFor(3));
+    const std::vector<std::vector<std::uint32_t>> links{{}, {2}, {1, 3}, {2}};
+    std::vector<std::uint32_t> palette, stripes;
+    const auto compose = [&](Object fields) {
+        presentation::ComposeMapLayers(Value(std::move(fields)), map, links, palette, stripes);
+    };
+    const Value green(Object{{"channel", number(1)}, {"colour", number(0x00ff00)},
+        {"cells", Value(List{first, first})}, {"domain", Value(List{first, second, third})}, {"radius", number(1)}});
+    const Value red(Object{{"channel", number(2)}, {"colour", number(0xff0000)},
+        {"cells", Value(List{Value(List{second, third})})}});
+    compose({{"background", number(0)}, {"alpha", number(128)}, {"layers", Value(List{red, green})}});
+    Check(palette == std::vector<std::uint32_t>{0, 0x8000ff00, 0x8000ff00, 0x800000ff}
+        && stripes == std::vector<std::uint32_t>{0, 0x8000ff00, 0x800000ff, 0x800000ff},
+        "overlapping layers lost alpha, channel priority or radius");
+    const auto baseline = palette;
+    const auto baselinePattern = stripes;
+    compose({{"background", number(0)}, {"alpha", number(128)}, {"layers", Value(List{green, red})}});
+    Check(palette == baseline && stripes == baselinePattern, "channel overlap depends on publication order");
+
+    const Value levels(List{Value(Object{{"cells", Value(List{first, second})}, {"level", number(1)}}),
+        Value(Object{{"cells", Value(List{Value(Object{{"cell", first}, {"level", number(2)}})})}})});
+    compose({{"background", number(0)}, {"levels", levels}, {"scale", Value(List{number(1), number(2), number(3)})},
+        {"layers", Value(List{})}});
+    Check(stripes.empty() && palette == std::vector<std::uint32_t>{0, Pack(3), Pack(2), Pack(1)},
+        "level maximum or stripe reset failed");
+    const Value sample(Object{{"cell", first}, {"id", first}, {"low", number(0)}, {"colour", number(0xff0000)},
+        {"weights", Value(List{number(0), number(5)})}});
+    const Value ramp(Object{{"cells", Value(List{sample, sample})}, {"ramp", number(10)},
+        {"slots", Value(List{number(0), number(0), number(1)})}});
+    compose({{"background", number(0x808080)}, {"levels", levels}, {"dim_below", number(2)},
+        {"layers", Value(List{ramp})}});
+    Check(palette == std::vector<std::uint32_t>{0, Pack(0xff0000), Pack(0x404040), Pack(0x404040)},
+        "weighted samples failed to accumulate or dim");
+    const Value estimates(Object{{"cells", Value(List{sample})}, {"ramp", number(30)}, {"min_level", number(2)},
+        {"slots", Value(List{number(0), number(0), number(1)})}, {"cycle_slot", number(1)},
+        {"cycle", number(1)}, {"offset", number(3)}});
+    const Value gated(Object{{"cells", Value(List{first, second, third})}, {"min_level", number(1)},
+        {"max_level", number(1)}, {"colour", number(0x00ff00)}});
+    compose({{"background", number(0)}, {"levels", levels}, {"layers", Value(List{estimates, gated})}});
+    Check(palette == std::vector<std::uint32_t>{0, Pack(0x7f0000), Pack(0x00ff00), Pack(0)},
+        "level filtering or cyclic ramp weight failed");
+    const Value partition(Object{{"cells", Value(List{Value(List{first}), Value(List{third})})},
+        {"domain", Value(List{first, second, third})}, {"swatches", Value(List{number(11), number(22)})}});
+    compose({{"background", number(0)}, {"layers", Value(List{partition})}});
+    Check(palette == std::vector<std::uint32_t>{0, Pack(11), Pack(11), Pack(22)},
+        "partition seeds or stable tie order changed");
+    const Value group(Object{{"cell", third}, {"group", first}});
+    const Value linked(Object{{"cells", Value(List{first})}, {"colour", number(11)},
+        {"domain", Value(List{first, second})}, {"adjacent_groups", Value(List{group, group})}});
+    compose({{"background", number(0)}, {"layers", Value(List{linked})}});
+    Check(palette == std::vector<std::uint32_t>{0, Pack(11), Pack(11), Pack(11)},
+        "adjacent group did not inherit the bordering partition");
+    try
+    {
+        compose({{"background", number(0)}, {"layers", Value(List{Value(Object{
+            {"cells", Value(List{number(0)})}, {"colour", number(1)}})})}});
+        Check(false, "unmapped layer target was accepted");
+    }
+    catch (const std::invalid_argument&) {}
 }
 
 const presentation_contract::PresentationAsset* FindAsset(
@@ -176,6 +252,7 @@ int main()
     }
 
     presentation::MapModeSet modes;
+    CheckLayers(entities);
     if (modes.Bind(session.Catalog(), *modeAsset, message)
         != presentation::MapModeStatus::Ok)
     {
@@ -671,6 +748,85 @@ presentation_asset = {
             "a malformed polar_colour was accepted"
         );
     }
+
+#ifdef DILLEN_PROBE_DESKTOP_MAP_PROJECTOR
+    const auto checkDesktopProjection = [&] {
+        presentation_contract::PresentationAsset raster, profile;
+        raster.kind = "map_index_raster";
+        raster.canonicalName = "sample.map.raster";
+        raster.properties["province_count"] = std::to_string(count);
+        ids.canonicalName = "sample.map.ids";
+        profile.kind = "desktop_map";
+        profile.canonicalName = "sample.map.desktop";
+        profile.properties = {{"raster", raster.canonicalName}, {"source_ids", ids.canonicalName},
+            {"mode_set", modeAsset->canonicalName}, {"initial_mode", "political"}};
+        desktop::DesktopMapProjector projector;
+        if (!projector.Bind({profile, raster, ids, *modeAsset}, tableRoot, session.Catalog(), message))
+        {
+            Check(false, "desktop projection bind failed: " + message);
+            return;
+        }
+
+        auto& engine = session.Runtime();
+        const auto project = [&](const char* mode) {
+            auto result = projector.Project(engine.AcquireQuerySnapshot(), message, mode);
+            if (!result || result->palette.size() != count + 1u)
+            {
+                Check(false, std::string("invalid desktop projection for ") + mode + ": " + message);
+                result.reset();
+            }
+            return result;
+        };
+        const auto apply = [&](const kernel::WorldCommand& command) {
+            const auto before = engine.AcquireQuerySnapshot();
+            kernel::WorldTransaction transaction;
+            transaction.commands.push_back(command);
+            const bool published = engine.ApplyImmediate(transaction, before->Tick())
+                && engine.AcquireQuerySnapshot() != before;
+            Check(published, "desktop projection mutation did not publish a new snapshot");
+            return published;
+        };
+        const auto initial = project("political");
+        if (!initial) return;
+        const auto& links = world.Relations().Incoming(ownership, entities.EntityFor(1));
+        const auto* owner = links.empty() ? nullptr : world.Relations().Find(links.front());
+        const auto vacant = entities.EntityFor(3);
+        if (!owner || !vacant || !sea[3] || !unowned[3])
+        {
+            Check(false, "desktop projection requires an owner at index 1 and unowned sea at index 3");
+            return;
+        }
+        const auto beforeTick = engine.AcquireQuerySnapshot();
+        if (!engine.RunTick(beforeTick->Tick() + 1) || engine.AcquireQuerySnapshot() == beforeTick)
+        {
+            Check(false, "desktop projection empty tick did not publish a new snapshot");
+            return;
+        }
+        Check(project("political") == initial, "empty tick rebuilt the desktop projection");
+        if (!apply(kernel::WorldCommand::SetComponentField(vacant, geography, *isSea,
+                kernel::MechanismValue(std::int64_t{0})))) return;
+        Check(project("political") == initial, "unrelated terrain field rebuilt the political projection");
+
+        constexpr std::int64_t colour = 0x12AB34;
+        if (!apply(kernel::WorldCommand::SetComponentField(owner->source, identity, *colourSlot,
+                kernel::MechanismValue(colour)))) return;
+        const auto recoloured = project("political");
+        Check(recoloured && recoloured != initial && recoloured->palette[1] == Pack(colour)
+            && initial->palette[1] != Pack(colour), "owner field did not refresh an immutable projection");
+        if (!apply(kernel::WorldCommand::AddRelation(ownership, owner->source, vacant))) return;
+        const auto owned = project("political");
+        Check(owned && owned != recoloured && owned->palette[3] == Pack(colour),
+            "added ownership did not replace the absent colour");
+        if (!apply(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(ownership, owner->source, vacant)))) return;
+        const auto removed = project("political");
+        Check(removed && removed != owned && removed->palette[3] == politicalAbsent,
+            "removed ownership did not restore the absent colour");
+        const auto switched = project("terrain");
+        Check(switched && switched != removed && switched->palette[3] == landColour,
+            "mode switch did not project the previously unrelated terrain change");
+    };
+    if (!failures) checkDesktopProjection();
+#endif
 
     fs::remove(tableRoot / "ids.bin");
     fs::remove(tableRoot);

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <new>
 #include <set>
+#include <unordered_set>
 
 namespace dillen::desktop {
 namespace {
@@ -65,10 +66,91 @@ const Widget* Focused(const WindowFrame& frame)
     return nullptr;
 }
 
+int CoverBottom(const WindowFrame& frame, std::size_t index, const Viewport& viewport)
+{
+    const auto& widget = frame.pixels[index];
+    const auto& definition = *widget.definition;
+    if (frame.painted[index] || Control(widget) || HasTooltip(definition)) return viewport.height;
+    if (widget.depth != 0 || widget.listIndex >= 0 || !definition.moveable || definition.fullScreen) return 0;
+    return definition.dragHeight <= 0 ? viewport.height : viewport.Pixel(frame.logical[index].rect.y + definition.dragHeight);
+}
+
+struct Cover
+{
+    Rect rect;
+    bool wheelOnly = false;
+};
+
+void AddWidgetCover(std::vector<Cover>& covers, const Widget& widget, Rect clip)
+{
+    if (!widget.visible || !(widget.opacity > 0) || !Area(widget.rect)) return;
+    if (widget.hasClipRect) clip = Intersect(clip, widget.clipRect);
+    if (!Area(clip)) return;
+    if (!Transformed(widget.transform))
+    {
+        const auto rect = Intersect(clip, widget.rect);
+        if (Area(rect)) covers.push_back({rect});
+        return;
+    }
+
+    if (std::abs(widget.transform.scaleX) < 0.000001f || std::abs(widget.transform.scaleY) < 0.000001f) return;
+    const auto bounds = Bounds(widget);
+    const auto area = Intersect(clip, {bounds.x - 1, bounds.y - 1, bounds.width + 2, bounds.height + 2});
+    if (!Area(area)) return;
+    const int end = area.x + area.width;
+    Rect span{};
+    for (int row = area.y; row < area.y + area.height; ++row)
+    {
+        const auto inside = [&](int column) { return Contains(widget, column, row); };
+        int left = area.x, right = end;
+        if (span.width && inside(span.x + span.width / 2))
+        {
+            left = span.x;
+            right = span.x + span.width;
+        }
+        while (left > area.x && inside(left - 1)) --left;
+        while (right < end && inside(right)) ++right;
+        while (left < right && !inside(left)) ++left;
+        while (left < right && !inside(right - 1)) --right;
+        if (left == right) continue;
+        if (span.x == left && span.width == right - left && span.y + span.height == row)
+            ++span.height;
+        else
+        {
+            if (Area(span)) covers.push_back({span});
+            span = {left, row, right - left, 1};
+        }
+    }
+    if (Area(span)) covers.push_back({span});
+}
+
+std::vector<Cover> WindowCovers(const WindowFrame& frame, const Viewport& viewport)
+{
+    std::vector<Cover> covers;
+    covers.reserve(frame.pixels.size());
+    std::unordered_set<const gui::WidgetDefinition*> listBoxes;
+    for (std::size_t index = 0; index < frame.pixels.size(); ++index)
+    {
+        const auto& widget = frame.pixels[index];
+        if (widget.definition->type == Type::ListBox) listBoxes.insert(widget.definition);
+        auto clip = viewport.Screen();
+        clip.height = std::min(clip.height, CoverBottom(frame, index, viewport));
+        if (clip.height > 0) AddWidgetCover(covers, widget, clip);
+    }
+    for (const auto& slot : frame.lists)
+    {
+        if (!slot.enabled || slot.maximum <= 0 || !listBoxes.count(slot.definition)) continue;
+        if (Area(slot.area)) covers.push_back({slot.area, true});
+        if (Area(slot.scrollbar)) covers.push_back({slot.scrollbar, true});
+    }
+    return covers;
+}
+
 }
 
 struct DesktopGui::Impl
 {
+    presentation::GuiAssetCatalog assets;
     const gui::GuiInterpreter& interpreter;
     gui::GuiBackend& renderer;
     detail::GuiTextures textures;
@@ -79,16 +161,20 @@ struct DesktopGui::Impl
     struct Layer
     {
         detail::GuiPaint::Layer buffer;
+        std::optional<std::vector<Cover>> covers;
         bool animated = false;
     };
     std::vector<Layer> layers;
     detail::GuiPaint::Layer labelLayer;
     gui::GuiVertexBuffer combined;
+    std::size_t mapVertexCount = 0;
+    std::uint64_t coverRevision = 0;
     std::uint64_t lastRevision = 0;
     bool labelsDirty = true, tooltipDirty = false;
     std::set<std::string> dirtyWindows;
     std::string labelDiagnostic;
     std::map<std::string, WindowState> states;
+    std::set<std::string> preloaded;
     std::vector<WindowFrame> windows;
     Viewport viewport;
     gui::GuiEventRouter router;
@@ -99,13 +185,33 @@ struct DesktopGui::Impl
     bool pointerKnown = false;
     int pointerX = -1, pointerY = -1;
     TooltipState tooltip;
+    gui::WidgetDefinition surfaceTooltip;
     std::string shownTooltip;
     gui::GuiRect textArea{};
     std::chrono::steady_clock::time_point opened = std::chrono::steady_clock::now();
 
-    Impl(const presentation::GuiAssetCatalog& catalog, const std::vector<presentation_contract::PresentationAsset>& assets,
-        const fs::path& root, gui::GuiBackend& backend) : interpreter(catalog.Interpreter()), renderer(backend),
-        textures(interpreter, renderer, root, ArtRoot(assets)), fonts(textures, assets) {}
+    Impl(const presentation::GuiAssetCatalog& catalog, const std::vector<presentation_contract::PresentationAsset>& declarations,
+        const fs::path& root, gui::GuiBackend& backend) : assets(catalog), interpreter(assets.Interpreter()), renderer(backend),
+        textures(interpreter, renderer, root, ArtRoot(declarations)), fonts(textures, declarations, interpreter)
+    {
+        for (const auto& asset : declarations)
+        {
+            if (asset.kind != "desktop_view") continue;
+            const auto source = asset.properties.find("surface_tooltip");
+            if (source == asset.properties.end()) continue;
+            surfaceTooltip.name = source->second;
+            surfaceTooltip.tooltipSource = source->second;
+            surfaceTooltip.localizeTooltip = false;
+            const auto condition = asset.properties.find("surface_tooltip_when");
+            if (condition != asset.properties.end()) surfaceTooltip.visibleWhen = condition->second;
+        }
+        for (const auto& window : interpreter.Windows())
+        {
+            auto [entry, inserted] = states.try_emplace(window.name);
+            if (inserted && !entry->second.runtime.Bind(interpreter, window.name))
+                throw std::runtime_error("cannot bind native GUI window: " + window.name);
+        }
+    }
 
     WindowFrame* Find(std::string_view name)
     {
@@ -124,10 +230,7 @@ struct DesktopGui::Impl
                 const auto& widget = frame->pixels[next - 1];
                 if (wheel && frame->WheelOverList(widget, x, y)) return {&*frame, &widget};
                 if (!Contains(widget, x, y)) continue;
-                const auto& definition = *widget.definition;
-                if (frame->painted[next - 1] || Control(widget) || HasTooltip(definition) || (widget.depth == 0 && widget.listIndex < 0
-                    && definition.moveable && !definition.fullScreen && (definition.dragHeight <= 0
-                    || y < viewport.Pixel(frame->logical[next - 1].rect.y + definition.dragHeight)))) return {&*frame, &widget};
+                if (y < CoverBottom(*frame, next - 1, viewport)) return {&*frame, &widget};
             }
         return {};
     }
@@ -155,6 +258,10 @@ struct DesktopGui::Impl
     bool Preload(const std::vector<std::string>& names, std::string& message)
     {
         message.clear();
+        std::vector<std::string> pending;
+        for (const auto& name : names)
+            if (!preloaded.count(name)) pending.push_back(name);
+        if (pending.empty()) return true;
         std::set<std::string> loaded;
         const auto file = [&](const std::string& name) {
             int width = 0, height = 0;
@@ -187,7 +294,13 @@ struct DesktopGui::Impl
             else if (name.find_first_of("/\\") != std::string::npos || fs::u8path(name).has_extension()) file(name);
             else throw std::runtime_error("unregistered native GUI static resource: " + name);
         };
-        for (const auto* definition : StaticGuiDefinitions(interpreter, names))
+        if (HasTooltip(surfaceTooltip))
+        {
+            Widget surface;
+            surface.definition = &surfaceTooltip;
+            resource(TooltipDefinitionOf(interpreter, surface).spriteName);
+        }
+        for (const auto* definition : StaticGuiDefinitions(interpreter, pending))
         {
             std::vector<std::string> dependencies{definition->frameSpriteName,
                 definition->pressedSpriteName, definition->tooltipSpriteName, definition->progressResourceName,
@@ -215,6 +328,7 @@ struct DesktopGui::Impl
                     std::cerr << "DESKTOP_GUI_PRELOAD_WARNING " << definition->name << ": " << error.what() << std::endl;
                 }
         }
+        preloaded.insert(pending.begin(), pending.end());
         return true;
     }
 
@@ -251,7 +365,7 @@ struct DesktopGui::Impl
         if (width <= 0 || height <= 0) throw std::runtime_error("native GUI requires a positive framebuffer size");
         Viewport next(width, height, layout);
         layout.textureSize = [this](auto name, int& wide, int& high) { return textures.Size(name, wide, high); };
-        layout.measureText = [this, source = fonts.Source(next.scale != 1.0)](const auto& text) {
+        layout.measureText = [this, source = fonts.Source()](const auto& text) {
             return gui::MeasureHorizontalGuiText(text, interpreter, source);
         };
         const auto time = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - opened).count();
@@ -283,9 +397,7 @@ struct DesktopGui::Impl
                 if (!definition) throw std::runtime_error("undeclared or ambiguous native GUI window: " + name);
                 if (!definition->visible || definition->opacity <= 0 || (!definition->visibleWhen.empty()
                     && layout.conditionEvaluator && !layout.conditionEvaluator(definition->visibleWhen))) continue;
-                auto& state = states[name];
-                if (!state.runtime.IsBound() && !state.runtime.Bind(interpreter, name))
-                    throw std::runtime_error("cannot bind native GUI window: " + name);
+                auto& state = states.at(name);
                 auto& frame = drawn.emplace_back();
                 frame.state = &state;
                 if (auto* previous = Find(name))
@@ -303,6 +415,7 @@ struct DesktopGui::Impl
             viewport = next;
             windows.swap(drawn);
             layers.swap(fresh);
+            ++coverRevision;
             if (!Find(focus)) focus.clear();
             if (!Find(hover)) hover.clear();
             if (!windows.empty())
@@ -350,19 +463,32 @@ struct DesktopGui::Impl
                 layer.animated = paint.Animated();
                 layer.buffer = paint.FinishLayer();
                 frame = std::move(replacement);
+                layer.covers.reset();
+                ++coverRevision;
             }
         }
         shownTooltip.clear();
         const auto hit = pointerKnown && !captured ? At(pointerX, pointerY) : Hit{};
         const auto* target = UpdateTooltip(hit);
-        const auto* caption = target ? &hit.frame->captions.at(target->order) : nullptr;
-        if (caption) paint.Tooltip(*target, caption->tooltip, pointerX, pointerY);
+        Widget surface;
+        if (target) shownTooltip = hit.frame->captions.at(target->order).tooltip;
+        else if (!hit.frame && pointerKnown && !captured && Inside(viewport.Screen(), pointerX, pointerY)
+            && HasTooltip(surfaceTooltip) && (surfaceTooltip.visibleWhen.empty()
+                || (layout.conditionEvaluator && layout.conditionEvaluator(surfaceTooltip.visibleWhen))))
+        {
+            surface.definition = &surfaceTooltip;
+            surface.rect = {pointerX, pointerY, 1, 1};
+            shownTooltip = TooltipTextOf(surface, layout);
+            target = &surface;
+        }
+        if (!shownTooltip.empty()) paint.Tooltip(*target, shownTooltip, pointerX, pointerY);
         combined.vertices.clear();
         combined.batches.clear();
         paint.FlushFonts();
         Append(paint.Vertices(labelLayer));
+        mapVertexCount = combined.VertexCount();
         for (auto& layer : layers) Append(paint.Vertices(layer.buffer));
-        if (caption)
+        if (!shownTooltip.empty())
         {
             auto overlay = paint.FinishLayer();
             Append(paint.Vertices(overlay));
@@ -371,7 +497,6 @@ struct DesktopGui::Impl
         lastRevision = revision;
         labelsDirty = tooltipDirty = false;
         dirtyWindows.clear();
-        if (caption) shownTooltip = caption->tooltip;
         SyncText();
     }
 
@@ -686,7 +811,7 @@ DesktopGlyphRun DesktopGui::BitmapRun(const std::string& style, const std::strin
     DesktopGlyphRun run;
     if (!impl_ || text.empty()) return run;
     const auto* declaration = impl_->interpreter.FindBitmapFont(style);
-    const auto source = impl_->fonts.Source(true, detail::GuiFonts::BitmapInk::Native);
+    const auto source = impl_->fonts.Source(detail::GuiFonts::BitmapInk::Native);
     if (!declaration || !source.face(declaration->fontName, run.texture, run.metrics))
         throw std::runtime_error("missing native bitmap font: " + style);
     if (const auto* space = source.glyph(run.texture, U' ')) run.space = space->advance;
@@ -760,12 +885,34 @@ bool DesktopGui::Draw(const std::vector<std::string>& windows, const Layout& con
     return true;
 }
 
+std::size_t DesktopGui::MapVertexCount() const { return impl_ ? impl_->mapVertexCount : 0; }
+
+std::uint64_t DesktopGui::CoverRevision() const { return impl_ ? impl_->coverRevision : 0; }
+
+void DesktopGui::VisitCovers(const std::function<void(gui::GuiRect, bool)>& visit) const
+{
+    if (!impl_ || !visit) return;
+    if (impl_->captured)
+    {
+        visit(impl_->viewport.Screen(), false);
+        return;
+    }
+    for (std::size_t index = 0; index < impl_->windows.size(); ++index)
+    {
+        auto& covers = impl_->layers[index].covers;
+        if (!covers) covers = WindowCovers(impl_->windows[index], impl_->viewport);
+        for (const auto& cover : *covers) visit(cover.rect, cover.wheelOnly);
+    }
+}
+
 bool DesktopGui::Input(const DesktopGuiInput& input, const Callback& dispatch)
 {
     if (!impl_) return false;
     std::vector<Action> actions;
+    const bool wasCaptured = impl_->captured;
     const bool consumed = !input.keysPressed.empty() || !input.textInput.empty() || input.hasPreedit
         ? impl_->Keyboard(input, actions) : impl_->Pointer(input, actions);
+    if (wasCaptured != impl_->captured) ++impl_->coverRevision;
     if (dispatch) for (const auto& action : actions) dispatch(action);
     return consumed;
 }
@@ -779,19 +926,7 @@ std::string DesktopGui::TooltipText() const { return impl_ ? impl_->shownTooltip
 const gui::GuiObject* DesktopGui::FindGraphic(std::string_view group, std::string_view type, std::string_view name) const
 {
     if (!impl_ || group.empty() || type.empty() || name.empty()) return nullptr;
-    const gui::GuiObject* result = nullptr;
-    for (const auto& document : impl_->interpreter.Documents())
-        for (const auto& section : document.root.fields)
-        {
-            if (section.name != group || !section.value.block) continue;
-            for (const auto& entry : section.value.block->fields)
-            {
-                if (entry.name != type || !entry.value.block) continue;
-                for (const auto& field : entry.value.block->fields)
-                    if (field.name == "name" && field.value.scalar == name) result = entry.value.block.get();
-            }
-        }
-    return result;
+    return impl_->assets.FindGraphic(group, type, name);
 }
 
 bool DesktopGui::Locate(std::string_view window, std::string_view widget, std::string_view list, int index, int& x, int& y) const

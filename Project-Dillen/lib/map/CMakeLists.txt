@@ -39,19 +39,3 @@ target_include_directories(
         "${CMAKE_CURRENT_SOURCE_DIR}/geometry"
         "${CMAKE_CURRENT_SOURCE_DIR}/interaction"
 )
-
-if(TARGET project_dillen_presentation_gl)
-    target_sources(
-        project_dillen_presentation_gl
-        PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/gl/gpu_picking_gl.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gl/gpu_picking_gl.hpp"
-    )
-    target_include_directories(
-        project_dillen_presentation_gl
-        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/gl"
-    )
-endif()
-
-# The Godot host and its native bridge are registered after src/host.
-# No SDL desktop map target remains.

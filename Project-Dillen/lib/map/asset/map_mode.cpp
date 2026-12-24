@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <stdexcept>
 
 #include "algorithm_execution_budget.hpp"
 #include "algorithm_execution_policy.hpp"
@@ -153,6 +154,7 @@ bool ReadModeMapping(
                 return false;
             }
             mode.lookup.push_back(row);
+            mode.colourByValue.emplace(row.value, row.colour);
         }
         if (mode.lookup.empty())
         {
@@ -196,12 +198,7 @@ MapModeStatus MapModeSet::Bind(
     std::string& message
 )
 {
-    bound_ = false;
-    modes_.clear();
-    palette_.clear();
-    polarColour_ = 0;
-    hasPolarColour_ = false;
-    catalog_ = nullptr;
+    *this = {};
 
     if (!catalog.IsFrozen())
     {
@@ -232,6 +229,17 @@ MapModeStatus MapModeSet::Bind(
         hasPolarColour_ = true;
     }
 
+    using Query = presentation_contract::PresentationAssetQuery;
+    std::unordered_map<std::string, const Query*> declarations;
+    std::unordered_map<const Query*, kernel::CompiledQueryBinding> bindings;
+    declarations.reserve(asset.queries.size());
+    for (const auto& query : asset.queries) declarations.emplace(query.name, &query);
+    const auto compile = [&](const Query* query, kernel::CompiledQueryBinding& output, std::string& why) {
+        auto [entry, inserted] = bindings.try_emplace(query);
+        if (inserted && !kernel::CompileQueryBinding(query->binding, catalog, entry->second, why)) return false;
+        output = entry->second;
+        return true;
+    };
     for (const presentation_contract::PresentationAssetNode& node : asset.content)
     {
         if (node.key != "mode" || !node.block)
@@ -252,19 +260,18 @@ MapModeStatus MapModeSet::Bind(
         for (const auto& field : node.children)
         {
             if (field.key != "pattern_query") continue;
-            const auto declared = std::find_if(asset.queries.begin(), asset.queries.end(),
-                [&](const auto& candidate) { return candidate.name == field.value; });
-            if (declared == asset.queries.end() || declared->binding.subject != kernel::QuerySubjectKind::Entity)
+            const auto declared = declarations.find(field.value);
+            if (declared == declarations.end() || declared->second->binding.subject != kernel::QuerySubjectKind::Entity)
             {
                 message = "unknown Entity pattern query: " + field.value;
                 return MapModeStatus::ModeInvalid;
             }
             kernel::CompiledQueryBinding compiled;
-            if (!kernel::CompileQueryBinding(declared->binding, catalog, compiled, message))
+            if (!compile(declared->second, compiled, message))
                 return MapModeStatus::PathUnresolved;
             mode.patternQueries.push_back(std::move(compiled));
         }
-        if (Find(mode.id) != modes_.size())
+        if (!modeById_.emplace(mode.id, modes_.size()).second)
         {
             message = "two map modes are both called '" + mode.id + "'";
             return MapModeStatus::ModeInvalid;
@@ -286,16 +293,8 @@ MapModeStatus MapModeSet::Bind(
         const presentation_contract::PresentationAssetNode* named = Child(node, "query");
         if (named != nullptr)
         {
-            const presentation_contract::PresentationAssetQuery* declared = nullptr;
-            for (const presentation_contract::PresentationAssetQuery& candidate
-                : asset.queries)
-            {
-                if (candidate.name == named->value)
-                {
-                    declared = &candidate;
-                    break;
-                }
-            }
+            const auto entry = declarations.find(named->value);
+            const auto* declared = entry == declarations.end() ? nullptr : entry->second;
             if (declared == nullptr)
             {
                 message = "map mode '" + mode.id + "' names query '"
@@ -313,11 +312,7 @@ MapModeStatus MapModeSet::Bind(
                 return MapModeStatus::ModeInvalid;
             }
             std::string namedWhy;
-            if (!kernel::CompileQueryBinding(
-                    declared->binding,
-                    catalog,
-                    mode.query,
-                    namedWhy))
+            if (!compile(declared, mode.query, namedWhy))
             {
                 message = "map mode '" + mode.id + "' query '" + named->value
                     + "': " + namedWhy;
@@ -413,14 +408,8 @@ MapModeStatus MapModeSet::Bind(
 
 std::size_t MapModeSet::Find(const std::string& id) const noexcept
 {
-    for (std::size_t index = 0; index < modes_.size(); ++index)
-    {
-        if (modes_[index].id == id)
-        {
-            return index;
-        }
-    }
-    return modes_.size();
+    const auto found = modeById_.find(id);
+    return found == modeById_.end() ? modes_.size() : found->second;
 }
 
 MapModeStatus MapModeSet::Refresh(
@@ -450,6 +439,7 @@ MapModeStatus MapModeSet::Refresh(
     palette_.assign(static_cast<std::size_t>(map.Count()) + 1u, 0u);
     patternPalette_.assign(rule.patternQueries.empty() ? 0 : palette_.size(), 0u);
     absent_ = 0;
+    const kernel::AlgorithmExecutionPolicy policy;
 
     for (std::uint32_t index = 1; index <= map.Count(); ++index)
     {
@@ -465,7 +455,6 @@ MapModeStatus MapModeSet::Refresh(
         // anything, but the read path charges for fan-out and a shared budget
         // would make the fourteen thousandth province behave differently from
         // the first.
-        kernel::AlgorithmExecutionPolicy policy;
         runtime::AlgorithmExecutionBudget budget(policy);
         for (const auto& pattern : rule.patternQueries)
         {
@@ -513,17 +502,10 @@ MapModeStatus MapModeSet::Refresh(
             break;
         case MapModeMappingKind::Lookup:
         {
-            bool found = false;
-            for (const MapModeLookupEntry& entry : rule.lookup)
-            {
-                if (entry.value == value)
-                {
-                    palette_[index] = entry.colour;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
+            const auto found = rule.colourByValue.find(value);
+            if (found != rule.colourByValue.end())
+                palette_[index] = found->second;
+            else
             {
                 palette_[index] = rule.absent;
                 ++absent_;
@@ -541,6 +523,312 @@ MapModeStatus MapModeSet::Refresh(
         }
     }
     return MapModeStatus::Ok;
+}
+
+namespace {
+
+using LayerValue = kernel::MechanismValue;
+using LayerFields = LayerValue::Object;
+using LayerList = LayerValue::List;
+
+std::uint32_t LayerNumber(const LayerValue& value, std::uint32_t limit)
+{
+    const auto* number = std::get_if<std::int64_t>(&value.data);
+    if (!number || *number < 0 || static_cast<std::uint64_t>(*number) > limit)
+        throw std::invalid_argument("Invalid map layer number");
+    return static_cast<std::uint32_t>(*number);
+}
+
+std::uint32_t LayerOption(const LayerFields& fields, const char* key, std::uint32_t fallback, std::uint32_t limit)
+{
+    const auto found = fields.find(key);
+    return found == fields.end() ? fallback : LayerNumber(found->second, limit);
+}
+
+template<class Visit>
+void VisitCells(const LayerValue& cells, const MapEntityIndex& map, const Visit& visit, unsigned depth = 0)
+{
+    if (depth > 16) throw std::invalid_argument("Map layer nesting limit exceeded");
+    if (const auto* list = std::get_if<LayerList>(&cells.data))
+    {
+        for (const auto& item : *list) VisitCells(item, map, visit, depth + 1);
+        return;
+    }
+    const auto* row = std::get_if<LayerFields>(&cells.data);
+    const auto& key = row ? row->at("cell") : cells;
+    std::uint32_t dense = 0;
+    if (const auto* entity = std::get_if<kernel::MechanismReference>(&key.data))
+    {
+        if (entity->kind == kernel::MechanismReferenceKind::Entity)
+            dense = map.IndexFor(kernel::EntityId{entity->value});
+    }
+    else dense = map.IndexForSource(LayerNumber(key, UINT32_MAX));
+    if (!dense) throw std::invalid_argument("Map layer references an unmapped cell");
+    visit(dense, row);
+}
+
+std::vector<std::uint32_t> MapLevels(const LayerFields& fields, const MapEntityIndex& map)
+{
+    const auto count = static_cast<std::size_t>(map.Count()) + 1;
+    std::vector<std::uint32_t> levels(count);
+    if (const auto bands = fields.find("levels"); bands != fields.end())
+        for (const auto& item : std::get<LayerList>(bands->second.data))
+        {
+            const auto& band = std::get<LayerFields>(item.data);
+            const auto level = LayerOption(band, "level", 0, 255);
+            VisitCells(band.at("cells"), map, [&](auto dense, const LayerFields* row) {
+                levels[dense] = std::max(levels[dense], row ? LayerOption(*row, "level", level, 255) : level);
+            });
+        }
+    return levels;
+}
+
+std::vector<MapModeIcon> LayerIcons(const LayerFields& fields, const MapEntityIndex& map,
+    const std::vector<std::uint32_t>* levels)
+{
+    std::vector<MapModeIcon> icons;
+    const auto markers = fields.find("icons");
+    if (markers == fields.end()) return icons;
+    std::vector<const LayerFields*> ordered;
+    for (const auto& item : std::get<LayerList>(markers->second.data))
+        ordered.push_back(&std::get<LayerFields>(item.data));
+    std::stable_sort(ordered.begin(), ordered.end(), [](const auto* first, const auto* second) {
+        return LayerOption(*first, "order", 0, UINT32_MAX) < LayerOption(*second, "order", 0, UINT32_MAX);
+    });
+    std::vector<std::uint32_t> detailLevels;
+    std::vector<std::size_t> emitted(static_cast<std::size_t>(map.Count()) + 1);
+    std::size_t ordinal = 0;
+    for (const auto* entry : ordered)
+    {
+        const auto& group = *entry;
+        ++ordinal;
+        const auto& graphic = std::get<std::string>(group.at("graphic").data);
+        if (graphic.empty()) throw std::invalid_argument("Empty map icon graphic");
+        const auto detail = LayerOption(group, "detail_level", 0, 255);
+        if (detail && !levels)
+        {
+            detailLevels = MapLevels(fields, map);
+            levels = &detailLevels;
+        }
+        const auto offset = [&](const char* key) {
+            const auto found = group.find(key);
+            const auto value = found == group.end() ? 0 : std::get<std::int64_t>(found->second.data);
+            if (value < INT32_MIN || value > INT32_MAX) throw std::invalid_argument("Invalid map icon offset");
+            return static_cast<std::int32_t>(value);
+        };
+        const auto right = offset("right"), down = offset("down");
+        const auto type = group.find("graphic_type");
+        const auto anchor = group.find("anchor");
+        VisitCells(group.at("cells"), map, [&](auto dense, const LayerFields* row) {
+            const bool absolute = row && (row->count("x_milli") || row->count("y_milli"));
+            if (!absolute && emitted[dense] == ordinal) return;
+            emitted[dense] = ordinal;
+            MapModeIcon icon;
+            icon.graphic = graphic;
+            icon.dense = dense;
+            icon.right = right;
+            icon.down = down;
+            if (type != group.end()) icon.graphicType = std::get<std::string>(type->second.data);
+            if (anchor != group.end()) icon.anchor = std::get<std::string>(anchor->second.data);
+            if (absolute)
+                icon.centre = MapModeIcon::Point{
+                    static_cast<double>(std::get<std::int64_t>(row->at("x_milli").data)) / 1000.0,
+                    static_cast<double>(std::get<std::int64_t>(row->at("y_milli").data)) / 1000.0};
+            if (row && (!detail || (*levels)[dense] >= detail))
+            {
+                icon.frame = LayerOption(*row, "frame", 0, INT32_MAX);
+                icon.scaleMilli = LayerOption(*row, "scale_milli", 1000, INT32_MAX);
+            }
+            icons.push_back(std::move(icon));
+        });
+    }
+    return icons;
+}
+
+}
+
+std::vector<MapModeIcon> ComposeMapIcons(const kernel::MechanismValue& document, const MapEntityIndex& map,
+    std::vector<std::uint32_t>* levels)
+{
+    const auto& fields = std::get<LayerFields>(document.data);
+    if (levels) *levels = MapLevels(fields, map);
+    return LayerIcons(fields, map, levels);
+}
+
+std::vector<std::uint8_t> ComposeMapVariants(const kernel::MechanismValue& document, const MapEntityIndex& map)
+{
+    const auto& fields = std::get<LayerFields>(document.data);
+    std::vector<std::uint8_t> variants;
+    for (const auto& item : std::get<LayerList>(fields.at("layers").data))
+    {
+        const auto& layer = std::get<LayerFields>(item.data);
+        const auto cells = layer.find("cells");
+        if (cells == layer.end()) continue;
+        VisitCells(cells->second, map, [&](auto dense, const LayerFields* row) {
+            if (!row || !row->count("tree_variant")) return;
+            if (variants.empty()) variants.resize(static_cast<std::size_t>(map.Count()) + 1);
+            variants[dense] = static_cast<std::uint8_t>(LayerNumber(row->at("tree_variant"), 1));
+        });
+    }
+    return variants;
+}
+
+void ComposeMapLayers(const kernel::MechanismValue& document, const MapEntityIndex& map,
+    const std::vector<std::vector<std::uint32_t>>& links, std::vector<std::uint32_t>& palette,
+    std::vector<std::uint32_t>& pattern, std::vector<MapModeIcon>* icons)
+{
+    const auto& fields = std::get<LayerFields>(document.data);
+    const auto count = static_cast<std::size_t>(map.Count()) + 1;
+    const auto alpha = LayerOption(fields, "alpha", 255, 255) << 24;
+    const auto dimBelow = LayerOption(fields, "dim_below", 0, 255);
+    const auto background = LayerNumber(fields.at("background"), 0xffffff);
+    const auto levels = MapLevels(fields, map);
+    if (icons) *icons = LayerIcons(fields, map, &levels);
+
+    std::vector<std::uint32_t> ground(count, background), stripes(count, background);
+    if (const auto scale = fields.find("scale"); scale != fields.end())
+    {
+        const auto& colours = std::get<LayerList>(scale->second.data);
+        for (std::size_t dense = 1; dense < count; ++dense)
+            ground[dense] = stripes[dense] = LayerNumber(colours.at(levels[dense]), 0xffffff);
+    }
+    std::vector<unsigned> channels(count);
+    for (const auto& item : std::get<LayerList>(fields.at("layers").data))
+    {
+        const auto& layer = std::get<LayerFields>(item.data);
+        const auto minimum = LayerOption(layer, "min_level", 0, 255);
+        const auto maximum = LayerOption(layer, "max_level", 255, 255);
+        const auto channel = LayerOption(layer, "channel", 3, 3);
+        if (!channel || minimum > maximum) throw std::invalid_argument("Invalid map layer filter");
+        const auto paint = [&](std::uint32_t dense, std::uint32_t colour) {
+            if (levels[dense] < minimum || levels[dense] > maximum) return;
+            if ((channel & 1) || !(channels[dense] & 1)) ground[dense] = colour;
+            if ((channel & 2) || !(channels[dense] & 2)) stripes[dense] = colour;
+            channels[dense] |= channel;
+        };
+
+        const auto domain = layer.find("domain");
+        const auto swatches = layer.find("swatches");
+        const auto ramp = layer.find("ramp");
+        const auto colour = LayerOption(layer, "colour", UINT32_MAX, 0xffffff);
+        std::vector<std::uint32_t> queue, distances;
+        if (domain != layer.end())
+        {
+            if (links.size() != count) throw std::invalid_argument("Map layer requires adjacency");
+            distances.resize(count, UINT32_MAX - 1);
+            VisitCells(domain->second, map, [&](auto dense, const LayerFields*) { distances[dense] = UINT32_MAX; });
+        }
+        const auto seed = [&](std::uint32_t dense, std::uint32_t rgb) {
+            if (rgb == UINT32_MAX) throw std::invalid_argument("Missing map layer colour");
+            if (domain != layer.end())
+            {
+                if (distances[dense] == UINT32_MAX - 1) return;
+                if (distances[dense] == UINT32_MAX)
+                {
+                    distances[dense] = 0;
+                    queue.push_back(dense);
+                }
+            }
+            paint(dense, rgb);
+        };
+        if (swatches != layer.end())
+        {
+            const auto& colours = std::get<LayerList>(swatches->second.data);
+            const auto& groups = std::get<LayerList>(layer.at("cells").data);
+            for (std::size_t index = 0; index < std::min(groups.size(), colours.size()); ++index)
+            {
+                const auto rgb = LayerNumber(colours[index], 0xffffff);
+                VisitCells(groups[index], map, [&](auto dense, const LayerFields*) { seed(dense, rgb); });
+            }
+        }
+        else if (ramp != layer.end())
+        {
+            const auto limit = LayerNumber(ramp->second, UINT32_MAX);
+            if (!limit) throw std::invalid_argument("Empty map layer ramp");
+            const auto& slots = std::get<LayerList>(layer.at("slots").data);
+            const auto cycle = LayerOption(layer, "cycle", 0, UINT32_MAX);
+            const auto offset = LayerOption(layer, "offset", 0, UINT32_MAX);
+            const auto cycleSlot = LayerOption(layer, "cycle_slot", 0, UINT32_MAX);
+            std::vector<std::uint32_t> totals(count);
+            VisitCells(layer.at("cells"), map, [&](auto dense, const LayerFields* row) {
+                if (!row) throw std::invalid_argument("Missing map layer sample");
+                const auto slot = LayerNumber(slots.at(levels[dense]), UINT32_MAX);
+                const auto& weights = std::get<LayerList>(row->at("weights").data);
+                std::uint64_t weight = LayerNumber(weights.at(slot), UINT32_MAX);
+                if (cycle && slot == cycleSlot)
+                {
+                    const auto& key = std::get<kernel::MechanismReference>(row->at("id").data);
+                    weight *= std::min<std::uint64_t>(UINT32_MAX, key.value % cycle + offset);
+                }
+                totals[dense] += static_cast<std::uint32_t>(std::min<std::uint64_t>(limit - totals[dense], weight));
+                if (totals[dense])
+                    paint(dense, Blend(LayerNumber(row->at("low"), 0xffffff),
+                        LayerNumber(row->at("colour"), 0xffffff), totals[dense], limit) & 0xffffff);
+            });
+        }
+        else VisitCells(layer.at("cells"), map, [&](auto dense, const LayerFields* row) {
+            seed(dense, row ? LayerOption(*row, "colour", colour, 0xffffff) : colour);
+        });
+        if (domain != layer.end())
+        {
+            const auto radius = LayerOption(layer, "radius", UINT32_MAX, UINT32_MAX);
+            for (std::size_t head = 0; head < queue.size(); ++head)
+            {
+                const auto dense = queue[head];
+                if (distances[dense] >= radius) continue;
+                for (auto neighbor : links[dense])
+                {
+                    if (distances.at(neighbor) != UINT32_MAX) continue;
+                    distances[neighbor] = distances[dense] + 1;
+                    queue.push_back(neighbor);
+                    paint(neighbor, channel == 2 ? stripes[dense] : ground[dense]);
+                }
+            }
+            if (const auto adjacent = layer.find("adjacent_groups"); adjacent != layer.end())
+            {
+                std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> groups;
+                std::vector<bool> assigned(count);
+                VisitCells(adjacent->second, map, [&](auto dense, const LayerFields* row) {
+                    if (!row) throw std::invalid_argument("Missing adjacent group");
+                    if (assigned[dense] || distances[dense] != UINT32_MAX - 1) return;
+                    const auto& group = std::get<kernel::MechanismReference>(row->at("group").data);
+                    if (!group.value) throw std::invalid_argument("Invalid adjacent group");
+                    groups[group.value].push_back(dense);
+                    assigned[dense] = true;
+                });
+                for (const auto& entry : groups)
+                {
+                    std::unordered_map<std::uint32_t, std::uint32_t> borders;
+                    for (auto dense : entry.second)
+                        for (auto neighbor : links[dense])
+                            if (distances.at(neighbor) < UINT32_MAX - 1)
+                                ++borders[channel == 2 ? stripes[neighbor] : ground[neighbor]];
+                    if (borders.empty()) continue;
+                    const auto best = std::max_element(borders.begin(), borders.end(), [](const auto& left, const auto& right) {
+                        return left.second != right.second ? left.second < right.second : left.first > right.first;
+                    });
+                    for (auto dense : entry.second) paint(dense, best->first);
+                }
+            }
+        }
+    }
+
+    palette.resize(count);
+    pattern.resize(count);
+    palette[0] = pattern[0] = 0;
+    for (std::size_t dense = 1; dense < count; ++dense)
+    {
+        const auto source = map.SourceIdFor(static_cast<std::uint32_t>(dense));
+        const auto canonical = map.IndexForSource(source);
+        const auto sample = canonical ? canonical : dense;
+        const auto pack = [&](std::uint32_t rgb) {
+            if (levels[sample] < dimBelow) rgb = (rgb >> 1) & 0x7f7f7f;
+            return alpha | (PackColour(rgb) & 0xffffff);
+        };
+        palette[dense] = pack(ground[sample]);
+        pattern[dense] = pack(stripes[sample]);
+    }
+    if (palette == pattern) pattern.clear();
 }
 
 }

@@ -14,6 +14,7 @@
 #include "gui_data.hpp"
 #include "presentation_asset.hpp"
 #include "query_evaluator.hpp"
+#include "world_query_snapshot.hpp"
 #include "static_definition_registry.hpp"
 
 namespace dillen::adapter {
@@ -77,6 +78,7 @@ public:
 private:
     struct CachedEvaluation
     {
+        std::shared_ptr<const runtime::WorldQueryDependencies> dependencies;
         runtime::QuerySubject subject;
         std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
         kernel::MechanismValue::Object inputs;
@@ -85,23 +87,30 @@ private:
     };
     struct Binding
     {
+        struct Field
+        {
+            std::string path, definitionSource;
+            std::vector<std::string> segments;
+        };
+        struct Role { std::string name; bool declared; };
         std::string name;
         std::string subject;
         kernel::CompiledQueryBinding query;
         std::string asset;
         bool listValue = false;
+        bool declaredSubject = false;
         std::string rowKey;
-        std::map<std::string, std::string> fields;
-        std::map<std::string, std::string> definitionSources;
-        std::map<std::string, std::string> roles;
-        struct Input { std::string name, data, list; bool projected = false; };
+        std::vector<std::string> rowPath;
+        std::map<std::string, Field> fields;
+        std::vector<Role> roles;
+        struct Input { std::string name, data, list, key, selectedBy; bool projected = false; };
         std::vector<Input> inputs;
-        std::optional<CachedEvaluation> evaluation;
     };
     struct SubjectCandidate
     {
         std::string query, field, rowSource, source;
         std::size_t queryIndex = 0;
+        std::vector<std::string> fieldPath;
     };
     struct SubjectBinding
     {
@@ -122,16 +131,21 @@ private:
     static void ResetValues(const Invalidations& resets, presentation::gui::GuiDataRegistry& data);
     void ClearEvaluations();
     void ReportProfile(std::uint64_t elapsedMicroseconds) const;
-    std::vector<Binding> bindings_;
-    std::vector<SubjectBinding> subjectBindings_;
-    std::map<std::string, std::size_t> subjectNames_;
-    std::vector<PublicationStep> publicationOrder_;
-    std::vector<std::vector<std::size_t>> subjectDependencies_;
-    std::map<std::string, std::string> outputNames_;
+    struct Plan
+    {
+        std::vector<Binding> bindings;
+        std::vector<SubjectBinding> subjectBindings;
+        std::map<std::string, std::size_t> subjectNames;
+        std::vector<PublicationStep> publicationOrder;
+        std::vector<std::vector<std::size_t>> subjectDependencies;
+        std::map<std::string, std::string> outputNames;
+        Invalidations invalidations;
+        std::map<std::string, Invalidations> contextInvalidations;
+    };
+    std::shared_ptr<const Plan> plan_ = std::make_shared<const Plan>();
+    std::vector<std::optional<CachedEvaluation>> evaluations_;
     SubjectMap subjects_;
     std::map<std::string, runtime::QueryEvaluationResult> subjectResults_;
-    Invalidations invalidations_;
-    std::map<std::string, Invalidations> contextInvalidations_;
     std::map<std::string, runtime::QueryEvaluationResult> results_;
     std::map<std::string, QueryProfile> profiles_;
     std::vector<std::string> published_;

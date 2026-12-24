@@ -33,8 +33,11 @@ private:
     struct Binding
     {
         std::string name, source, parent, collapsed, collapsedMatchField, collapsedMatchSource;
+        std::string matchSource, matchCount;
+        std::vector<std::string> requiredFlags;
         std::vector<Merge> merges;
         std::vector<Key> keys;
+        bool preserveOrder = false;
         std::vector<Group> groups;
     };
     std::vector<Binding> bindings_;

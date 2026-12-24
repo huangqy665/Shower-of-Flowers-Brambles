@@ -6,8 +6,10 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 #include "gui_button_effect.hpp"
@@ -31,14 +33,54 @@ public:
         if (art.has_root_path()) throw std::runtime_error("gui_asset_root must be content-relative");
         art_ = fs::canonical(root_ / art);
         if (!WithinRoot(art_) || !fs::is_directory(art_)) throw std::runtime_error("invalid gui_asset_root: " + art.generic_u8string());
+        using Key = std::tuple<const gui::GuiInterpreter*, fs::path, fs::path>;
+        static std::mutex mutex;
+        static std::map<Key, std::weak_ptr<Sources>> prepared;
+        const std::lock_guard<std::mutex> guard(mutex);
+        for (auto item = prepared.begin(); item != prepared.end();)
+            if (item->second.expired()) item = prepared.erase(item);
+            else ++item;
+        auto& existing = prepared[{&interpreter_, root_, art_}];
+        sources_ = existing.lock();
+        if (sources_) return;
+        sources_ = std::make_shared<Sources>();
+        const auto prepare = [&](const std::string& name) {
+            const auto path = Path(name);
+            if (!path.empty()) Image(path);
+        };
+        for (const auto& [name, sprite] : interpreter_.Sprites())
+        {
+            prepare(sprite.textureFile.generic_string());
+            prepare(sprite.maskFile);
+            if (sprite.effectFile.empty()) continue;
+            const auto path = Path(sprite.effectFile);
+            if (sprite.maskFile.empty())
+            {
+                auto [entry, inserted] = sources_->buttons.try_emplace(sprite.effectFile);
+                if (inserted) presentation::LoadGuiButtonStateEffect(path, entry->second.effect, entry->second.error);
+            }
+            else
+            {
+                auto [entry, inserted] = sources_->masks.try_emplace(sprite.effectFile);
+                if (inserted) presentation::LoadMaskedSpriteEffect(path, entry->second.effect, entry->second.error);
+            }
+        }
+        for (const auto& [name, bar] : interpreter_.ProgressBars())
+        {
+            prepare(bar.textureFile1);
+            prepare(bar.textureFile2);
+        }
+        for (const auto& [name, map] : interpreter_.IndexedMaps()) prepare(map.textureFile.generic_string());
+        existing = sources_;
     }
 
     fs::path Path(std::string_view name) const
     {
         if (name.empty()) return {};
         const std::string key(name);
-        const std::lock_guard<std::mutex> lock(pathsMutex_);
-        if (const auto cached = paths_.find(key); cached != paths_.end()) return cached->second;
+        const std::lock_guard<std::mutex> lock(sources_->mutex);
+        auto& paths = sources_->paths;
+        if (const auto cached = paths.find(key); cached != paths.end()) return cached->second;
         auto normalized = key;
         std::replace(normalized.begin(), normalized.end(), '\\', '/');
         fs::path relative = fs::u8path(normalized).lexically_normal();
@@ -54,7 +96,7 @@ public:
             }
             else path.clear();
         }
-        return paths_.emplace(key, std::move(path)).first->second;
+        return paths.emplace(key, std::move(path)).first->second;
     }
 
     void Upload(const std::string& key, int width, int height, const std::vector<std::uint8_t>& rgba, bool linear = false)
@@ -95,7 +137,7 @@ public:
         const std::string key = "file:" + path.generic_u8string();
         if (!sizes_.count(key))
         {
-            const auto decoded = presentation::LoadMaskedSpriteImage(path, DecodeCompressedSprite);
+            const auto& decoded = Image(path);
             if (!decoded) throw std::runtime_error(decoded.message);
             Upload(key, decoded.width, decoded.height, decoded.rgba);
         }
@@ -109,7 +151,7 @@ public:
         const auto key = greenBlue ? "gb:" + name : "modulate:" + name + ":" + mask;
         if (!sizes_.count(key))
         {
-            auto source = presentation::LoadMaskedSpriteImage(Path(name), DecodeCompressedSprite);
+            auto source = Image(Path(name));
             if (!source) throw std::runtime_error(name + ": " + source.message);
             if (greenBlue)
             {
@@ -121,7 +163,7 @@ public:
             }
             else
             {
-                const auto weights = presentation::LoadMaskedSpriteImage(Path(mask), DecodeCompressedSprite);
+                const auto& weights = Image(Path(mask));
                 if (!weights || weights.width != source.width || weights.height != source.height)
                     throw std::runtime_error("Incompatible modulation mask: " + mask);
                 for (std::size_t offset = 0; offset < source.rgba.size(); offset += 4)
@@ -137,16 +179,9 @@ public:
 
     bool Effect(const gui::SpriteResource& sprite, gui::GuiVisualState state, gui::GuiColourEffect& effect)
     {
-        auto found = effects_.find(sprite.effectFile);
-        if (found == effects_.end())
-        {
-            presentation::GuiButtonStateEffect loaded;
-            std::string message;
-            if (!presentation::LoadGuiButtonStateEffect(Path(sprite.effectFile), loaded, message))
-                throw std::runtime_error(sprite.effectFile + ": " + message);
-            found = effects_.emplace(sprite.effectFile, std::move(loaded)).first;
-        }
-        effect = found->second.Sample(state);
+        const auto& prepared = sources_->buttons.at(sprite.effectFile);
+        if (!prepared.error.empty()) throw std::runtime_error(sprite.effectFile + ": " + prepared.error);
+        effect = prepared.effect.Sample(state);
         return true;
     }
 
@@ -157,20 +192,13 @@ public:
         const auto path = Path(source);
         const auto key = "masked:" + sprite.name + ":" + path.generic_u8string() + ":" + std::to_string(static_cast<int>(state));
         if (const auto found = composites_.find(key); found != composites_.end()) return found->second;
-        std::string message;
+        const auto& prepared = sources_->masks.at(sprite.effectFile);
+        if (!prepared.error.empty()) throw std::runtime_error(sprite.effectFile + ": " + prepared.error);
         presentation::MaskedSpriteOptions options;
-        if (!presentation::LoadMaskedSpriteEffect(Path(sprite.effectFile), options.effect, message))
-            throw std::runtime_error(sprite.effectFile + ": " + message);
+        options.effect = prepared.effect;
         options.state = state;
-        const auto image = [&](const fs::path& file) -> const presentation::MaskedSpriteImage& {
-            const auto found = layers_.find(file);
-            if (found != layers_.end()) return found->second;
-            auto decoded = presentation::LoadMaskedSpriteImage(file, DecodeCompressedSprite);
-            if (!decoded) throw std::runtime_error(decoded.message);
-            return layers_.emplace(file, std::move(decoded)).first->second;
-        };
-        const auto& frame = image(Path(sprite.textureFile.generic_string()));
-        auto composed = presentation::ComposeMaskedSprite(frame, image(Path(sprite.maskFile)), image(path), options);
+        const auto& frame = Image(Path(sprite.textureFile.generic_string()));
+        auto composed = presentation::ComposeMaskedSprite(frame, Image(Path(sprite.maskFile)), Image(path), options);
         if (!composed) throw std::runtime_error(composed.message);
         Upload(key, composed.width, composed.height, composed.rgba);
         return composites_.emplace(key, Composite{key, static_cast<int>(composed.width), static_cast<int>(composed.height),
@@ -178,6 +206,25 @@ public:
     }
 
 private:
+    template<class EffectType>
+    struct PreparedEffect { EffectType effect; std::string error; };
+    struct Sources
+    {
+        std::mutex mutex;
+        std::map<std::string, fs::path> paths;
+        std::map<fs::path, presentation::MaskedSpriteImage> images;
+        std::map<std::string, PreparedEffect<presentation::GuiButtonStateEffect>> buttons;
+        std::map<std::string, PreparedEffect<presentation::MaskedSpriteEffect>> masks;
+    };
+
+    const presentation::MaskedSpriteImage& Image(const fs::path& path)
+    {
+        const std::lock_guard<std::mutex> lock(sources_->mutex);
+        auto& images = sources_->images;
+        if (const auto found = images.find(path); found != images.end()) return found->second;
+        return images.emplace(path, presentation::LoadMaskedSpriteImage(path, DecodeCompressedSprite)).first->second;
+    }
+
     bool WithinRoot(const fs::path& path) const
     {
         const auto local = path.lexically_relative(root_);
@@ -186,12 +233,9 @@ private:
     const gui::GuiInterpreter& interpreter_;
     gui::GuiBackend& renderer_;
     fs::path root_, art_;
-    mutable std::mutex pathsMutex_;
-    mutable std::map<std::string, fs::path> paths_;
+    std::shared_ptr<Sources> sources_;
     std::map<std::string, std::pair<int, int>> sizes_;
     std::map<std::string, std::string> aliases_;
-    std::map<std::string, presentation::GuiButtonStateEffect> effects_;
-    std::map<fs::path, presentation::MaskedSpriteImage> layers_;
     std::map<std::string, Composite> composites_;
 };
 

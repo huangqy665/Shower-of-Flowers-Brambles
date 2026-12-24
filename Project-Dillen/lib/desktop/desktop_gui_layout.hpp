@@ -240,10 +240,13 @@ inline std::vector<const gui::WidgetDefinition*> StaticGuiDefinitions(const gui:
     std::unordered_map<const gui::WidgetDefinition*, std::unordered_set<std::string>> seen;
     for (const auto& name : names)
     {
-        bool found = false;
-        for (const auto& window : interpreter.Windows())
-            if (window.name == name) { pending.emplace_back(&window, window.layoutVariant); found = true; }
-        if (!found) throw std::runtime_error("undeclared native GUI preload window: " + name);
+        const auto& indices = interpreter.WindowIndices(name);
+        if (indices.empty()) throw std::runtime_error("undeclared native GUI preload window: " + name);
+        for (const auto index : indices)
+        {
+            const auto& window = interpreter.Windows()[index];
+            pending.emplace_back(&window, window.layoutVariant);
+        }
     }
     while (!pending.empty())
     {
@@ -257,11 +260,11 @@ inline std::vector<const gui::WidgetDefinition*> StaticGuiDefinitions(const gui:
         {
             if (name->empty()) continue;
             if (const auto* prototype = interpreter.FindTemplate(*name, variant)) pending.emplace_back(prototype, variant);
-            for (const auto& window : interpreter.Windows())
-                if (window.name == *name)
-                {
-                    pending.emplace_back(&window, window.layoutVariant);
-                }
+            for (const auto index : interpreter.WindowIndices(*name))
+            {
+                const auto& window = interpreter.Windows()[index];
+                pending.emplace_back(&window, window.layoutVariant);
+            }
         }
         if (HasTooltip(*definition))
             if (const auto* tooltip = interpreter.FindTemplate("ToolTip")) pending.emplace_back(tooltip, std::string{});
@@ -294,6 +297,8 @@ struct WindowState
         gui::GuiListRuntimeState scroll;
         double wheelRemainder = 0;
         std::uint64_t lastItem = 0;
+        std::uint64_t revealedItem = 0;
+        std::string revealRequest;
         std::string dataSource;
     };
     gui::GuiWindowRuntime runtime;
@@ -486,6 +491,8 @@ struct WindowFrame
             }
             listState.dataSource = source;
             listState.lastItem = 0;
+            listState.revealedItem = 0;
+            listState.revealRequest.clear();
         }
         auto& scroll = listState.scroll;
         if (definition.scrollToEnd && listState.lastItem != model->items.back().id)
@@ -494,7 +501,38 @@ struct WindowFrame
             listState.wheelRemainder = 0;
             scroll.scrollOffset = std::numeric_limits<int>::max();
         }
-        const auto layout = runtime.BuildListRuntimeLayout(definition.name, *model, scroll, input, context, slot.definition);
+        auto layout = runtime.BuildListRuntimeLayout(definition.name, *model, scroll, input, context, slot.definition);
+        if (!definition.revealItemSource.empty() && context.textResolver)
+        {
+            const auto key = context.textResolver(definition.revealItemSource);
+            const auto request = definition.revealRequestSource.empty() ? std::string{} : context.textResolver(definition.revealRequestSource);
+            std::uint64_t target = 0;
+            const auto end = key.data() + key.size();
+            const auto parsed = std::from_chars(key.data(), end, target);
+            if (parsed.ec != std::errc{} || parsed.ptr != end || !target)
+                listState.revealedItem = 0;
+            else if (target != listState.revealedItem || request != listState.revealRequest)
+            {
+                const auto entry = std::find_if(layout.items.begin(), layout.items.end(),
+                    [&](const auto& item) { return item.itemId == target; });
+                if (entry != layout.items.end())
+                {
+                    const auto top = entry->rect.y - layout.viewport.y;
+                    const auto bottom = top + entry->rect.height;
+                    int position = layout.scrollOffset;
+                    if (top < position) position = top;
+                    else if (bottom > position + layout.viewport.height) position = bottom - layout.viewport.height;
+                    if (definition.wholeRows && position > layout.scrollOffset)
+                        position += layout.rowStep - 1;
+                    scroll.scrollOffset = std::clamp(position, 0, layout.maximumScroll);
+                    if (definition.wholeRows && scroll.scrollOffset != layout.scrollOffset)
+                        layout = runtime.BuildListRuntimeLayout(definition.name, *model, scroll, input, context, slot.definition);
+                    else layout.scrollOffset = scroll.scrollOffset;
+                    listState.revealedItem = target;
+                    listState.revealRequest = request;
+                }
+            }
+        }
         scroll.scrollOffset = definition.wholeRows
             ? std::clamp(scroll.scrollOffset, 0, layout.maximumScroll) : layout.scrollOffset;
         Rect clip = layout.clipRect;
@@ -526,6 +564,7 @@ struct WindowFrame
             const auto& row = model->items.at(entry.itemIndex);
             if (!row.id) throw std::runtime_error("native GUI list row has no stable ID: " + definition.name);
             gui::GuiDataRegistry fields;
+            fields.SetConditions(context.conditions);
             for (const auto& field : row.fields) fields.Set("item." + field.first, field.second);
             fields.Set("item.text", row.text); fields.Set("item.id", std::to_string(row.id));
             auto scoped = context;
@@ -580,7 +619,7 @@ struct WindowFrame
                 Add(std::move(widget), scoped, &row, &widget == &*root);
             }
         }
-        if (definition.scrollToEnd && !parts.scrollbar)
+        if (!parts.scrollbar && (definition.scrollToEnd || layout.maximumScroll > 0))
             AddListBar(slot, lists.back(), context, layout.scrollOffset);
     }
 
@@ -594,7 +633,7 @@ struct WindowFrame
         for (const auto& slot : base)
             if (slot.definition->type == Type::ListBox && !slot.definition->templateName.empty())
             {
-                const auto resolved = gui::ResolveGuiListDefinition(*base.front().definition, slot.definition->name, slot.definition);
+                const auto resolved = state->runtime.Interpreter().ListDefinition(*base.front().definition, slot.definition->name, slot.definition);
                 if (resolved.localTemplate) Definitions(*resolved.localTemplate, prototypes);
                 parts.emplace(slot.definition, resolved);
             }
