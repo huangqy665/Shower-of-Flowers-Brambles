@@ -1,0 +1,5 @@
+relation_schema = {
+    name = dillen.world.province_repair version = 1
+    source_type = dillen.world.state target_type = dillen.map.region
+    allow_self = no
+}

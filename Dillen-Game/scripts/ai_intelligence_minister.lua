@@ -305,7 +305,7 @@ function PickBestMissions(voIntelCountry, vbIsNeighbor, missions)
 		-- Are the two countries NOT at war
 		if not voIntelCountry.AtWar then
 			-- We are not at war with each other so only pick passive spy missions
-			local nMissions = table.getn(IntelligenceMissions.AtWar)
+			local nMissions = table.getn(IntelligenceMissions.AtPeace)
 			missions[ IntelligenceMissions.AtPeace[math.random(nMissions)] ] = 2
 			missions[ IntelligenceMissions.AtPeace[math.random(nMissions)] ] = 1 -- ok if same, just means focus on one
 		-- The two countries are at war

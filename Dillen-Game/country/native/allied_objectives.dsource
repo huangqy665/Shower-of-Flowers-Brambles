@@ -1,0 +1,161 @@
+source_layout = {
+    binding = {
+        name = game.allied_objectives
+        pattern = allied_objectives.txt
+        content_type = game.allied_objectives mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.allied_objectives item_path = objective identity = field:id subject_type = dillen.country
+            context_role = { name = country entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = province entity_type = dillen.map.region cardinality = exactly_one missing = fault }
+            predicate = listed predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.allied_objectives item_path = departure identity = field:id subject_type = dillen.country
+            predicate = trigger empty_predicate_true = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = valid_objective role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = role role = province name = site required_entity_type = dillen.map.region }
+                predicate = { and = {
+                    predicate = { compare = { left = "$argument" op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = site } } op = gte right = 0 } }
+                } }
+            } }
+        }
+        operator = {
+            name = listed_ally role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = requester required_entity_type = dillen.country }
+                predicate = { exists = {
+                    scope = { root = role role = country name = ally required_entity_type = dillen.country }
+                    predicate = { and = {
+                        predicate = { compare = { left = "$argument" op = eq right = yes } }
+                        predicate = { compare = { left = { scope_value = requester } op = ne right = { scope_value = ally } } }
+                        predicate = { or = {
+                            predicate = { exists = {
+                                scope = { root = named context = requester name = member steps = {
+                                    relation = { type = dillen.country.in_faction direction = outgoing }
+                                    relation = { type = dillen.country.in_faction direction = incoming }
+                                } }
+                                predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = ally } } }
+                            } }
+                            predicate = { and = {
+                                predicate = { exists = {
+                                    scope = { root = named context = requester name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                                    predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = ally } } }
+                                } }
+                                predicate = { count = { scope = { root = named context = ally steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } minimum = 1 } }
+                                predicate = { or = {
+                                    predicate = { not = { predicate = { count = { scope = { root = named context = requester steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } minimum = 1 } } } }
+                                    predicate = { not = { predicate = { count = { scope = { root = named context = ally steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } minimum = 1 } } } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = change_objective role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = requester required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = country name = recipient required_entity_type = dillen.country }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = role role = province name = site required_entity_type = dillen.map.region }
+                                minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    set_component_field = { target = requester component = dillen.country.allied_objectives field = asking value = { aggregate = {
+                                        scope = { root = collection name = prior collection = { field = { source = component component = dillen.country.allied_objectives name = asking context = requester } }
+                                            where = { or = {
+                                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = prior } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = recipient } } }
+                                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = prior } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = ne right = { scope_value = site } } }
+                                            } }
+                                        }
+                                        reduce = collect missing = fault value = { object_get = { object = { scope_value = prior } key = value value_kind = object } }
+                                    } } }
+                                    set_component_field = { target = recipient component = dillen.country.allied_objectives field = asked value = { aggregate = {
+                                        scope = { root = collection name = prior collection = { field = { source = component component = dillen.country.allied_objectives name = asked context = recipient } }
+                                            where = { or = {
+                                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = prior } key = value value_kind = object } } key = requester value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = requester } } }
+                                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = prior } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = ne right = { scope_value = site } } }
+                                            } }
+                                        }
+                                        reduce = collect missing = fault value = { object_get = { object = { scope_value = prior } key = value value_kind = object } }
+                                    } } }
+                                    effect_block = {
+                                        scope = { root = current }
+                                        trigger = { compare = { left = "$argument" op = eq right = yes } }
+                                        sequence = {
+                                            set_component_field = { target = requester component = dillen.country.allied_objectives field = asking value = { list_append = {
+                                                list = { field = { source = component component = dillen.country.allied_objectives name = asking context = requester } }
+                                                value = { object = {
+                                                    field = { name = province value = { scope_value = site } }
+                                                    field = { name = country value = { scope_value = recipient } }
+                                                } }
+                                            } } }
+                                            set_component_field = { target = recipient component = dillen.country.allied_objectives field = asked value = { list_append = {
+                                                list = { field = { source = component component = dillen.country.allied_objectives name = asked context = recipient } }
+                                                value = { object = {
+                                                    field = { name = province value = { scope_value = site } }
+                                                    field = { name = requester value = { scope_value = requester } }
+                                                } }
+                                            } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = clear_objectives role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = leaving required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    set_component_field = { target = leaving component = dillen.country.allied_objectives field = asking value = { list = {} } }
+                    set_component_field = { target = leaving component = dillen.country.allied_objectives field = asked value = { list = {} } }
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = other }
+                        trigger = { exists = {
+                            scope = { root = collection name = match collection = { field = { source = component component = dillen.country.allied_objectives name = asking context = other } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = match } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = leaving } } }
+                        } }
+                        sequence = {
+                            set_component_field = { target = other component = dillen.country.allied_objectives field = asking value = { aggregate = {
+                                scope = { root = collection name = retained collection = { field = { source = component component = dillen.country.allied_objectives name = asking context = other } }
+                                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = retained } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = leaving } } }
+                                }
+                                reduce = collect missing = fault value = { object_get = { object = { scope_value = retained } key = value value_kind = object } }
+                            } } }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = other }
+                        trigger = { exists = {
+                            scope = { root = collection name = match collection = { field = { source = component component = dillen.country.allied_objectives name = asked context = other } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = match } key = value value_kind = object } } key = requester value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = leaving } } }
+                        } }
+                        sequence = {
+                            set_component_field = { target = other component = dillen.country.allied_objectives field = asked value = { aggregate = {
+                                scope = { root = collection name = retained collection = { field = { source = component component = dillen.country.allied_objectives name = asked context = other } }
+                                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = retained } key = value value_kind = object } } key = requester value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = leaving } } }
+                                }
+                                reduce = collect missing = fault value = { object_get = { object = { scope_value = retained } key = value value_kind = object } }
+                            } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -120,27 +120,71 @@ source_layout = {
         }
 
     operator = {
+        name = notify_control_change role = effect argument_type = boolean
+        body = {
+            scope = { root = current name = changed_site required_entity_type = dillen.map.region }
+            trigger = { compare = { left = { field = { source = component component = dillen.supply.outage name = queued context = changed_site } } op = eq right = no } }
+            blocks = { effect_block = {
+                scope = { root = entity_type type = dillen.world.state name = outage_world }
+                minimum_matches = 1 maximum_matches = 1
+                sequence = { invoke_context = { namespace = dillen.supply.outage identity = changed target = changed_site
+                    roles = { world = { scope_value = outage_world } }
+                } }
+            } }
+        }
+    }
+
+    operator = {
         name = settle_control role = effect argument_type = boolean
         body = {
-            scope = { root = current name = transferred }
+            scope = { root = current name = transferred required_entity_type = dillen.map.region }
+            trigger = { and = {
+                predicate = { exists = { scope = { root = named context = transferred steps = { relation = { type = dillen.country.owns_region direction = incoming } } } } }
+                predicate = { not = { predicate = { exists = {
+                    scope = { root = named context = transferred name = incumbent steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                    predicate = { compare = { left = { scope_value = incumbent } op = eq right = { scope_value = gainer } } }
+                } } } }
+            } }
             sequence = {
+                apply_effect = { library = game.diplomacy.settlement_commands operator = notify_control_change target = transferred argument = yes }
                 effect_block = {
                     scope = { root = named context = transferred name = former_holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
-                    trigger = { compare = { left = { scope_value = former_holder } op = ne right = { scope_value = gainer } } }
+                    maximum_matches = 1
                     sequence = {
-                        invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = former_holder roles = { target = { scope_value = transferred } } }
                         remove_relation = { relation = dillen.country.controls_region source = former_holder target = transferred }
+                        apply_effect = { library = game.diplomacy.settlement_commands operator = install_controller target = transferred argument = yes }
+                        invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = former_holder roles = { target = { scope_value = transferred } } }
+                        effect_block = {
+                            scope = { root = entity_type type = dillen.world.state name = loss_world }
+                            minimum_matches = 1 maximum_matches = 1
+                            trigger = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = loss_world } } op = eq right = yes } }
+                            effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = lost target = former_holder
+                                roles = { world = { scope_value = loss_world } province = { scope_value = transferred } }
+                            } }
+                        }
                     }
                 }
                 effect_block = {
-                    scope = { root = named context = transferred name = former_rebel steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
-                    sequence = { remove_relation = { relation = dillen.rebel.controls_region source = former_rebel target = transferred } }
-                }
-                effect_block = {
                     scope = { root = current }
-                    trigger = { not = { predicate = { exists = { scope = { root = named context = gainer name = endpoint steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = transferred } } } } } } }
-                    sequence = { add_relation = { relation = dillen.country.controls_region source = gainer target = transferred } }
+                    trigger = { not = { predicate = { exists = {
+                        scope = { root = named context = transferred steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                    } } } }
+                    sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = install_controller target = transferred argument = yes } }
                 }
+            }
+        }
+    }
+
+    operator = {
+        name = install_controller role = effect argument_type = boolean
+        body = {
+            scope = { root = current name = handover_site required_entity_type = dillen.map.region }
+            sequence = {
+                effect_block = {
+                    scope = { root = named context = handover_site name = former_rebel steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+                    sequence = { remove_relation = { relation = dillen.rebel.controls_region source = former_rebel target = handover_site } }
+                }
+                add_relation = { relation = dillen.country.controls_region source = gainer target = handover_site }
             }
         }
     }
@@ -160,6 +204,7 @@ source_layout = {
                     sequence = {
                         remove_relation = { relation = dillen.country.owns_region source = former_owner target = cession }
                         add_relation = { relation = dillen.country.owns_region source = gainer target = cession }
+                        apply_effect = { library = game.events operator = clear_province_modifiers target = cession argument = yes }
                         effect_block = {
                             scope = { root = current }
                             trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = gainer } } op = eq right = no } }
@@ -171,7 +216,7 @@ source_layout = {
                             sequence = {
                                 effect_block = {
                                     scope = { root = named context = former_owner name = old_faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
-                                    sequence = { remove_relation = { relation = dillen.country.in_faction source = former_owner target = old_faction } }
+                                    sequence = { invoke_context = { namespace = dillen.allied_objectives identity = clear target = former_owner } remove_relation = { relation = dillen.country.in_faction source = former_owner target = old_faction } }
                                 }
                                 effect_block = {
                                     scope = { root = current }
@@ -984,7 +1029,7 @@ source_layout = {
                 }
                 effect_block = {
                     scope = { root = named context = vassal name = previous_faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
-                    sequence = { remove_relation = { relation = dillen.country.in_faction source = vassal target = previous_faction } }
+                    sequence = { invoke_context = { namespace = dillen.allied_objectives identity = clear target = vassal } remove_relation = { relation = dillen.country.in_faction source = vassal target = previous_faction } }
                 }
                 effect_block = {
                     scope = { root = named context = vassal name = vassal_war steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
@@ -1306,6 +1351,14 @@ source_layout = {
                     predicate = { exists = { scope = { root = named context = absorbed steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
                     predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = absorbed } } op = eq right = yes } }
                 } }
+            } } } } }
+        }
+    }
+
+    operator = {
+        name = inheritance_titles role = predicate argument_type = boolean
+        predicate_body = {
+            exists = { scope = { root = current name = annexer required_entity_type = dillen.country } predicate = { exists = { scope = { root = role role = recipient name = absorbed } predicate = { and = {
                 predicate = { all = { scope = { root = named context = absorbed name = parcel steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } predicate = { and = {
                     predicate = { count = { scope = { root = named context = parcel steps = { relation = { type = dillen.country.owns_region direction = incoming } } } minimum = 1 maximum = 1 } }
                     predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = parcel steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = parcel steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } } op = lte right = 1 } }
@@ -1465,6 +1518,7 @@ source_layout = {
                                                                                 op = min right = { binary = { left = { integer_quotient = { left = { floor = { binary = { left = { field = { source = component component = dillen.force.military name = strength context = reformed } } op = mul right = 1000.0 } } } right = 10 } } op = div right = 1000.0 } }
                                                                             } }
                                                                         } } }
+                                                                        set_component_field = { target = reformed component = dillen.force.military field = highest_strength value = { binary = { left = { field = { source = component component = dillen.force.military name = highest_strength context = reformed } } op = max right = { field = { source = component component = dillen.force.military name = strength context = reformed } } } } }
                                                                     }
                                                                 }
                                                             }
@@ -1481,6 +1535,7 @@ source_layout = {
                 }
                 effect_block = {
                     scope = { root = named context = absorbed name = unit steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { not = { predicate = { or = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = manifest } }
                     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = regiment } }
                     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = wing } }
                     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = ship } }
@@ -1647,6 +1702,7 @@ source_layout = {
                                 effect_block = {
                                     scope = { root = named context = absorbed name = former_faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
                                     sequence = {
+                                        invoke_context = { namespace = dillen.allied_objectives identity = clear target = absorbed }
                                         remove_relation = { relation = dillen.country.in_faction source = absorbed target = former_faction }
                                         set_component_field = { target = absorbed component = dillen.diplomacy.faction_seat field = generation value = 0 }
                                     }
@@ -1666,10 +1722,21 @@ source_layout = {
                                         }
                                         effect_block = {
                                             scope = { root = named context = annexer name = gainer }
-                                            trigger = { exists = { scope = { root = named context = parcel name = endpoint steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = absorbed } } } } }
+                                            trigger = { and = {
+                                                predicate = { compare = { left = { scope_value = gainer } op = ne right = { scope_value = absorbed } } }
+                                                predicate = { exists = { scope = { root = named context = parcel name = endpoint steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = absorbed } } } } }
+                                            } }
                                             sequence = {
                                                 apply_effect = { library = game.diplomacy.settlement_commands operator = settle_ownership target = parcel argument = yes }
                                             }
+                                        }
+                                        effect_block = {
+                                            scope = { root = named context = annexer name = gainer }
+                                            trigger = { and = {
+                                                predicate = { compare = { left = { scope_value = gainer } op = eq right = { scope_value = absorbed } } }
+                                                predicate = { exists = { scope = { root = named context = parcel name = endpoint steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = absorbed } } } } }
+                                            } }
+                                            sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = settle_control target = parcel argument = yes } }
                                         }
                                     }
                                 }
@@ -1705,10 +1772,22 @@ source_layout = {
                                     }
                                 }
                                 apply_effect = { library = game.diplomacy.settlement_commands operator = forget_annexed_country target = absorbed argument = yes }
-                                set_component_field = { target = absorbed component = dillen.country.lifecycle field = government_in_exile value = no }
-                                set_component_field = { target = absorbed component = dillen.country.lifecycle field = active value = no }
+                                effect_block = {
+                                    scope = { root = named context = absorbed }
+                                    trigger = { not = { predicate = { exists = { scope = { root = named context = absorbed steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } } }
+                                    sequence = {
+                                        set_component_field = { target = absorbed component = dillen.country.lifecycle field = government_in_exile value = no }
+                                        set_component_field = { target = absorbed component = dillen.country.lifecycle field = active value = no }
+                                    }
+                                }
                                 apply_effect = { library = game.country.capacity operator = refresh_capacity target = annexer argument = yes }
-                                apply_effect = { library = game.country.capacity operator = refresh_capacity target = absorbed argument = yes }
+                                apply_effect = { library = game.country.capacity operator = constrain_capacity target = annexer argument = yes }
+                                effect_block = {
+                                    scope = { root = named context = absorbed }
+                                    trigger = { compare = { left = { scope_value = absorbed } op = ne right = { scope_value = annexer } } }
+                                    sequence = { apply_effect = { library = game.country.capacity operator = refresh_capacity target = absorbed argument = yes }
+                                    apply_effect = { library = game.country.capacity operator = constrain_capacity target = absorbed argument = yes } }
+                                }
                             }
                         }
                     }

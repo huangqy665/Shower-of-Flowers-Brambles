@@ -2,6 +2,23 @@ component_schema = {
  name = dillen.country.ai version = 1
  fields = {
   field = { name = offset kind = integer required = yes default = 0 }
+  field = { name = agent_phase kind = integer required = yes default = 0 }
+  field = { name = diplomacy kind = integer required = yes default = 0 }
+  field = { name = automate_trade kind = boolean required = yes default = no }
+  field = { name = production kind = integer required = yes default = 0 }
+  field = { name = technology kind = integer required = yes default = 0 }
+  field = { name = politics kind = integer required = yes default = 0 }
+  field = { name = intelligence kind = integer required = yes default = 0 }
+  field = { name = sliders kind = integer required = yes default = 0 }
+  field = { name = sliders_requested kind = boolean required = yes default = no }
+  field = { name = deployment kind = integer required = yes default = 0 }
+  field = { name = first_review kind = object required = yes default = { object = {} } }
+  field = { name = event_candidates kind = list required = yes list_element_kind = string default = { list = {} } }
+  field = { name = event_pool kind = list required = yes list_element_kind = string default = { list = {} } }
+  field = { name = decision_pool kind = list required = yes list_element_kind = string default = { list = {} } }
+  field = { name = war_targets kind = list list_element_kind = object required = yes default = { list = {} } }
+  field = { name = strategy kind = object required = yes default = { object = {} } }
+  field = { name = relations_milli kind = object required = yes default = { object = {} } }
   field = { name = last_units kind = integer required = yes default = -1 }
   field = { name = updates kind = integer required = yes default = 0 }
   field = { name = decisions kind = integer required = yes default = 0 }
@@ -10,6 +27,6 @@ component_schema = {
   field = { name = air_organisation_threshold kind = decimal required = yes default = 0.7 }
   field = { name = military_status kind = string required = yes default = uninitialized }
   field = { name = status kind = string required = yes default = uninitialized }
-  field = { name = unavailable kind = list required = yes default = { list = { item = economic_allocation item = research_selection item = diplomatic_proposals item = military_planning } } }
+  field = { name = unavailable kind = list required = yes default = { list = { item = military_planning } } }
  }
 }

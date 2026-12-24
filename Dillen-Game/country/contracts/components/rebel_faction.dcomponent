@@ -8,5 +8,6 @@ component_schema = {
         field = { name = equipment_source kind = reference reference_kind = entity reference_type = dillen.country }
         field = { name = origin kind = reference reference_kind = entity reference_type = dillen.map.region }
         field = { name = created_units kind = integer required = yes default = 0 }
+        field = { name = sponsorship kind = object required = yes default = { object = {} } }
     }
 }

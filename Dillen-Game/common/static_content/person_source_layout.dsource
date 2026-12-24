@@ -19,7 +19,6 @@ source_layout = {
         pattern_alias = "countries/united kingdom.txt"
         pattern_alias = "countries/soviet union.txt"
         pattern_alias = "countries/usa.txt"
-        pattern_alias = "countries/japan.txt"
         pattern_alias = "countries/france.txt"
         pattern_alias = "countries/italy.txt"
         pattern_alias = "countries/denmark.txt"
@@ -69,7 +68,6 @@ source_layout = {
         pattern_alias = "countries/india.txt"
         pattern_alias = "countries/nepal.txt"
         pattern_alias = "countries/pakistan.txt"
-        pattern_alias = "countries/guangxi clique.txt"
         pattern_alias = "countries/communist china.txt"
         pattern_alias = "countries/nationalist china.txt"
         pattern_alias = "countries/shanxi.txt"
@@ -83,7 +81,6 @@ source_layout = {
         pattern_alias = "countries/sinkiang.txt"
         pattern_alias = "countries/tannu tuva.txt"
         pattern_alias = "countries/tibet.txt"
-        pattern_alias = "countries/indochina.txt"
         pattern_alias = "countries/indonesia.txt"
         pattern_alias = "countries/philippines.txt"
         pattern_alias = "countries/siam.txt"
@@ -116,12 +113,7 @@ source_layout = {
         pattern_alias = "countries/uruguay.txt"
         pattern_alias = "countries/venezuela.txt"
         pattern_alias = "countries/people's republic of china.txt"
-        pattern_alias = "countries/republic of china.txt"
-        pattern_alias = "countries/qingma.txt"
-        pattern_alias = "countries/ningma.txt"
-        pattern_alias = "countries/shangan alliance.txt"
         pattern_alias = "countries/suiyuan.txt"
-        pattern_alias = "countries/xibei army.txt"
         pattern_alias = "countries/shandong.txt"
         pattern_alias = "countries/guangdong clique.txt"
         pattern_alias = "countries/xikang clique.txt"
@@ -133,11 +125,8 @@ source_layout = {
         pattern_alias = "countries/xianjiang clique.txt"
         pattern_alias = "countries/jbclique.txt"
         pattern_alias = "countries/west_tujuesatan.txt"
-        pattern_alias = "countries/indochinas.txt"
-        pattern_alias = "countries/indochinae.txt"
         pattern_alias = "countries/burma.txt"
         pattern_alias = "countries/un.txt"
-        pattern_alias = "countries/japnna.txt"
         pattern_alias = "countries/dengxihou amry.txt"
         pattern_alias = "countries/tiansonngyao.txt"
         pattern_alias = "countries/yangsen.txt"
@@ -160,6 +149,16 @@ source_layout = {
             file_order_source = countries.txt
             field = { target = source_id source = key }
             field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
         }
         definition = {
             type = dillen.person.minister_definition
@@ -171,6 +170,456 @@ source_layout = {
             file_order_source = countries.txt
             field = { target = source_id source = key }
             field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.cgx
+        pattern = "countries/guangxi clique.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.cgx.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Guangxi Clique.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.idc
+        pattern = "countries/indochina.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.idc.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Indochina.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.lao
+        pattern = "countries/indochinae.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.lao.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Indochinae.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.yue
+        pattern = "countries/indochinas.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.yue.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Indochinas.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.jap
+        pattern = "countries/japan.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.jap.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Japan.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.cnm
+        pattern = "countries/ningma.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.source.cnm.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/NingMa.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.cqm
+        pattern = "countries/qingma.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.source.cqm.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/QingMa.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.roc
+        pattern = "countries/republic of china.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = Ministers
+            name_prefix = dillen.minister.source.roc.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Republic of China.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.cdb
+        pattern = "countries/shangan alliance.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.cdb.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/ShanGan Alliance.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.cjc
+        pattern = "countries/xibei army.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.cjc.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/Xibei Army.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.ministers.jpn
+        pattern = "countries/japnna.txt"
+        content_type = game.minister_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+            field = { target = head_of_state_types source = field source_field = head_of_state repeat = collect }
+            field = { target = head_of_government_types source = field source_field = head_of_government repeat = collect }
+            field = { target = foreign_minister_types source = field source_field = foreign_minister repeat = collect }
+            field = { target = armament_minister_types source = field source_field = armament_minister repeat = collect }
+            field = { target = minister_of_security_types source = field source_field = minister_of_security repeat = collect }
+            field = { target = minister_of_intelligence_types source = field source_field = minister_of_intelligence repeat = collect }
+            field = { target = chief_of_staff_types source = field source_field = chief_of_staff repeat = collect }
+            field = { target = chief_of_army_types source = field source_field = chief_of_army repeat = collect }
+            field = { target = chief_of_navy_types source = field source_field = chief_of_navy repeat = collect }
+            field = { target = chief_of_air_types source = field source_field = chief_of_air repeat = collect }
+        }
+        definition = {
+            type = dillen.person.minister_source
+            schema_version = 1
+            item_path = ministers
+            name_prefix = dillen.minister.source.jpn.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = source_file source = constant value = "countries/japnna.txt" }
+            field = { target = declarations source = value nested_repeat = collect }
         }
     }
 }

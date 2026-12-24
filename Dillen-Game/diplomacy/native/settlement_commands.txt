@@ -35,7 +35,13 @@ claim = {
 
 inheritance = {
     id = annex
-    trigger = { annexable = yes }
+    trigger = { annexable = yes inheritance_titles = yes }
+    effect = { annex_country = yes }
+}
+
+inheritance = {
+    id = scripted_inheritance
+    trigger = { inheritance_titles = yes }
     effect = { annex_country = yes }
 }
 

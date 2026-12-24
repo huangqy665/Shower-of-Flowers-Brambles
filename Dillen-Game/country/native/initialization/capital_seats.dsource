@@ -1,0 +1,286 @@
+source_layout = {
+    binding = {
+        name = game.country.seats pattern = initialization/capital_seats.txt content_type = game.country.seats mode = document text_encoding = UTF-8
+        interaction = { namespace = dillen.country.seats item_path = initializer identity = field:id subject_type = dillen.world.state predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect }
+        interaction = { namespace = dillen.country.seats item_path = transfer identity = field:id subject_type = dillen.country context_role = { name = destination entity_type = dillen.map.region cardinality = exactly_one missing = fault } predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect }
+        operator = { name = seed_seats role = effect argument_type = boolean body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                require_trigger = yes
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = country }
+                        trigger = { not = { predicate = { exists = { scope = { root = named context = country name = previous steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = country name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                sequence = {
+                                    add_relation = { relation = dillen.country.acting_capital source = country target = declared }
+                                    set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = declared } } }
+                                }
+                            }
+                        }
+                    }
+                }
+        } }
+        operator = { name = ensure_capitals role = effect argument_type = boolean body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                require_trigger = yes
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = country }
+                        trigger = { and = { predicate = { exists = { scope = { root = named context = country name = property steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } predicate = { not = { predicate = { exists = { scope = { root = named context = country name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } predicate = { exists = { scope = { root = named context = declared name = member steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = decision collection = { list = { item = { script_call = {
+                                                    entry = country_declaration returns = integer argument = { aggregate = { scope = { root = named context = country name = province steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } reduce = collect missing = fault value = { object = {
+                                                                    field = { name = id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                                                                    field = { name = manpower value = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = manpower value_kind = decimal default = 0.0 } } }
+                                                                    field = { name = core value = { aggregate = { scope = { root = named context = province name = holder steps = { relation = { type = dillen.country.core_on_region direction = incoming } } filters = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } } } reduce = count missing = fault } } }
+                                                    } } } }
+                                } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = candidate steps = { relation = { type = dillen.country.owns_region direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = candidate } } op = eq right = { object_get = { object = { scope_value = decision } key = value value_kind = integer } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = country name = former steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                                sequence = {
+                                                    remove_relation = { relation = dillen.country.capital_region source = country target = former }
+                                                }
+                                            }
+                                            add_relation = { relation = dillen.country.capital_region source = country target = candidate }
+                                            effect_block = {
+                                                scope = { root = current }
+                                                trigger = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = eq right = 0 } }
+                                                sequence = {
+                                                    set_component_field = { target = country component = dillen.diplomacy.threat_origin field = first_declaration value = { field = { source = component component = dillen.map.geography name = source_id context = candidate } } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+        } }
+        operator = { name = move_seat role = effect argument_type = boolean body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = destination name = site required_entity_type = dillen.map.region }
+                        trigger = { not = { predicate = { exists = { scope = { root = named context = country name = present steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = present } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = site } } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                sequence = {
+                                    remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                }
+                            }
+                            add_relation = { relation = dillen.country.acting_capital source = country target = site }
+                            set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = site } } }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capital_lost context = country } } op = eq right = no } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = declared } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } }
+                                sequence = {
+                                    set_component_field = { target = country component = dillen.country.daily field = capital_lost value = yes }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capital_lost context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = declared } } op = eq right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } }
+                                sequence = {
+                                    set_component_field = { target = country component = dillen.country.daily field = capital_lost value = no }
+                                }
+                            }
+                        }
+                    }
+                }
+        } }
+        operator = { name = relocate_seat role = effect argument_type = boolean body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = current }
+                        trigger = { and = { predicate = { not = { predicate = { exists = { scope = { root = named context = country name = controlled steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } } } } } predicate = { not = { predicate = { exists = { scope = { root = named context = country name = held_site steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { exists = { scope = { root = named context = held_site name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = country name = leader steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                trigger = { and = { predicate = { compare = { left = { scope_value = leader } op = ne right = { scope_value = country } } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = leads subject = { scope_value = leader } } } op = eq right = yes } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = leader name = host steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country name = present steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = present } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = host } } } } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                                sequence = {
+                                                    remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                                }
+                                            }
+                                            add_relation = { relation = dillen.country.acting_capital source = country target = host }
+                                            set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = host } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = current }
+                        trigger = { and = { predicate = { exists = { scope = { root = named context = country name = controlled steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } } } predicate = { exists = { scope = { root = named context = country name = held_site steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { exists = { scope = { root = named context = held_site name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = country name = home steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = home } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } predicate = { exists = { scope = { root = named context = home name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                        }
+                                    }
+                                    add_relation = { relation = dillen.country.acting_capital source = country target = home }
+                                    set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = home } } }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = gt right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = home steps = { relation = { type = dillen.country.controls_region direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = home } } op = eq right = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                                sequence = {
+                                                    remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                                }
+                                            }
+                                            add_relation = { relation = dillen.country.acting_capital source = country target = home }
+                                            set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = home } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = current }
+                        trigger = { and = { predicate = { exists = { scope = { root = named context = country name = controlled steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } } } predicate = { not = { predicate = { exists = { scope = { root = named context = country name = held_site steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { exists = { scope = { root = named context = held_site name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = decision collection = { list = { item = { script_call = {
+                                                    entry = country_relocation returns = integer argument = { object = {
+                                                            field = { name = previous value = { aggregate = { scope = { root = named context = country name = continent steps = { relation = { type = dillen.country.acting_capital direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+                                                            field = { name = road value = { field = { source = static_definition name = infrastructure target = { constant = { reference = { type = dillen.building.definition name = dillen.building.infra } } } } } }
+                                                            field = { name = factory value = { field = { source = static_definition name = ic target = { constant = { reference = { type = dillen.building.definition name = dillen.building.industry } } } } } }
+                                                            field = { name = sites value = { aggregate = { scope = { root = named context = country name = province steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } reduce = collect missing = fault value = { object = {
+                                                                                field = { name = id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                                                                                field = { name = owned value = { aggregate = { scope = { root = named context = province name = holder steps = { relation = { type = dillen.country.owns_region direction = incoming } } filters = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } } } reduce = count missing = fault } } }
+                                                                                field = { name = continents value = { aggregate = { scope = { root = named context = province name = continent steps = { relation = { type = dillen.supply.continent.member direction = incoming } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+                                                                                field = { name = points value = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = points value_kind = decimal default = 0.0 } } }
+                                                                                field = { name = industry value = { object_get = { object = { field = { source = component component = dillen.map.damage name = effective_raw context = province } } key = industry value_kind = integer default = 0 } } }
+                                                                                field = { name = infrastructure value = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = infra value_kind = integer default = 0 } } }
+                                                                                field = { name = adjacent value = { aggregate = { scope = { root = named context = province name = neighbor steps = { relation = { types = { dillen.map.borders dillen.map.connection } direction = both } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = neighbor } } } } }
+                                                            } } } } }
+                                                    } }
+                                } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = candidate steps = { relation = { type = dillen.country.controls_region direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = candidate } } op = eq right = { object_get = { object = { scope_value = decision } key = value value_kind = integer } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                                sequence = {
+                                                    remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                                }
+                                            }
+                                            add_relation = { relation = dillen.country.acting_capital source = country target = candidate }
+                                            set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = candidate } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capital_lost context = country } } op = eq right = no } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = declared } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } }
+                                sequence = {
+                                    set_component_field = { target = country component = dillen.country.daily field = capital_lost value = yes }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capital_lost context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = declared } } op = eq right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } }
+                                sequence = {
+                                    set_component_field = { target = country component = dillen.country.daily field = capital_lost value = no }
+                                }
+                            }
+                        }
+                    }
+                }
+        } }
+        operator = { name = update_seats role = effect argument_type = boolean body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                require_trigger = yes
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = country }
+                        trigger = { or = { predicate = { exists = { scope = { root = named context = country name = property steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = yes } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = yes } } predicate = { exists = { scope = { root = named context = country name = occupier steps = { relation = { type = dillen.country.acting_capital direction = outgoing } relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = pair_facts predicate = at_war subject = { scope_value = country } roles = { recipient = { scope_value = occupier } } } } op = eq right = yes } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = leader steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                        trigger = { and = { predicate = { compare = { left = { scope_value = leader } op = ne right = { scope_value = country } } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = leads subject = { scope_value = leader } } } op = eq right = yes } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = leader name = host steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                                trigger = { not = { predicate = { exists = { scope = { root = named context = country name = present steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = present } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = host } } } } } } } }
+                                                sequence = {
+                                                    effect_block = {
+                                                        scope = { root = named context = country name = former steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
+                                                        sequence = {
+                                                            remove_relation = { relation = dillen.country.acting_capital source = country target = former }
+                                                        }
+                                                    }
+                                                    add_relation = { relation = dillen.country.acting_capital source = country target = host }
+                                                    set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = { field = { source = component component = dillen.map.geography name = source_id context = host } } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = { predicate = { exists = { scope = { root = named context = country name = property steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } predicate = { or = { predicate = { not = { predicate = { exists = { scope = { root = named context = country name = held_site steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } } predicate = { exists = { scope = { root = named context = held_site name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = gt right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = country } } op = eq right = 0 } } predicate = { exists = { scope = { root = named context = country name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } predicate = { and = { predicate = { exists = { scope = { root = named context = declared name = member steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = country } } } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = declared } } op = ne right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capital_lost context = country } } op = eq right = yes } } predicate = { exists = { scope = { root = named context = country name = restored steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = restored } } op = eq right = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } } } } } } } } } } } }
+                                sequence = {
+                                    apply_effect = { library = game.country.seats operator = relocate_seat target = country argument = yes }
+                                }
+                            }
+                        }
+                    }
+                }
+        } }
+    }
+}

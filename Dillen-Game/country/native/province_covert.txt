@@ -1,0 +1,20 @@
+sabotage_strategic_resource = {
+    listed = { covert_valid = sabotage_strategic_resource }
+    trigger = { covert_valid = sabotage_strategic_resource covert_selectable = sabotage_strategic_resource }
+    effect = { send_covert = sabotage_strategic_resource }
+}
+steal_battle_plans = {
+    listed = { covert_valid = steal_battle_plans }
+    trigger = { covert_valid = steal_battle_plans covert_selectable = steal_battle_plans }
+    effect = { send_covert = steal_battle_plans }
+}
+scout_area = {
+    listed = { covert_valid = scout_area }
+    trigger = { covert_valid = scout_area covert_selectable = scout_area }
+    effect = { send_covert = scout_area }
+}
+sabotage_area = {
+    listed = { covert_valid = sabotage_area }
+    trigger = { covert_valid = sabotage_area covert_selectable = sabotage_area }
+    effect = { send_covert = sabotage_area }
+}

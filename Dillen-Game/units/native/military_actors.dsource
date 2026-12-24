@@ -58,34 +58,77 @@ effect_block = {
  scope = { root = role role = actor name = requested_actor }
  sequence = {
 effect_block = {
- scope = { root = component_owners type = dillen.military.actor name = actor where = { and = { predicate = { compare = { left = { scope_value = actor } op = eq right = { scope_value = requested_actor } } } predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = actor } } op = eq right = yes } } } } }
- trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = entity_type type = dillen.country name = typed_actor filters = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = actor } } } } predicate = { literal = yes } } } predicate = { exists = { scope = { root = entity_type type = dillen.rebel name = typed_actor filters = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = actor } } } } predicate = { literal = yes } } } } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } } op = lte right = 1 } } } }
+ scope = { root = component_owners type = dillen.military.actor name = actor filters = { compare = { left = { scope_value = actor } op = eq right = { scope_value = requested_actor } } } }
+ trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = actor } } op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = entity_type type = dillen.country name = typed_actor filters = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = actor } } } } predicate = { literal = yes } } } predicate = { exists = { scope = { root = entity_type type = dillen.rebel name = typed_actor filters = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = actor } } } } predicate = { literal = yes } } } } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } } op = lte right = 1 } } } }
  require_trigger = yes
  minimum_matches = 1 maximum_matches = 1
  sequence = {
 effect_block = {
- scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+ scope = { root = collection name = previous collection = { list = { item = { aggregate = {
+  scope = { root = named context = province name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+  reduce = collect value = { scope_value = holder }
+ } } } } }
+ trigger = { and = {
+     predicate = { exists = { scope = { root = named context = province steps = { relation = { type = dillen.country.owns_region direction = incoming } } } } }
+     predicate = { not = { predicate = { or = {
+      predicate = { exists = {
+       scope = { root = named context = province name = incumbent_country steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+       predicate = { compare = { left = { scope_value = incumbent_country } op = eq right = { scope_value = actor } } }
+      } }
+      predicate = { exists = {
+       scope = { root = named context = province name = incumbent_rebel steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+       predicate = { compare = { left = { scope_value = incumbent_rebel } op = eq right = { scope_value = actor } } }
+      } }
+     } } } }
+ } }
  sequence = {
-invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = old_controller roles = { target = { scope_value = province } } }
-remove_relation = { relation = dillen.country.controls_region source = old_controller target = province }
- }
-}
-effect_block = {
- scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
- sequence = {
-remove_relation = { relation = dillen.rebel.controls_region source = old_controller target = province }
- }
-}
-effect_block = {
- scope = { root = entity_type type = dillen.country name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
- sequence = {
-add_relation = { relation = dillen.country.controls_region source = assigned_actor target = province }
- }
-}
-effect_block = {
- scope = { root = entity_type type = dillen.rebel name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
- sequence = {
-add_relation = { relation = dillen.rebel.controls_region source = assigned_actor target = province }
+  apply_effect = { library = game.diplomacy.settlement_commands operator = notify_control_change target = province argument = yes }
+  effect_block = {
+   scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+   sequence = {
+  remove_relation = { relation = dillen.country.controls_region source = old_controller target = province }
+   }
+  }
+  effect_block = {
+   scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+   sequence = {
+  remove_relation = { relation = dillen.rebel.controls_region source = old_controller target = province }
+   }
+  }
+  effect_block = {
+   scope = { root = entity_type type = dillen.country name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
+   sequence = {
+  add_relation = { relation = dillen.country.controls_region source = assigned_actor target = province }
+   }
+  }
+  effect_block = {
+   scope = { root = entity_type type = dillen.rebel name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
+   sequence = {
+  add_relation = { relation = dillen.rebel.controls_region source = assigned_actor target = province }
+   }
+  }
+  effect_block = {
+   scope = { root = collection name = displaced collection = { object_get = { object = { scope_value = previous } key = value value_kind = list } } }
+   sequence = {
+    effect_block = {
+     scope = { root = graph name = former required_entity_type = dillen.country graph = {
+      start = { object_get = { object = { scope_value = displaced } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+      goal = { object_get = { object = { scope_value = displaced } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+      from = predecessor node_limit = 1 include_start = yes neighbors = { root = current }
+     } }
+     trigger = { compare = { left = { scope_value = former } op = ne right = { scope_value = actor } } }
+     sequence = {
+      invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = former roles = { target = { scope_value = province } } }
+      effect_block = {
+       scope = { root = entity_type type = dillen.world.state name = world }
+       effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = lost target = former
+        roles = { world = { scope_value = world } province = { scope_value = province } }
+       } }
+      }
+     }
+    }
+   }
+  }
  }
 }
  }
@@ -94,7 +137,49 @@ add_relation = { relation = dillen.rebel.controls_region source = assigned_actor
 }
  }
 } }
-operator = { name = forces_hostile role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = left_unit required_entity_type = dillen.force.node } predicate = { exists = { scope = { root = role role = enemy name = right_unit required_entity_type = dillen.force.node } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = left_unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = left_unit steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = right_unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = right_unit steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } predicate = { exists = { scope = { root = component_owners type = dillen.military.actor name = left_owner where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = left_owner } } op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = named context = left_unit name = typed_actor steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = left_unit name = typed_actor steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = left_owner } } } } } } } } } } predicate = { exists = { scope = { root = component_owners type = dillen.military.actor name = right_owner where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = right_owner } } op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = named context = right_unit name = typed_actor steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = right_owner } } } } } predicate = { exists = { scope = { root = named context = right_unit name = typed_actor steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = right_owner } } } } } } } } } } predicate = { or = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = retreat_war } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = right_owner } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = right_owner } } } } } } } } } } } predicate = { exists = { scope = { root = named context = left_unit name = hostile_faction steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } } predicate = { exists = { scope = { root = named context = hostile_faction name = hostile_country steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { compare = { left = { scope_value = hostile_country } op = eq right = { scope_value = right_owner } } } } } } } predicate = { exists = { scope = { root = named context = right_unit name = hostile_faction steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } } predicate = { exists = { scope = { root = named context = hostile_faction name = hostile_country steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { compare = { left = { scope_value = hostile_country } op = eq right = { scope_value = left_owner } } } } } } } } } } } } } } } } } } } }
+operator = { name = forces_hostile role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = left_unit required_entity_type = dillen.force.node } predicate = { exists = { scope = { root = role role = enemy name = right_unit required_entity_type = dillen.force.node } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = left_unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = left_unit steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = right_unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = right_unit steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } predicate = { exists = { scope = { root = component_owners type = dillen.military.actor name = left_owner where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = left_owner } } op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = named context = left_unit name = typed_actor steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = left_unit name = typed_actor steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = left_owner } } } } } } } } } } predicate = { exists = { scope = { root = component_owners type = dillen.military.actor name = right_owner where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = right_owner } } op = eq right = yes } } predicate = { or = { predicate = { exists = { scope = { root = named context = right_unit name = typed_actor steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = right_owner } } } } } predicate = { exists = { scope = { root = named context = right_unit name = typed_actor steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = typed_actor } op = eq right = { scope_value = right_owner } } } } } } } } } } predicate = { or = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = retreat_war } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = right_owner } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = left_owner } } } } } predicate = { exists = { scope = { root = named context = retreat_war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = right_owner } } } } } } } } } } } 
+predicate = { exists = { scope = { root = role role = world name = theater_world }
+ predicate = { exists = { scope = { root = collection name = theater collection = { field = { source = component component = dillen.world.province_effects name = undeclared_regions context = theater_world } } }
+  predicate = { exists = { scope = { root = named context = left_unit name = left_country steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+   predicate = { exists = { scope = { root = named context = right_unit name = right_country steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+    predicate = { and = {
+     predicate = { or = {
+        predicate = { and = {
+         predicate = { compare = {
+          left = { field = { source = component component = dillen.country.identity name = source_tag context = left_country } }
+          op = eq right = { object_get = { object = { object_get = { object = { scope_value = theater } key = value value_kind = object } } key = attacker value_kind = string } }
+         } }
+         predicate = { compare = {
+          left = { field = { source = component component = dillen.country.identity name = source_tag context = right_country } }
+          op = eq right = { object_get = { object = { object_get = { object = { scope_value = theater } key = value value_kind = object } } key = defender value_kind = string } }
+         } }
+        } }
+        predicate = { and = {
+         predicate = { compare = {
+          left = { field = { source = component component = dillen.country.identity name = source_tag context = left_country } }
+          op = eq right = { object_get = { object = { object_get = { object = { scope_value = theater } key = value value_kind = object } } key = defender value_kind = string } }
+         } }
+         predicate = { compare = {
+          left = { field = { source = component component = dillen.country.identity name = source_tag context = right_country } }
+          op = eq right = { object_get = { object = { object_get = { object = { scope_value = theater } key = value value_kind = object } } key = attacker value_kind = string } }
+         } }
+        } }
+     } }
+     predicate = { exists = { scope = { root = named context = right_unit name = covered_area steps = {
+         relation = { type = dillen.force.location direction = outgoing }
+         relation = { type = dillen.map.area.member direction = incoming }
+     } }
+      predicate = { compare = {
+       left = { field = { source = component component = dillen.map.area.identity name = source_key context = covered_area } }
+       op = eq right = { object_get = { object = { object_get = { object = { scope_value = theater } key = value value_kind = object } } key = region value_kind = string } }
+      } }
+     } }
+    } }
+   } }
+  } }
+ } }
+} }
+predicate = { exists = { scope = { root = named context = left_unit name = hostile_faction steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } } predicate = { exists = { scope = { root = named context = hostile_faction name = hostile_country steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { compare = { left = { scope_value = hostile_country } op = eq right = { scope_value = right_owner } } } } } } } predicate = { exists = { scope = { root = named context = right_unit name = hostile_faction steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } } predicate = { exists = { scope = { root = named context = hostile_faction name = hostile_country steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { compare = { left = { scope_value = hostile_country } op = eq right = { scope_value = left_owner } } } } } } } } } } } } } } } } } } } }
 operator = { name = force_actor role = predicate_scope quantifier = exists
 path = {
  scope = { root = current name = actor_subject required_entity_type = dillen.force.node }

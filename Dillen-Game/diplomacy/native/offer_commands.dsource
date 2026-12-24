@@ -193,21 +193,31 @@ source_layout = {
                             predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = lte right = "$argument" } }
                             predicate = { and = {
                                 predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = assessed } } op = ne right = REB } }
-                                predicate = { exists = { scope = { root = entity_type type = dillen.country name = feared where = { and = {
-                                    predicate = { compare = { left = { scope_value = assessed } op = ne right = { scope_value = feared } } }
-                                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } op = ne right = REB } }
-                                    predicate = { exists = { scope = { root = named context = feared steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
-                                        predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
-                                        predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
-                                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                } } }
-                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = assessed } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = integer default = -1 } } op = gte right = { binary = { left = { floor = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = mul right = 1000.0 } } } op = sub right = { binary = { left = "$argument" op = mul right = 1000.0 } } } } } }
+                                predicate = { exists = {
+                                    scope = { root = collection name = observed_threat
+                                        collection = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = assessed } }
+                                        where = { compare = { left = { object_get = { object = { scope_value = observed_threat } key = value value_kind = integer } } op = gte right = { binary = { left = { floor = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = mul right = 1000.0 } } } op = sub right = { binary = { left = "$argument" op = mul right = 1000.0 } } } } } }
+                                    }
+                                    predicate = { exists = {
+                                        scope = { root = entity_type type = dillen.country name = feared filters = { compare = {
+                                            left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } }
+                                            op = eq right = { object_get = { object = { scope_value = observed_threat } key = key value_kind = string } }
+                                        } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { scope_value = assessed } op = ne right = { scope_value = feared } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } op = ne right = REB } }
+                                            predicate = { exists = { scope = { root = named context = feared steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                                                predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
+                                                predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                                predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                        } }
+                                    } }
                                 } }
                             } }
                         } }
@@ -225,21 +235,31 @@ source_layout = {
                             predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = lte right = "$argument" } }
                             predicate = { and = {
                                 predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = assessed } } op = ne right = REB } }
-                                predicate = { exists = { scope = { root = entity_type type = dillen.country name = feared where = { and = {
-                                    predicate = { compare = { left = { scope_value = assessed } op = ne right = { scope_value = feared } } }
-                                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } op = ne right = REB } }
-                                    predicate = { exists = { scope = { root = named context = feared steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
-                                        predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
-                                        predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                    predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
-                                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = feared } } }
-                                    } } } }
-                                } } }
-                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = assessed } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = integer default = -1 } } op = gte right = { binary = { left = { floor = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = mul right = 1000.0 } } } op = sub right = { binary = { left = "$argument" op = mul right = 1000.0 } } } } } }
+                                predicate = { exists = {
+                                    scope = { root = collection name = observed_threat
+                                        collection = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = assessed } }
+                                        where = { compare = { left = { object_get = { object = { scope_value = observed_threat } key = value value_kind = integer } } op = gte right = { binary = { left = { floor = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = assessed } } key = neutrality value_kind = decimal default = -1.0 } } op = mul right = 1000.0 } } } op = sub right = { binary = { left = "$argument" op = mul right = 1000.0 } } } } } }
+                                    }
+                                    predicate = { exists = {
+                                        scope = { root = entity_type type = dillen.country name = feared filters = { compare = {
+                                            left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } }
+                                            op = eq right = { object_get = { object = { scope_value = observed_threat } key = key value_kind = string } }
+                                        } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { scope_value = assessed } op = ne right = { scope_value = feared } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } op = ne right = REB } }
+                                            predicate = { exists = { scope = { root = named context = feared steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                                                predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = related steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
+                                                predicate = { compare = { left = { scope_value = related } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                            predicate = { not = { predicate = { exists = { scope = { root = named context = assessed name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                                predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = feared } } }
+                                            } } } }
+                                        } }
+                                    } }
                                 } }
                             } }
                         } }
@@ -314,6 +334,7 @@ source_layout = {
                                                     instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = dispatch_world } } bind = new_outward }
                                                     set_component_field = { target = new_outward component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = dispatch_actor } }
                                                     set_component_field = { target = new_outward component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = dispatch_other } }
+                                                    apply_effect = { library = game.diplomacy.channels operator = take_balance target = new_outward argument = yes }
                                                 }
                                             }
                                             effect_block = {
@@ -442,6 +463,7 @@ source_layout = {
                                                                                             instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = dispatch_world } } bind = new_inward }
                                                                                             set_component_field = { target = new_inward component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = dispatch_other } }
                                                                                             set_component_field = { target = new_inward component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = dispatch_actor } }
+                                                                                            apply_effect = { library = game.diplomacy.channels operator = take_balance target = new_inward argument = yes }
                                                                                         }
                                                                                     }
                                                                                     effect_block = {

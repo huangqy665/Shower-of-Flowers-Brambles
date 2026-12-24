@@ -28,7 +28,9 @@ scope = { root = entity_type type = dillen.map.region name = underground_provinc
 trigger = { or = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record
   context = underground_province } } key = mission value_kind = string  } } op = eq right = revolt } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context =
-  underground_province } } key = mission value_kind = string  } } op = eq right = spread } } } }
+  underground_province } } key = mission value_kind = string  } } op = eq right = spread } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context =
+  underground_province } } key = mission value_kind = string  } } op = eq right = build_up } } } }
 require_trigger = yes
 sequence = {
 effect_block = {
@@ -62,6 +64,12 @@ set_component_field = { target = underground_province component = dillen.map.und
   component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = { source = component component = dillen.world.clock
   name = origin_tick context = underground_clock } } } } } } op = div right = { field = { source = static_definition name = units_per_day target = { field = {
   source = component component = dillen.world.clock name = calendar context = underground_clock } } } } } } } } } }
+effect_block = {
+ scope = { root = named context = underground_province name = old_sponsor steps = { relation = { type = dillen.country.underground_network direction = incoming } } }
+ sequence = {
+  remove_relation = { relation = dillen.country.underground_network source = old_sponsor target = underground_province }
+ }
+}
 set_component_field = { target = underground_province component = dillen.map.underground field = record value = { object = {  } } }
 set_component_field = { target = underground_province component = dillen.map.underground field = status value = removed_building_missing }
 }
@@ -79,6 +87,18 @@ apply_effect = { library = game.occupation.runtime operator = process_undergroun
 }
 }
 }
+}
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = patron }
+ sequence = {
+  effect_block = {
+   scope = { root = named context = patron name = seed steps = { relation = { type = dillen.country.underground_rising direction = outgoing } } }
+   sequence = {
+    apply_effect = { library = game.rebel.assembly operator = raise_underground_army target = seed argument = yes }
+    remove_relation = { relation = dillen.country.underground_rising source = patron target = seed }
+   }
+  }
+ }
 }
 }
 }

@@ -17,8 +17,8 @@ algorithm_descriptor = {
                             context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } op = div right = { field = {
                             source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = gte right = 0 } }
             sequence = { effect_block = {
-                scope = { root = component_owners type = dillen.force.intelligence name = unit
-                    where = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } op = ne right = { object = {} } } }
+                scope = { root = entity_type type = dillen.force.node name = unit
+                    filters = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } op = ne right = { object = {} } } }
                 }
                 trigger = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } op = ne right = { object_filter = { object = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } field = expires_day op = gt
                             value = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source =

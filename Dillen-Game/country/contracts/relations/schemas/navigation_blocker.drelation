@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.world.navigation_blocker
+    version = 1
+    source_type = dillen.world.state
+    target_type = dillen.map.region
+    allow_self = no
+}

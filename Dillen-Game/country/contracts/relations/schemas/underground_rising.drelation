@@ -1,0 +1,6 @@
+relation_schema = {
+    name = dillen.country.underground_rising version = 1
+    source_type = dillen.country
+    target_type = dillen.map.region
+    allow_self = no
+}

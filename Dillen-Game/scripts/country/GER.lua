@@ -532,7 +532,7 @@ function P.Build_Fort(ic, voProductionData)
 		ic = Support.Build_Fort(ic, voProductionData, 2882, 1) -- Baden
 		ic = Support.Build_Fort(ic, voProductionData, 2948, 1) -- Offenburg
 		ic = Support.Build_Fort(ic, voProductionData, 3016, 1) -- Freiburg
-		ic = Support.Build_Fort(ic, voProductionData, 3084, 1) -- Lörrach (See Note)
+		ic = Support.Build_Fort(ic, voProductionData, 3084, 1) -- LÃ¶rrach (See Note)
 	end
 	return ic, false
 end
@@ -704,12 +704,12 @@ function P.DiploScore_OfferTrade(voDiploScoreObj)
 	return voDiploScoreObj.Score
 end
 
-function P.DiploScore_Alliance( viScore, ai, actor, recipient, observer)
+function P.DiploScore_Alliance(voDiploScoreObj)
 	local loAxis = CCurrentGameState.GetFaction("axis")
 	
 	-- Make sure we are part of the Axis
 	if voDiploScoreObj.Faction == loAxis then
-		local lsTargetTag = voDiploScoreObj.TargetTag
+		local lsTargetTag = tostring(voDiploScoreObj.TargetTag)
 		
 		if lsTargetTag == 'AUS' then -- we got better plans for you...
 			voDiploScoreObj.Score = 0

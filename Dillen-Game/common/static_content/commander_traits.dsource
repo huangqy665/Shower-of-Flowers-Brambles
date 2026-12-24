@@ -6,8 +6,22 @@ source_layout = {
         definition = {
             type = dillen.commander.trait.definition schema_version = 1
             item_path = "." name_prefix = dillen.commander.trait. duplicate_fields = reject
-            excluded_fields = "combined_arms_bonus,defence_modifier,disengage_timer,fort_attack,naval_attack,night_attack,offence_modifier,out_of_supply_modifier,river_attack,spotting_chance,spread_out,strategic_attack,submarine_attack,surprise_chance,tactical_attack,terrain_attack,terrain_defence,terrain_speed,winter_attrition"
+            excluded_fields = "terrain_speed"
             field = { target = source_key source = key }
+            field = { target = terrain_attack source = field source_field = terrain_attack repeat = collect }
+            field = { target = terrain_defence source = field source_field = terrain_defence repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.commander_gainable
+        pattern = gainable_traits.txt pattern_alias = common/gainable_traits.txt
+        content_type = game.commander_gainable_definitions mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.commander.gainable.definition schema_version = 1
+            item_path = "." item_keys = gainable_trait name_prefix = dillen.commander.gainable.
+            identity_encoding = escaped identity_fields = "combat,trait" duplicate_fields = reject
+            field = { target = source_order source = ordinal }
+            field = { target = trigger source = field source_field = trigger key_case = lower_ascii nested_repeat = collect }
         }
     }
 }

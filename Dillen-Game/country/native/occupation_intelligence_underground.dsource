@@ -8,6 +8,40 @@ source_layout = {
    context_role = { name = sponsor entity_type = dillen.country cardinality = exactly_one missing = fault }
    predicate = trigger commit_predicate = trigger effect = effect
   }
+  interaction = {
+   namespace = dillen.underground item_path = underground_national_command identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
+  operator = {
+   name = is_in_exile role = predicate argument_type = boolean
+   predicate_body = { exists = { scope = { root = current name = exile required_entity_type = dillen.country } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = exile } } op = eq right = "$argument" } } } }
+  }
+  operator = {
+   name = full_revolt role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = exile required_entity_type = dillen.country }
+    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+    trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = exile } } op = eq right = yes } }
+    sequence = {
+     effect_block = {
+      scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = rising_rules }
+      minimum_matches = 1 maximum_matches = 1
+      sequence = {
+       effect_block = {
+        scope = { root = named context = exile name = home_province steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
+        trigger = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = home_province } } key = underground value_kind = integer default = 0 } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = home_province } } key = strength value_kind = decimal default = 0.0 } } op = gt right = { field = { source = static_definition name = spawn_partisan_limit context = rising_rules } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = home_province } } key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = exile } } } } }
+        sequence = {
+         set_component_field = { target = home_province component = dillen.map.underground field = status value = awaiting_rebel_assembly }
+         add_relation = { relation = dillen.country.underground_rising source = exile target = home_province }
+         apply_effect = { library = game.rebel.assembly operator = raise_underground_army target = home_province argument = yes }
+         remove_relation = { relation = dillen.country.underground_rising source = exile target = home_province }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
   operator = {
    name = can_initialize_underground role = predicate argument_type = string
    predicate_body = { exists = {
@@ -57,11 +91,10 @@ predicate = { and = {
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = underground_province } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } op = gt right = 0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } op = gt right = 0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } op = eq right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } } } } }
+predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } op = gte right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_province } } op = gte right = 0.0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_province } } op = lt right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_province } } op = gte right = 0.0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_province } } op = lt right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } } }
 } }
 predicate = { all = {
 scope = { root = entity_type type = dillen.country name = airport_country where = { or = {
@@ -81,15 +114,13 @@ predicate = { and = {
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = underground_airbase } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } op = gt right = 0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } op = gt right = 0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = eq right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } } } } }
+predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = gte right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_airbase } } op = gte right = 0.0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_airbase } } op = lt right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_airbase } } op = gte right = 0.0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_airbase } } op = lt right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } } }
 } }
 predicate = { compare = { left = { binary = { left = { aggregate = { reduce = count missing = fault scope = { root = named context = underground_airbase steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } } op = add right = { aggregate = { reduce = count missing = fault scope = { root = named context = underground_airbase steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } } op = eq right = 1 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = eq right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } op = eq right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = underground_airbase } } op = eq right = 0 } }
 } }
 } }
@@ -190,11 +221,10 @@ trigger = { and = {
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = underground_province } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } op = gt right = 0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } op = gt right = 0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } op = eq right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } } } } }
+predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } op = gte right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_province } } } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_province } } op = gte right = 0.0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_province } } op = lt right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_province } } op = gte right = 0.0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_province } } op = lt right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } } }
 } }
 sequence = {
 set_component_field = { target = underground_province component = dillen.map.underground field = initialization value = { object = {
@@ -228,15 +258,13 @@ predicate = { and = {
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = underground_airbase } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } op = gt right = 0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } op = gt right = 0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = eq right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } } } } }
+predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = gte right = { binary = { left = 1.0 op = mul right = { field = { source = component component = dillen.map.geography name = width_pixels context = underground_airbase } } } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_airbase } } op = gte right = 0.0 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_x context = underground_airbase } } op = lt right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_airbase } } op = gte right = 0.0 } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = center_y context = underground_airbase } } op = lt right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } } }
 } }
 predicate = { compare = { left = { binary = { left = { aggregate = { reduce = count missing = fault scope = { root = named context = underground_airbase steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } } op = add right = { aggregate = { reduce = count missing = fault scope = { root = named context = underground_airbase steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } } op = eq right = 1 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_airbase } } op = eq right = { field = { source = component component = dillen.map.geography name = wrap_width context = underground_province } } } }
-predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_airbase } } op = eq right = { field = { source = component component = dillen.map.geography name = height_pixels context = underground_province } } } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = underground_airbase } } op = eq right = 0 } }
 } }
 sequence = {
@@ -315,6 +343,7 @@ field = { name = created_day value = { floor = { binary = { left = { calendar = 
 field = { name = last_checked_day value = { floor = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = underground_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = underground_clock } } } } op = div right = { binary = { left = 1.0 op = mul right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } } } } } } }
 field = { name = initialization_rule value = { scope_value = underground_rules } }
 } } }
+add_relation = { relation = dillen.country.underground_network source = underground_sponsor target = underground_province }
 set_component_field = { target = underground_province component = dillen.map.underground field = status value = awaiting_growth_and_suppression_inputs }
 }
 }
@@ -361,7 +390,7 @@ set_component_field = { target = underground_province component = dillen.map.und
    body = {
     scope = { root = current name = underground_province required_entity_type = dillen.map.region }
     minimum_matches = 1 maximum_matches = 1 require_trigger = yes
-    trigger = { and = { predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = revolt } } predicate = { compare = { left = "$argument" op = eq right = spread } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = underground_province } } key = sponsor } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } } key = underground value_kind = integer  } } op = gt right = 0 } } } }
+    trigger = { and = { predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = revolt } } predicate = { compare = { left = "$argument" op = eq right = spread } } predicate = { compare = { left = "$argument" op = eq right = build_up } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = underground_province } } key = sponsor } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } } key = underground value_kind = integer  } } op = gt right = 0 } } } }
     sequence = {
 effect_block = {
  scope = { root = role role = sponsor name = underground_sponsor required_entity_type = dillen.country }
@@ -376,7 +405,224 @@ set_component_field = { target = underground_province component = dillen.map.und
   }
   operator = {
    name = has_active_underground_for_sponsor role = predicate argument_type = boolean
-   predicate_body = { exists = { scope = { root = current name = underground_province required_entity_type = dillen.map.region } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = underground_province } } key = sponsor } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } } key = underground value_kind = integer  } } op = gt right = 0 } } predicate = { exists = { scope = { root = role role = sponsor name = underground_sponsor required_entity_type = dillen.country } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = underground_province } } key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = underground_sponsor } } } } } predicate = { exists = { scope = { root = named context = underground_province name = underground_owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { exists = { scope = { root = named context = underground_province name = underground_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = underground_owner } op = ne right = { scope_value = underground_controller } } } } } } } } } } }
+   predicate_body = { exists = {
+    scope = { root = current name = underground_province required_entity_type = dillen.map.region }
+    predicate = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { compare = { left = { object_contains = {
+      object = { field = { source = component component = dillen.map.underground name = record context = underground_province } }
+      key = sponsor
+     } } op = eq right = yes } }
+     predicate = { compare = { left = { object_get = {
+      object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } }
+      key = underground value_kind = integer default = 0
+     } } op = gt right = 0 } }
+     predicate = { exists = {
+      scope = { root = role role = sponsor name = underground_sponsor required_entity_type = dillen.country }
+      predicate = { compare = { left = { object_get = {
+       object = { field = { source = component component = dillen.map.underground name = record context = underground_province } }
+       key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country
+      } } op = eq right = { scope_value = underground_sponsor } } }
+     } }
+    } }
+   } }
+  }
+  operator = {
+   name = has_underground_spread_strength role = predicate argument_type = boolean
+   predicate_body = { exists = {
+    scope = { root = current name = province required_entity_type = dillen.map.region }
+    predicate = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { compare = { left = { object_contains = {
+      object = { field = { source = component component = dillen.map.underground name = record context = province } }
+      key = strength
+     } } op = eq right = yes } }
+     predicate = { exists = {
+      scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = rules }
+      predicate = { compare = { left = { object_get = {
+       object = { field = { source = component component = dillen.map.underground name = record context = province } }
+       key = strength value_kind = decimal
+      } } op = gte right = { field = { source = static_definition name = spawn_underground_limit context = rules } } } }
+     } }
+    } }
+   } }
+  }
+  operator = {
+   name = has_underground_rising_strength role = predicate argument_type = boolean
+   predicate_body = { exists = {
+    scope = { root = current name = province required_entity_type = dillen.map.region }
+    predicate = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { compare = { left = { object_contains = {
+      object = { field = { source = component component = dillen.map.underground name = record context = province } }
+      key = strength
+     } } op = eq right = yes } }
+     predicate = { exists = {
+      scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = rules }
+      predicate = { compare = { left = { object_get = {
+       object = { field = { source = component component = dillen.map.underground name = record context = province } }
+       key = strength value_kind = decimal
+      } } op = gte right = { field = { source = static_definition name = spawn_partisan_limit context = rules } } } }
+     } }
+    } }
+   } }
+  }
+  operator = {
+   name = spawn_partisan role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = district_source required_entity_type = dillen.map.region }
+    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+    trigger = { compare = { left = "$argument" op = eq right = yes } }
+    sequence = {
+     effect_block = {
+      scope = { root = role role = sponsor name = network_owner required_entity_type = dillen.country }
+      minimum_matches = 1 maximum_matches = 1
+      sequence = {
+       set_component_field = { target = district_source component = dillen.map.underground field = status value = awaiting_rebel_assembly }
+       add_relation = { relation = dillen.country.underground_rising source = network_owner target = district_source }
+       apply_effect = { library = game.rebel.assembly operator = raise_underground_army target = district_source argument = yes }
+       remove_relation = { relation = dillen.country.underground_rising source = network_owner target = district_source }
+      }
+     }
+    }
+   }
+  }
+  operator = {
+   name = spawn_underground role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = province required_entity_type = dillen.map.region }
+    minimum_matches = 1 maximum_matches = 1
+    trigger = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { count = { scope = { root = named context = province steps = { relation = { types = { dillen.map.borders dillen.map.connection } direction = both } } } minimum = 1 } }
+    } }
+    sequence = {
+     sample_integer = { stream = dillen.events.effects upper = { aggregate = {
+      scope = { root = named context = province steps = { relation = { types = { dillen.map.borders dillen.map.connection } direction = both } } }
+      reduce = count missing = fault
+     } } bind = neighbor_roll }
+     effect_block = {
+      scope = { root = named context = province name = destination steps = { relation = { types = { dillen.map.borders dillen.map.connection } direction = both } }
+       where = { compare = { left = { aggregate = {
+        scope = { root = named context = province name = preceding steps = { relation = { types = { dillen.map.borders dillen.map.connection } direction = both } }
+         where = { compare = {
+          left = { field = { source = component component = dillen.map.geography name = source_id context = preceding } }
+          op = lt right = { field = { source = component component = dillen.map.geography name = source_id context = destination } }
+         } }
+        }
+        reduce = count missing = fault
+       } } op = eq right = { scope_value = neighbor_roll } } }
+      }
+      minimum_matches = 1 maximum_matches = 1
+      trigger = { and = {
+       predicate = { compare = { left = { object_get = {
+        object = { field = { source = component component = dillen.map.buildings name = levels context = destination } }
+        key = underground value_kind = integer default = 0
+       } } op = eq right = 0 } }
+       predicate = { exists = {
+        scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+        predicate = { exists = {
+         scope = { root = named context = destination name = target_owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+         predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = target_owner } } }
+        } }
+       } }
+      } }
+      sequence = {
+       effect_block = {
+        scope = { root = component_owners type = dillen.world.clock name = underground_clock }
+        minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+        trigger = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = underground_clock } } op = eq right = yes } }
+        sequence = {
+         effect_block = {
+          scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = rules }
+          minimum_matches = 1 maximum_matches = 1
+          sequence = {
+           set_component_field = { target = destination component = dillen.map.buildings field = levels value = { object_set = {
+              object = { field = { source = component component = dillen.map.buildings name = levels context = destination } }
+              key = underground value = 1
+           } } }
+           set_component_field = { target = destination component = dillen.map.underground field = initialization value = { object = {
+              field = { name = mode value = adjacent_spread }
+              field = { name = origin value = { scope_value = province } }
+              field = { name = sponsor value = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } }
+              key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+              field = { name = day value = { floor = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = underground_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = underground_clock } } } } op = div right = { binary = { left = 1.0 op = mul right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } } } } } } }
+              field = { name = strength value = { binary = { left = { field = { source = static_definition name = spread_strength context = rules } } op = min right = 1.0 } } }
+              field = { name = rule value = { scope_value = rules } }
+           } } }
+           set_component_field = { target = destination component = dillen.map.underground field = record value = { object = {
+              field = { name = sponsor value = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } }
+              key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+              field = { name = strength value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = initialization context = destination } }
+                 key = strength value_kind = decimal
+              } } }
+              field = { name = mission value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = record context = destination } }
+                 key = mission value_kind = string default = { object_get = {
+                   object = { object_get = {
+                     object = { field = { source = component component = dillen.map.underground name = last_removal context = destination } }
+                     key = previous_record value_kind = object default = { field = { source = component component = dillen.map.underground name = last_removal context = destination } }
+                   } }
+                   key = mission value_kind = string default = build_up
+                 } }
+              } } }
+              field = { name = created_day value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = initialization context = destination } }
+                 key = day value_kind = integer
+              } } }
+              field = { name = last_checked_day value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = initialization context = destination } }
+                 key = day value_kind = integer
+              } } }
+              field = { name = initialization_rule value = { scope_value = rules } }
+           } } }
+           effect_block = {
+            scope = { root = role role = sponsor name = patron }
+            minimum_matches = 1 maximum_matches = 1
+            sequence = {
+             add_relation = { relation = dillen.country.underground_network source = patron target = destination }
+            }
+           }
+           set_component_field = { target = destination component = dillen.map.underground field = status value = active }
+           set_component_field = { target = province component = dillen.map.underground field = last_spread value = { object = {
+              field = { name = destination value = { scope_value = destination } }
+              field = { name = sponsor value = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } }
+              key = sponsor value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+              field = { name = day value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = initialization context = destination } }
+                 key = day value_kind = integer
+              } } }
+              field = { name = source_strength_before value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = record context = province } }
+                 key = strength value_kind = decimal
+              } } }
+              field = { name = cost value = { field = { source = static_definition name = spawn_underground_limit context = rules } } }
+              field = { name = destination_strength value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = record context = destination } }
+                 key = strength value_kind = decimal
+              } } }
+              field = { name = destination_mission value = { object_get = {
+                 object = { field = { source = component component = dillen.map.underground name = record context = destination } }
+                 key = mission value_kind = string
+              } } }
+              field = { name = committed value = yes }
+              field = { name = rule value = { scope_value = rules } }
+           } } }
+           set_component_field = { target = province component = dillen.map.underground field = record value = { object_set = { object = { field = { source = component component = dillen.map.underground name = record context = province } } key = strength value = { script_call = { entry = resistance_level returns = decimal argument = { object = {
+            field = { name = strength value = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } } key = strength value_kind = decimal } } }
+            field = { name = cost value = { field = { source = static_definition name = spawn_underground_limit context = rules } } }
+            field = { name = scale value = { field = { source = static_definition name = fixed_scale context = rules } } }
+           } } } } } } }
+           set_component_field = { target = province component = dillen.map.underground field = status value = spread }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  }
 }

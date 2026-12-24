@@ -19,5 +19,15 @@ static_definition_schema = {
         field = { name = chief_of_army kind = string }
         field = { name = chief_of_navy kind = string }
         field = { name = chief_of_air kind = string }
+        field = { name = head_of_state_types kind = list element = { kind = string } }
+        field = { name = head_of_government_types kind = list element = { kind = string } }
+        field = { name = foreign_minister_types kind = list element = { kind = string } }
+        field = { name = armament_minister_types kind = list element = { kind = string } }
+        field = { name = minister_of_security_types kind = list element = { kind = string } }
+        field = { name = minister_of_intelligence_types kind = list element = { kind = string } }
+        field = { name = chief_of_staff_types kind = list element = { kind = string } }
+        field = { name = chief_of_army_types kind = list element = { kind = string } }
+        field = { name = chief_of_navy_types kind = list element = { kind = string } }
+        field = { name = chief_of_air_types kind = list element = { kind = string } }
     }
 }

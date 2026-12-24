@@ -1,0 +1,11 @@
+component_schema = {
+ name = dillen.world.sea_air_raids version = 1
+ fields = {
+  field = { name = day kind = integer required = yes default = -1 }
+  field = { name = latest kind = object required = yes default = { object = {} } }
+  field = { name = previous kind = object required = yes default = { object = {} } }
+  field = { name = defended_waters kind = object required = yes default = { object = {} } }
+  field = { name = bombing_queue kind = list required = yes default = { list = {} } }
+  field = { name = pending_recounts kind = object required = yes default = { object = {} } }
+ }
+}

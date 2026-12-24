@@ -4,6 +4,8 @@ static_definition_schema = {
         field = { name = swap_hours kind = integer required = yes minimum_number = 1 }
         field = { name = counter_advantage kind = decimal required = yes }
         field = { name = aggressiveness_impact kind = decimal required = yes }
+        field = { name = combat_movement_speed kind = decimal required = yes }
+        field = { name = trait_surprise_chance kind = boolean default = no }
         field = { name = tactics kind = list required = yes minimum_size = 1 element = {
             kind = reference reference_type = dillen.combat.tactic
         } }

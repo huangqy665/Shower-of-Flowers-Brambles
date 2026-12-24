@@ -2,6 +2,8 @@ component_schema = {
  name = dillen.battle.resolution version = 1
  fields = {
   field = { name = work kind = object required = yes default = { object = {} } }
+  field = { name = land_next_join kind = integer required = yes default = 1 }
+  field = { name = land_attacker_settled kind = decimal required = yes default = 0.0 }
   field = { name = record_state kind = string required = yes default = uninitialized }
   field = { name = record_diagnostic kind = string required = yes default = uninitialized }
   field = { name = record_started_units kind = integer required = yes default = -1 }

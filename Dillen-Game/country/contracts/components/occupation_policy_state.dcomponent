@@ -4,5 +4,6 @@ component_schema = {
     fields = {
         field = { name = selections kind = object required = yes default = { object = {} } }
         field = { name = history_selections kind = object required = yes default = { object = {} } }
+        field = { name = resistance_reports kind = object required = yes default = { object = {} } }
     }
 }

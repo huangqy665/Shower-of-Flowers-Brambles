@@ -344,14 +344,10 @@ neighbors = { root = current where = { literal = no } }
 minimum_matches = 1 maximum_matches = 1
 sequence = {
 effect_block = {
-scope = { root = named context = province name = old_controller
-steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
-sequence = {
-invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = old_controller roles = { target = { scope_value = province } } }
-remove_relation = { relation = dillen.country.controls_region source = old_controller target = province }
+    scope = { root = named context = recipient name = gainer required_entity_type = dillen.country }
+    minimum_matches = 1 maximum_matches = 1
+    sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = settle_control target = province argument = yes } }
 }
-}
-add_relation = { relation = dillen.country.controls_region source = recipient target = province }
 }
 }
 }
@@ -1539,13 +1535,10 @@ recipient_anchor node_limit = 1 include_start = yes neighbors = { root = current
 minimum_matches = 1 maximum_matches = 1
 sequence = {
 effect_block = {
-scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
-sequence = {
-invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = old_controller roles = { target = { scope_value = province } } }
-remove_relation = { relation = dillen.country.controls_region source = old_controller target = province }
+    scope = { root = named context = recipient name = gainer required_entity_type = dillen.country }
+    minimum_matches = 1 maximum_matches = 1
+    sequence = { apply_effect = { library = game.diplomacy.settlement_commands operator = settle_control target = province argument = yes } }
 }
-}
-add_relation = { relation = dillen.country.controls_region source = recipient target = province }
 }
 }
 }

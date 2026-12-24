@@ -2,7 +2,7 @@ package_manifest = {
     name = dillen.map.areas
     version_major = 1 version_minor = 0 version_patch = 0
     role = content
-    content_digest = "b95100efc828409b446302257897f7dd232461bb1fa02a1057c847a59b0a92c1"
+    content_digest = "95f8bba16476bad2b8951ff2d79ba5074dce7d85d8fd388cfe4cc7f8d011f6b0"
     load_priority = 106
     dependencies = {
         dependency = { name = dillen.map.area.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

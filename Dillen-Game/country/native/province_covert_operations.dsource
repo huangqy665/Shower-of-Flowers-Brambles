@@ -1,0 +1,41 @@
+source_layout = {
+    binding = {
+        name = game.covert.operations
+        pattern = covert_ops.txt pattern_alias = common/covert_ops.txt
+        content_type = game.covert.operations mode = document text_encoding = UTF-8
+        operators_from = game.events
+        definition = {
+            type = dillen.covert.operation schema_version = 1 item_path = "."
+            name_prefix = dillen.covert.operation. duplicate_fields = reject
+            excluded_fields = is_valid,is_selectable
+            field = { target = source_key source = key }
+            field = { target = source_order source = ordinal }
+            field = { target = cost source = field source_field = cost }
+            field = { target = effect source = field source_field = effect key_case = lower_ascii }
+        }
+        interaction = {
+            namespace = dillen.covert.conditions item_path = * identity = key subject_type = dillen.map.region
+            context_role = { name = action_source entity_type = dillen.country cardinality = exactly_one missing = fault }
+            predicate = is_valid commit_predicate = is_valid empty_predicate_true = is_valid
+            predicate = is_selectable commit_predicate = is_selectable empty_predicate_true = is_selectable
+            logical_all = and logical_any = or logical_none = not case_insensitive = yes
+        }
+        operator = {
+            name = has_strategic_resource role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = resource_site required_entity_type = dillen.map.region }
+                predicate = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = source_key context = resource_site } } op = ne right = "" } }
+            } }
+        }
+        operator = {
+            name = has_province_modifier role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current name = modifier_site required_entity_type = dillen.map.region }
+                predicate = { compare = { left = { object_contains = {
+                    object = { field = { source = component component = dillen.supply.province name = static_sources context = modifier_site } }
+                    key = "$argument"
+                } } op = eq right = yes } }
+            } }
+        }
+    }
+}

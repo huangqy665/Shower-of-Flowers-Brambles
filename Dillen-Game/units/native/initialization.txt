@@ -5,8 +5,13 @@ initializer = {
         initialize_military = yes
     }
 }
-country_initializer = {
+service_initializer = {
     id = service_attributes
     invoke = explicit
     effect = { initialize_service_attributes = yes }
+}
+service_initializer = {
+    id = service_profile
+    invoke = explicit
+    effect = { refresh_service_profile = yes }
 }

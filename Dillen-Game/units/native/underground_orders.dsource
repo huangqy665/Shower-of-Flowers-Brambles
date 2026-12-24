@@ -39,7 +39,7 @@ source_layout = {
                            object = { definition_fields = { target = { object_get = {
                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } }
                                key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition
-                             } } numeric = preserve } } key = major value_kind = boolean default = no
+                             } } key = major numeric = preserve } } key = major value_kind = boolean default = no
                          } } op = eq right = yes } }
                        predicate = { and = {
                          predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
@@ -92,7 +92,7 @@ source_layout = {
                  } } op = gt right = 0 } }
                predicate = { exists = {
                  scope = { root = collection name = unlock collection = { object_get = {
-                    object = { definition_fields = { target = { scope_value = activator } numeric = preserve } }
+                    object = { definition_fields = { target = { scope_value = activator } key = activate_building numeric = preserve } }
                     key = activate_building value_kind = list default = { list = {} }
                  } } }
                  predicate = { compare = {
@@ -125,7 +125,7 @@ source_layout = {
                        object = { definition_fields = { target = { object_get = {
                            object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } }
                            key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition
-                         } } numeric = preserve } } key = major value_kind = boolean default = no
+                         } } key = major numeric = preserve } } key = major value_kind = boolean default = no
                      } } op = eq right = yes } }
                    predicate = { and = {
                      predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }

@@ -227,6 +227,7 @@ source_layout = {
                                                     add_relation = { relation = dillen.force.location source = theatre target = site }
                                                     add_relation = { relation = dillen.force.location source = brigade target = site }
                                                     set_component_field = { target = brigade component = dillen.force.military field = strength value = { binary = { left = { field = { source = static_definition name = max_strength context = equipment } } op = div right = 5.0 } } }
+                                                    set_component_field = { target = brigade component = dillen.force.military field = highest_strength value = { field = { source = component component = dillen.force.military name = strength context = brigade } } }
                                                     set_component_field = { target = brigade component = dillen.force.military field = strength_source value = startup_theatre.fifth_of_definition }
                                                     set_component_field = { target = brigade component = dillen.force.military field = organisation value = { field = { source = static_definition name = default_organisation context = equipment } } }
                                                     set_component_field = { target = brigade component = dillen.force.military field = organisation_source value = definition.default_organisation }

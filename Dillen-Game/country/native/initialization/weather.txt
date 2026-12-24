@@ -1,0 +1,6 @@
+initializer = { id = new_game invoke = explicit effect = { run_weather = new_game } }
+initializer = { id = warmup trigger = { has_remaining = yes } effect = { run_weather = warmup } }
+initializer = { id = fronts invoke = explicit effect = { run_weather = fronts } }
+initializer = { id = provinces invoke = explicit effect = { run_weather = provinces } }
+initializer = { id = daily invoke = explicit effect = { run_weather = daily } }
+initializer = { id = load invoke = explicit effect = { run_weather = load } }

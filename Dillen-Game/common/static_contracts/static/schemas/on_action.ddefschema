@@ -1,0 +1,10 @@
+static_definition_schema = {
+    name = dillen.event.action version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = entries kind = list element = { kind = object fields = {
+            field = { name = weight kind = string required = yes }
+            field = { name = id kind = string required = yes }
+        } } }
+    }
+}

@@ -23,3 +23,23 @@ underground_command = {
  trigger = { has_active_underground_for_sponsor = yes }
  effect = { set_underground_mission = spread }
 }
+underground_command = {
+ id = set_build_up
+ trigger = { has_active_underground_for_sponsor = yes }
+ effect = { set_underground_mission = build_up }
+}
+underground_command = {
+ id = spawn_underground
+ trigger = { has_active_underground_for_sponsor = yes has_underground_spread_strength = yes }
+ effect = { spawn_underground = yes }
+}
+underground_command = {
+ id = spawn_partisan
+ trigger = { has_active_underground_for_sponsor = yes has_underground_rising_strength = yes }
+ effect = { spawn_partisan = yes }
+}
+underground_national_command = {
+ id = full_revolt
+ trigger = { is_in_exile = yes }
+ effect = { full_revolt = yes }
+}

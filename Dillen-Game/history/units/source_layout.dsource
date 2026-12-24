@@ -4,7 +4,19 @@ source_layout = {
         pattern = units/**/*.txt
         content_type = game.force_history_text
         mode = document_or_tokens
+        brace_recovery = boundaries
         text_encoding = GBK
+        source_repair = { file = units/CHI_Y.txt line = "9,95" match = "historical_model =  }" replace = "}" }
+        source_repair = { file = units/CSC2.txt line = "27,35" match = "leader =" replace = "" }
+        source_repair = { file = units/USA_dayofinfamy.txt line = 459 match = "historical_model =  }" replace = "}" }
+        source_repair = { file = units/CHI_1938d.txt line = "1039,1047" match = "leader =" replace = "" }
+        source_repair = { file = units/29a.txt line = 31 match = "川西北屯殖军name" replace = "川西北屯殖军 name" }
+        source_repair = { file = units/CXM_KSD.txt line = 5 match = "historical_model = 0 }" replace = "historical_model = 0 } }" }
+        source_repair = { file = units/SOV_the_army_of_notthern.txt line = "28,39,51,61" match = "cavalry_brigadeR" replace = "cavalry_brigade" }
+        source_repair = { file = units/SOV_the_army_of_Eastern.txt line = "24,35,47,57" match = "cavalry_brigadeR" replace = "cavalry_brigade" }
+        source_repair = { file = units/CHC_1946.txt line = 146 match = "bergsjaeger_brigadee" replace = "bergsjaeger_brigade" }
+        source_repair = { file = units/CHC_1949.txt line = 1890 match = "imilitia_brigade" replace = "militia_brigade" }
+        source_repair = { file = units/CSX_1938d.txt line = 76 match = "militia_brigadee" replace = "militia_brigade" }
         assembly = {
             selector_binding = game.country_history
             selector_field = oob
@@ -31,6 +43,7 @@ source_layout = {
             node = ship
             node = air
             node = wing
+            leaf_reference = { regiment = type ship = type wing = type }
             component = { type = dillen.force.node schema_version = 1 }
             component = { type = dillen.force.military schema_version = 1 }
             component = { type = dillen.force.battle_history schema_version = 1 }
@@ -62,8 +75,10 @@ source_layout = {
                 field = { source = expeditionary_owner component = dillen.force.node target = values member = expeditionary_owner member_kind = string }
                 field = { source = is_reserve component = dillen.force.node target = values member = is_reserve member_kind = boolean }
                 field = { source = strength component = dillen.force.node target = values member = strength member_kind = decimal }
+                field = { source = highest component = dillen.force.node target = values member = highest member_kind = decimal }
                 field = { source = organisation component = dillen.force.node target = values member = organisation member_kind = decimal }
                 field = { source = experience component = dillen.force.node target = values member = experience member_kind = decimal }
+                field = { source = pride component = dillen.force.node target = values member = pride member_kind = boolean }
                 relation = { source = location type = dillen.force.location direction = outgoing operation = set entity_type = dillen.map.region identity_component = dillen.map.geography identity_field = source_id }
                 relation = { source = base type = dillen.force.base direction = outgoing operation = set entity_type = dillen.map.region identity_component = dillen.map.geography identity_field = source_id }
                 relation = { source = leader type = dillen.force.commander direction = outgoing operation = set entity_type = dillen.commander identity_component = dillen.commander.identity identity_field = source_id missing_target = report }

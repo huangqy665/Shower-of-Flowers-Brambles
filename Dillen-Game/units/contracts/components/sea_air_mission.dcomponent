@@ -7,5 +7,11 @@ component_schema = {
  field = { name = reason kind = string required = yes default = idle }
  field = { name = issuer kind = reference reference_kind = entity reference_type = dillen.country }
  field = { name = outbound kind = reference reference_kind = entity reference_type = dillen.map.region }
+ field = { name = air_plan kind = object required = yes default = { object = {} } }
+ field = { name = air_state kind = string required = yes default = idle }
+ field = { name = stance kind = integer required = yes default = 1 }
+ field = { name = priority kind = integer required = yes default = 0 }
+ field = { name = station kind = object required = yes default = { object = {} } }
+ field = { name = regroup kind = object required = yes default = { object = {} } }
  }
 }

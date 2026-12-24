@@ -612,6 +612,7 @@ effect_block = {
  scope = { root = role role = target name = target }
  sequence = {
 set_component_field = { target = unit component = dillen.force.strategic field = actor value = { scope_value = actor } }
+apply_effect = { library = dillen.force.missions.commands operator = clear_air_plan target = unit argument = yes }
 set_component_field = { target = unit component = dillen.force.strategic field = target value = { scope_value = target } }
 set_component_field = { target = unit component = dillen.force.strategic field = mission value = nuclear }
 set_component_field = { target = unit component = dillen.force.strategic field = status value = requested }
@@ -673,6 +674,7 @@ effect_block = {
  scope = { root = role role = target name = target }
  sequence = {
 set_component_field = { target = unit component = dillen.force.strategic field = actor value = { scope_value = actor } }
+apply_effect = { library = dillen.force.missions.commands operator = clear_air_plan target = unit argument = yes }
 set_component_field = { target = unit component = dillen.force.strategic field = target value = { scope_value = target } }
 set_component_field = { target = unit component = dillen.force.strategic field = mission value = strategic_bombing }
 set_component_field = { target = unit component = dillen.force.strategic field = status value = requested }

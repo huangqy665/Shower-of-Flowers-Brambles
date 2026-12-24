@@ -1,6 +1,6 @@
 package_manifest = {
  name = dillen.war.native version_major = 1 version_minor = 0 version_patch = 0 role = content
-content_digest = "9b41adfbc613b45af78e1748484135a3dfc142ac83a477063104b08b1b6f5762" load_priority = 109
+content_digest = "c7e0f64f40f33d9b5f74da0e3eb58bf1228ec7aba31f25249f89dcf2099cfdfb" load_priority = 109
  dependencies = {
   dependency = { name = dillen.script.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
   dependency = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

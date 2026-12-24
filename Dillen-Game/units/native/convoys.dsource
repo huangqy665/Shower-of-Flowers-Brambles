@@ -158,7 +158,7 @@ effect_block = {
  sequence = {
 set_component_field = { target = country component = dillen.country.convoys field = gates value = { object_set = { object = { field = { source = component component = dillen.country.convoys name = gates context = country } } key = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object  } } key = key value_kind = string  } } value = yes } } }
 effect_block = {
- scope = { root = entity_type type = dillen.map.region name = blocker where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
+ scope = { root = entity_type type = dillen.world.state name = blocker steps = { relation = { type = dillen.world.navigation_blocker direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
  maximum_matches = 1
  sequence = {
 effect_block = {
@@ -261,7 +261,7 @@ effect_block = {
  scope = { root = collection name = gate collection = { field = { source = static_definition name = gates context = rules } } }
  sequence = {
 effect_block = {
- scope = { root = entity_type type = dillen.map.region name = blocker where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
+ scope = { root = entity_type type = dillen.world.state name = blocker steps = { relation = { type = dillen.world.navigation_blocker direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
  minimum_matches = 1 maximum_matches = 1
  sequence = {
 effect_block = {

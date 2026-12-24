@@ -12,8 +12,12 @@ selection = {
     trading_relations = { economic_pair = yes trading_relations = yes }
     free_gifts = { economic_pair = yes mutual_gift_rules = yes }
     sea_corridor = { economic_pair = yes trading_relations = yes overseas_exchange = yes capital_ports = yes }
+    port_pair = { economic_pair = yes trading_relations = yes capital_ports = yes }
     sea_lane = { economic_pair = yes trading_relations = yes capital_ports = yes connected_harbours = yes }
-    tradable = { economic_pair = yes trade_row = yes trade_transport = yes trade_endpoints = yes }
+    same_continent = { same_continent = yes }
+    trade_candidate = { economic_pair = yes trade_row = yes trade_endpoints = yes trading_relations = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 trade_draft_openable = yes }
+    trade_participants = { economic_pair = yes trade_row = yes trade_endpoints = yes }
+    tradable = { economic_pair = yes trade_row = yes trade_endpoints = yes trade_transport = yes }
     land_cash = { economic_pair = yes trade_row = yes trade_endpoints = yes cash_corridor = yes priced_exchange = yes }
     opponents = { economic_pair = yes at_pair_war = yes }
 }
@@ -107,6 +111,7 @@ trade_order = {
 reply = {
     id = respond_trade
     trigger = { has_offer_kind = trade is_recipient = yes economic_clock = yes }
+    route_available = { has_offer_kind = trade route_can_form = yes }
     can_accept = { has_offer_kind = trade is_recipient = yes economic_clock = yes route_can_form = yes }
     option = { option_id = accept create_land_route = yes finish_reply = accepted }
     option = { option_id = reject finish_reply = rejected }
@@ -146,13 +151,30 @@ trade_policy = {
     id = trade_ai
     trigger = { economic_ai_recipient = yes economic_clock = yes has_offer_kind = trade is_recipient = yes known_trade_reply = yes }
     forced_decline = { has_offer_kind = trade is_recipient = yes trade_refused = yes }
-    effect = { answer_trade_item = yes }
+    effect = { score_trade_with_ai_roll = yes }
 }
 
 policy = {
     id = trade_inbox
     trigger = { economic_ai_recipient = yes economic_clock = yes has_known_trade = yes }
     effect = { answer_known_trades = yes }
+}
+
+ledger = {
+    id = opening_ledger
+    trigger = { economic_clock = yes before_first_trade_close = yes }
+}
+
+policy_item = {
+    id = score_automated_trade
+    trigger = { automated_trade_recipient = yes economic_clock = yes has_offer_kind = trade is_recipient = yes known_trade_reply = yes }
+    effect = { score_trade_with_ai_roll = no }
+}
+
+policy = {
+    id = automated_trades
+    trigger = { automated_trade_recipient = yes economic_clock = yes }
+    effect = { answer_automated_trades = yes }
 }
 
 day_item = {

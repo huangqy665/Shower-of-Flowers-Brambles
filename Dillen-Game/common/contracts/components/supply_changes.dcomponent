@@ -1,0 +1,9 @@
+component_schema = {
+    name = dillen.world.supply_changes
+    version = 1
+    fields = {
+        field = { name = pending kind = list list_element_kind = object required = yes default = { list = {} } }
+        field = { name = last_day kind = integer required = yes default = -1 }
+        field = { name = network_revision kind = integer required = yes default = 0 }
+    }
+}

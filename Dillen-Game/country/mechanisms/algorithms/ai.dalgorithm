@@ -1,7 +1,7 @@
 algorithm_descriptor = {
  name = dillen.ai.tick version = 1 backend = declarative deterministic = yes
  entry_points = { create tick }
- execution_policy = { instruction_budget = 32000000 failure_policy = fail_instance }
+ execution_policy = { tick_phase = 3 instruction_budget = 32000000 failure_policy = fail_instance }
  semantic_program = {
   read_own_writes = yes
   create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
@@ -16,10 +16,24 @@ algorithm_descriptor = {
     }
     effect_block = {
      scope = { root = entity_type type = dillen.country name = country }
-     trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+     trigger = { and = {
+      predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+      predicate = { or = {
+       predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+       predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = diplomacy context = country } } op = gt right = 0 } }
+       predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = automate_trade context = country } } op = eq right = yes } }
+      } }
+     } }
+     effects = { invoke_context = { namespace = dillen.ai.lua.foreign identity = trade target = country roles = { world = { scope_value = world } } } }
+    }
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = country }
+     trigger = { and = { predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = diplomacy context = country } } op = gt right = 0 } }
+           } }
 predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } } }
      sequence = {
-      invoke_context = { namespace = dillen.ai.maintenance identity = air target = country }
       effect_block = {
        scope = { root = named context = country }
        trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.offer_ai identity = special_inbox subject = { scope_value = country } } } op = eq right = yes } }
@@ -46,12 +60,24 @@ predicate = { compare = { left = { field = { source = component component = dill
             trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
             effects = { invoke_context = { namespace = dillen.diplomacy.faction identity = inbox target = country } }
         }
-        effect_block = {
-            scope = { root = named context = country }
-            trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = trade_inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
-            effects = { invoke_context = { namespace = dillen.diplomacy.economic identity = trade_inbox target = country } }
-        }
        }
+      }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { or = {
+         predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = country } } }
+         predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = diplomacy context = country } } op = gt right = 0 } }
+        } }
+        predicate = { exists = {
+         scope = { root = current steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } filters = {
+          compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status } } op = eq right = pending }
+          compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind } } op = eq right = trade }
+         } }
+        } }
+        predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = trade_inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
+       } }
+       effects = { invoke_context = { namespace = dillen.diplomacy.economic identity = trade_inbox target = country } }
       }
       effect_block = {
        scope = { root = named context = country }
@@ -64,13 +90,272 @@ predicate = { compare = { left = { field = { source = component component = dill
      }
     }
     effect_block = {
-     scope = { root = entity_type type = dillen.country name = country }
-     trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
-predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
-predicate = { compare = { left = { calendar = { part = unit units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = eq right = { field = { source = component component = dillen.country.ai name = offset context = country } } } }
-predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = gt right = { field = { source = component component = dillen.country.ai name = last_units context = country } } } } } }
-     effects = { invoke_context = { namespace = dillen.ai.policy identity = decisions target = country roles = { world = { scope_value = world } } } }
+     scope = { root = collection name = hour collection = { list = { item = { calendar = { part = unit units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } } } }
+     sequence = {
+      effect_block = {
+       scope = { root = entity_type type = dillen.country name = country }
+       trigger = { and = {
+        predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = eq right = { scope_value = country } } } } }
+        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+        predicate = { or = {
+         predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = yes } }
+         predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+        } }
+       } }
+       sequence = {
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { or = {
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 18 } } } }
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -6 } } } }
+          } }
+          predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = politics context = country } } op = gt right = 0 } }
+           } }
+          predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = sub right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.ai name = first_review context = country } } key = politics value_kind = integer default = 0 } } } }
+         } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.government identity = politics target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { or = {
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 2 } } } }
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -22 } } } }
+          } }
+          predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = intelligence context = country } } op = gt right = 0 } }
+           } }
+          predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = sub right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.ai name = first_review context = country } } key = intelligence value_kind = integer default = 0 } } } }
+         } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.government identity = intelligence target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { or = {
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 14 } } } }
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -10 } } } }
+          } }
+          predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = diplomacy context = country } } op = gt right = 0 } }
+           } }
+          predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = sub right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.ai name = first_review context = country } } key = foreign value_kind = integer default = 0 } } } }
+          predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = gt right = { field = { source = component component = dillen.country.ai name = last_units context = country } } } }
+         } }
+         sequence = {
+          invoke_context = { namespace = dillen.ai.policy identity = decisions target = country roles = { world = { scope_value = world } } }
+          invoke_context = { namespace = dillen.ai.lua.foreign identity = minister target = country roles = { world = { scope_value = world } } }
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { exists = { scope = { root = collection collection = { field = { source = component component = dillen.country.ai name = war_targets context = country } } } } }
+           effects = { set_component_field = { target = world component = dillen.ai.session field = decision_outbox value = { list_append = {
+            list = { field = { source = component component = dillen.ai.session name = decision_outbox context = world } }
+            value = { object = {
+             field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+             field = { name = walk value = yes }
+            } }
+           } } } }
+          }
+         }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { compare = { left = { field = { source = component component = dillen.country.ai name = sliders_requested context = country } } op = eq right = yes } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.production identity = sliders target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { or = {
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 6 } } } }
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -18 } } } }
+          } }
+          predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = production context = country } } op = gt right = 0 } }
+           } }
+          predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = sub right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.ai name = first_review context = country } } key = production value_kind = integer default = 0 } } } }
+         } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.production identity = tick target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { or = {
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 4 } } } }
+           predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -20 } } } }
+          } }
+          predicate = { or = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = technology context = country } } op = gt right = 0 } }
+           } }
+          predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = sub right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.ai name = first_review context = country } } key = research value_kind = integer default = 0 } } } }
+         } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.research identity = tick target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { exists = { scope = { root = collection name = deployment_due collection = { field = { source = component component = dillen.country.projects name = completed context = country } } } } }
+          predicate = { or = {
+           predicate = { and = {
+            predicate = { compare = { left = { scope_value = country } op = eq right = { field = { source = component component = dillen.ai.session name = player context = world } } } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = deployment context = country } } op = eq right = 1 } }
+           } }
+           predicate = { and = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+            predicate = { or = {
+             predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 9 } } } }
+             predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -15 } } } }
+            } }
+           } }
+          } }
+         } }
+         effects = { invoke_context = { namespace = dillen.ai.lua.production identity = deploy target = country roles = { world = { scope_value = world } } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { and = {
+          predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+          predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } } } }
+         } }
+         sequence = {
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { compare = { left = { field = { source = component component = dillen.country.ai name = agent_phase context = country } } op = eq right = 2 } }
+           sequence = {
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 1 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -23 } } } } } }
+             effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = objectives target = country roles = { world = { scope_value = world } } } }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 4 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -20 } } } } } }
+             effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = organise target = country roles = { world = { scope_value = world } } } }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 7 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -17 } } } } } }
+             effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = full target = country roles = { world = { scope_value = world } } } }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { and = {
+              predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { integer_quotient = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } right = 3 } } op = mul right = 3 } } } }
+              predicate = { not = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 7 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -17 } } } } } } } }
+             } }
+             effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = war target = country roles = { world = { scope_value = world } } } }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { and = { predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 7 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -17 } } } } } } } } predicate = { exists = { scope = { root = named context = country name = available steps = { relation = { type = dillen.country.force_node direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = available } } op = eq right = air } } } } } } }
+             sequence = {
+              invoke_context = { namespace = dillen.ai.maintenance identity = air target = country }
+             }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { and = { predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 7 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -17 } } } } } } } } predicate = { exists = { scope = { root = named context = country name = available steps = { relation = { type = dillen.country.force_node direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = available } } op = eq right = navy } } } } } } }
+             sequence = {
+              invoke_context = { namespace = dillen.ai.naval_control identity = fleet target = country }
+             }
+            }
+            effect_block = {
+             scope = { root = named context = country }
+             trigger = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = 1 } } } } predicate = { compare = { left = { object_get = { object = { scope_value = hour } key = value value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.ai name = offset context = country } } op = add right = -23 } } } } } }
+             effects = { invoke_context = { namespace = dillen.ai.lua.agents identity = bind target = country roles = { world = { scope_value = world } } } }
+            }
+           }
+          }
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { compare = { left = { field = { source = component component = dillen.country.ai name = agent_phase context = country } } op = eq right = 1 } }
+           sequence = {
+            invoke_context = { namespace = dillen.ai.lua.agents identity = bind target = country roles = { world = { scope_value = world } } }
+            set_component_field = { target = country component = dillen.country.ai field = agent_phase value = 2 }
+           }
+          }
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { compare = { left = { field = { source = component component = dillen.country.ai name = agent_phase context = country } } op = eq right = 0 } }
+           sequence = {
+            invoke_context = { namespace = dillen.ai.lua.agents identity = sort target = country roles = { world = { scope_value = world } } }
+            set_component_field = { target = country component = dillen.country.ai field = agent_phase value = 1 }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
     }
+    effect_block = {
+     scope = { root = named context = world }
+     trigger = { exists = { scope = { root = collection collection = { field = { source = component component = dillen.ai.session name = decision_outbox context = world } } } } }
+     sequence = {
+      effect_block = {
+       scope = { root = collection name = turn collection = { script_call = { entry = ai_dispatch_decisions returns = list argument = { object = {
+        field = { name = posts value = { field = { source = component component = dillen.ai.session name = decision_outbox context = world } } }
+        field = { name = positions value = { aggregate = {
+         scope = { root = static_definition_type definition_type = dillen.country.registry_position name = registry }
+         reduce = index missing = fault value = { object = {
+          field = { name = key value = { field = { source = static_definition name = source_tag context = registry } } }
+          field = { name = value value = { field = { source = static_definition name = position context = registry } } }
+         } }
+        } } }
+       } } } } }
+       sequence = {
+        effect_block = {
+         scope = { root = entity_type type = dillen.country name = country filters = {
+          compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = country } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = turn } key = value value_kind = object } } key = tag value_kind = string } } }
+         } }
+         maximum_matches = 1
+         sequence = {
+          effect_block = {
+           scope = { root = collection name = scored collection = { object_get = { object = { object_get = { object = { scope_value = turn } key = value value_kind = object } } key = decisions value_kind = list } } }
+           trigger = { and = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+            predicate = { compare = { left = { context_condition = { namespace = dillen.decisions identity = { object_get = { object = { scope_value = scored } key = value value_kind = string } } subject = { scope_value = country } roles = { world = { scope_value = world } action_recipient = { scope_value = country } } } } op = eq right = yes } }
+           } }
+           sequence = {
+            invoke_context = { namespace = dillen.decisions identity = { object_get = { object = { scope_value = scored } key = value value_kind = string } } target = country roles = { world = { scope_value = world } action_recipient = { scope_value = country } } }
+            set_component_field = { target = country component = dillen.country.ai field = decisions value = { binary = { left = { field = { source = component component = dillen.country.ai name = decisions context = country } } op = add right = 1 } } }
+            set_component_field = { target = country component = dillen.country.ai field = status value = decision_committed }
+           }
+          }
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { compare = { left = { field = { source = component component = dillen.country.ai name = status context = country } } op = eq right = decision_pending } }
+           effects = { set_component_field = { target = country component = dillen.country.ai field = status value = decision_recheck_rejected } }
+          }
+          effect_block = {
+           scope = { root = named context = country }
+           trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = turn } key = value value_kind = object } } key = walk value_kind = boolean } } op = eq right = yes } }
+           effects = { invoke_context = { namespace = dillen.ai.lua.strategy identity = walk target = country roles = { world = { scope_value = world } } } }
+          }
+         }
+        }
+       }
+      }
+      set_component_field = { target = world component = dillen.ai.session field = decision_outbox value = { list = {} } }
+     }
+    }
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = sponsor }
+     trigger = { and = { predicate = { exists = { scope = { root = named context = sponsor steps = { relation = { type = dillen.country.underground_network direction = outgoing } } } } } predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = sponsor } } } predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = sponsor } } op = ne right = REB } } } }
+     sequence = {
+      invoke_context = { namespace = dillen.ai.lua.agents identity = resistance target = sponsor roles = { world = { scope_value = world } } }
+     }
+    }
+    invoke_context = { namespace = dillen.events.policy identity = answer target = world }
+    invoke_context = { namespace = dillen.events.cleanup identity = hourly target = world }
+    invoke_context = { namespace = dillen.supply.outage identity = hourly target = world }
    }
   } }
  }

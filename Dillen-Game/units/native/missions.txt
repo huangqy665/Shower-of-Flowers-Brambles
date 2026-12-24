@@ -1,10 +1,18 @@
 mission = { id = naval_move trigger = { can_naval_order = naval_move } effect = { naval_order = naval_move } }
 mission = { id = naval_rebase trigger = { can_naval_order = naval_rebase } effect = { naval_order = naval_rebase } }
 mission = { id = naval_transport trigger = { can_naval_order = naval_transport } effect = { naval_order = naval_transport } }
-mission = { id = air_move trigger = { can_air_order = air_move } effect = { air_order = air_move } }
-mission = { id = air_superiority trigger = { can_air_order = air_superiority } effect = { air_order = air_superiority } }
-mission = { id = air_intercept trigger = { can_air_order = air_intercept } effect = { assign_intercept = yes } }
-mission = { id = air_rebase trigger = { can_air_order = air_rebase } effect = { air_order = air_rebase } }
-mission = { id = air_transport trigger = { can_air_transport = yes } effect = { air_transport = yes } }
+mission = { id = air_move trigger = { move_clearance = yes can_air_order = air_move } effect = { clear_air_plan = yes air_order = air_move } }
+flight_query = { id = air_reach trigger = { can_air_order = air_sortie } }
+weather_query = { id = flight_weather trigger = { cloud_clearance = yes } }
+airlift_query = { id = airlift_ready trigger = { loaded_aircraft = yes } }
+passenger_order = { id = air_embark trigger = { air_passenger = board } effect = { board_plane = yes } }
+passenger_order = { id = air_disembark trigger = { air_passenger = release } effect = { leave_plane = yes } }
+mission = { id = air_sortie trigger = { flight_pending = yes can_air_order = air_sortie } effect = { air_order = air_sortie } }
+mission = { id = air_superiority trigger = { can_air_order = air_superiority } effect = { clear_air_plan = yes air_order = air_superiority } }
+mission = { id = air_intercept trigger = { can_air_order = air_intercept } effect = { clear_air_plan = yes assign_intercept = yes } }
+mission = { id = air_rebase trigger = { can_air_order = air_rebase } effect = { clear_air_plan = yes air_order = air_rebase } }
+air_task = { id = air_order trigger = { can_schedule_air = yes } effect = { schedule_air = yes } }
+air_task = { id = naval_order trigger = { can_schedule_fleet = yes } effect = { schedule_fleet = yes } }
+observation = { id = air_known trigger = { has_established_land_intelligence = 2 } }
 mission = { id = naval_return trigger = { can_naval_order = naval_move destination_is_base = yes } effect = { naval_order = naval_move } }
 mission = { id = air_return trigger = { can_air_order = air_move destination_is_base = yes } effect = { air_order = air_move } }

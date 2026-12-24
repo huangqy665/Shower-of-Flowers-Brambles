@@ -9,35 +9,46 @@ source_layout = {
         operator = { name = project_history role = effect argument_type = boolean body = {
             scope = { root = current name = world }
             require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
-            sequence = { effect_block = {
+            sequence = {
+                effect_block = {
+                 scope = { root = collection name = ordinals collection = { list = { item = { aggregate = { scope = { root = static_definition_type definition_type = dillen.country.registry_position name = registry } reduce = index missing = fault value = { object = {
+                        field = { name = key value = { field = { source = static_definition name = source_tag context = registry } } }
+                        field = { name = value value = { field = { source = static_definition name = position context = registry } } }
+                 } } } } } } }
+                 sequence = {
+                  effect_block = {
+                   scope = { root = entity_type type = dillen.country name = country }
+                   sequence = {
+                    set_component_field = { target = country component = dillen.country.identity field = registry_position value = { object_get = { object = { object_get = { object = { scope_value = ordinals } key = value value_kind = object } } key = { field = { source = component component = dillen.country.identity name = source_tag context = country } } value_kind = integer default = -1 } } }
+                   }
+                  }
+                 }
+                }
+                effect_block = {
                 scope = { root = entity_type type = dillen.country name = country }
                 sequence = {
-                    effect_block = {
-                        scope = { root = named context = country }
-                        trigger = { compare = { left = { object_contains = {
+                    set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
+                        object = { object_set = {
                             object = { field = { source = component component = dillen.country.political_values name = values context = country } }
-                            key = neutrality
-                        } } op = eq right = no } }
-                        sequence = {
-                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
-                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
-                                key = neutrality value = 50.0
-                            } } }
-                        }
-                    }
-                    effect_block = {
-                        scope = { root = named context = country }
-                        trigger = { compare = { left = { object_contains = {
-                            object = { field = { source = component component = dillen.country.political_values name = values context = country } }
-                            key = national_unity
-                        } } op = eq right = no } }
-                        sequence = {
-                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
-                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
-                                key = national_unity value = 1.0
-                            } } }
-                        }
-                    }
+                            key = neutrality value = { binary = {
+                                left = { object_get = {
+                                    object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                    key = neutrality value_kind = decimal default = 50.0
+                                } }
+                                op = max right = 0.0
+                            } }
+                        } }
+                        key = national_unity value = { binary = {
+                            left = { binary = {
+                                left = { object_get = {
+                                    object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                    key = national_unity value_kind = decimal default = 1.0
+                                } }
+                                op = max right = 1.0
+                            } }
+                            op = min right = 100.0
+                        } }
+                    } } }
                     effect_block = {
                         scope = { root = collection name = flag collection = { field = { source = component component = dillen.country.political_values name = history_global_flags context = country } } }
                         sequence = { set_component_field = { target = world component = dillen.script.flags field = flags value = { object_set = {

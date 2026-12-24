@@ -1,0 +1,21 @@
+static_definition_schema = {
+    name = dillen.commander.gainable.definition version = 1
+    fields = {
+        field = { name = source_order kind = integer required = yes }
+        field = { name = combat kind = string required = yes }
+        field = { name = trait kind = string required = yes }
+        field = { name = hours_required kind = integer required = yes }
+        field = { name = trigger kind = object fields = {
+            field = { name = terrain kind = string }
+            field = { name = province_temperature kind = integer }
+            field = { name = has_combined_arms kind = boolean }
+            field = { name = has_combat_modifier kind = string }
+            field = { name = is_convoy kind = boolean }
+            field = { name = is_winner kind = boolean }
+            field = { name = is_attacker kind = boolean }
+            field = { name = or kind = object fields = {
+                field = { name = terrain kind = list element = { kind = string } }
+            } }
+        } }
+    }
+}

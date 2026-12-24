@@ -4,6 +4,195 @@ source_layout = {
   pattern = native/battle_statistics.txt content_type = game.commands mode = document text_encoding = UTF-8
   interaction = { namespace = dillen.combat.statistics item_path = command identity = field:id subject_type = dillen.country predicate = trigger commit_predicate = trigger effect = effect }
 operator = { name = can_initialize_statistics role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = country } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought value_kind = integer  } } op = gte right = 0 } } } } } } } } }
+  operator = { name = conclude_land role = effect argument_type = boolean body = {
+      scope = { root = current name = land_battle required_entity_type = dillen.battle }
+      trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_statistics_recorded } } op = eq right = no } }
+      sequence = {
+        set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_statistics_recorded value = yes } } }
+        set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value = { aggregate = {
+                  scope = { root = named context = land_battle name = land_formation steps = { relation = { type = dillen.battle.attacker direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.military name = combat_values context = land_formation } } key = land_join_index } } op = eq right = yes } }
+                        predicate = { count = { scope = { root = named context = land_formation steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        predicate = { not = { predicate = { exists = { scope = { root = named context = land_formation steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                        predicate = { exists = { scope = { root = named context = land_formation name = land_owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = land_owner } } op = eq right = yes } } } }
+                  } } }
+                  reduce = collect missing = fault value = { object = {
+                      field = { name = ordinal value = { object_get = { object = { field = { source = component component = dillen.force.military name = combat_values context = land_formation } } key = land_join_index value_kind = integer } } }
+                      field = { name = country value = { aggregate = {
+                            scope = { root = named context = land_formation name = land_country steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            reduce = require_one missing = fault value = { scope_value = land_country }
+                      } } }
+                  } }
+        } } } } }
+        effect_block = {
+          scope = { root = collection name = land_iteration collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } }
+          trigger = { exists = { scope = { root = collection name = unranked collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } } } }
+          sequence = {
+            effect_block = {
+              scope = { root = collection name = earliest collection = { list = { item = { aggregate = {
+                        scope = { root = collection name = candidate collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } }
+                        reduce = min missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = ordinal value_kind = integer } }
+              } } } } }
+              sequence = {
+                effect_block = {
+                  scope = { root = collection name = first collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } }
+                  where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = ordinal value_kind = integer } } op = eq right = { object_get = { object = { scope_value = earliest } key = value value_kind = integer } } } } }
+                  sequence = {
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker value = { list_append = { list = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker value_kind = list default = { list = {} } } } value = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value = { aggregate = {
+                              scope = { root = collection name = other collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } }
+                              where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = other } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+                              reduce = collect missing = fault value = { object_get = { object = { scope_value = other } key = value value_kind = object } }
+                    } } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+        set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value = { aggregate = {
+                  scope = { root = named context = land_battle name = land_formation steps = { relation = { type = dillen.battle.defender direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.military name = combat_values context = land_formation } } key = land_join_index } } op = eq right = yes } }
+                        predicate = { count = { scope = { root = named context = land_formation steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        predicate = { not = { predicate = { exists = { scope = { root = named context = land_formation steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                        predicate = { exists = { scope = { root = named context = land_formation name = land_owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = land_owner } } op = eq right = yes } } } }
+                  } } }
+                  reduce = collect missing = fault value = { object = {
+                      field = { name = ordinal value = { object_get = { object = { field = { source = component component = dillen.force.military name = combat_values context = land_formation } } key = land_join_index value_kind = integer } } }
+                      field = { name = country value = { aggregate = {
+                            scope = { root = named context = land_formation name = land_country steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            reduce = require_one missing = fault value = { scope_value = land_country }
+                      } } }
+                  } }
+        } } } } }
+        effect_block = {
+          scope = { root = collection name = land_iteration collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } }
+          trigger = { exists = { scope = { root = collection name = unranked collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } } } }
+          sequence = {
+            effect_block = {
+              scope = { root = collection name = earliest collection = { list = { item = { aggregate = {
+                        scope = { root = collection name = candidate collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } } }
+                        reduce = min missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = ordinal value_kind = integer } }
+              } } } } }
+              sequence = {
+                effect_block = {
+                  scope = { root = collection name = first collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } }
+                  where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = ordinal value_kind = integer } } op = eq right = { object_get = { object = { scope_value = earliest } key = value value_kind = integer } } } } }
+                  sequence = {
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_defender value = { list_append = { list = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_defender value_kind = list default = { list = {} } } } value = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value = { aggregate = {
+                              scope = { root = collection name = other collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining value_kind = list } }
+                              where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = other } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+                              reduce = collect missing = fault value = { object_get = { object = { scope_value = other } key = value value_kind = object } }
+                    } } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+        set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_erase = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_remaining } } }
+        effect_block = {
+          scope = { root = named context = land_battle name = land_province steps = { relation = { type = dillen.battle.field direction = outgoing } } }
+          trigger = { and = {
+              predicate = { exists = { scope = { root = collection name = land_country collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker value_kind = list default = { list = {} } } } } } }
+              predicate = { exists = { scope = { root = collection name = land_country collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_defender value_kind = list default = { list = {} } } } } } }
+          } }
+          sequence = {
+            effect_block = {
+              scope = { root = entity_type type = dillen.world.state name = land_world }
+              sequence = {
+                effect_block = {
+                  scope = { root = named context = land_battle }
+                  trigger = { compare = { left = "$argument" op = eq right = no } }
+                  sequence = {
+                    set_component_field = { target = land_world component = dillen.script.variables field = variables value = { object_set = { object = { object_set = { object = { field = { source = component component = dillen.script.variables name = variables context = land_world } } key = last_battle_winner_losses value = { binary = { left = { floor = { binary = { left = { field = { source = component component = dillen.battle.resolution name = land_attacker_settled context = land_battle } } op = mul right = 100.0 } } } op = mul right = 1.0 } } } } key = last_battle_loser_losses value = { binary = { left = { floor = { binary = { left = { binary = { left = { field = { source = component component = dillen.battle.state name = strength_loss context = land_battle } } op = sub right = { field = { source = component component = dillen.battle.resolution name = land_attacker_settled context = land_battle } } } } op = mul right = 100.0 } } } op = mul right = 1.0 } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_winner value = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker value_kind = list default = { list = {} } } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_loser value = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_defender value_kind = list default = { list = {} } } } } } }
+                  }
+                }
+                effect_block = {
+                  scope = { root = named context = land_battle }
+                  trigger = { compare = { left = "$argument" op = eq right = yes } }
+                  sequence = {
+                    set_component_field = { target = land_world component = dillen.script.variables field = variables value = { object_set = { object = { object_set = { object = { field = { source = component component = dillen.script.variables name = variables context = land_world } } key = last_battle_winner_losses value = { binary = { left = { floor = { binary = { left = { binary = { left = { field = { source = component component = dillen.battle.state name = strength_loss context = land_battle } } op = sub right = { field = { source = component component = dillen.battle.resolution name = land_attacker_settled context = land_battle } } } } op = mul right = 100.0 } } } op = mul right = 1.0 } } } } key = last_battle_loser_losses value = { binary = { left = { floor = { binary = { left = { field = { source = component component = dillen.battle.resolution name = land_attacker_settled context = land_battle } } op = mul right = 100.0 } } } op = mul right = 1.0 } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_winner value = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_defender value_kind = list default = { list = {} } } } } } }
+                    set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_set = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_loser value = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker value_kind = list default = { list = {} } } } } } }
+                  }
+                }
+                effect_block = {
+                  scope = { root = collection name = land_opponent collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_loser value_kind = list default = { list = {} } } }
+                  where = { compare = { left = { object_get = { object = { scope_value = land_opponent } key = key value_kind = integer } } op = eq right = 0 } } }
+                  sequence = {
+                    effect_block = {
+                      scope = { root = collection name = land_party collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_winner value_kind = list default = { list = {} } } } }
+                      sequence = {
+                        effect_block = {
+                          scope = { root = graph name = land_recipient required_entity_type = dillen.country graph = {
+                              start = { object_get = { object = { scope_value = land_party } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                              goal = { object_get = { object = { scope_value = land_party } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                              from = singleton_from node_limit = 1 include_start = yes neighbors = { root = current }
+                          } }
+                          sequence = {
+                            set_component_field = { target = land_recipient component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = land_recipient } } key = land_battles_fought value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = land_recipient } } key = land_battles_fought value_kind = integer default = 0 } } op = add right = 1 } } } } }
+                            invoke_context = { namespace = dillen.events.actions identity = province target = land_province
+                              roles = { world = { scope_value = land_world } recipient = { scope_value = land_recipient } source = { object_get = { object = { scope_value = land_opponent } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                              inputs = { channel = on_battle_won }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                effect_block = {
+                  scope = { root = collection name = land_opponent collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_winner value_kind = list default = { list = {} } } }
+                  where = { compare = { left = { object_get = { object = { scope_value = land_opponent } key = key value_kind = integer } } op = eq right = 0 } } }
+                  sequence = {
+                    effect_block = {
+                      scope = { root = collection name = land_party collection = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_loser value_kind = list default = { list = {} } } } }
+                      sequence = {
+                        effect_block = {
+                          scope = { root = graph name = land_recipient required_entity_type = dillen.country graph = {
+                              start = { object_get = { object = { scope_value = land_party } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                              goal = { object_get = { object = { scope_value = land_party } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                              from = singleton_from node_limit = 1 include_start = yes neighbors = { root = current }
+                          } }
+                          sequence = {
+                            set_component_field = { target = land_recipient component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = land_recipient } } key = land_battles_fought value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = land_recipient } } key = land_battles_fought value_kind = integer default = 0 } } op = add right = 1 } } } } }
+                            invoke_context = { namespace = dillen.events.actions identity = province target = land_province
+                              roles = { world = { scope_value = land_world } recipient = { scope_value = land_recipient } source = { object_get = { object = { scope_value = land_opponent } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                              inputs = { channel = on_battle_lost }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        set_component_field = { target = land_battle component = dillen.battle.resolution field = work value = { object_erase = { object = { object_erase = { object = { object_erase = { object = { object_erase = { object = { field = { source = component component = dillen.battle.resolution name = work context = land_battle } } key = land_attacker } } key = land_defender } } key = land_winner } } key = land_loser } } }
+      }
+  } }
+  operator = { name = leave_land_attacker role = effect argument_type = boolean body = {
+      scope = { root = current name = departing_battle required_entity_type = dillen.battle }
+      trigger = { count = { scope = { root = named context = departing_battle steps = { relation = { type = dillen.battle.attacker direction = outgoing } } } minimum = 1 maximum = 1 } }
+      sequence = {
+        apply_effect = { library = dillen.combat.statistics operator = conclude_land target = departing_battle argument = yes }
+      }
+  } }
+  operator = { name = leave_land_defender role = effect argument_type = boolean body = {
+      scope = { root = current name = departing_battle required_entity_type = dillen.battle }
+      trigger = { count = { scope = { root = named context = departing_battle steps = { relation = { type = dillen.battle.defender direction = outgoing } } } minimum = 1 maximum = 1 } }
+      sequence = {
+        apply_effect = { library = dillen.combat.statistics operator = conclude_land target = departing_battle argument = no }
+      }
+  } }
   operator = { name = initialize_statistics role = effect argument_type = boolean body = {
    scope = { root = current name = country }
    require_trigger = yes

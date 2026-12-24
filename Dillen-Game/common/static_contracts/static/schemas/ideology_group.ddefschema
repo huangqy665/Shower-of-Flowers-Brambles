@@ -3,6 +3,7 @@ static_definition_schema = {
     version = 1
     fields = {
         field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
         field = {
             name = position
             kind = object

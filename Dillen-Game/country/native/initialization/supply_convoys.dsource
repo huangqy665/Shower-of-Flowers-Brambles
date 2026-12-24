@@ -53,7 +53,7 @@ effect_block = {
  sequence = {
 set_component_field = { target = country component = dillen.country.convoys field = gates value = { object_set = { object = { field = { source = component component = dillen.country.convoys name = gates context = country } } key = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object  } } key = key value_kind = string  } } value = yes } } }
 effect_block = {
- scope = { root = entity_type type = dillen.map.region name = blocker where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
+ scope = { root = entity_type type = dillen.world.state name = blocker steps = { relation = { type = dillen.world.navigation_blocker direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } } } } }
  maximum_matches = 1
  sequence = {
 effect_block = {
@@ -192,7 +192,7 @@ set_component_field = { target = country component = dillen.country.supply field
 set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object = {} } }
 set_component_field = { target = country component = dillen.country.supply field = auto_convoy_status value = missing_acting_capital }
 effect_block = {
- scope = { root = named context = country name = capital steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+ scope = { root = named context = country name = capital steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
  maximum_matches = 1
  trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = capital_alias context = capital } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = alias_initialized context = capital } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = capital } } op = eq right = yes } } predicate = { exists = { scope = { root = named context = capital name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } } }
  sequence = {

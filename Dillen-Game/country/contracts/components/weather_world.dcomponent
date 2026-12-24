@@ -1,0 +1,9 @@
+component_schema = {
+    name = dillen.weather.world version = 1
+    fields = {
+        field = { name = state kind = object required = yes default = { object = {} } }
+        field = { name = inputs kind = object required = yes default = { object = {} } }
+        field = { name = tiles kind = object required = yes default = { object = {} } }
+        field = { name = inputs_dirty kind = boolean required = yes default = yes }
+    }
+}

@@ -1,0 +1,17 @@
+objective = {
+    id = set
+    listed = { listed_ally = yes }
+    trigger = { valid_objective = yes }
+    effect = { change_objective = yes }
+}
+objective = {
+    id = unset
+    listed = { listed_ally = yes }
+    trigger = { valid_objective = yes }
+    effect = { change_objective = no }
+}
+departure = {
+    id = clear
+    trigger = {}
+    effect = { clear_objectives = yes }
+}

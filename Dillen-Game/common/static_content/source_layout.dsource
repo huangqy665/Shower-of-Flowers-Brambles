@@ -48,6 +48,7 @@ source_layout = {
             duplicate_fields = reject
             excluded_fields = national_socialist,fascistic,paternal_autocrat,social_conservative,market_liberal,social_liberal,social_democrat,left_wing_radical,leninist,stalinist
             field = { target = source_key source = key }
+            field = { target = source_order source = ordinal }
         }
         definition = {
             type = dillen.ideology.definition

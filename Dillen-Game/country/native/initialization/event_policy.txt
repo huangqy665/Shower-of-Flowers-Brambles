@@ -1,0 +1,4 @@
+policy = { id = initialize invoke = explicit effect = { prepare_events = yes } }
+policy = { id = monthly invoke = explicit effect = { rebuild_events = yes } }
+policy = { id = daily invoke = explicit effect = { fire_events = yes } }
+policy = { id = answer invoke = explicit effect = { answer_events = yes } }

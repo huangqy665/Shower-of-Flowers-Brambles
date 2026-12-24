@@ -21,6 +21,7 @@ source_layout = {
             field = { target = swap_hours source = field source_field = TACTIC_SWAP_FREQUENCEY }
             field = { target = counter_advantage source = field source_field = INITIATIVE_PICK_COUNTER_ADVANTAGE_FACTOR }
             field = { target = aggressiveness_impact source = field source_field = AGGRESSIVNESS_SELECTION_IMPACT }
+            field = { target = combat_movement_speed source = field source_field = COMBAT_MOVEMENT_SPEED }
         }
     }
 }

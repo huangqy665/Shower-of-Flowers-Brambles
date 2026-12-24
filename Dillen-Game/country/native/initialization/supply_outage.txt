@@ -1,0 +1,4 @@
+network = { id = enter invoke = explicit effect = { enter_outages = yes } }
+network = { id = daily invoke = explicit effect = { daily_outages = yes } }
+network = { id = hourly invoke = explicit effect = { count_changed_provinces = yes } }
+handover = { id = changed invoke = explicit effect = { mark_controller_change = yes } }

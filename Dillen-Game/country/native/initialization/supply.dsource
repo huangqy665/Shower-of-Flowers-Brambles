@@ -40,6 +40,40 @@ source_layout = {
                 trigger = { compare = { left = "$argument" op = eq right = yes } }
                 sequence = {
                     effect_block = {
+                        scope = { root = collection name = gate collection = { field = { source = static_definition name = gates target = { constant = { reference = { type = dillen.convoys.rules name = dillen.convoys.native } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.map.region name = blocker filters = {
+                                    compare = {
+                                        left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } }
+                                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = gate } key = value value_kind = object } } key = blocker value_kind = integer } }
+                                    }
+                                } }
+                                trigger = { not = { predicate = { exists = { scope = { root = named context = blocker steps = { relation = { type = dillen.world.navigation_blocker direction = incoming } } } } } } }
+                                sequence = { add_relation = { relation = dillen.world.navigation_blocker source = world target = blocker } }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = static_definition_type definition_type = dillen.force.navigation.gate name = passage_gate }
+                        trigger = { not = { predicate = { exists = {
+                            scope = { root = named context = world name = indexed steps = { relation = { type = dillen.world.navigation_blocker direction = outgoing } } }
+                            predicate = { compare = {
+                                left = { field = { source = component component = dillen.map.geography name = source_id context = indexed } }
+                                op = eq right = { field = { source = static_definition name = blocker context = passage_gate } }
+                            } }
+                        } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.map.region name = blocker filters = { compare = {
+                                    left = { field = { source = component component = dillen.map.geography name = source_id context = blocker } }
+                                    op = eq right = { field = { source = static_definition name = blocker context = passage_gate } }
+                                } } }
+                                sequence = { add_relation = { relation = dillen.world.navigation_blocker source = world target = blocker } }
+                            }
+                        }
+                    }
+                    effect_block = {
                         scope = { root = entity_type type = dillen.country name = country }
                         trigger = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
                         sequence = {
@@ -75,7 +109,7 @@ effect_block = {
  trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = supplies } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = supplies value_kind = decimal  } } op = gte right = 0.0 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = fuel } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = fuel value_kind = decimal  } } op = gte right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } } key = supplies } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } } key = fuel } } op = eq right = yes } } } } } }
  sequence = {
 effect_block = {
- scope = { root = named context = country name = province steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+ scope = { root = named context = country name = province steps = { relation = { type = dillen.country.acting_capital direction = outgoing } } }
  trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = province } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = province name = inventory_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = inventory_controller } op = eq right = { scope_value = country } } } } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = alias_initialized context = province } } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = capital_alias context = province } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = pool_country context = province } } op = eq right = { scope_value = country } } } } } } } } }
 maximum_matches = 1
  sequence = {

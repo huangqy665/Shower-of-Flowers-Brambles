@@ -1,0 +1,6 @@
+maintenance = { id = originate invoke = explicit effect = { originate = yes } }
+maintenance = { id = seed_espionage invoke = explicit effect = { seed_espionage = yes } }
+maintenance = {
+    id = run_month invoke = explicit
+    effect = { run_month = yes }
+}

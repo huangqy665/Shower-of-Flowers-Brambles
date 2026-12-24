@@ -1,0 +1,13 @@
+source_layout = {
+    binding = {
+        name = game.static.on_actions
+        pattern = on_actions.txt pattern_alias = common/on_actions.txt
+        content_type = game.event_actions mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.event.action schema_version = 1
+            item_path = "." name_prefix = dillen.event.action. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = entries source = value entry_key_field = weight entry_value_field = id }
+        }
+    }
+}

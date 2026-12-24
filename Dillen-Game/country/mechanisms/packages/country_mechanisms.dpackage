@@ -1,7 +1,7 @@
 package_manifest = {
     name = dillen.country.mechanisms version_major = 1 version_minor = 0 version_patch = 0
     role = mechanism
-    content_digest = "970ce7c914fda814d369019cbc5f4911d69579b1f0dcbd385f86d9f833ad4901"
+    content_digest = "cd099d1348fe80bb3c998099cdb3aad596de7357d9af30460250b409e6394af9"
     load_priority = 50
     dependencies = {
         dependency = { name = dillen.diplomacy.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

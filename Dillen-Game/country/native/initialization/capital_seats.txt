@@ -1,0 +1,4 @@
+initializer = { id = opening invoke = explicit effect = { seed_seats = yes ensure_capitals = yes update_seats = yes } }
+initializer = { id = daily invoke = explicit effect = { ensure_capitals = yes update_seats = yes } }
+initializer = { id = hourly invoke = explicit effect = { update_seats = yes } }
+transfer = { id = move invoke = explicit effect = { move_seat = yes } }

@@ -2,15 +2,6 @@ static_definition = {
     name = dillen.combat.basic type = dillen.combat.base schema_version = 1
     fields = {
         minimum_hours = 4
-        avoid_defended = 40
-        avoid_undefended = 48
-        org_dice = 4
-        str_dice = 4
-        armor_org_dice = 4.5
-        armor_str_dice = 2
-        org_damage = 8.2
-        str_damage = 0.9
-        armor_deflection = 0.5
         dissent_impact = 0.02
         label = "Basic combat configuration; not measured supply/weather/leader output"
         supply_satisfaction = 1.0

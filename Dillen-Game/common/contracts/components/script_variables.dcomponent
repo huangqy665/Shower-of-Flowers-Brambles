@@ -2,6 +2,6 @@ component_schema = {
     name = dillen.script.variables
     version = 1
     fields = {
-        field = { name = variables kind = object required = yes }
+        field = { name = variables kind = object required = yes default = { object = {} } }
     }
 }

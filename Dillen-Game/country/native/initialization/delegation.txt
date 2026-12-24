@@ -1,0 +1,8 @@
+delegate = { id = diplomacy trigger = { accepts_mode = 1 } effect = { set_diplomacy = yes } }
+delegate = { id = automate_trade trigger = { accepts_mode = 1 } effect = { set_automate_trade = yes } }
+delegate = { id = production trigger = { accepts_mode = 1 } effect = { set_production = yes } }
+delegate = { id = intelligence trigger = { accepts_mode = 1 } effect = { set_intelligence = yes } }
+delegate = { id = technology trigger = { accepts_mode = 3 } effect = { set_technology = yes } }
+delegate = { id = politics trigger = { accepts_mode = 1 } effect = { set_politics = yes } }
+delegate = { id = sliders trigger = { accepts_mode = 3 } effect = { set_sliders = yes } }
+delegate = { id = deployment trigger = { accepts_mode = 1 } effect = { set_deployment = yes } }

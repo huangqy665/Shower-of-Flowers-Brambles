@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.world.event_cleanup
+    version = 1
+    fields = {
+        field = { name = pending kind = list list_element_kind = object required = yes default = { list = {} } }
+        field = { name = sunk_ships kind = list list_element_kind = object required = yes default = { list = {} } }
+    }
+}

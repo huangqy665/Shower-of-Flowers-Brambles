@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = dillen.map.coastline.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = regions kind = list required = yes element = { kind = string } }
+    }
+}

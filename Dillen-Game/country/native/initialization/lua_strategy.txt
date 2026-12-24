@@ -1,0 +1,7 @@
+pair = {
+    id = declaration_review
+    selectable = { declaration_test = selectable }
+    blocked = { declaration_test = blocked }
+}
+strategy = { id = recheck invoke = explicit effect = { recheck_preparations = yes } }
+strategy = { id = walk invoke = explicit effect = { walk_preparations = JAP } }

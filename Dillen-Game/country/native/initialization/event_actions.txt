@@ -1,0 +1,4 @@
+setup = { id = initialize invoke = explicit effect = { compile_actions = yes } }
+regional = { id = province invoke = explicit effect = { route_province = yes } }
+delivery = { id = deliver_province invoke = explicit effect = { deliver_province_event = yes } }
+national = { id = country invoke = explicit effect = { route_country = yes } }

@@ -2,6 +2,8 @@ native = {
     TACTIC_SWAP_FREQUENCEY = 24
     INITIATIVE_PICK_COUNTER_ADVANTAGE_FACTOR = 0.35
     AGGRESSIVNESS_SELECTION_IMPACT = 0.5
+    COMBAT_MOVEMENT_SPEED = 0.33
+    trait_surprise_chance = yes
     tactics = {
         dillen.combat.tactic.tactic_basic_attack
         dillen.combat.tactic.tactic_basic_defend
@@ -24,5 +26,5 @@ native = {
         dillen.combat.tactic.tactic_road_breaking
         dillen.combat.tactic.tactic_saodang
     }
-    source_evidence = "common/defines.lua military; common/combat_tactics.txt declaration order; OpenHOI3-main/docs/mechanics/landcombat.md section 11"
+    source_evidence = "common/defines.lua military; common/combat_tactics.txt declaration order; OpenHOI3-main/docs/mechanics/landcombat.md section 11; OpenHOI3-main/docs/enhanced.md trait_surprise_chance"
 }

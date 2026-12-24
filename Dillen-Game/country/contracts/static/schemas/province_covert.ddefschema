@@ -1,0 +1,27 @@
+static_definition_schema = {
+    name = dillen.covert.operation version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes minimum_number = 0 }
+        field = { name = cost kind = integer required = yes minimum_number = 1 }
+        field = { name = effect kind = object required = yes fields = {
+            field = { name = add_province_modifier kind = object fields = {
+                field = { name = name kind = string required = yes }
+                field = { name = duration kind = integer required = yes minimum_number = 1 }
+            } }
+            field = { name = local_intel_boost kind = integer minimum_number = 1 }
+            field = { name = any_nearby_province kind = object fields = {
+                field = { name = distance kind = integer required = yes minimum_number = 1 }
+                field = { name = limit kind = object required = yes fields = {
+                    field = { name = not kind = object required = yes fields = {
+                        field = { name = has_province_modifier kind = string required = yes }
+                    } }
+                } }
+                field = { name = add_province_modifier kind = object required = yes fields = {
+                    field = { name = name kind = string required = yes }
+                    field = { name = duration kind = integer required = yes minimum_number = 1 }
+                } }
+            } }
+        } }
+    }
+}

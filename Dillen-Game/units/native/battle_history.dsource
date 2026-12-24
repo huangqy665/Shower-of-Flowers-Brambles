@@ -23,7 +23,29 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
 set_component_field = { target = history_battle component = dillen.battle.resolution field = record_completed_units value = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = history_clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = history_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = history_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = history_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = history_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = history_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = history_clock } } } } } } }
 effect_block = {
  scope = { root = current }
- trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = record_state context = history_battle } } op = eq right = recording } } predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = attacker_initial_strength context = history_battle } } op = gt right = 0.0 } } predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = defender_initial_strength context = history_battle } } op = gt right = 0.0 } } } }
+ trigger = { and = {
+     predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = record_state context = history_battle } } op = eq right = recording } }
+     predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = attacker_initial_strength context = history_battle } } op = gt right = 0.0 } }
+     predicate = { or = {
+         predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = defender_initial_strength context = history_battle } } op = gt right = 0.0 } }
+         predicate = { exists = { scope = { root = named context = history_battle name = strike where = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = sea_air_complete } } }
+             predicate = { and = {
+                 predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = strike } } op = eq right = completed } }
+                 predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = domain context = strike } } op = eq right = ground_bombing } }
+                 predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = defender_initial_strength context = history_battle } } op = eq right = 0.0 } }
+                 predicate = { compare = { left = { field = { source = component component = dillen.battle.resolution name = defender_actual_loss context = history_battle } } op = eq right = 0.0 } }
+                 predicate = { count = { scope = { root = named context = strike name = defending steps = { relation = { type = dillen.battle.history_defender direction = outgoing } } } maximum = 0 } }
+                 predicate = { count = { scope = { root = named context = strike name = site steps = { relation = { type = dillen.battle.field direction = outgoing } } } minimum = 1 maximum = 1 } }
+                 predicate = { exists = { scope = { root = collection name = owners collection = { aggregate = {
+                     scope = { root = named context = strike name = record }
+                     reduce = collect missing = skip value = { object = { field = { name = attacker value = { field = { source = component component = dillen.battle.sea_air name = attacker_owner context = strike } } } field = { name = defender value = { field = { source = component component = dillen.battle.sea_air name = defender_owner context = strike } } } } }
+                 } } }
+                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = owners } key = value value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { object_get = { object = { object_get = { object = { scope_value = owners } key = value value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } } }
+                 } }
+             } }
+         } }
+     } }
+ } }
  sequence = {
 set_component_field = { target = history_battle component = dillen.battle.resolution field = record_state value = complete }
 set_component_field = { target = history_battle component = dillen.battle.resolution field = record_diagnostic value = "" }
@@ -172,8 +194,34 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
  }
 }
 effect_block = {
- scope = { root = named context = history_formation name = history_leaf steps = { relation = { type = dillen.force.parent direction = incoming } } where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = active } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = ship } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = wing } } } } } } }
- trigger = { and = { predicate = { or = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = active } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = regiment } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = sea_air_active } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = ship } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = wing } } } } } } } } predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = history_leaf } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.military name = strength context = history_leaf } } op = gte right = 0.0 } } predicate = { not = { predicate = { exists = { scope = { root = named context = history_battle name = known_participant steps = { relation = { type = dillen.battle.history_attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = known_participant } op = eq right = { scope_value = history_leaf } } } } } } } } }
+ scope = { root = named context = history_formation name = history_leaf steps = { relation = { type = dillen.force.parent direction = incoming } }
+     where = { or = {
+         predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = active } }
+         predicate = { or = {
+             predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = ship } }
+             predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = wing } }
+         } }
+         predicate = { and = {
+             predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = regiment } }
+             predicate = { exists = { scope = { root = named context = history_battle name = strike where = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = sea_air_active } } }
+                 predicate = { and = {
+                     predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = phase context = strike } } op = eq right = bombing } }
+                     predicate = { compare = { left = { field = { source = component component = dillen.battle.sea_air name = domain context = strike } } op = eq right = land_bombing } }
+                 } }
+             } }
+         } }
+     } }
+ }
+ trigger = { and = {
+     predicate = { or = {
+         predicate = { and = {
+             predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = active } }
+             predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = history_leaf } } op = eq right = regiment } }
+         } }
+         predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = history_battle } } op = eq right = sea_air_active } }
+     } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = history_leaf } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.military name = strength context = history_leaf } } op = gte right = 0.0 } } predicate = { not = { predicate = { exists = { scope = { root = named context = history_battle name = known_participant steps = { relation = { type = dillen.battle.history_attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = known_participant } op = eq right = { scope_value = history_leaf } } } } } } }
+ } }
  require_trigger = yes
  sequence = {
 effect_block = {

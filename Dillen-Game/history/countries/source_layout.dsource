@@ -6,6 +6,7 @@ source_layout = {
         content_type = game.country_history_text
         mode = document_or_tokens
         text_encoding = UTF-8
+        source_repair = { file = "countries/SOV - Soviet Union.txt" line = 597 match = "SOV_the _amry_isprapering_of_waring" replace = "\"SOV_the _amry_isprapering_of_waring\"" }
         state = {
             subject_type = dillen.country
             identity_component = dillen.country.identity

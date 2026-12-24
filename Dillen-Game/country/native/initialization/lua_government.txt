@@ -1,0 +1,13 @@
+initializer = { id = laws invoke = explicit effect = { move_starting_laws = yes } }
+minister = { id = politics invoke = explicit effect = { review_politics = yes } }
+minister = { id = intelligence invoke = explicit effect = { review_intelligence = yes } }
+proposal = {
+    id = consider
+    invoke = explicit
+    effect = {
+        if = {
+            limit = { may_adopt_law = yes }
+            commit_law = yes
+        }
+    }
+}

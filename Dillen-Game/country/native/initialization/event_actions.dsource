@@ -1,0 +1,268 @@
+source_layout = {
+    binding = {
+        name = game.events.actions
+        pattern = initialization/event_actions.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.events.actions item_path = setup identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger effect = effect unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = compile_actions role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world }
+                effects = { set_component_field = {
+                    target = world component = dillen.world.event_actions field = channels
+                    value = { script_call = { entry = event_action_index returns = object argument = { object = {
+                        field = { name = events value = { aggregate = {
+                            scope = { root = collection name = definition collection = { context_identities = dillen.events } }
+                            reduce = collect value = { object = {
+                                field = { name = identity value = { object_get = { object = { scope_value = definition } key = value value_kind = string } } }
+                                field = { name = province value = { object_get = { object = { context_data = { namespace = dillen.events identity = { object_get = { object = { scope_value = definition } key = value value_kind = string } } } } key = province value_kind = boolean default = no } } }
+                                field = { name = at value = { object_get = { object = { context_data = { namespace = dillen.events identity = { object_get = { object = { scope_value = definition } key = value value_kind = string } } } } key = province_id value_kind = string default = "" } } }
+                            } }
+                        } } }
+                        field = { name = actions value = { aggregate = {
+                            scope = { root = static_definition_type definition_type = dillen.event.action name = action }
+                            reduce = collect value = { object = {
+                                field = { name = key value = { field = { source = static_definition name = source_key context = action } } }
+                                field = { name = entries value = { field = { source = static_definition name = entries context = action } } }
+                            } }
+                        } } }
+                    } } } }
+                } }
+            }
+        }
+        interaction = {
+            namespace = dillen.events.actions item_path = regional identity = field:id subject_type = dillen.map.region
+            context_input = { name = channel kind = string }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_role = { name = source entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            context_role = { name = recipient entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            predicate = trigger commit_predicate = trigger effect = effect unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = route_province role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = province }
+                blocks = { effect_block = {
+                    scope = { root = role role = world name = world }
+                    blocks = { effect_block = {
+                        scope = { root = collection name = picked collection = { aggregate = {
+                            scope = { root = collection name = candidate collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.world.event_actions name = channels context = world } } key = { input = channel } value_kind = object default = { object = {} } } } key = province value_kind = list default = { list = {} } } }
+                                where = { and = {
+                                    predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = province value_kind = integer } } op = eq right = 0 } }
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = province value_kind = integer } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = province } } } }
+                                    } }
+                                    predicate = { or = {
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = national value_kind = boolean } } op = eq right = no } }
+                                            predicate = { compare = { left = { context_condition = { namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = identity value_kind = string } } subject = { scope_value = province } predicate = trigger roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } action_province = { scope_value = province } } } } op = eq right = yes } }
+                                        } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = national value_kind = boolean } } op = eq right = yes } }
+                                            predicate = { or = {
+                                                predicate = { exists = { scope = { root = role role = recipient name = actor } predicate = { compare = { left = { context_condition = { namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = identity value_kind = string } } subject = { scope_value = actor } predicate = trigger roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } action_province = { scope_value = province } } } } op = eq right = yes } } } }
+                                                predicate = { and = {
+                                                    predicate = { not = { predicate = { exists = { scope = { root = role role = recipient } } } } }
+                                                    predicate = { exists = { scope = { root = named context = province name = answering steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { context_condition = { namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = identity value_kind = string } } subject = { scope_value = answering } predicate = trigger roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } action_province = { scope_value = province } } } } op = eq right = yes } } } }
+                                                } }
+                                            } }
+                                        } }
+                                    } }
+                                } }
+                            }
+                            reduce = collect_first value = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+                        } } }
+                        trigger = { compare = { left = { object_get = { object = { scope_value = picked } key = key value_kind = integer } } op = eq right = 0 } }
+                        blocks = {
+                            effect_block = {
+                                scope = { root = named context = province }
+                                trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = national value_kind = boolean } } op = eq right = no } }
+                                effects = { invoke_context = {
+                                    namespace = dillen.events.actions identity = deliver_province target = province
+                                    roles = { world = { scope_value = world } source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } }
+                                    inputs = { event_id = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = identity value_kind = string } } }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = role role = recipient name = actor }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = national value_kind = boolean } } op = eq right = yes } }
+                                    predicate = { not = { predicate = { exists = {
+                                        scope = { root = collection name = open_event collection = { pending_contexts = { namespace = dillen.events subject_type = dillen.country } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = identity value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = identity value_kind = string } } } }
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = subject value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = actor } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+                                            predicate = { compare = { left = { scope_value = actor } op = eq right = { field = { source = component component = dillen.ai.session name = player context = world } } } }
+                                        } }
+                                    } } } }
+                                } }
+                                effects = { invoke_context = {
+                                    namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = identity value_kind = string } } target = actor
+                                    roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } action_province = { scope_value = province } }
+                                    defer = yes if_eligible = yes
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = province name = answering steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                trigger = { and = {
+                                    predicate = { not = { predicate = { exists = { scope = { root = role role = recipient } } } } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = national value_kind = boolean } } op = eq right = yes } }
+                                    predicate = { not = { predicate = { exists = {
+                                        scope = { root = collection name = open_event collection = { pending_contexts = { namespace = dillen.events subject_type = dillen.country } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = identity value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = identity value_kind = string } } } }
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = subject value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = answering } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+                                            predicate = { compare = { left = { scope_value = answering } op = eq right = { field = { source = component component = dillen.ai.session name = player context = world } } } }
+                                        } }
+                                    } } } }
+                                } }
+                                effects = { invoke_context = {
+                                    namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = identity value_kind = string } } target = answering
+                                    roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } action_province = { scope_value = province } }
+                                    defer = yes if_eligible = yes
+                                } }
+                            }
+                        }
+                    } }
+                } }
+            }
+        }
+        interaction = {
+            namespace = dillen.events.actions item_path = national identity = field:id subject_type = dillen.country
+            context_input = { name = channel kind = string }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_role = { name = source entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            predicate = trigger commit_predicate = trigger effect = effect unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = route_country role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country }
+                blocks = { effect_block = {
+                    scope = { root = role role = world name = world }
+                    blocks = { effect_block = {
+                        scope = { root = collection name = picked collection = { aggregate = {
+                            scope = { root = collection name = candidate collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.world.event_actions name = channels context = world } } key = { input = channel } value_kind = object default = { object = {} } } } key = country value_kind = list default = { list = {} } } }
+                                where = { and = {
+                                    predicate = { compare = { left = { context_condition = { namespace = dillen.events identity = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = identity value_kind = string } } subject = { scope_value = country } predicate = trigger roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { scope_value = country } } } } op = eq right = yes } }
+                                } }
+                            }
+                            reduce = collect_first value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = identity value_kind = string } }
+                        } } }
+                        trigger = { and = {
+                            predicate = { compare = { left = { object_get = { object = { scope_value = picked } key = key value_kind = integer } } op = eq right = 0 } }
+                            predicate = { not = { predicate = { exists = {
+                                scope = { root = collection name = open_event collection = { pending_contexts = { namespace = dillen.events subject_type = dillen.country } } }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = identity value_kind = string } } op = eq right = { object_get = { object = { scope_value = picked } key = value value_kind = string } } } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = subject value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+                                    predicate = { compare = { left = { scope_value = country } op = eq right = { field = { source = component component = dillen.ai.session name = player context = world } } } }
+                                } }
+                            } } } }
+                        } }
+                        effects = { invoke_context = {
+                            namespace = dillen.events identity = { object_get = { object = { scope_value = picked } key = value value_kind = string } } target = country roles = { world = { scope_value = world } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { scope_value = country } }
+                            defer = yes if_eligible = yes
+                        } }
+                    } }
+                } }
+            }
+        }
+        interaction = {
+            namespace = dillen.events.actions item_path = delivery identity = field:id subject_type = dillen.map.region
+            context_input = { name = event_id kind = string }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_role = { name = source entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            context_role = { name = source_province entity_type = dillen.map.region cardinality = zero_or_one missing = empty }
+            context_role = { name = recipient entity_type = dillen.country cardinality = zero_or_one missing = empty }
+            predicate = trigger commit_predicate = trigger effect = effect unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = deliver_province_event role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = province }
+                blocks = { effect_block = {
+                    scope = { root = role role = world name = world }
+                    blocks = { effect_block = {
+                        scope = { root = collection name = address collection = { list = { item = { aggregate = {
+                            scope = { root = entity_type type = dillen.country name = nation where = { or = {
+                                predicate = { exists = {
+                                    scope = { root = role role = recipient name = actor }
+                                    predicate = { compare = { left = { scope_value = actor } op = eq right = { scope_value = nation } } }
+                                } }
+                                predicate = { and = {
+                                    predicate = { not = { predicate = { exists = { scope = { root = role role = recipient } } } } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = nation } } }
+                                    } }
+                                } }
+                            } } }
+                            reduce = collect value = { scope_value = nation }
+                        } } } } }
+                        blocks = {
+                            effect_block = {
+                                scope = { root = named context = address }
+                                trigger = { and = {
+                                    predicate = { exists = { scope = { root = collection collection = { object_get = { object = { scope_value = address } key = value value_kind = list } } } } }
+                                    predicate = { not = { predicate = { exists = {
+                                        scope = { root = collection name = open_event collection = { pending_contexts = { namespace = dillen.events subject_type = dillen.map.region } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = identity value_kind = string } } op = eq right = { input = event_id } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = address } key = value value_kind = list } } op = eq right = { list = { item = { field = { source = component component = dillen.ai.session name = player context = world } } } } } }
+                                            predicate = { compare = {
+                                                left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = open_event } key = value value_kind = object } } key = roles value_kind = object } } key = answering_country value_kind = list default = { list = {} } } }
+                                                op = eq right = { object_get = { object = { scope_value = address } key = value value_kind = list } }
+                                            } }
+                                        } }
+                                    } } } }
+                                } }
+                                effects = { invoke_context = {
+                                    namespace = dillen.events identity = { input = event_id } target = province if_eligible = yes defer = yes
+                                    roles = { world = { scope_value = world } action_province = { scope_value = province } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_source_province = { aggregate = { scope = { root = role role = source_province name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } }
+                                        answering_country = { object_get = { object = { scope_value = address } key = value value_kind = list } }
+                                    }
+                                } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = address }
+                                trigger = { not = { predicate = { exists = { scope = { root = collection collection = { object_get = { object = { scope_value = address } key = value value_kind = list } } } } } } }
+                                blocks = { effect_block = {
+                                    scope = { root = collection name = details collection = { list = { item = { context_data = { namespace = dillen.events identity = { input = event_id } } } } } }
+                                    blocks = {
+                                        effect_block = {
+                                            scope = { root = named context = details }
+                                            trigger = { not = { predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = options value_kind = list } } } } } } }
+                                            effects = { invoke_context = {
+                                                namespace = dillen.events identity = { input = event_id } target = province if_eligible = yes
+                                                roles = { world = { scope_value = world } action_province = { scope_value = province } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_source_province = { aggregate = { scope = { root = role role = source_province name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } }
+                                            } }
+                                        }
+                                        effect_block = {
+                                            scope = { root = named context = details }
+                                            trigger = { and = {
+                                                predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = options value_kind = list } } } } }
+                                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = once value_kind = boolean } } op = eq right = yes } }
+                                                predicate = { compare = { left = { context_condition = {
+                                                    namespace = dillen.events identity = { input = event_id } subject = { scope_value = province }
+                                                    roles = { world = { scope_value = world } action_province = { scope_value = province } action_source = { aggregate = { scope = { root = role role = source name = participant } reduce = collect value = { scope_value = participant } } } action_source_province = { aggregate = { scope = { root = role role = source_province name = participant } reduce = collect value = { scope_value = participant } } } action_recipient = { aggregate = { scope = { root = role role = recipient name = participant } reduce = collect value = { scope_value = participant } } } }
+                                                } } op = eq right = yes } }
+                                            } }
+                                            sequence = { apply_effect = { library = game.assembly.events operator = record_firing target = province argument = { input = event_id } } }
+                                        }
+                                    }
+                                } }
+                            }
+                        }
+                    } }
+                } }
+            }
+        }
+    }
+}

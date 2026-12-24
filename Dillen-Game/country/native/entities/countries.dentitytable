@@ -29,6 +29,7 @@ entity_table = {
     component = { type = dillen.country.force_commands schema_version = 1 }
     component = { type = dillen.country.projects schema_version = 1 }
     component = { type = dillen.country.technology schema_version = 1 }
+    component = { type = dillen.country.allied_objectives schema_version = 1 }
     component = { type = dillen.country.laws schema_version = 1 }
     component = { type = dillen.country.modifier_inputs schema_version = 1 }
     component = { type = dillen.country.production schema_version = 1 }
@@ -51,5 +52,6 @@ entity_table = {
     component = { type = dillen.diplomacy.lend_lease_account schema_version = 1 }
     component = { type = dillen.country.modifiers schema_version = 1 }
     component = { type = dillen.script.flags schema_version = 1 }
+    component = { type = dillen.script.variables schema_version = 1 }
     component = { type = dillen.source.initialization schema_version = 1 }
 }

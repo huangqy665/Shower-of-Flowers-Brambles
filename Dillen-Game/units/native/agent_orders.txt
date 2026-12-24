@@ -1,0 +1,8 @@
+pass = { id = sort invoke = explicit effect = { agent_pass = sort_agents } }
+pass = { id = bind invoke = explicit effect = { agent_pass = bind_agents } }
+pass = { id = organise invoke = explicit effect = { agent_pass = organise_agents } }
+pass = { id = objectives invoke = explicit effect = { plan_objectives = yes } }
+pass = { id = resistance invoke = explicit effect = { plan_resistance = yes } }
+pass = { id = full invoke = explicit effect = { agent_pass = full_pass } }
+pass = { id = war invoke = explicit effect = { agent_pass = war_pass } }
+loss = { id = lost invoke = explicit effect = { answer_loss = yes } }

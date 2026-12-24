@@ -7,7 +7,10 @@ component_schema = {
         field = { name = daily kind = object required = yes default = { object = {} } }
         field = { name = work kind = object required = yes default = { object = {} } }
         field = { name = suppression kind = object required = yes default = { object = {} } }
+        field = { name = partisan_pressure_milli kind = integer required = yes default = 0 }
+        field = { name = pressure_day kind = integer required = yes default = -1 }
         field = { name = last_spread kind = object required = yes default = { object = {} } }
+        field = { name = last_rising kind = object required = yes default = { object = {} } }
         field = { name = status kind = string required = yes default = absent }
     }
 }

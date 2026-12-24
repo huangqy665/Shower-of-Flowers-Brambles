@@ -42,17 +42,33 @@ operator = {
                             set_component_field = { target = country component = dillen.country.officers field = status value = inconsistent_oob_manifest }
                             set_component_field = { target = country component = dillen.country.officers field = pool_status value = inconsistent_oob_manifest }
                             effect_block = {
-                                scope = { root = named context = country }
+                                scope = { root = collection name = oob_record collection = { list = {
+                                    item = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } }
+                                } } }
                                 trigger = { and = {
-                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = node_count value_kind = integer default = -1 } } op = eq right = { aggregate = {
-                                scope = { root = named context = country name = node steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
-                                reduce = count missing = fault
-                            } } } }
-                                predicate = { compare = { left = { aggregate = {
-                                scope = { root = named context = country name = manifest steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = manifest } } op = eq right = manifest } } }
-                                reduce = count missing = fault
-                            } } op = eq right = 1 } }
-                            } }
+                                    predicate = { compare = {
+                                        left = { object_contains = { object = { object_get = { object = { scope_value = oob_record } key = value value_kind = object } } key = root } }
+                                        op = eq right = yes
+                                    } }
+                                    predicate = { compare = {
+                                        left = { object_get = { object = { object_get = { object = { scope_value = oob_record } key = value value_kind = object } } key = node_count value_kind = integer default = -1 } }
+                                        op = gte right = { aggregate = {
+                                            scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
+                                            reduce = count missing = fault
+                                        } }
+                                    } }
+                                    predicate = { compare = {
+                                        left = { aggregate = {
+                                            scope = { root = named context = country name = manifest steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                                                where = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = manifest } } op = eq right = manifest } }
+                                            }
+                                            reduce = collect missing = fault value = { scope_value = manifest }
+                                        } }
+                                        op = eq right = { list = {
+                                            item = { object_get = { object = { object_get = { object = { scope_value = oob_record } key = value value_kind = object } } key = root value_kind = reference reference_kind = entity reference_type = dillen.force.node } }
+                                        } }
+                                    } }
+                                } }
                                 sequence = {
                                     set_component_field = { target = country component = dillen.country.officers field = status value = verified_starting_forces }
                                 }

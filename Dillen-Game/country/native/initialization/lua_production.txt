@@ -1,0 +1,7 @@
+policy = { id = daily invoke = explicit effect = { balance_daily = yes } }
+policy = { id = tick invoke = explicit effect = { minister_tick = yes } }
+policy = { id = deploy invoke = explicit effect = { deploy_waiting = automatic } }
+policy = { id = ordered invoke = explicit effect = { deploy_waiting = ordered } }
+directive = { id = market invoke = explicit effect = { seek_licences = yes } }
+policy = { id = sliders invoke = explicit effect = { balance_due = yes } }
+bid = { id = propose invoke = explicit effect = { post_licence = yes } }

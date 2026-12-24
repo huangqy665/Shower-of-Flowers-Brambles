@@ -1,1 +1,7 @@
-initializer = { id = initialize invoke = explicit effect = { initialize_world_commander_experience = yes } }
+initializer = {
+    id = initialize invoke = explicit
+    effect = {
+        resolve_opening_commander_assignments = yes
+        initialize_world_commander_experience = yes
+    }
+}
