@@ -144,6 +144,38 @@ public:
         InspectNode(root_, shared, visitor);
     }
 
+    template <class Visitor>
+    bool VisitAlignedChanges(const OrderedSharedMap& next, Visitor&& visitor) const
+    {
+        if (root_ == next.root_) return true;
+        if (size_ != next.size_) return false;
+        const Node* before = root_.get();
+        const Node* after = next.root_.get();
+        std::vector<std::pair<const Node*, const Node*>> path;
+        path.reserve(before->height);
+        for (;;)
+        {
+            while (before != after)
+            {
+                if (!before || !after) return false;
+                if (before->entry != after->entry && (Compare{}(before->entry->first, after->entry->first)
+                    || Compare{}(after->entry->first, before->entry->first))) return false;
+                path.emplace_back(before, after);
+                before = before->left.get();
+                after = after->left.get();
+            }
+            if (path.empty()) return true;
+            before = path.back().first;
+            after = path.back().second;
+            path.pop_back();
+            if (before->entry != after->entry
+                && !visitor(static_cast<const value_type&>(*before->entry), static_cast<const value_type&>(*after->entry)))
+                return false;
+            before = before->right.get();
+            after = after->right.get();
+        }
+    }
+
     const_iterator begin() const
     {
         const_iterator result;

@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <mutex>
 #include <optional>
 #include <queue>
@@ -109,7 +110,7 @@ using ScopeValue = SemanticScopeSubject;
 struct ExpressionResult
 {
     SemanticStatus status = SemanticStatus::Ok;
-    std::vector<SharedMechanismValue> values;
+    std::optional<MechanismValue> value;
     std::string message;
 };
 
@@ -442,6 +443,23 @@ bool IdenticalValues(const MechanismValue& first, const MechanismValue& second)
 
 class StagedSemanticWorld
 {
+    struct Column
+    {
+        std::pair<std::uint64_t, std::uint64_t> generation;
+        std::unordered_map<std::int64_t, std::vector<kernel::EntityId>> integers;
+        std::unordered_map<std::string, std::vector<kernel::EntityId>> strings;
+        kernel::EntityId last{};
+        std::size_t rows = 0;
+    };
+
+    using ColumnKey = std::tuple<kernel::AlgorithmSemanticScopeRootKind, std::uint64_t,
+        std::uint64_t, std::uint32_t, MechanismValueKind>;
+    struct ColumnIndex
+    {
+        std::map<ColumnKey, std::shared_ptr<const Column>> columns;
+        std::size_t rows = 0;
+    };
+
 public:
     explicit StagedSemanticWorld(const AlgorithmInvocationContext& context)
         : world_(context.query.ForkWorld(context.rng, context.tick)), catalog_(context.catalog)
@@ -472,13 +490,14 @@ public:
         kernel::AlgorithmSourceSpan failureSpan;
         std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint64_t> fieldEpochs;
         std::uint64_t topologyEpoch = 0;
+        ColumnIndex index;
     };
 
     // Empty while writes are pending: a copy must not have to carry them.
     std::optional<ForkState> Fork() const
     {
         if (pendingFirst_ != commands_.size()) return std::nullopt;
-        return ForkState{query_, rng_, world_.Tick(), &catalog_, failureSpan_, fieldEpochs_, topologyEpoch_};
+        return ForkState{query_, rng_, world_.Tick(), &catalog_, failureSpan_, fieldEpochs_, topologyEpoch_, index_};
     }
 
     // A private copy for speculative iterations of a parallel Effect Block.
@@ -491,6 +510,7 @@ public:
           failureSpan_(state.failureSpan),
           fieldEpochs_(state.fieldEpochs),
           topologyEpoch_(state.topologyEpoch),
+          index_(state.index),
           speculative_(true)
     {
         Publish();
@@ -499,6 +519,7 @@ public:
     const WorldQuerySnapshot& Query() const { return query_; }
     const kernel::DeterministicRngSnapshot& Rng() const { return rng_; }
     std::uint64_t Tick() const { return world_.Tick(); }
+    std::size_t CommandCount() const { return commands_.size(); }
 
 
     // Every command applied from now on is also recorded as the world state
@@ -609,6 +630,7 @@ public:
         fields_ = std::move(saved.fields);
         fieldEpochs_ = std::move(saved.fieldEpochs);
         topologyEpoch_ = saved.topologyEpoch;
+        index_ = {};
     }
 
     // Re-applies an accepted speculative iteration: its batches and flushes
@@ -637,6 +659,71 @@ public:
         kernel::ComponentTypeId component, kernel::ComponentFieldSlotId field)
     {
         return {topologyEpoch_, fieldEpochs_.try_emplace({component.value, field.value}, 0).first->second};
+    }
+
+    const std::vector<kernel::EntityId>* Lookup(
+        const kernel::AlgorithmSemanticScope& scope, const kernel::AlgorithmSemanticExpressionNode& field,
+        const MechanismValue& needle, const std::vector<kernel::EntityId>& candidates, kernel::EntityId& last)
+    {
+        const auto component = field.component;
+        const auto slot = field.componentField;
+        const auto generation = WatchComponentField(component, slot);
+        const ColumnKey key{scope.root, scope.queryType, component.value, slot.value, needle.Kind()};
+        kernel::NoteWorldRead(kernel::WorldAccessKind::ComponentColumn, component.value, 0, slot.value);
+        auto found = index_.columns.find(key);
+        if (found != index_.columns.end() && found->second->generation != generation)
+        {
+            index_.rows -= found->second->rows;
+            index_.columns.erase(found);
+            found = index_.columns.end();
+        }
+        if (found == index_.columns.end())
+        {
+            if (index_.columns.size() >= 32 || candidates.size() > 131072 - index_.rows) return nullptr;
+            const kernel::WorldReadScope alreadyRecorded(nullptr);
+            auto column = std::make_shared<Column>();
+            column->generation = generation;
+            column->rows = candidates.size();
+            std::vector<std::pair<std::uint64_t, std::uint64_t>> ordered;
+            if (scope.root == kernel::AlgorithmSemanticScopeRootKind::ComponentOwners)
+            {
+                ordered.reserve(candidates.size());
+                for (const auto owner : candidates)
+                {
+                    const auto* record = query_.Entities().Find(owner);
+                    ordered.emplace_back(record ? record->type.value : 0, owner.value);
+                }
+                if (!std::is_sorted(ordered.begin(), ordered.end())) std::sort(ordered.begin(), ordered.end());
+            }
+            column->last = ordered.empty() ? candidates.back() : kernel::EntityId{ordered.back().second};
+            for (std::size_t index = 0; index < candidates.size(); ++index)
+            {
+                const auto owner = ordered.empty() ? candidates[index] : kernel::EntityId{ordered[index].second};
+                const auto* handle = ComponentField(owner, component, slot);
+                if (!handle || handle->Read().Kind() == MechanismValueKind::Null) continue;
+                const auto& value = handle->Read();
+                if (value.Kind() != needle.Kind()) return nullptr;
+                if (const auto* integer = std::get_if<std::int64_t>(&value.data))
+                    column->integers[*integer].push_back(owner);
+                else
+                {
+                    const auto& text = std::get<std::string>(value.data);
+                    if (text.size() > 1024) return nullptr;
+                    column->strings[text].push_back(owner);
+                }
+            }
+            index_.rows += column->rows;
+            found = index_.columns.emplace(key, std::move(column)).first;
+        }
+        last = found->second->last;
+        static const std::vector<kernel::EntityId> empty;
+        const auto find = [](const auto& groups, const auto& value) {
+            const auto group = groups.find(value);
+            return group == groups.end() ? &empty : &group->second;
+        };
+        if (const auto* integer = std::get_if<std::int64_t>(&needle.data))
+            return find(found->second->integers, *integer);
+        return find(found->second->strings, std::get<std::string>(needle.data));
     }
 
     // Advances whenever a staged command could change which Entities exist,
@@ -829,6 +916,7 @@ private:
     std::map<std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>, std::size_t> fields_;
     std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint64_t> fieldEpochs_;
     std::uint64_t topologyEpoch_ = 0;
+    ColumnIndex index_;
     // Speculative copies only: journal_ records what the iterations applied.
     bool speculative_ = false;
     bool structural_ = false;
@@ -1366,10 +1454,10 @@ public:
             currentSpan_ = expression.nodes[expression.root].sourceSpan;
         auto result = EvaluateExpression(expression);
         output.message = std::move(result.message);
-        if (result.status == SemanticStatus::Ok && result.values.size() == 1)
+        if (result.status == SemanticStatus::Ok && result.value)
         {
             output.status = SemanticExpressionStatus::Ok;
-            output.value = result.values.front().Take();
+            output.value = std::move(*result.value);
         }
         else if (result.status == SemanticStatus::Missing) output.status = SemanticExpressionStatus::Missing;
         else if (result.status == SemanticStatus::Empty) output.status = SemanticExpressionStatus::Empty;
@@ -1475,7 +1563,8 @@ public:
     }
 
     SemanticTask<SemanticPredicateResult> EvaluatePredicateStandaloneAsync(
-        const kernel::AlgorithmSemanticQueryPredicate& query
+        const kernel::AlgorithmSemanticQueryPredicate& query,
+        bool admitted = false
     )
     {
         SemanticPredicateResult output;
@@ -1528,6 +1617,38 @@ public:
             co_return output;
         }
         frames_[query.subject.contextSlot.value] = selected.values.front();
+        if (admitted)
+        {
+            for (const auto& role : query_.roles)
+            {
+                if (!role) continue;
+                for (const auto& reference : *role)
+                {
+                    if (!ConsumeWork())
+                    {
+                        output.message = "pending role verification exceeded the instruction budget";
+                        output.budgetExceeded = true;
+                        co_return output;
+                    }
+                    const auto kind = reference.kind == kernel::MechanismReferenceKind::Entity
+                        ? kernel::AlgorithmSemanticScopeSubjectKind::Entity
+                        : reference.kind == kernel::MechanismReferenceKind::Relation
+                            ? kernel::AlgorithmSemanticScopeSubjectKind::Relation
+                            : reference.kind == kernel::MechanismReferenceKind::StaticDefinition
+                                ? kernel::AlgorithmSemanticScopeSubjectKind::StaticDefinition
+                                : kernel::AlgorithmSemanticScopeSubjectKind::MechanismInstance;
+                    const auto actual = SubjectType({kind, reference.type, reference.value, MechanismValue(reference)});
+                    if (!actual || *actual != reference.type)
+                    {
+                        output.outcome = AlgorithmSemanticPredicateOutcome::Missing;
+                        output.message = "pending context role no longer exists";
+                        co_return output;
+                    }
+                }
+            }
+            output.outcome = AlgorithmSemanticPredicateOutcome::Match;
+            co_return output;
+        }
         PredicateResult result = co_await EvaluatePredicateAsync(query.predicate);
         output.outcome = result.outcome;
         output.message = std::move(result.message);
@@ -1536,9 +1657,10 @@ public:
         co_return output;
     }
 
-    SemanticPredicateResult EvaluatePredicateStandalone(const kernel::AlgorithmSemanticQueryPredicate& query)
+    SemanticPredicateResult EvaluatePredicateStandalone(const kernel::AlgorithmSemanticQueryPredicate& query,
+        bool admitted = false)
     {
-        return SyncSemanticTask(EvaluatePredicateStandaloneAsync(query));
+        return SyncSemanticTask(EvaluatePredicateStandaloneAsync(query, admitted));
     }
 
     BytecodeTransactionOutcome Execute(
@@ -1549,7 +1671,8 @@ public:
     }
 
     SemanticTask<BytecodeTransactionOutcome> LowerContextEffectsAsync(
-        const kernel::AlgorithmSemanticContextEffects& effects
+        const kernel::AlgorithmSemanticContextEffects& effects,
+        ContextEffectPhase phase = ContextEffectPhase::All
     )
     {
         kernel::AlgorithmSemanticQueryPredicate guard;
@@ -1567,12 +1690,13 @@ public:
         if (subject.outcome != AlgorithmSemanticPredicateOutcome::Match)
             co_return ExecutionFailure(subject.message.empty()
                 ? "contextual Effect requires a valid explicit subject" : subject.message);
-        co_return co_await ExecuteBlocksIterativeAsync(effects.block, nullptr);
+        co_return co_await ExecuteBlocksIterativeAsync(effects.block, nullptr, phase);
     }
 
-    BytecodeTransactionOutcome LowerContextEffects(const kernel::AlgorithmSemanticContextEffects& effects)
+    BytecodeTransactionOutcome LowerContextEffects(const kernel::AlgorithmSemanticContextEffects& effects,
+        ContextEffectPhase phase)
     {
-        return SyncSemanticTask(LowerContextEffectsAsync(effects));
+        return SyncSemanticTask(LowerContextEffectsAsync(effects, phase));
     }
 
 private:
@@ -1618,8 +1742,7 @@ private:
     ) const
     {
         if (staging_) return staging_->ComponentField(owner, component, field);
-        const auto* record = query_.query.Components().Find(owner, component);
-        return record && field.value < record->values.size() ? &record->values.Handle(field.value) : nullptr;
+        return query_.query.Components().FindFieldHandle(owner, component, field);
     }
 
     const MechanismValue* ReadContextMechanism(
@@ -1831,13 +1954,19 @@ private:
         return true;
     }
 
-    bool BindQueryFrame(std::size_t slot, const ScopeValue& value)
+    bool SaveQueryFrame(std::size_t slot)
     {
         if (frameCheckpoint_ && frameCheckpoint_->saved.find(slot) == frameCheckpoint_->saved.end())
         {
             if (!ConsumeWork()) return false;
             frameCheckpoint_->saved.emplace(slot, frames_[slot]);
         }
+        return true;
+    }
+
+    bool BindQueryFrame(std::size_t slot, const ScopeValue& value)
+    {
+        if (!SaveQueryFrame(slot)) return false;
         frames_[slot] = value;
         return true;
     }
@@ -1862,9 +1991,52 @@ private:
         return &*frames_[slot.value];
     }
 
+    ExpressionResult PendingContexts(const kernel::AlgorithmSemanticExpressionNode& node)
+    {
+        const auto& view = staging_ ? staging_->Query() : query_.query;
+        const auto prefix = std::string(kernel::SymbolDomain(kernel::ContextProgramId{})) + node.contextNamespace + "::";
+        const auto tick = staging_ ? staging_->Tick() : view.Tick();
+        const auto maximum = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+        MechanismValue::List rows;
+        for (const auto& event : view.ScheduledEvents().Pending())
+        {
+            if (!ConsumeWork()) return ExpressionFault("Pending contexts exceeded their budget");
+            if (event.type != kernel::ContextCallEventType() || event.dueTick > tick) continue;
+            kernel::ContextCallPayload call;
+            if (!kernel::DecodeContextCall(event.payload, call))
+                return ExpressionFault("Pending context was not encoded correctly");
+            const auto* subject = std::get_if<kernel::MechanismReference>(&call.subject.data);
+            if (!subject || subject->kind != kernel::MechanismReferenceKind::Entity
+                || node.memberReferenceType != subject->type) continue;
+            const auto symbol = query_.catalog.Describe(call.program);
+            if (!symbol.starts_with(prefix)) continue;
+            const auto* program = query_.catalog.FindContextProgram(call.program);
+            if (!program || program->subject.roles.size() != call.roles.size()
+                || event.sequence > maximum || event.dueTick > maximum || tick - event.dueTick > maximum)
+                return ExpressionFault("Pending context does not match the catalog or tick range");
+            if (!ConsumeWork(call.roles.size()) || !ConsumeWork(symbol.size()))
+                return ExpressionFault("Pending context frames exceeded their budget");
+            MechanismValue::Object roles;
+            for (std::size_t index = 0; index < call.roles.size(); ++index)
+                if (call.roles[index].Kind() != MechanismValueKind::Null)
+                    roles.emplace(program->subject.roles[index].schema.name, std::move(call.roles[index]));
+            MechanismValue::Object row;
+            row.emplace("identity", symbol.substr(prefix.size()));
+            row.emplace("sequence", static_cast<std::int64_t>(event.sequence));
+            row.emplace("due_tick", static_cast<std::int64_t>(event.dueTick));
+            row.emplace("age", static_cast<std::int64_t>(tick - event.dueTick));
+            row.emplace("subject", std::move(call.subject));
+            row.emplace("roles", std::move(roles));
+            rows.emplace_back(std::move(row));
+        }
+        ExpressionResult result;
+        result.value.emplace(std::move(rows));
+        return result;
+    }
+
     SemanticTask<BytecodeTransactionOutcome> InvokeContextAsync(
         const kernel::AlgorithmSemanticEffect& effect,
-        const ScopeValue& target,
+        const ScopeValue& requested,
         const MechanismValue& identity)
     {
         const auto* name = std::get_if<std::string>(&identity.data);
@@ -1879,12 +2051,41 @@ private:
         if (!staging_->FlushStaged()) co_return ExecutionFailure("invoke_context staged writes were rejected");
         const auto canonicalName = effect.contextNamespace + "::" + *name;
         const auto programId = kernel::StableContextProgramId(canonicalName);
+        std::optional<ExecutionProfileSpan> callProfile;
+        if (executionProfileSink) callProfile.emplace("invoke_context", programId.value);
         const auto* compiled = query_.catalog.FindContextProgram(programId);
         if (!compiled) co_return ExecutionFailure("invoke_context program is not frozen: " + canonicalName);
-        const auto entryId = effect.invocationEntry.empty() ? kernel::ContextEntryId{}
-            : kernel::StableContextEntryId(programId, effect.invocationEntry);
-        const auto entry = std::find_if(compiled->entries.begin(), compiled->entries.end(),
-            [&](const auto& candidate) { return candidate.id == entryId; });
+        using Purpose = kernel::AlgorithmSemanticEffect::InvocationArgument::Purpose;
+        std::string entryName = effect.invocationEntry;
+        std::uint64_t pending = 0;
+        MechanismValue::Object inputs;
+        for (const auto& [key, expression, purpose] : effect.invocationArguments)
+        {
+            const auto value = co_await EvaluateExpressionAsync(expression);
+            if (value.status != SemanticStatus::Ok || !value.value)
+                co_return ExecutionFailure("invoke_context input " + key + ": " + value.message);
+            const auto& item = *value.value;
+            if (purpose == Purpose::Pending)
+            {
+                const auto* sequence = std::get_if<std::int64_t>(&item.data);
+                if (!sequence || *sequence <= 0) co_return ExecutionFailure("invoke_context invalid pending sequence");
+                pending = static_cast<std::uint64_t>(*sequence);
+            }
+            else if (purpose == Purpose::Entry)
+            {
+                const auto* selected = std::get_if<std::string>(&item.data);
+                if (!selected || selected->empty() || selected->find("::") != std::string::npos
+                    || !ConsumeWork(selected->size())) co_return ExecutionFailure("invoke_context invalid dynamic entry");
+                entryName = *selected;
+            }
+            else if (!inputs.emplace(key, item).second)
+                co_return ExecutionFailure("invoke_context duplicate input: " + key);
+        }
+        const auto entryId = entryName.empty() ? kernel::ContextEntryId{}
+            : kernel::StableContextEntryId(programId, entryName);
+        const auto entry = effect.deferInvocation ? compiled->entries.begin()
+            : std::find_if(compiled->entries.begin(), compiled->entries.end(),
+                [&](const auto& candidate) { return candidate.id == entryId; });
         if (entry == compiled->entries.end()) co_return ExecutionFailure("invoke_context entry is not declared: " + canonicalName);
         const auto& transaction = entry->transaction;
         if (!transaction.resolved) co_return ExecutionFailure("invoke_context transaction is unresolved: " + canonicalName);
@@ -1893,8 +2094,38 @@ private:
             || !ConsumeWork(transaction.effects.contextSlotCount)) co_return ExecutionFailure("invoke_context frames exceeded budget");
         SemanticQueryContext context{staging_->Query(), staging_->Query().Mechanisms(), query_.catalog, query_.budget};
         context.rng = &staging_->Rng();
-        context.subject = target;
+        context.subject = requested;
         context.roles.resize(contracts.size());
+        bool admitted = false;
+        if (pending)
+        {
+            const auto& events = staging_->Query().ScheduledEvents().Pending();
+            kernel::ContextCallPayload call;
+            if (!ConsumeWork(events.size())) co_return ExecutionFailure("invoke_context pending search exceeded budget");
+            const auto found = std::find_if(events.begin(), events.end(),
+                [&](const auto& candidate) { return candidate.sequence == pending; });
+            if (found == events.end() || found->dueTick > staging_->Tick()
+                || !kernel::ValidateContextCall(*found, query_.catalog)
+                || !kernel::DecodeContextCall(found->payload, call) || call.program != programId)
+                co_return ExecutionFailure("invoke_context pending subject or program is not due: " + canonicalName);
+            const auto* reference = std::get_if<kernel::MechanismReference>(&call.subject.data);
+            if (!reference || reference->kind != kernel::MechanismReferenceKind::Entity)
+                co_return ExecutionFailure("invoke_context pending subject must be an entity");
+            context.subject = ScopeValue{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
+                reference->type, reference->value, call.subject};
+            admitted = call.admitted;
+            inputs = std::move(call.inputs);
+            for (std::size_t index = 0; index < call.roles.size(); ++index)
+            {
+                if (call.roles[index].Kind() == MechanismValueKind::Null) continue;
+                auto& members = context.roles[index].emplace();
+                for (const auto& member : std::get<MechanismValue::List>(call.roles[index].data))
+                    members.push_back(std::get<kernel::MechanismReference>(member.data));
+            }
+        }
+        if (inputs.size() != compiled->subject.inputs.size())
+            co_return ExecutionFailure("invoke_context input count mismatch: " + canonicalName);
+        if (!inputs.empty()) context.inputs = &inputs;
         for (const auto& role : effect.invocationRoles)
         {
             const auto contract = std::find_if(contracts.begin(), contracts.end(),
@@ -1906,7 +2137,7 @@ private:
             auto& values = context.roles[static_cast<std::size_t>(contract - contracts.begin())];
             values.emplace();
             if (evaluated.status == SemanticStatus::Empty) continue;
-            if (evaluated.values.size() != 1) co_return ExecutionFailure("invoke_context role is not one reference or List");
+            if (!evaluated.value) co_return ExecutionFailure("invoke_context role is not one reference or List");
             const auto append = [&](const MechanismValue& value) {
                 if (!ConsumeWork()) return false;
                 const auto* reference = std::get_if<kernel::MechanismReference>(&value.data);
@@ -1914,12 +2145,12 @@ private:
                 values->push_back(*reference);
                 return true;
             };
-            if (const auto* members = std::get_if<MechanismValue::List>(&evaluated.values.front().Read().data))
+            if (const auto* members = std::get_if<MechanismValue::List>(&evaluated.value->data))
             {
                 for (const auto& member : *members)
                     if (!append(member)) co_return ExecutionFailure("invoke_context role List is invalid or exceeds budget");
             }
-            else if (!append(evaluated.values.front())) co_return ExecutionFailure("invoke_context role is not a reference");
+            else if (!append(*evaluated.value)) co_return ExecutionFailure("invoke_context role is not a reference");
         }
         for (std::size_t index = 0; index < contracts.size(); ++index)
         {
@@ -1957,16 +2188,59 @@ private:
         predicate.contextConditionDepth_ = contextConditionDepth_;
         predicate.cancel_ = cancel_;
         predicate.staleCheck_ = staleCheck_;
-        const auto eligible = co_await predicate.EvaluatePredicateStandaloneAsync(transaction.Precondition());
+        const auto eligible = co_await predicate.EvaluatePredicateStandaloneAsync(transaction.Precondition(), admitted);
         budgetExceeded_ = budgetExceeded_ || eligible.budgetExceeded;
+        const bool skip = effect.callIfEligible && eligible.outcome == AlgorithmSemanticPredicateOutcome::NoMatch;
+        if (pending && (skip || eligible.outcome == AlgorithmSemanticPredicateOutcome::Match))
+        {
+            std::vector<kernel::WorldCommand> commands;
+            commands.push_back(kernel::WorldCommand::CancelEvent(pending));
+            if (!staging_->Apply(std::move(commands), effect.sourceSpan))
+                co_return ExecutionFailure("invoke_context could not consume the pending sequence");
+        }
+        if (skip) co_return BytecodeTransactionOutcome{};
         if (eligible.outcome != AlgorithmSemanticPredicateOutcome::Match)
         {
             currentSpan_ = eligible.sourceSpan;
             co_return ExecutionFailure("invoke_context precondition rejected: " + canonicalName + ": " + eligible.message);
         }
+        if (effect.deferInvocation)
+        {
+            if (requested.kind != kernel::AlgorithmSemanticScopeSubjectKind::Entity)
+                co_return ExecutionFailure("Deferred invocation requires an entity subject");
+            kernel::ContextCallPayload call;
+            call.program = programId;
+            call.admitted = compiled->admitOnSchedule;
+            call.subject = MechanismValue(kernel::MechanismReference{kernel::MechanismReferenceKind::Entity,
+                requested.type, requested.id});
+            call.inputs = inputs;
+            for (const auto& role : context.roles)
+            {
+                if (!role) { call.roles.emplace_back(); continue; }
+                MechanismValue::List members;
+                for (const auto& reference : *role) members.emplace_back(reference);
+                call.roles.emplace_back(std::move(members));
+            }
+            std::vector<kernel::WorldCommand> commands;
+            commands.push_back(kernel::WorldCommand::ScheduleEvent(kernel::ContextCallEventType(), {},
+                staging_->Tick(), 0, kernel::EncodeContextCall(call)));
+            if (!staging_->Apply(std::move(commands), effect.sourceSpan))
+                co_return ExecutionFailure("invoke_context could not queue the deferred call");
+            if (!call.admitted) co_return BytecodeTransactionOutcome{};
+        }
+        const auto phase = effect.deferInvocation ? ContextEffectPhase::Admission
+            : admitted ? ContextEffectPhase::Response : ContextEffectPhase::All;
+        co_return co_await RunContextBodyAsync(transaction.effects, context, phase);
+    }
+
+    SemanticTask<BytecodeTransactionOutcome> RunContextBodyAsync(const kernel::AlgorithmSemanticContextEffects& effects,
+        SemanticQueryContext& context, ContextEffectPhase phase)
+    {
+        std::vector<MechanismValue> values;
+        kernel::MechanismLifecycleState lifecycle{};
         kernel::AlgorithmSemanticProgram effectsProgram;
         effectsProgram.resolved = true;
-        effectsProgram.contextSlotCount = transaction.effects.contextSlotCount;
+        effectsProgram.contextSlotCount = effects.contextSlotCount;
         SemanticExecutor nested(effectsProgram, context, values, lifecycle, staging_);
         nested.contextInvocationDepth_ = contextInvocationDepth_ + 1;
         nested.contextConditionDepth_ = contextConditionDepth_;
@@ -1974,7 +2248,7 @@ private:
         nested.speculative_ = speculative_;
         nested.cancel_ = cancel_;
         nested.staleCheck_ = staleCheck_;
-        auto result = co_await nested.LowerContextEffectsAsync(transaction.effects);
+        auto result = co_await nested.LowerContextEffectsAsync(effects, phase);
         budgetExceeded_ = budgetExceeded_ || nested.budgetExceeded_;
         co_return result;
     }
@@ -1983,7 +2257,8 @@ private:
         const kernel::AlgorithmSemanticExpressionNode& node,
         const ExpressionResult& identity,
         const ExpressionResult& subject,
-        const std::vector<ExpressionResult>& arguments
+        const std::vector<ExpressionResult>& arguments,
+        const std::string& predicateName
     )
     {
         currentSpan_ = node.sourceSpan;
@@ -1991,17 +2266,23 @@ private:
         if (contextConditionDepth_ >= 32)
             co_return ExpressionFault("context_condition exceeds its nested call depth limit (32)");
         if (!query_.catalog.IsFrozen()) co_return ExpressionFault("context_condition requires a frozen Catalog");
-        const auto* name = identity.status == SemanticStatus::Ok && identity.values.size() == 1
-            ? std::get_if<std::string>(&identity.values.front().Read().data) : nullptr;
-        const auto* reference = subject.status == SemanticStatus::Ok && subject.values.size() == 1
-            ? std::get_if<kernel::MechanismReference>(&subject.values.front().Read().data) : nullptr;
+        const auto* name = identity.status == SemanticStatus::Ok && identity.value
+            ? std::get_if<std::string>(&identity.value->data) : nullptr;
+        const auto* reference = subject.status == SemanticStatus::Ok && subject.value
+            ? std::get_if<kernel::MechanismReference>(&subject.value->data) : nullptr;
         if (!name || name->empty() || name->find("::") != std::string::npos)
             co_return ExpressionFault("context_condition requires one nonempty unqualified String identity");
         if (!ConsumeWork(name->size()) || !ConsumeWork(node.contextNamespace.size())
-            || !ConsumeWork(node.contextPredicate.size()))
+            || !ConsumeWork(predicateName.size()))
             co_return ExpressionFault("context_condition lookup exceeded its instruction budget");
         const std::string canonicalName = node.contextNamespace + "::" + *name;
         const auto programId = kernel::StableContextProgramId(canonicalName);
+        std::optional<ExecutionProfileSpan> conditionProfile;
+        if (executionProfileSink)
+        {
+            conditionProfile.emplace("context_condition", programId.value);
+            conditionProfile->PhaseResult(node.sourceSpan.begin, 0, 0, 0, 0, 0);
+        }
         const auto* compiled = query_.catalog.FindContextProgram(programId);
         if (!compiled) co_return ExpressionFault("context_condition program is not frozen: " + canonicalName);
         if (!reference || reference->kind != kernel::MechanismReferenceKind::Entity
@@ -2015,13 +2296,13 @@ private:
         if (!actualType || *actualType != reference->type)
             co_return ExpressionFault("context_condition subject is dangling or has a different type: " + canonicalName);
         const auto* predicate = &compiled->Precondition();
-        if (!node.contextPredicate.empty())
+        if (!predicateName.empty())
         {
             const auto found = compiled->predicates.find(
-                kernel::StableContextPredicateId(programId, node.contextPredicate));
+                kernel::StableContextPredicateId(programId, predicateName));
             if (found == compiled->predicates.end())
                 co_return ExpressionFault("context_condition predicate is not declared: "
-                    + canonicalName + "::" + node.contextPredicate);
+                    + canonicalName + "::" + predicateName);
             predicate = &found->second;
         }
         SemanticQueryContext context{query_.query, query_.snapshot, query_.catalog, query_.budget};
@@ -2030,7 +2311,17 @@ private:
         if (!ConsumeWork(contracts.size()) || !ConsumeWork(predicate->contextSlotCount))
             co_return ExpressionFault("context_condition frames exceeded its instruction budget");
         context.roles.resize(contracts.size());
-        for (std::size_t index = 0; index < arguments.size(); ++index)
+        if (arguments.size() < node.objectKeys.size() || arguments.size() > node.objectKeys.size() + 1)
+            co_return ExpressionFault("context_condition argument frame is invalid");
+        if (arguments.size() > node.objectKeys.size())
+        {
+            const auto& frame = arguments.back();
+            if (frame.status != SemanticStatus::Ok) co_return frame;
+            if (!frame.value
+                || !(context.inputs = std::get_if<MechanismValue::Object>(&frame.value->data)))
+                co_return ExpressionFault("context_condition requires a single Object input frame");
+        }
+        for (std::size_t index = 0; index < node.objectKeys.size(); ++index)
         {
             const auto& roleName = node.objectKeys[index];
             if (!ConsumeWork(roleName.size()) || !ConsumeWork(contracts.size()))
@@ -2045,7 +2336,7 @@ private:
             auto& values = context.roles[static_cast<std::size_t>(contract - contracts.begin())];
             values.emplace();
             if (argument.status == SemanticStatus::Empty) continue;
-            if (argument.values.size() != 1)
+            if (!argument.value)
                 co_return ExpressionFault("context_condition role requires one reference or List: " + roleName);
             const auto append = [&](const MechanismValue& value) -> bool {
                 if (!ConsumeWork()) return false;
@@ -2054,12 +2345,12 @@ private:
                 values->push_back(*member);
                 return true;
             };
-            if (const auto* members = std::get_if<MechanismValue::List>(&argument.values.front().Read().data))
+            if (const auto* members = std::get_if<MechanismValue::List>(&argument.value->data))
             {
                 for (const auto& member : *members)
                     if (!append(member)) co_return ExpressionFault("context_condition role List is invalid or exceeds budget: " + roleName);
             }
-            else if (!append(argument.values.front()))
+            else if (!append(*argument.value))
                 co_return ExpressionFault("context_condition role is invalid or exceeds budget: " + roleName);
         }
         for (std::size_t index = 0; index < contracts.size(); ++index)
@@ -2103,7 +2394,7 @@ private:
         {
         case AlgorithmSemanticPredicateOutcome::Match:
         case AlgorithmSemanticPredicateOutcome::NoMatch:
-            result.values.emplace_back(evaluated.outcome == AlgorithmSemanticPredicateOutcome::Match);
+            result.value.emplace(evaluated.outcome == AlgorithmSemanticPredicateOutcome::Match);
             break;
         case AlgorithmSemanticPredicateOutcome::Missing:
             result.status = SemanticStatus::Missing;
@@ -2127,6 +2418,48 @@ private:
         co_return result;
     }
 
+    ExpressionResult ReadFieldTarget(const kernel::AlgorithmSemanticExpressionNode& node,
+        const ExpressionResult& target) const
+    {
+        if (target.status != SemanticStatus::Ok) return target;
+        if (!target.value) return {SemanticStatus::Empty, {}, {}};
+        const auto* reference = std::get_if<kernel::MechanismReference>(&target.value->data);
+        if (!reference) return ExpressionFault("field expression target is not a reference");
+        const MechanismValue* value = nullptr;
+        const SharedMechanismValue* sharedValue = nullptr;
+        if (node.fieldKind == kernel::AlgorithmSemanticFieldKind::Mechanism)
+        {
+            if (reference->kind != kernel::MechanismReferenceKind::MechanismInstance)
+                return ExpressionFault("Mechanism field target has the wrong kind");
+            value = ReadContextMechanism(kernel::MechanismInstanceId{reference->value}, node.mechanismField);
+        }
+        else if (node.fieldKind == kernel::AlgorithmSemanticFieldKind::Component)
+        {
+            if (reference->kind != kernel::MechanismReferenceKind::Entity)
+                return ExpressionFault("Component field target has the wrong kind");
+            sharedValue = ReadContextComponent(kernel::EntityId{reference->value}, node.component, node.componentField);
+            value = sharedValue ? &sharedValue->Read() : nullptr;
+        }
+        else
+        {
+            if (reference->kind != kernel::MechanismReferenceKind::StaticDefinition)
+                return ExpressionFault("Static Definition field target has the wrong kind");
+            value = query_.catalog.FindStaticDefinitionValue(
+                kernel::StaticDefinitionId{reference->value}, node.staticDefinitionField);
+        }
+        if (!value || (value->Kind() == MechanismValueKind::Null && node.type.valueKind != MechanismValueKind::Null))
+            return {SemanticStatus::Missing, {}, {}};
+        return {SemanticStatus::Ok, *value, {}};
+    }
+
+    ExpressionResult ReadScope(const kernel::AlgorithmSemanticExpressionNode& node) const
+    {
+        ExpressionResult result;
+        if (const auto* value = Frame(node.contextSlot)) result.value.emplace(ScopeAsValue(*value));
+        else result.status = SemanticStatus::Missing;
+        return result;
+    }
+
     SemanticTask<ExpressionResult> EvaluateExpressionAsync(
         const kernel::AlgorithmSemanticExpression& expression
     )
@@ -2136,9 +2469,25 @@ private:
         ++expressionDepth_;
         if (expression.root >= expression.nodes.size()) co_return ExpressionFault("expression node is out of range");
         if (!ConsumeWork()) co_return ExpressionFault("Semantic expression exceeded the instruction budget");
-        std::vector<std::optional<ExpressionResult>> cache(expression.nodes.size());
         using NodeId = kernel::AlgorithmSemanticExpressionNodeId;
         using Kind = kernel::AlgorithmSemanticExpressionKind;
+        const auto& root = expression.nodes[expression.root];
+        if (!semanticProfileSession)
+        {
+            if (root.kind == Kind::Constant)
+            {
+                ExpressionResult result;
+                result.value.emplace(root.constant);
+                co_return result;
+            }
+            if (root.kind == Kind::ScopeValue) co_return ReadScope(root);
+            if (root.kind == Kind::Field && root.target < expression.nodes.size()
+                && expression.nodes[root.target].kind == Kind::ScopeValue)
+            {
+                if (!ConsumeWork()) co_return ExpressionFault("Semantic expression exceeded the instruction budget");
+                co_return ReadFieldTarget(root, ReadScope(expression.nodes[root.target]));
+            }
+        }
         struct WorkFrame
         {
             NodeId id;
@@ -2146,8 +2495,15 @@ private:
             bool objectSetWorkCharged = false;
             std::unique_ptr<SemanticProfileSpan> measured;
         };
-        std::vector<std::uint8_t> inPath(expression.nodes.size(), 0);
-        std::vector<WorkFrame> work;
+        constexpr std::size_t inlineNodes = 12;
+        using CacheEntry = std::optional<ExpressionResult>;
+        alignas(std::max_align_t) std::byte scratch[inlineNodes * (sizeof(CacheEntry) + sizeof(WorkFrame) + 1)];
+        std::pmr::monotonic_buffer_resource local(scratch, sizeof(scratch));
+        auto* storage = expression.nodes.size() <= inlineNodes ? &local : std::pmr::new_delete_resource();
+        std::pmr::vector<CacheEntry> cache(expression.nodes.size(), storage);
+        std::pmr::vector<WorkFrame> work(storage);
+        work.reserve(std::min(expression.nodes.size(), inlineNodes));
+        std::pmr::vector<std::uint8_t> inPath(expression.nodes.size(), 0, storage);
 
         const auto nextDependency = [&](WorkFrame& frame) -> std::optional<NodeId>
         {
@@ -2159,7 +2515,7 @@ private:
                 if (child >= cache.size() || !cache[child]) return false;
                 const auto& value = *cache[child];
                 return value.status == SemanticStatus::Ok
-                    && (!scalar || value.values.size() == 1);
+                    && (!scalar || value.value);
             };
             const auto completed = [&](NodeId child) -> bool
             {
@@ -2193,12 +2549,17 @@ private:
                 }
                 if (completed(node.target) && cache[node.target]->status == SemanticStatus::Fault)
                     return std::nullopt;
-                if (frame.next > 2 &&
+                if (frame.next > 2 && frame.next - 3 < node.elements.size() &&
                     completed(node.elements[frame.next - 3]) &&
                     cache[node.elements[frame.next - 3]]->status == SemanticStatus::Fault)
                     return std::nullopt;
                 if (frame.next - 2 < node.elements.size())
                     return node.elements[frame.next++ - 2];
+                if (frame.next - 2 == node.elements.size() && node.right != kernel::kInvalidAlgorithmSemanticExpressionNode)
+                {
+                    ++frame.next;
+                    return node.right;
+                }
                 return std::nullopt;
 
             case Kind::DefinitionFields:
@@ -2211,7 +2572,7 @@ private:
                     // definition layout BEFORE asking for a dynamic key.
                     // Do not evaluate that key when the target is invalid.
                     const auto* reference = std::get_if<kernel::MechanismReference>(
-                        &cache[node.target]->values.front().Read().data);
+                        &cache[node.target]->value->data);
                     const auto& type = expression.nodes[node.target].type;
                     if (!reference || reference->kind != kernel::MechanismReferenceKind::StaticDefinition
                         || !type.referenceType || reference->type != *type.referenceType)
@@ -2254,6 +2615,10 @@ private:
 
             case Kind::Floor:
             case Kind::SquareRoot:
+            case Kind::ReferenceKey:
+            case Kind::ContextData:
+            case Kind::ScriptCall:
+            case Kind::ScriptMap:
                 if (frame.next++ == 0) return node.left;
                 return std::nullopt;
 
@@ -2271,9 +2636,9 @@ private:
                     || !successful(node.left, true)) return std::nullopt;
                 {
                     const auto* members = std::get_if<MechanismValue::Object>(
-                        &cache[node.target]->values.front().Read().data);
+                        &cache[node.target]->value->data);
                     const auto* name = std::get_if<std::string>(
-                        &cache[node.left]->values.front().Read().data);
+                        &cache[node.left]->value->data);
                     if (!members || !name || name->empty()) return std::nullopt;
                     if (node.kind == Kind::ObjectGet)
                     {
@@ -2299,24 +2664,23 @@ private:
         };
 
         // The work-list resolves each dependency before computeNode accesses it.
-        const auto ready = [&](NodeId child) -> ExpressionResult
+        const auto ready = [&](NodeId child) -> const ExpressionResult&
         {
             if (child >= cache.size() || !cache[child])
-                return ExpressionFault("expression dependency is out of range or unresolved");
+            {
+                static const auto badDependency = ExpressionFault("expression dependency is out of range or unresolved");
+                return badDependency;
+            }
             return *cache[child];
         };
 
         const auto computeNode = [&](NodeId id, bool objectSetWorkCharged) -> SemanticTask<ExpressionResult>
         {
-            const auto compute = [&]() -> SemanticTask<ExpressionResult> {
             const kernel::AlgorithmSemanticExpressionNode& node =
                 expression.nodes[id];
             ExpressionResult result;
             switch (node.kind)
             {
-            case kernel::AlgorithmSemanticExpressionKind::Constant:
-                result.values.push_back(node.constant);
-                break;
             case kernel::AlgorithmSemanticExpressionKind::TemplateParameter:
                 if (!templateParameters_ || node.templateParameter >= templateParameters_->size())
                 {
@@ -2328,7 +2692,7 @@ private:
                     if (node.sourceSpan.IsKnown()) currentSpan_ = node.sourceSpan;
                     co_return ExpressionFault("template parameter does not match its resolved type");
                 }
-                result.values.push_back((*templateParameters_)[node.templateParameter]);
+                result.value.emplace((*templateParameters_)[node.templateParameter]);
                 break;
             case kernel::AlgorithmSemanticExpressionKind::InputParameter:
             {
@@ -2337,7 +2701,7 @@ private:
                 const auto found = query_.inputs->find(node.fieldName);
                 if (found == query_.inputs->end() || found->second.Kind() != node.type.valueKind)
                     co_return ExpressionFault("missing or invalid context input: " + node.fieldName);
-                result.values.push_back(found->second);
+                result.value.emplace(found->second);
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::Calendar:
@@ -2348,8 +2712,8 @@ private:
                 {
                     auto value = ready(element);
                     if (value.status != SemanticStatus::Ok) co_return value;
-                    if (value.values.size() != 1) co_return ExpressionFault("calendar operands must be single values");
-                    operands.push_back(value.values.front().Take());
+                    if (!value.value) co_return ExpressionFault("calendar operands must be single values");
+                    operands.push_back(std::move(*value.value));
                 }
                 kernel::FixedCalendar calendar;
                 const auto integer = [&](std::size_t index, std::uint64_t& output) {
@@ -2413,7 +2777,7 @@ private:
                 }
                 if (units > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
                     co_return ExpressionFault("calendar value exceeds Integer range");
-                result.values.emplace_back(static_cast<std::int64_t>(units));
+                result.value.emplace(static_cast<std::int64_t>(units));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::EventPayload:
@@ -2423,7 +2787,7 @@ private:
                 }
                 else
                 {
-                    result.values.push_back(query_.scheduledEvent->payload);
+                    result.value.emplace(query_.scheduledEvent->payload);
                 }
                 break;
             case kernel::AlgorithmSemanticExpressionKind::ReadPath:
@@ -2455,20 +2819,7 @@ private:
                 }
                 else
                 {
-                    result.values.push_back(read.value);
-                }
-                break;
-            }
-            case kernel::AlgorithmSemanticExpressionKind::ScopeValue:
-            {
-                const ScopeValue* value = Frame(node.contextSlot);
-                if (value == nullptr)
-                {
-                    result.status = SemanticStatus::Missing;
-                }
-                else
-                {
-                    result.values.push_back(ScopeAsValue(*value));
+                    result.value.emplace(read.value);
                 }
                 break;
             }
@@ -2480,14 +2831,14 @@ private:
                     result = ExpressionFault("graph_distance requires a Graph result context");
                 else if (!NumericValue(*value->graphDistance, MechanismValueKind::Decimal, distance))
                     result = ExpressionFault("Graph distance cannot be represented as Decimal");
-                else result.values.push_back(std::move(distance));
+                else result.value.emplace(std::move(distance));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::ContextCondition:
             {
-                const auto identity = ready(node.left);
+                const auto& identity = ready(node.left);
                 if (identity.status == SemanticStatus::Fault) co_return identity;
-                const auto subject = ready(node.target);
+                const auto& subject = ready(node.target);
                 if (subject.status == SemanticStatus::Fault) co_return subject;
                 std::vector<ExpressionResult> arguments;
                 for (const auto role : node.elements)
@@ -2496,21 +2847,32 @@ private:
                     if (argument.status == SemanticStatus::Fault) co_return argument;
                     arguments.push_back(std::move(argument));
                 }
-                result = co_await EvaluateContextConditionAsync(node, identity, subject, arguments);
+                ExpressionResult predicateValue;
+                const auto* predicateName = &node.contextPredicate;
+                if (node.right != kernel::kInvalidAlgorithmSemanticExpressionNode)
+                {
+                    predicateValue = ready(node.right);
+                    if (predicateValue.status == SemanticStatus::Fault) co_return predicateValue;
+                    predicateName = predicateValue.status == SemanticStatus::Ok && predicateValue.value
+                        ? std::get_if<std::string>(&predicateValue.value->data) : nullptr;
+                    if (!predicateName || predicateName->empty() || predicateName->find("::") != std::string::npos)
+                        co_return ExpressionFault("context_condition requires an unqualified predicate name");
+                }
+                result = co_await EvaluateContextConditionAsync(node, identity, subject, arguments, *predicateName);
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::DefinitionFields:
             {
-                ExpressionResult target = ready(node.target);
+                const auto& target = ready(node.target);
                 if (target.status != SemanticStatus::Ok)
                 {
                     if (target.status == SemanticStatus::Empty)
-                        target.status = SemanticStatus::Missing;
+                        co_return ExpressionResult{SemanticStatus::Missing, {}, target.message};
                     co_return target;
                 }
-                if (target.values.size() != 1)
+                if (!target.value)
                     co_return ExpressionFault("definition_fields requires one target");
-                const auto* reference = std::get_if<kernel::MechanismReference>(&target.values.front().Read().data);
+                const auto* reference = std::get_if<kernel::MechanismReference>(&target.value->data);
                 const auto& targetType = expression.nodes[node.target].type;
                 if (!reference || reference->kind != kernel::MechanismReferenceKind::StaticDefinition
                     || !targetType.referenceType || reference->type != *targetType.referenceType)
@@ -2556,10 +2918,10 @@ private:
                 };
                 if (node.left != kernel::kInvalidAlgorithmSemanticExpressionNode)
                 {
-                    ExpressionResult key = ready(node.left);
+                    const auto& key = ready(node.left);
                     if (key.status != SemanticStatus::Ok) co_return key;
-                    const auto* name = key.values.size() == 1
-                        ? std::get_if<std::string>(&key.values.front().Read().data) : nullptr;
+                    const auto* name = key.value
+                        ? std::get_if<std::string>(&key.value->data) : nullptr;
                     if (!name) co_return ExpressionFault("definition_fields key requires one String");
                     if (!ConsumeWork() || !ConsumeWork(name->size()))
                         co_return ExpressionFault("definition_fields key lookup exceeded its instruction budget");
@@ -2572,98 +2934,13 @@ private:
                     for (std::size_t index = 0; index < layout->fields.size(); ++index)
                         if (!projectField(index)) co_return ExpressionFault(std::move(message));
                 }
-                result.values.emplace_back(std::move(projected));
+                result.value.emplace(std::move(projected));
                 co_return result;
-            }
-            case kernel::AlgorithmSemanticExpressionKind::Field:
-            {
-                ExpressionResult targets = ready(node.target);
-                if (targets.status != SemanticStatus::Ok)
-                {
-                    result = std::move(targets);
-                    break;
-                }
-                for (const MechanismValue& target : targets.values)
-                {
-                    const auto* reference =
-                        std::get_if<kernel::MechanismReference>(&target.data);
-                    if (reference == nullptr)
-                    {
-                        result = ExpressionFault(
-                            "field expression target is not a reference"
-                        );
-                        break;
-                    }
-                    const MechanismValue* value = nullptr;
-                    const SharedMechanismValue* sharedValue = nullptr;
-                    if (node.fieldKind
-                        == kernel::AlgorithmSemanticFieldKind::Mechanism)
-                    {
-                        if (reference->kind
-                            != kernel::MechanismReferenceKind::MechanismInstance)
-                        {
-                            result = ExpressionFault(
-                                "Mechanism field target has the wrong kind"
-                            );
-                            break;
-                        }
-                        const kernel::MechanismInstanceId instance{
-                            reference->value
-                        };
-                        value = ReadContextMechanism(instance, node.mechanismField);
-                    }
-                    else if (node.fieldKind
-                        == kernel::AlgorithmSemanticFieldKind::Component)
-                    {
-                        if (reference->kind
-                            != kernel::MechanismReferenceKind::Entity)
-                        {
-                            result = ExpressionFault(
-                                "Component field target has the wrong kind"
-                            );
-                            break;
-                        }
-                        sharedValue = ReadContextComponent(
-                            kernel::EntityId{reference->value},
-                            node.component,
-                            node.componentField
-                        );
-                        value = sharedValue ? &sharedValue->Read() : nullptr;
-                    }
-                    else
-                    {
-                        if (reference->kind
-                            != kernel::MechanismReferenceKind::StaticDefinition)
-                        {
-                            result = ExpressionFault(
-                                "Static Definition field target has the wrong kind"
-                            );
-                            break;
-                        }
-                        value = query_.catalog.FindStaticDefinitionValue(
-                            kernel::StaticDefinitionId{reference->value},
-                            node.staticDefinitionField
-                        );
-                    }
-                    if (value == nullptr || (value->Kind() == MechanismValueKind::Null && node.type.valueKind != MechanismValueKind::Null))
-                    {
-                        result.status = SemanticStatus::Missing;
-                        result.values.clear();
-                        break;
-                    }
-                    result.values.push_back(sharedValue ? *sharedValue : SharedMechanismValue(*value));
-                }
-                if (result.status == SemanticStatus::Ok
-                    && result.values.empty())
-                {
-                    result.status = SemanticStatus::Empty;
-                }
-                break;
             }
             case kernel::AlgorithmSemanticExpressionKind::Binary:
             {
-                ExpressionResult left = ready(node.left);
-                ExpressionResult right = ready(node.right);
+                const auto& left = ready(node.left);
+                const auto& right = ready(node.right);
                 if (left.status != SemanticStatus::Ok)
                 {
                     result = std::move(left);
@@ -2674,28 +2951,28 @@ private:
                     result = std::move(right);
                     break;
                 }
-                if (left.values.size() != 1 || right.values.size() != 1)
+                if (!left.value || !right.value)
                 {
                     result = ExpressionFault(
                         "binary expression requires scalar operands"
                     );
                     break;
                 }
-                const auto* leftInteger = std::get_if<std::int64_t>(&left.values.front().Read().data);
-                const auto* rightInteger = std::get_if<std::int64_t>(&right.values.front().Read().data);
+                const auto* leftInteger = std::get_if<std::int64_t>(&left.value->data);
+                const auto* rightInteger = std::get_if<std::int64_t>(&right.value->data);
                 if (leftInteger && rightInteger && node.binaryOperator != kernel::AlgorithmBinaryOperator::Divide)
                 {
                     const auto computed = IntegerBinary(node.binaryOperator, *leftInteger, *rightInteger);
                     if (!computed) result = ExpressionFault("integer binary expression overflowed");
-                    else result.values.emplace_back(computed.scaled);
+                    else result.value.emplace(computed.scaled);
                     break;
                 }
                 std::int64_t leftScaled = 0;
                 std::int64_t rightScaled = 0;
                 MechanismValueKind leftKind = MechanismValueKind::Null;
                 MechanismValueKind rightKind = MechanismValueKind::Null;
-                if (!ToScaled(left.values.front(), leftScaled, leftKind)
-                    || !ToScaled(right.values.front(), rightScaled, rightKind))
+                if (!ToScaled(*left.value, leftScaled, leftKind)
+                    || !ToScaled(*right.value, rightScaled, rightKind))
                 {
                     result = ExpressionFault(
                         "binary expression requires numeric operands"
@@ -2738,23 +3015,23 @@ private:
                     );
                     break;
                 }
-                result.values.push_back(std::move(value));
+                result.value.emplace(std::move(value));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::SeededStepRounded:
             case kernel::AlgorithmSemanticExpressionKind::SeededStepTruncated:
             {
-                auto seedValue = ready(node.target);
+                const auto& seedValue = ready(node.target);
                 if (seedValue.status != SemanticStatus::Ok) co_return seedValue;
-                auto indexValue = ready(node.left);
+                const auto& indexValue = ready(node.left);
                 if (indexValue.status != SemanticStatus::Ok) co_return indexValue;
-                auto spreadValue = ready(node.right);
+                const auto& spreadValue = ready(node.right);
                 if (spreadValue.status != SemanticStatus::Ok) co_return spreadValue;
-                if (seedValue.values.size() != 1 || indexValue.values.size() != 1 || spreadValue.values.size() != 1)
+                if (!seedValue.value || !indexValue.value || !spreadValue.value)
                     co_return ExpressionFault("Seeded step requires single values");
-                const auto* seed = std::get_if<std::int64_t>(&seedValue.values.front().Read().data);
-                const auto* index = std::get_if<std::int64_t>(&indexValue.values.front().Read().data);
-                const auto* spread = std::get_if<double>(&spreadValue.values.front().Read().data);
+                const auto* seed = std::get_if<std::int64_t>(&seedValue.value->data);
+                const auto* index = std::get_if<std::int64_t>(&indexValue.value->data);
+                const auto* spread = std::get_if<double>(&spreadValue.value->data);
                 const auto* scale = std::get_if<std::int64_t>(&node.constant.data);
                 if (!seed || !index || !spread || !scale || *index < 0
                     || *index >= std::numeric_limits<std::uint32_t>::max() || !ConsumeWork(625 + static_cast<std::size_t>(*index)))
@@ -2762,60 +3039,60 @@ private:
                 auto step = SeededStep(static_cast<std::uint32_t>(*seed), static_cast<std::uint32_t>(*index), *spread,
                     *scale, node.kind == kernel::AlgorithmSemanticExpressionKind::SeededStepRounded);
                 if (!step) co_return ExpressionFault("Seeded step is not representable");
-                result.values.emplace_back(*step);
+                result.value.emplace(*step);
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::FifoPartitionFold:
             case kernel::AlgorithmSemanticExpressionKind::DecimalMember:
             case kernel::AlgorithmSemanticExpressionKind::IntegerQuotient:
             {
-                auto first = ready(node.left);
+                const auto& first = ready(node.left);
                 if (first.status != SemanticStatus::Ok) co_return first;
-                auto second = ready(node.right);
+                const auto& second = ready(node.right);
                 if (second.status != SemanticStatus::Ok) co_return second;
-                if (first.values.size() != 1 || second.values.size() != 1)
+                if (!first.value || !second.value)
                     co_return ExpressionFault("Value operation requires two scalar operands");
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::IntegerQuotient)
                 {
-                    const auto* dividend = std::get_if<std::int64_t>(&first.values.front().Read().data);
-                    const auto* divisor = std::get_if<std::int64_t>(&second.values.front().Read().data);
+                    const auto* dividend = std::get_if<std::int64_t>(&first.value->data);
+                    const auto* divisor = std::get_if<std::int64_t>(&second.value->data);
                     if (!dividend || !divisor || !*divisor
                         || (*divisor == -1 && *dividend == std::numeric_limits<std::int64_t>::min()))
                         co_return ExpressionFault("Integer quotient is not representable");
-                    result.values.emplace_back(*dividend / *divisor);
+                    result.value.emplace(*dividend / *divisor);
                     break;
                 }
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::FifoPartitionFold)
                 {
                     bool incomplete = false;
-                    auto folded = FifoPartitionFold(first.values.front().Read(), second.values.front().Read(),
+                    auto folded = FifoPartitionFold(*first.value, *second.value,
                         [this](std::size_t count) { return ConsumeWork(count); }, incomplete);
                     if (incomplete) { result.status = SemanticStatus::Missing; break; }
                     if (!folded) co_return ExpressionFault("Invalid ordered graph, partition, arithmetic or work budget");
-                    result.values.emplace_back(std::move(*folded));
+                    result.value.emplace(std::move(*folded));
                     break;
                 }
-                const auto* members = std::get_if<MechanismValue::Object>(&first.values.front().Read().data);
-                const auto* key = std::get_if<std::string>(&second.values.front().Read().data);
+                const auto* members = std::get_if<MechanismValue::Object>(&first.value->data);
+                const auto* key = std::get_if<std::string>(&second.value->data);
                 if (!members || !key) co_return ExpressionFault("Decimal member requires an Object and a String");
                 const auto found = members->find(*key);
                 if (found == members->end()) { result.status = SemanticStatus::Missing; break; }
                 if (const auto* real = std::get_if<double>(&found->second.data))
-                    result.values.emplace_back(*real);
+                    result.value.emplace(*real);
                 else if (const auto* integer = std::get_if<std::int64_t>(&found->second.data);
                          integer && *integer >= -9007199254740991LL && *integer <= 9007199254740991LL)
-                    result.values.emplace_back(static_cast<double>(*integer));
+                    result.value.emplace(static_cast<double>(*integer));
                 else co_return ExpressionFault("Decimal member is not an exactly representable number");
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::IntegerRange:
             {
-                auto begin = ready(node.left);
+                const auto& begin = ready(node.left);
                 if (begin.status != SemanticStatus::Ok) co_return begin;
-                auto end = ready(node.right);
+                const auto& end = ready(node.right);
                 if (end.status != SemanticStatus::Ok) co_return end;
-                const auto* first = begin.values.size() == 1 ? std::get_if<std::int64_t>(&begin.values.front().Read().data) : nullptr;
-                const auto* last = end.values.size() == 1 ? std::get_if<std::int64_t>(&end.values.front().Read().data) : nullptr;
+                const auto* first = begin.value ? std::get_if<std::int64_t>(&begin.value->data) : nullptr;
+                const auto* last = end.value ? std::get_if<std::int64_t>(&end.value->data) : nullptr;
                 if (!first || !last || *last < *first) co_return ExpressionFault("Integer range requires begin <= exclusive end");
                 const auto count = static_cast<std::uint64_t>(*last) - static_cast<std::uint64_t>(*first);
                 if (count > std::numeric_limits<std::size_t>::max() || !ConsumeWork(static_cast<std::size_t>(count)))
@@ -2824,7 +3101,7 @@ private:
                 if (count > members.max_size()) co_return ExpressionFault("Integer range exceeds List capacity");
                 members.reserve(static_cast<std::size_t>(count));
                 for (auto value = *first; value < *last; ++value) members.emplace_back(value);
-                result.values.emplace_back(std::move(members));
+                result.value.emplace(std::move(members));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::ListAppend:
@@ -2833,27 +3110,89 @@ private:
                 if (list.status != SemanticStatus::Ok) co_return list;
                 auto value = ready(node.right);
                 if (value.status != SemanticStatus::Ok) co_return value;
-                auto* members = list.values.size() == 1 ? std::get_if<MechanismValue::List>(&list.values.front().Read().data) : nullptr;
-                if (!members || value.values.size() != 1) co_return ExpressionFault("List append requires one List and one value");
+                const auto* members = list.value ? std::get_if<MechanismValue::List>(&list.value->data) : nullptr;
+                if (!members || !value.value) co_return ExpressionFault("List append requires one List and one value");
                 if (!ConsumeWork(members->size() + 1)) co_return ExpressionFault("List append exceeded the instruction budget");
-                MechanismValue updated = list.values.front().Take();
-                std::get<MechanismValue::List>(updated.data).push_back(value.values.front().Take());
-                result.values.emplace_back(std::move(updated));
+                MechanismValue updated = std::move(*list.value);
+                std::get<MechanismValue::List>(updated.data).push_back(std::move(*value.value));
+                result.value.emplace(std::move(updated));
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::PendingContexts:
+                result = PendingContexts(node);
+                break;
+            case kernel::AlgorithmSemanticExpressionKind::ContextData:
+            {
+                const auto& identity = ready(node.left);
+                if (identity.status != SemanticStatus::Ok) co_return identity;
+                const auto* name = identity.value
+                    ? std::get_if<std::string>(&identity.value->data) : nullptr;
+                if (!name || name->empty() || name->find("::") != std::string::npos)
+                    co_return ExpressionFault("context_data requires one unqualified String identity");
+                if (!ConsumeWork(node.contextNamespace.size()) || !ConsumeWork(name->size()))
+                    co_return ExpressionFault("context_data lookup exceeded its instruction budget");
+                const auto canonical = node.contextNamespace + "::" + *name;
+                const auto* program = query_.catalog.FindContextProgram(kernel::StableContextProgramId(canonical));
+                if (!program) co_return ExpressionFault("context_data program is not frozen: " + canonical);
+                result.value.emplace(program->metadata);
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::ContextIdentities:
+            {
+                const auto* items = query_.catalog.ContextIdentities(node.contextNamespace);
+                if (!items) co_return ExpressionFault("Namespace was not selected: " + node.contextNamespace);
+                result.value.emplace(*items);
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::ScriptCall:
+            case kernel::AlgorithmSemanticExpressionKind::ScriptMap:
+            {
+                const auto& input = ready(node.left);
+                if (input.status != SemanticStatus::Ok) co_return input;
+                if (!input.value) co_return ExpressionFault("script_call expects exactly one input");
+                const auto* scripts = query_.catalog.Scripts();
+                if (!scripts) co_return ExpressionFault("No initialized script exports for " + node.fieldName);
+                MechanismValue output;
+                std::string message;
+                const auto& argument = *input.value;
+                const auto charge = [this](std::size_t work) { return ConsumeWork(work); };
+                if (node.kind == kernel::AlgorithmSemanticExpressionKind::ScriptMap)
+                {
+                    const auto* frames = std::get_if<MechanismValue::Object>(&argument.data);
+                    if (!frames) co_return ExpressionFault("mapped script_call expected an indexed object");
+                    if (!scripts->InvokeIndexed(node.fieldName, *frames, node.memberKind, workers_,
+                        query_.budget.Remaining(), charge, output, message))
+                        co_return ExpressionFault("mapped script_call " + node.fieldName + ": " + message);
+                }
+                else if (!scripts->Invoke(node.fieldName, argument, node.memberKind, charge, output, message))
+                    co_return ExpressionFault("script_call " + node.fieldName + ": " + message);
+                result.value.emplace(std::move(output));
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::ReferenceKey:
+            {
+                const auto& value = ready(node.left);
+                if (value.status != SemanticStatus::Ok) co_return value;
+                const auto* reference = value.value
+                    ? std::get_if<kernel::MechanismReference>(&value.value->data) : nullptr;
+                if (!reference) co_return ExpressionFault("reference_key requires one Reference");
+                result.value.emplace(std::to_string(static_cast<unsigned>(reference->kind)) + ":"
+                    + std::to_string(reference->type) + ":" + std::to_string(reference->value));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::Floor:
             {
-                auto value = ready(node.left);
+                const auto& value = ready(node.left);
                 if (value.status != SemanticStatus::Ok) co_return value;
-                if (value.values.size() != 1) co_return ExpressionFault("Floor requires one numeric value");
-                if (std::holds_alternative<std::int64_t>(value.values.front().Read().data)) result = std::move(value);
+                if (!value.value) co_return ExpressionFault("Floor requires one numeric value");
+                if (std::holds_alternative<std::int64_t>(value.value->data)) result = value;
                 else
                 {
-                    const auto* decimal = std::get_if<double>(&value.values.front().Read().data);
+                    const auto* decimal = std::get_if<double>(&value.value->data);
                     const double minimum = static_cast<double>(std::numeric_limits<std::int64_t>::min());
                     if (!decimal || !std::isfinite(*decimal) || *decimal < minimum || *decimal >= -minimum)
                         co_return ExpressionFault("Floor operand exceeds the Integer range");
-                    result.values.emplace_back(static_cast<std::int64_t>(std::floor(*decimal)));
+                    result.value.emplace(static_cast<std::int64_t>(std::floor(*decimal)));
                 }
                 break;
             }
@@ -2877,12 +3216,12 @@ private:
                     {
                         if (aggregate.scope.contextSlot.value >= frames_.size())
                             co_return ExpressionFault("Aggregate scope slot is out of range");
-                        result.values.emplace_back(std::int64_t{0});
+                        result.value.emplace(std::int64_t{0});
                         break;
                     }
                     if (collection.status != SemanticStatus::Ok) co_return collection;
-                    if (collection.values.size() != 1) co_return ExpressionFault("Collection Scope requires one collection");
-                    const auto& value = collection.values.front().Read();
+                    if (!collection.value) co_return ExpressionFault("Collection Scope requires one collection");
+                    const auto& value = *collection.value;
                     const auto* list = std::get_if<MechanismValue::List>(&value.data);
                     const auto* object = std::get_if<MechanismValue::Object>(&value.data);
                     if (!list && !object) co_return ExpressionFault("Collection Scope requires a List or Object");
@@ -2896,22 +3235,53 @@ private:
                     if (aggregate.scope.contextSlot.value >= frames_.size())
                         co_return ExpressionFault("Aggregate scope slot is out of range");
                     collectionProfile.Observe(count);
-                    result.values.emplace_back(static_cast<std::int64_t>(count));
+                    result.value.emplace(static_cast<std::int64_t>(count));
                     break;
                 }
-                const auto selected = co_await EvaluateScopeAsync(aggregate.scope);
+                if (aggregate.reducer == kernel::AlgorithmReduce::Count)
+                {
+                    const auto& scope = aggregate.scope;
+                    if (const auto count = OneHopSize(scope))
+                    {
+                        if (!ConsumeWork(*count + 2))
+                            co_return ExpressionFault("Semantic Scope traversal exceeded the instruction budget");
+                        result.value.emplace(static_cast<std::int64_t>(*count));
+                        break;
+                    }
+                    if (const auto count = IndexedCount(scope))
+                    {
+                        SemanticProfileSpan scopeProfile(SemanticProfileStage::Scope,
+                            scope.sourceSpan.IsKnown() ? scope.sourceSpan : currentSpan_,
+                            static_cast<std::uint32_t>(scope.root));
+                        if (!ConsumeWork()) co_return ExpressionFault("Semantic Scope exceeded the instruction budget");
+                        if (*count > 1 && !ConsumeWork(*count - 1))
+                            co_return ExpressionFault("Semantic Scope expansion exceeded the instruction budget");
+                        if ((scope.type.cardinality == kernel::AlgorithmSemanticCardinality::ExactlyOne && *count != 1)
+                            || (scope.type.cardinality == kernel::AlgorithmSemanticCardinality::ZeroOrOne && *count > 1))
+                            co_return ExpressionFault("Scope runtime cardinality differs from its static contract");
+                        if (scope.contextSlot.value >= frames_.size())
+                            co_return ExpressionFault("Aggregate scope slot is out of range");
+                        scopeProfile.Observe(*count);
+                        result.value.emplace(static_cast<std::int64_t>(*count));
+                        break;
+                    }
+                }
+                const bool firstOnly = aggregate.reducer == kernel::AlgorithmReduce::CollectFirst;
+                const bool collect = firstOnly || aggregate.reducer == kernel::AlgorithmReduce::Collect;
+                const auto selected = co_await EvaluateScopeAsync(aggregate.scope, firstOnly);
                 if (selected.status == SemanticStatus::Fault || selected.status == SemanticStatus::Missing)
                     co_return {selected.status, {}, selected.message};
                 if (aggregate.scope.contextSlot.value >= frames_.size()) co_return ExpressionFault("Aggregate scope slot is out of range");
                 if (aggregate.reducer == kernel::AlgorithmReduce::Count)
                 {
-                    result.values.emplace_back(static_cast<std::int64_t>(selected.values.size()));
+                    result.value.emplace(static_cast<std::int64_t>(selected.values.size()));
                     break;
                 }
                 std::int64_t accumulated = 0;
                 std::size_t accepted = 0;
                 std::string stringExtremum;
                 MechanismValue::List collected;
+                MechanismValue::Object indexed;
                 for (const auto& member : selected.values)
                 {
                     if (!ConsumeWork()) co_return ExpressionFault("Aggregate exceeded instruction budget");
@@ -2924,10 +3294,24 @@ private:
                         co_return ExpressionFault("Aggregate value is missing; declare missing=skip to omit it");
                     }
                     if (value.status != SemanticStatus::Ok) co_return value;
-                    if (value.values.size() != 1) co_return ExpressionFault("Aggregate value is not single-valued");
-                    if (aggregate.reducer == kernel::AlgorithmReduce::Collect)
+                    if (!value.value) co_return ExpressionFault("Aggregate value is not single-valued");
+                    if (collect)
                     {
-                        collected.push_back(value.values.front().Take());
+                        collected.push_back(std::move(*value.value));
+                        continue;
+                    }
+                    if (aggregate.reducer == kernel::AlgorithmReduce::Index)
+                    {
+                        const auto* row = std::get_if<MechanismValue::Object>(&value.value->data);
+                        if (!row || row->size() != 2 || !row->contains("key") || !row->contains("value"))
+                            co_return ExpressionFault("Aggregate index expects exactly key and value");
+                        const auto* name = std::get_if<std::string>(&row->at("key").data);
+                        if (!name || name->empty())
+                            co_return ExpressionFault("Aggregate index requires a nonempty String key");
+                        if (!ConsumeWork(name->size()))
+                            co_return ExpressionFault("Aggregate index key exceeded its instruction budget");
+                        if (!indexed.emplace(*name, row->at("value")).second)
+                            co_return ExpressionFault("Aggregate index selected a duplicate key");
                         continue;
                     }
                     if (aggregate.reducer == kernel::AlgorithmReduce::RequireOne)
@@ -2941,7 +3325,7 @@ private:
                         if (aggregate.reducer != kernel::AlgorithmReduce::Minimum
                             && aggregate.reducer != kernel::AlgorithmReduce::Maximum)
                             co_return ExpressionFault("String aggregate requires min or max");
-                        const auto* text = std::get_if<std::string>(&value.values.front().Read().data);
+                        const auto* text = std::get_if<std::string>(&value.value->data);
                         if (!text) co_return ExpressionFault("String aggregate requires String values");
                         const auto less = [](const std::string& left, const std::string& right) {
                             return std::lexicographical_compare(left.begin(), left.end(), right.begin(), right.end(),
@@ -2956,11 +3340,11 @@ private:
                     MechanismValueKind kind;
                     if (node.type.valueKind == MechanismValueKind::Integer)
                     {
-                        const auto* integer = std::get_if<std::int64_t>(&value.values.front().Read().data);
+                        const auto* integer = std::get_if<std::int64_t>(&value.value->data);
                         if (!integer) co_return ExpressionFault("Integer aggregate requires integer values");
                         scaled = *integer;
                     }
-                    else if (!ToScaled(value.values.front(), scaled, kind)) co_return ExpressionFault("Aggregate value is outside the numeric range");
+                    else if (!ToScaled(*value.value, scaled, kind)) co_return ExpressionFault("Aggregate value is outside the numeric range");
                     if (aggregate.reducer == kernel::AlgorithmReduce::Sum)
                     {
                         const auto sum = kernel::FixedAdd(accumulated, scaled);
@@ -2974,46 +3358,48 @@ private:
                     else co_return ExpressionFault("Unknown aggregate reducer");
                     ++accepted;
                 }
-                if (aggregate.reducer == kernel::AlgorithmReduce::Collect)
-                    result.values.emplace_back(std::move(collected));
+                if (collect)
+                    result.value.emplace(std::move(collected));
+                else if (aggregate.reducer == kernel::AlgorithmReduce::Index)
+                    result.value.emplace(std::move(indexed));
                 else if (accepted == 0 && aggregate.reducer != kernel::AlgorithmReduce::Sum)
                     result = {SemanticStatus::Empty, {}, "Aggregate selected no values"};
                 else if (node.type.valueKind == MechanismValueKind::String
                     && aggregate.reducer != kernel::AlgorithmReduce::RequireOne)
-                    result.values.emplace_back(std::move(stringExtremum));
+                    result.value.emplace(std::move(stringExtremum));
                 else if (aggregate.reducer != kernel::AlgorithmReduce::RequireOne)
                 {
                     MechanismValue value;
                     if (node.type.valueKind == MechanismValueKind::Integer) value = MechanismValue(accumulated);
                     else if (!NumericValue(accumulated, node.type.valueKind, value)) co_return ExpressionFault("Aggregate result overflowed");
-                    result.values.push_back(std::move(value));
+                    result.value.emplace(std::move(value));
                 }
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::SquareRoot:
             {
-                auto value = ready(node.left);
+                const auto& value = ready(node.left);
                 if (value.status != SemanticStatus::Ok) co_return value;
-                if (value.values.size() != 1) co_return ExpressionFault("Square root requires one numeric value");
+                if (!value.value) co_return ExpressionFault("Square root requires one numeric value");
                 std::int64_t scaled = 0;
                 MechanismValueKind kind;
-                if (!ToScaled(value.values.front(), scaled, kind) || scaled < 0)
+                if (!ToScaled(*value.value, scaled, kind) || scaled < 0)
                     co_return ExpressionFault("Square root requires a finite nonnegative value");
                 const auto root = kernel::FixedSquareRoot(scaled);
                 MechanismValue computed;
                 if (!root || !NumericValue(root.scaled, MechanismValueKind::Decimal, computed))
                     co_return ExpressionFault("Square root exceeded the deterministic arithmetic range");
-                result.values.push_back(std::move(computed));
+                result.value.emplace(std::move(computed));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::ObjectFilter:
             {
-                auto object = ready(node.target);
-                auto value = ready(node.left);
+                const auto& object = ready(node.target);
+                const auto& value = ready(node.left);
                 if (object.status != SemanticStatus::Ok) co_return object;
                 if (value.status != SemanticStatus::Ok) co_return value;
-                if (object.values.size() != 1 || value.values.size() != 1) co_return ExpressionFault("Object filter requires single operands");
-                const auto* members = std::get_if<MechanismValue::Object>(&object.values.front().Read().data);
+                if (!object.value || !value.value) co_return ExpressionFault("Object filter requires single operands");
+                const auto* members = std::get_if<MechanismValue::Object>(&object.value->data);
                 if (!members) co_return ExpressionFault("Object filter requires an Object");
                 MechanismValue::Object retained;
                 for (const auto& member : *members)
@@ -3022,11 +3408,11 @@ private:
                     const auto* record = std::get_if<MechanismValue::Object>(&member.second.data);
                     bool keep = false;
                     if (!record || !record->count(node.fieldName)
-                        || !CompareValues(node.comparisonOperator, record->at(node.fieldName), value.values.front(), keep))
+                        || !CompareValues(node.comparisonOperator, record->at(node.fieldName), *value.value, keep))
                         co_return ExpressionFault("Object filter member field is missing or not comparable");
                     if (keep) retained.emplace(member);
                 }
-                result.values.emplace_back(std::move(retained));
+                result.value.emplace(std::move(retained));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::ObjectContains:
@@ -3035,16 +3421,16 @@ private:
             case kernel::AlgorithmSemanticExpressionKind::ObjectGet:
             {
                 ExpressionResult object = ready(node.target);
-                ExpressionResult key = ready(node.left);
+                const auto& key = ready(node.left);
                 if (object.status != SemanticStatus::Ok || key.status != SemanticStatus::Ok)
                 {
                     result = object.status != SemanticStatus::Ok ? std::move(object) : std::move(key);
                     break;
                 }
-                auto* members = object.values.size() == 1
-                    ? std::get_if<MechanismValue::Object>(&object.values.front().Read().data) : nullptr;
-                const auto* name = key.values.size() == 1
-                    ? std::get_if<std::string>(&key.values.front().Read().data) : nullptr;
+                const auto* members = object.value
+                    ? std::get_if<MechanismValue::Object>(&object.value->data) : nullptr;
+                const auto* name = key.value
+                    ? std::get_if<std::string>(&key.value->data) : nullptr;
                 if (!members || !name || name->empty())
                 {
                     result = ExpressionFault("Object member operation requires an Object and a nonempty String key");
@@ -3052,7 +3438,7 @@ private:
                 }
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::ObjectContains)
                 {
-                    result.values.emplace_back(members->find(*name) != members->end());
+                    result.value.emplace(members->find(*name) != members->end());
                     break;
                 }
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::ObjectGet)
@@ -3073,17 +3459,17 @@ private:
                         {
                             result = ready(node.right);
                             if (result.status == SemanticStatus::Ok
-                                && (result.values.size() != 1 || result.values.front().Kind() != node.memberKind))
+                                && (!result.value || result.value->Kind() != node.memberKind))
                                 result = memberFault("Object member default does not satisfy its declared value kind: ");
                         }
                     }
                     else if (member->second.Kind() != node.memberKind)
                         result = memberFault("Object member does not satisfy its declared value kind: ");
-                    else result.values.push_back(SharedMechanismValue::Alias(object.values.front(), member->second));
+                    else result.value.emplace(member->second);
                     if (node.memberKind == MechanismValueKind::Reference && result.status == SemanticStatus::Ok)
                     {
-                        const auto* reference = result.values.size() == 1
-                            ? std::get_if<kernel::MechanismReference>(&result.values.front().Read().data) : nullptr;
+                        const auto* reference = result.value
+                            ? std::get_if<kernel::MechanismReference>(&result.value->data) : nullptr;
                         if (!reference || reference->kind != node.memberReferenceKind || reference->type != node.memberReferenceType)
                             result = ExpressionFault("Object Reference does not satisfy its declared reference kind and type");
                     }
@@ -3094,21 +3480,21 @@ private:
                     result = ExpressionFault("Object member update exceeded the instruction budget");
                     break;
                 }
-                MechanismValue updatedObject = object.values.front().Take();
+                MechanismValue updatedObject = std::move(*object.value);
                 auto& updatedMembers = std::get<MechanismValue::Object>(updatedObject.data);
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::ObjectSet)
                 {
                     ExpressionResult value = ready(node.right);
-                    if (value.status != SemanticStatus::Ok || value.values.size() != 1)
+                    if (value.status != SemanticStatus::Ok || !value.value)
                     {
                         result = value.status != SemanticStatus::Ok ? std::move(value)
                             : ExpressionFault("Object member update requires one value");
                         break;
                     }
-                    updatedMembers.insert_or_assign(*name, value.values.front().Take());
+                    updatedMembers.insert_or_assign(*name, std::move(*value.value));
                 }
                 else updatedMembers.erase(*name);
-                result.values.push_back(std::move(updatedObject));
+                result.value.emplace(std::move(updatedObject));
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::List:
@@ -3122,7 +3508,7 @@ private:
                 {
                     ExpressionResult child = ready(node.elements[index]);
                     if (child.status != SemanticStatus::Ok
-                        || child.values.size() != 1)
+                        || !child.value)
                     {
                         result = child.status == SemanticStatus::Ok
                             ? ExpressionFault(
@@ -3134,19 +3520,19 @@ private:
                     if (node.kind
                         == kernel::AlgorithmSemanticExpressionKind::List)
                     {
-                        list.push_back(child.values.front().Take());
+                        list.push_back(std::move(*child.value));
                     }
                     else
                     {
                         object.emplace(
                             node.objectKeys[index],
-                            child.values.front().Take()
+                            std::move(*child.value)
                         );
                     }
                 }
                 if (result.status == SemanticStatus::Ok)
                 {
-                    result.values.push_back(node.kind
+                    result.value.emplace(node.kind
                             == kernel::AlgorithmSemanticExpressionKind::List
                         ? MechanismValue(std::move(list))
                         : MechanismValue(std::move(object)));
@@ -3155,8 +3541,6 @@ private:
             }
             }
             co_return result;
-            };
-            co_return co_await compute();
         };
         // Each frame is a suspended expression node, not a C++ call frame.
         work.push_back({expression.root});
@@ -3167,20 +3551,19 @@ private:
             if (id >= expression.nodes.size())
                 co_return ExpressionFault("expression node is out of range");
             if (cache[id]) { work.pop_back(); continue; }
-            if (!frame.measured)
+            if (inPath[id] == 0)
             {
-                if (inPath[id] != 0)
-                    co_return ExpressionFault("expression graph contains a cycle");
                 inPath[id] = 1;
                 // The old entry consumed one unit for the root and one for
                 // every newly visited child. Shared cache hits cost nothing.
                 if (id != expression.root && !ConsumeWork())
                     co_return ExpressionFault("Semantic expression exceeded the instruction budget");
                 const auto& node = expression.nodes[id];
-                frame.measured = std::make_unique<SemanticProfileSpan>(
-                    SemanticProfileStage::Expression,
-                    node.sourceSpan.IsKnown() ? node.sourceSpan : currentSpan_,
-                    static_cast<std::uint32_t>(node.kind));
+                if (semanticProfileSession)
+                    frame.measured = std::make_unique<SemanticProfileSpan>(
+                        SemanticProfileStage::Expression,
+                        node.sourceSpan.IsKnown() ? node.sourceSpan : currentSpan_,
+                        static_cast<std::uint32_t>(node.kind));
             }
             const auto child = nextDependency(frame);
             if (child)
@@ -3195,15 +3578,20 @@ private:
                 }
                 continue;
             }
-            ExpressionResult result = co_await computeNode(id, frame.objectSetWorkCharged);
-            std::size_t items = result.values.size();
-            if (semanticProfileSession && result.values.size() == 1)
+            const auto& node = expression.nodes[id];
+            ExpressionResult result;
+            if (node.kind == Kind::Constant) result.value.emplace(node.constant);
+            else if (node.kind == Kind::ScopeValue) result = ReadScope(node);
+            else if (node.kind == Kind::Field) result = ReadFieldTarget(node, ready(node.target));
+            else result = co_await computeNode(id, frame.objectSetWorkCharged);
+            std::size_t items = result.value ? 1 : 0;
+            if (semanticProfileSession && result.value)
             {
-                const auto& value = result.values.front().Read();
+                const auto& value = *result.value;
                 if (const auto* list = std::get_if<MechanismValue::List>(&value.data)) items = list->size();
                 else if (const auto* object = std::get_if<MechanismValue::Object>(&value.data)) items = object->size();
             }
-            frame.measured->Observe(items);
+            if (frame.measured) frame.measured->Observe(items);
             cache[id] = std::move(result);
             inPath[id] = 0;
             work.pop_back();
@@ -3216,12 +3604,143 @@ private:
         return SyncSemanticTask(EvaluateExpressionAsync(expression));
     }
 
+    struct StaticFilterWalk
+    {
+        const kernel::AlgorithmSemanticScope& scope;
+        const std::vector<std::size_t>& candidates;
+        kernel::StaticFieldEquality equality;
+        const kernel::AlgorithmSemanticExpression* pending;
+        kernel::StaticFieldMatches first;
+        kernel::StaticFieldMatches second;
+        std::uint64_t firstWork = 0;
+        std::uint64_t secondWork = 0;
+        ScopeValue current;
+
+        StaticFilterWalk(const kernel::AlgorithmSemanticScope& source,
+            const std::vector<std::size_t>& indexes, kernel::StaticFieldEquality field)
+            : scope(source), candidates(indexes), equality(field),
+              pending(source.filters.empty() ? &source.predicates.front().left : &source.filters.front().left)
+        {
+        }
+
+        const ScopeValue& Candidate(const kernel::FrozenRuntimeCatalog& catalog, std::size_t ordinal)
+        {
+            const auto& definition = catalog.StaticDefinitions()[candidates[ordinal]];
+            current = ScopeValue{kernel::AlgorithmSemanticScopeSubjectKind::StaticDefinition,
+                definition.type.value, definition.id.value, {}};
+            return current;
+        }
+
+        void Observe(const kernel::FrozenRuntimeCatalog& catalog, const ExpressionResult& left,
+            const ExpressionResult& right, std::uint64_t work)
+        {
+            pending = nullptr;
+            const auto& other = equality.fieldOnLeft ? right : left;
+            if (other.status != SemanticStatus::Ok || !other.value) return;
+            const auto matches = catalog.FindStaticFieldMatches(scope.staticDefinitionType,
+                equality.slot, *other.value, first.positions ? &first : nullptr);
+            if (!matches) return;
+            if (!first.positions)
+            {
+                first = *matches;
+                firstWork = work + (scope.filters.empty() ? 1 : 0);
+                equality = kernel::StaticFilterEquality(scope, 1);
+                if (equality.slot && equality.slot != first.slot) pending = &scope.filters[1].left;
+            }
+            else
+            {
+                second = *matches;
+                secondWork = work;
+            }
+        }
+
+        std::size_t Next(std::size_t ordinal, std::uint64_t& work)
+        {
+            if (!first.positions) return ordinal + 1;
+            if (first.begin != first.end && (*first.positions)[first.begin] == ordinal)
+            {
+                if (second.begin != second.end && (*second.positions)[second.begin] == first.begin)
+                    ++second.begin;
+                ++first.begin;
+            }
+            if (second.positions)
+            {
+                const auto rank = second.begin == second.end ? first.end : (*second.positions)[second.begin];
+                work = (rank - first.begin) * secondWork;
+                first.begin = rank;
+            }
+            const auto next = first.begin == first.end ? candidates.size() : (*first.positions)[first.begin];
+            work += (next - ordinal - 1) * firstWork;
+            return next;
+        }
+    };
+
+    static PredicateResult CompareScalars(
+        kernel::AlgorithmCompareOperator operation,
+        const MechanismValue& left,
+        const MechanismValue& right)
+    {
+        bool matches = false;
+        if (!CompareValues(operation, left, right, matches))
+            return {AlgorithmSemanticPredicateOutcome::Fault, "comparison is not defined for these value kinds"};
+        return {matches ? AlgorithmSemanticPredicateOutcome::Match : AlgorithmSemanticPredicateOutcome::NoMatch, {}};
+    }
+
+    std::optional<PredicateResult> CompareComponentConstant(
+        const kernel::AlgorithmSemanticExpression& left,
+        const kernel::AlgorithmSemanticExpression& right,
+        kernel::AlgorithmCompareOperator operation,
+        const StaticFilterWalk* probe,
+        const kernel::AlgorithmSemanticPredicate* uncharged = nullptr)
+    {
+        using Kind = kernel::AlgorithmSemanticExpressionKind;
+        using Outcome = AlgorithmSemanticPredicateOutcome;
+        if (probe || semanticProfileSession || expressionDepth_ >= 64
+            || left.root >= left.nodes.size() || right.root >= right.nodes.size()
+            || query_.budget.Remaining() < (uncharged ? 4u : 3u)) return std::nullopt;
+        const auto& field = left.nodes[left.root];
+        const auto& key = right.nodes[right.root];
+        if (field.kind != Kind::Field || field.fieldKind != kernel::AlgorithmSemanticFieldKind::Component
+            || field.target >= left.nodes.size() || left.nodes[field.target].kind != Kind::ScopeValue)
+            return std::nullopt;
+        const auto* target = Frame(left.nodes[field.target].contextSlot);
+        if (!target || target->kind != kernel::AlgorithmSemanticScopeSubjectKind::Entity)
+            return std::nullopt;
+        const MechanismValue* constant = nullptr;
+        if (key.kind == Kind::Constant) constant = &key.constant;
+        else if (key.kind == Kind::Object && key.elements.empty())
+        {
+            static const MechanismValue emptyObject(MechanismValue::Object{});
+            constant = &emptyObject;
+        }
+        else if (key.kind == Kind::List && key.elements.empty())
+        {
+            static const MechanismValue emptyList(MechanismValue::List{});
+            constant = &emptyList;
+        }
+        else return std::nullopt;
+        if (uncharged)
+        {
+            predicateSpan_ = uncharged->sourceSpan;
+            if (!ConsumeWork()) return PredicateResult{Outcome::Fault, "Semantic Trigger exceeded the instruction budget"};
+        }
+        if (!ConsumeWork() || !ConsumeWork())
+            return PredicateResult{Outcome::Fault, "Semantic expression exceeded the instruction budget"};
+        const auto* value = ReadContextComponent(kernel::EntityId{target->id}, field.component, field.componentField);
+        if (!ConsumeWork()) return PredicateResult{Outcome::Fault, "Semantic expression exceeded the instruction budget"};
+        if (!value || (value->Read().Kind() == MechanismValueKind::Null && field.type.valueKind != MechanismValueKind::Null))
+            return PredicateResult{Outcome::Missing, {}};
+        return CompareScalars(operation, value->Read(), *constant);
+    }
+
     SemanticTask<PredicateResult> ComparePredicateAsync(
         const kernel::AlgorithmSemanticExpression& leftExpression,
         const kernel::AlgorithmSemanticExpression& rightExpression,
-        kernel::AlgorithmCompareOperator operation
+        kernel::AlgorithmCompareOperator operation,
+        StaticFilterWalk* probe = nullptr
     )
     {
+        const auto before = probe ? query_.budget.Consumed() : 0;
         ExpressionResult left = co_await EvaluateExpressionAsync(leftExpression);
         ExpressionResult right = co_await EvaluateExpressionAsync(rightExpression);
         if (left.status == SemanticStatus::Fault)
@@ -3232,6 +3751,8 @@ private:
         {
             co_return {AlgorithmSemanticPredicateOutcome::Fault, right.message};
         }
+        if (probe)
+            probe->Observe(query_.catalog, left, right, query_.budget.Consumed() - before);
         if (left.status == SemanticStatus::Missing
             || right.status == SemanticStatus::Missing)
         {
@@ -3242,31 +3763,14 @@ private:
         {
             co_return {AlgorithmSemanticPredicateOutcome::Empty, {}};
         }
-        if (left.values.size() != 1 || right.values.size() != 1)
+        if (!left.value || !right.value)
         {
             co_return {
                 AlgorithmSemanticPredicateOutcome::Fault,
                 "comparison requires scalar expressions"
             };
         }
-        bool matches = false;
-        if (!CompareValues(
-                operation,
-                left.values.front(),
-                right.values.front(),
-                matches))
-        {
-            co_return {
-                AlgorithmSemanticPredicateOutcome::Fault,
-                "comparison is not defined for these value kinds"
-            };
-        }
-        co_return {
-            matches
-                ? AlgorithmSemanticPredicateOutcome::Match
-                : AlgorithmSemanticPredicateOutcome::NoMatch,
-            {}
-        };
+        co_return CompareScalars(operation, *left.value, *right.value);
     }
 
     SemanticTask<ScopeResult> EvaluateGraphAsync(const kernel::AlgorithmSemanticScope& scope)
@@ -3283,9 +3787,9 @@ private:
                     && scope.graphOrder != kernel::AlgorithmSemanticGraphOrder::DistanceDescending))
                 co_return ScopeFault("Graph Scope is not resolved");
             const auto start = co_await EvaluateExpressionAsync(*scope.graphStart);
-            if (start.status != SemanticStatus::Ok || start.values.size() != 1)
+            if (start.status != SemanticStatus::Ok || !start.value)
                 co_return ScopeFault("Graph start is unavailable");
-            const auto* startReference = std::get_if<kernel::MechanismReference>(&start.values.front().Read().data);
+            const auto* startReference = std::get_if<kernel::MechanismReference>(&start.value->data);
             if (!startReference || startReference->kind != kernel::MechanismReferenceKind::Entity)
                 co_return ScopeFault("Graph start is not an Entity");
             const auto* startEntity = query_.query.Entities().Find(kernel::EntityId{startReference->value});
@@ -3295,16 +3799,23 @@ private:
             if (scope.graphGoal)
             {
                 const auto destination = co_await EvaluateExpressionAsync(*scope.graphGoal);
-                if (destination.status != SemanticStatus::Ok || destination.values.size() != 1)
+                if (destination.status != SemanticStatus::Ok || !destination.value)
                     co_return ScopeFault("Graph goal is unavailable");
-                const auto* reference = std::get_if<kernel::MechanismReference>(&destination.values.front().Read().data);
+                const auto* reference = std::get_if<kernel::MechanismReference>(&destination.value->data);
                 const auto* entity = reference && reference->kind == kernel::MechanismReferenceKind::Entity
                     ? query_.query.Entities().Find(kernel::EntityId{reference->value}) : nullptr;
                 if (!entity || reference->type != entity->type.value || entity->type != startEntity->type)
                     co_return ScopeFault("Graph goal Entity does not exist or has a different type");
                 goal = entity->id.value;
             }
-            using Candidate = std::pair<std::int64_t, std::uint64_t>;
+            const bool prioritized = goal && scope.graphCost
+                && scope.graphCost->nodes[scope.graphCost->root].kind == kernel::AlgorithmSemanticExpressionKind::Object;
+            const auto nonnegative = [](const MechanismValue& value, std::int64_t& result) {
+                MechanismValueKind kind;
+                const auto* decimal = std::get_if<double>(&value.data);
+                return (!decimal || *decimal >= 0.0) && ToScaled(value, result, kind) && result >= 0;
+            };
+            using Candidate = std::tuple<std::int64_t, std::uint64_t, std::uint64_t, std::int64_t>;
             std::priority_queue<Candidate, std::vector<Candidate>, std::greater<Candidate>> pending;
             std::map<std::uint64_t, std::int64_t> distances{{startEntity->id.value, 0}};
             const auto makeSubject = [&](std::uint64_t identity)
@@ -3314,12 +3825,12 @@ private:
             };
             std::map<std::uint64_t, std::uint64_t> parents;
             std::set<std::uint64_t> settled;
-            pending.emplace(0, startEntity->id.value);
+            pending.emplace(0, 0, startEntity->id.value, 0);
             ScopeResult result;
             while (!pending.empty())
             {
                 if (!ConsumeWork()) co_return ScopeFault("Graph search exceeded the instruction budget");
-                const auto [distance, identity] = pending.top();
+                const auto [priority, sequence, identity, distance] = pending.top();
                 pending.pop();
                 if (distance != distances.at(identity) || !settled.insert(identity).second) continue;
                 if (goal && identity == *goal)
@@ -3350,19 +3861,26 @@ private:
                         || neighbor.type != startEntity->type.value
                         || !query_.query.Entities().Find(kernel::EntityId{neighbor.id}))
                         co_return ScopeFault("Graph neighbor is not a live Entity of the start type");
+                    if (prioritized && distances.contains(neighbor.id)) continue;
                     std::int64_t cost = kernel::IntegerToInternal(1).scaled;
+                    std::int64_t estimate = 0;
                     if (scope.graphCost)
                     {
                         if (!BindQueryFrame(neighborScope.contextSlot.value, neighbor))
                             co_return ScopeFault("Graph cost context exceeded the instruction budget");
                         const auto evaluated = co_await EvaluateExpressionAsync(*scope.graphCost);
-                        MechanismValueKind kind;
-                        if (evaluated.status != SemanticStatus::Ok || evaluated.values.size() != 1
-                            || !ToScaled(evaluated.values.front(), cost, kind) || cost < 0)
+                        if (evaluated.status != SemanticStatus::Ok || !evaluated.value)
+                            co_return ScopeFault("Graph edge cost is missing");
+                        if (prioritized)
+                        {
+                            const auto* fields = std::get_if<MechanismValue::Object>(&evaluated.value->data);
+                            if (!fields || !fields->contains("step") || !fields->contains("first_visit_estimate")
+                                || !nonnegative(fields->at("step"), cost)
+                                || !nonnegative(fields->at("first_visit_estimate"), estimate))
+                                co_return ScopeFault("Graph step and first-visit estimate must be finite and nonnegative");
+                        }
+                        else if (!nonnegative(*evaluated.value, cost))
                             co_return ScopeFault("Graph edge cost must be present, finite and nonnegative");
-                        if (const auto* decimal = std::get_if<double>(&evaluated.values.front().Read().data);
-                            decimal && *decimal < 0.0)
-                            co_return ScopeFault("Graph edge cost must be nonnegative before quantization");
                     }
                     if (cost > std::numeric_limits<std::int64_t>::max() - distance)
                         co_return ScopeFault("Graph path cost overflows");
@@ -3377,7 +3895,11 @@ private:
                     }
                     else found->second = nextDistance;
                     parents.insert_or_assign(neighbor.id, identity);
-                    pending.emplace(nextDistance, neighbor.id);
+                    if (estimate > std::numeric_limits<std::int64_t>::max() - nextDistance)
+                        co_return ScopeFault("Graph priority overflows");
+                    const auto tie = prioritized
+                        ? std::numeric_limits<std::uint64_t>::max() - distances.size() : neighbor.id;
+                    pending.emplace(nextDistance + estimate, tie, neighbor.id, nextDistance);
                 }
             }
             if (goal) result.values.clear();
@@ -3414,6 +3936,106 @@ private:
         std::optional<ScopeValue> lastCandidate;
         std::uint64_t work = 0;
     };
+
+    std::optional<std::size_t> OneHopSize(const kernel::AlgorithmSemanticScope& scope) const
+    {
+        if (scope.steps.size() != 1 || !scope.filters.empty() || !scope.predicates.empty()
+            || scope.requiredEntityType || scope.type.cardinality != kernel::AlgorithmSemanticCardinality::Many
+            || !scope.contextSlot || scope.contextSlot.value >= frames_.size()) return std::nullopt;
+        const auto& step = scope.steps.front();
+        if (step.kind != kernel::AlgorithmSemanticScopeStepKind::Relation
+            || step.bidirectional || !step.additionalRelations.empty()) return std::nullopt;
+        using Root = kernel::AlgorithmSemanticScopeRootKind;
+        const ScopeValue* source = nullptr;
+        if (scope.root == Root::Subject && query_.subject) source = &*query_.subject;
+        else if (scope.root == Root::Named || scope.root == Root::Current) source = Frame(scope.sourceContextSlot);
+        if (!source || source->kind != kernel::AlgorithmSemanticScopeSubjectKind::Entity
+            || (staging_ && !SubjectType(*source))) return std::nullopt;
+        const auto& relations = query_.query.Relations();
+        const kernel::EntityId endpoint{source->id};
+        const auto count = step.direction == kernel::AlgorithmRelationDirection::Outgoing
+            ? relations.Outgoing(step.relationType, endpoint).size()
+            : relations.Incoming(step.relationType, endpoint).size();
+        if (count > std::numeric_limits<std::uint32_t>::max() - 2
+            || count + 2 > query_.budget.Remaining()) return std::nullopt;
+        return count;
+    }
+
+    std::optional<std::size_t> IndexedCount(const kernel::AlgorithmSemanticScope& scope) const
+    {
+        if (!scope.steps.empty() || !scope.filters.empty() || !scope.predicates.empty()
+            || scope.requiredEntityType) return std::nullopt;
+        using Root = kernel::AlgorithmSemanticScopeRootKind;
+        switch (scope.root)
+        {
+        case Root::StaticDefinitionType:
+            return query_.catalog.StaticDefinitionIndexesOfType(scope.staticDefinitionType).size();
+        case Root::EntityType:
+            return query_.query.Entities().FindByType({scope.queryType}).size();
+        case Root::ComponentOwners:
+            return query_.query.Components().FindOwners({scope.queryType}).size();
+        case Root::RelationType:
+            return query_.query.Relations().FindByType({scope.queryType}).size();
+        case Root::MechanismType:
+            return query_.snapshot.FindByType({scope.queryType}).size();
+        default:
+            return std::nullopt;
+        }
+    }
+
+    std::optional<ScopeResult> IndexedEquality(const kernel::AlgorithmSemanticScope& scope, bool saveFrame)
+    {
+        using Root = kernel::AlgorithmSemanticScopeRootKind;
+        using Kind = kernel::AlgorithmSemanticExpressionKind;
+        using Cardinality = kernel::AlgorithmSemanticCardinality;
+        if (!staging_ || semanticProfileSession || expressionDepth_ >= 64
+            || (scope.root != Root::EntityType && scope.root != Root::ComponentOwners)
+            || !scope.steps.empty() || !scope.predicates.empty() || scope.filters.size() != 1
+            || scope.requiredEntityType || !scope.contextSlot || scope.contextSlot.value >= frames_.size())
+            return std::nullopt;
+        const auto& filter = scope.filters.front();
+        if (filter.compare != kernel::AlgorithmCompareOperator::Equal
+            || filter.left.root >= filter.left.nodes.size() || filter.right.root >= filter.right.nodes.size())
+            return std::nullopt;
+        const auto& field = filter.left.nodes[filter.left.root];
+        const auto& key = filter.right.nodes[filter.right.root];
+        if (field.kind != Kind::Field || field.fieldKind != kernel::AlgorithmSemanticFieldKind::Component
+            || field.target >= filter.left.nodes.size()) return std::nullopt;
+        const auto& target = filter.left.nodes[field.target];
+        if (target.kind != Kind::ScopeValue || target.contextSlot != scope.contextSlot) return std::nullopt;
+        const MechanismValue* needle = nullptr;
+        if (key.kind == Kind::Constant) needle = &key.constant;
+        else if (key.kind == Kind::TemplateParameter && templateParameters_
+            && key.templateParameter < templateParameters_->size())
+            needle = &(*templateParameters_)[key.templateParameter];
+        if (!needle || (needle->Kind() != MechanismValueKind::Integer && needle->Kind() != MechanismValueKind::String)
+            || field.type.valueKind != needle->Kind() || key.type.valueKind != needle->Kind()) return std::nullopt;
+        const auto& candidates = scope.root == Root::EntityType
+            ? query_.query.Entities().FindByType(kernel::EntityTypeId{scope.queryType})
+            : query_.query.Components().FindOwners(kernel::ComponentTypeId{scope.queryType});
+        if (candidates.size() < 32 || candidates.size() > 131072) return std::nullopt;
+        const auto charged = static_cast<std::uint32_t>(4 * candidates.size() - 1);
+        auto available = query_.budget;
+        if (!available.Consume(charged + (saveFrame ? 1u : 0u))) return std::nullopt;
+        kernel::EntityId last{};
+        const auto* matches = staging_->Lookup(scope, field, *needle, candidates, last);
+        if (!matches) return std::nullopt;
+        const auto makeSubject = [&](kernel::EntityId owner) {
+            const auto* entity = scope.root == Root::ComponentOwners ? query_.query.Entities().Find(owner) : nullptr;
+            return ScopeValue{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
+                scope.root == Root::EntityType ? scope.queryType : (entity ? entity->type.value : 0), owner.value, {}};
+        };
+        if (!ConsumeWork(charged) || !BindQueryFrame(scope.contextSlot.value, makeSubject(last)))
+            return ScopeFault("Semantic Scope exceeded the instruction budget");
+        if ((scope.type.cardinality == Cardinality::ExactlyOne && matches->size() != 1)
+            || (scope.type.cardinality == Cardinality::ZeroOrOne && matches->size() > 1))
+            return ScopeFault("Scope runtime cardinality differs from its static contract");
+        ScopeResult output;
+        output.values.reserve(matches->size());
+        for (const auto owner : *matches) output.values.push_back(makeSubject(owner));
+        if (matches->empty()) output.status = SemanticStatus::Empty;
+        return output;
+    }
 
     std::optional<ScopeCacheKey> FieldScopeKey(const kernel::AlgorithmSemanticScope& scope) const
     {
@@ -3479,33 +4101,6 @@ private:
             && node.elements.empty();
     }
 
-    // Pure reads that cannot observe the candidate being walked, so one
-    // evaluation yields the value -- and the cost -- every candidate sees.
-    static bool IsCandidateIndependent(const kernel::AlgorithmSemanticExpression& expression,
-        kernel::AlgorithmContextSlotId slot)
-    {
-        if (expression.root >= expression.nodes.size()) return false;
-        for (const auto& node : expression.nodes)
-        {
-            switch (node.kind)
-            {
-            case kernel::AlgorithmSemanticExpressionKind::Constant:
-            case kernel::AlgorithmSemanticExpressionKind::TemplateParameter:
-            case kernel::AlgorithmSemanticExpressionKind::InputParameter:
-            case kernel::AlgorithmSemanticExpressionKind::ScopeValue:
-            case kernel::AlgorithmSemanticExpressionKind::Field:
-            case kernel::AlgorithmSemanticExpressionKind::ObjectGet:
-            case kernel::AlgorithmSemanticExpressionKind::ObjectContains:
-                break;
-            default:
-                return false;
-            }
-            if (node.contextSlot == slot || node.aggregate || node.readPath || node.compiledReadPath)
-                return false;
-        }
-        return true;
-    }
-
     std::optional<IdentityShape> IdentityLookupShape(const kernel::AlgorithmSemanticScope& scope) const
     {
         if ((scope.root != kernel::AlgorithmSemanticScopeRootKind::EntityType
@@ -3533,12 +4128,12 @@ private:
             shape.predicate = &predicate;
         }
         else return std::nullopt;
-        if (IsSelfReference(*left, scope.contextSlot) && IsCandidateIndependent(*right, scope.contextSlot))
+        if (IsSelfReference(*left, scope.contextSlot) && kernel::IsCandidateIndependent(*right, scope.contextSlot))
         {
             shape.other = right;
             return shape;
         }
-        if (IsSelfReference(*right, scope.contextSlot) && IsCandidateIndependent(*left, scope.contextSlot))
+        if (IsSelfReference(*right, scope.contextSlot) && kernel::IsCandidateIndependent(*left, scope.contextSlot))
         {
             shape.other = left;
             shape.selfOnLeft = false;
@@ -3653,15 +4248,15 @@ private:
         const bool exceededBefore = budgetExceeded_;
         const auto spanBefore = currentSpan_;
         const ExpressionResult other = EvaluateExpression(*shape->other);
-        const std::uint64_t otherWork = query_.budget.Report().instructionsConsumed
-            - budgetBefore.Report().instructionsConsumed;
-        const bool usable = !budgetExceeded_ && other.status == SemanticStatus::Ok && other.values.size() == 1
-            && std::holds_alternative<kernel::MechanismReference>(other.values.front().Read().data);
+        const std::uint64_t otherWork = query_.budget.Consumed()
+            - budgetBefore.Consumed();
+        const bool usable = !budgetExceeded_ && other.status == SemanticStatus::Ok && other.value
+            && std::holds_alternative<kernel::MechanismReference>(other.value->data);
         query_.budget = budgetBefore;
         budgetExceeded_ = exceededBefore;
         currentSpan_ = spanBefore;
         if (!usable) return std::nullopt;
-        const MechanismValue& otherValue = other.values.front().Read();
+        const MechanismValue& otherValue = *other.value;
         const auto match = IdentityCandidate(scope, std::get<kernel::MechanismReference>(otherValue.data).value);
         // Equality decided exactly as each step of the walk decides it,
         // operand order included; an undefined comparison would fault there.
@@ -3695,7 +4290,15 @@ private:
         return output;
     }
 
-    SemanticTask<ScopeResult> EvaluateScopeAsync(const kernel::AlgorithmSemanticScope& scope)
+    static ScopeValue CollectionRow(std::uint64_t ordinal, MechanismValue key, const MechanismValue& value)
+    {
+        MechanismValue::Object entry;
+        entry.emplace("key", std::move(key));
+        entry.emplace("value", value);
+        return {kernel::AlgorithmSemanticScopeSubjectKind::Value, 0, ordinal, MechanismValue(std::move(entry))};
+    }
+
+    SemanticTask<ScopeResult> EvaluateScopeAsync(const kernel::AlgorithmSemanticScope& scope, bool firstOnly = false)
     {
         SemanticProfileSpan measured(SemanticProfileStage::Scope,
             scope.sourceSpan.IsKnown() ? scope.sourceSpan : currentSpan_, static_cast<std::uint32_t>(scope.root));
@@ -3706,13 +4309,15 @@ private:
                 "Semantic Scope exceeded the instruction budget"
             );
         }
+        const bool saveFrame = frameCheckpoint_ && frameCheckpoint_->saved.count(scope.contextSlot.value) == 0;
+        if (auto indexed = IndexedEquality(scope, saveFrame))
+            co_return std::move(*indexed);
         const auto cacheKey = FieldScopeKey(scope);
         const auto cacheGeneration = cacheKey && staging_
             ? staging_->WatchComponentField(kernel::ComponentTypeId{std::get<1>(*cacheKey)},
                 kernel::ComponentFieldSlotId{std::get<2>(*cacheKey)})
             : std::pair<std::uint64_t, std::uint64_t>{};
-        const auto workBefore = query_.budget.Report().instructionsConsumed;
-        const bool saveFrame = frameCheckpoint_ && frameCheckpoint_->saved.count(scope.contextSlot.value) == 0;
+        const auto workBefore = query_.budget.Consumed();
         if (cacheKey)
         {
             const auto cached = fieldScopes_.find(*cacheKey);
@@ -3739,6 +4344,12 @@ private:
             measured.Observe(identity->values.size());
             co_return std::move(*identity);
         }
+        std::unique_ptr<StaticFilterWalk> staticWalk;
+        std::optional<MechanismValue::List> listWalk;
+        const bool directCollection = scope.root == kernel::AlgorithmSemanticScopeRootKind::Collection
+            && scope.steps.empty() && !scope.requiredEntityType;
+        if (firstOnly && !directCollection)
+            co_return ScopeFault("collect_first requires a direct collection");
         const auto pushReference = [&](
             kernel::AlgorithmSemanticScopeSubjectKind kind,
             std::uint64_t type,
@@ -3908,10 +4519,18 @@ private:
             // its per-type index lists their positions in ascending order, so
             // this yields the stable order every Scope iteration is required
             // to have without walking the Definitions of every other type.
+            const auto& indexes = query_.catalog.StaticDefinitionIndexesOfType(scope.staticDefinitionType);
+            if (indexes.size() >= 3 && scope.contextSlot.value < frames_.size())
+            {
+                const auto equality = kernel::StaticFilterEquality(scope, 0);
+                if (equality.slot)
+                {
+                    staticWalk = std::make_unique<StaticFilterWalk>(scope, indexes, equality);
+                    break;
+                }
+            }
             const auto& definitions = query_.catalog.StaticDefinitions();
-            for (const std::size_t index
-                : query_.catalog.StaticDefinitionIndexesOfType(
-                    scope.staticDefinitionType))
+            for (const std::size_t index : indexes)
             {
                 const kernel::CompiledStaticDefinition& definition =
                     definitions[index];
@@ -3934,36 +4553,36 @@ private:
                 output.message = collection.message;
                 co_return output;
             }
-            if (collection.values.size() != 1) co_return ScopeFault("Collection Scope requires one collection");
-            // Each element is wrapped once; the value is a structurally
-            // shared copy, so no element subtree is duplicated.
-            const auto append = [&](MechanismValue key, const MechanismValue& value) {
-                const auto ordinal = static_cast<std::uint64_t>(output.values.size());
-                MechanismValue::Object entry;
-                entry.emplace("key", std::move(key));
-                entry.emplace("value", value);
-                output.values.push_back({kernel::AlgorithmSemanticScopeSubjectKind::Value, 0, ordinal,
-                    MechanismValue(std::move(entry))});
-            };
-            if (const auto* list = std::get_if<MechanismValue::List>(&collection.values.front().Read().data))
+            if (!collection.value) co_return ScopeFault("Collection Scope requires one collection");
+            if (const auto* list = std::get_if<MechanismValue::List>(&collection.value->data))
             {
                 if (!ConsumeWork(list->size())) co_return ScopeFault("Collection Scope exceeded the instruction budget");
-                output.values.reserve(list->size());
-                for (std::size_t index = 0; index < list->size(); ++index)
-                    append(MechanismValue(static_cast<std::int64_t>(index)), (*list)[index]);
+                if (directCollection && (!scope.filters.empty() || !scope.predicates.empty()))
+                    listWalk.emplace(*list);
+                else
+                {
+                    const auto count = firstOnly && !list->empty() ? std::size_t{1} : list->size();
+                    output.values.reserve(count);
+                    for (std::size_t index = 0; index < count; ++index)
+                        output.values.push_back(CollectionRow(index, MechanismValue(static_cast<std::int64_t>(index)), (*list)[index]));
+                }
             }
-            else if (const auto* object = std::get_if<MechanismValue::Object>(&collection.values.front().Read().data))
+            else if (const auto* object = std::get_if<MechanismValue::Object>(&collection.value->data))
             {
                 if (!ConsumeWork(object->size())) co_return ScopeFault("Collection Scope exceeded the instruction budget");
                 output.values.reserve(object->size());
-                for (const auto& entry : *object) append(MechanismValue(entry.first), entry.second);
+                for (const auto& entry : *object)
+                    output.values.push_back(CollectionRow(output.values.size(), MechanismValue(entry.first), entry.second));
             }
             else co_return ScopeFault("Collection Scope requires a List or Object");
             break;
         }
         }
-        if (output.values.size() > 1
-            && !ConsumeWork(output.values.size() - 1))
+        const auto expansion = staticWalk ? staticWalk->candidates.size() : listWalk ? listWalk->size() : output.values.size();
+        std::unique_ptr<ExecutionProfileSpan> scan;
+        if (executionProfileSink && expansion >= 32 && !staticWalk)
+            scan = std::make_unique<ExecutionProfileSpan>("scope_scan", expansion);
+        if (expansion > 1 && !ConsumeWork(expansion - 1))
         {
             co_return ScopeFault(
                 "Semantic Scope expansion exceeded the instruction budget"
@@ -3972,18 +4591,20 @@ private:
         for (const kernel::AlgorithmSemanticScopeStep& step : scope.steps)
         {
             std::vector<ScopeValue> reached;
+            const bool uniqueEdges = output.values.size() == 1
+                && !step.bidirectional && step.additionalRelations.empty();
             using Identity = std::tuple<kernel::AlgorithmSemanticScopeSubjectKind, std::uint64_t, std::uint64_t>;
             std::set<Identity> expanded;
             std::set<Identity> reachedIdentities;
             const auto appendReached = [&](ScopeValue value) {
-                if (reachedIdentities.emplace(value.kind, value.type, value.id).second)
+                if (uniqueEdges || reachedIdentities.emplace(value.kind, value.type, value.id).second)
                     reached.push_back(std::move(value));
             };
             for (const ScopeValue& value : output.values)
             {
                 if (!ConsumeWork())
                     co_return ScopeFault("Semantic Scope frontier exceeded the instruction budget");
-                if (!expanded.emplace(value.kind, value.type, value.id).second) continue;
+                if (output.values.size() > 1 && !expanded.emplace(value.kind, value.type, value.id).second) continue;
                 if (step.kind
                     == kernel::AlgorithmSemanticScopeStepKind
                         ::RelationEndpoint)
@@ -4050,6 +4671,7 @@ private:
                         const auto& edges = direction == kernel::AlgorithmRelationDirection::Outgoing
                             ? query_.query.Relations().Outgoing(relationType, kernel::EntityId{value.id})
                             : query_.query.Relations().Incoming(relationType, kernel::EntityId{value.id});
+                        if (uniqueEdges && edges.size() <= query_.budget.Remaining()) reached.reserve(edges.size());
                         for (const kernel::RelationId edge : edges)
                         {
                             if (!ConsumeWork())
@@ -4067,7 +4689,7 @@ private:
             }
             output.values = std::move(reached);
         }
-        if (!output.ordered) std::sort(
+        if (!directCollection && !output.ordered) std::sort(
             output.values.begin(),
             output.values.end(),
             [](const ScopeValue& first, const ScopeValue& second)
@@ -4077,7 +4699,7 @@ private:
                 return first.id < second.id;
             }
         );
-        output.values.erase(
+        if (!directCollection) output.values.erase(
             std::unique(
                 output.values.begin(),
                 output.values.end(),
@@ -4105,19 +4727,25 @@ private:
         if (!scope.filters.empty() || !scope.predicates.empty())
         {
             std::vector<ScopeValue> filtered;
-            for (const ScopeValue& value : output.values)
+            const auto candidates = staticWalk ? staticWalk->candidates.size() : listWalk ? listWalk->size() : output.values.size();
+            bool skipped = false;
+            ScopeValue currentRow;
+            for (std::size_t ordinal = 0; ordinal < candidates; ++ordinal)
             {
+                if (listWalk)
+                    currentRow = CollectionRow(ordinal, MechanismValue(static_cast<std::int64_t>(ordinal)), std::as_const(*listWalk)[ordinal]);
+                const ScopeValue& value = staticWalk
+                    ? staticWalk->Candidate(query_.catalog, ordinal) : listWalk ? currentRow : output.values[ordinal];
                 if (!BindQueryFrame(scope.contextSlot.value, value))
                     co_return ScopeFault("Scope filter context exceeded the instruction budget");
                 bool keep = true;
                 for (const kernel::AlgorithmSemanticScopeFilter& filter
                     : scope.filters)
                 {
-                    PredicateResult match = co_await ComparePredicateAsync(
-                        filter.left,
-                        filter.right,
-                        filter.compare
-                    );
+                    auto* probe = staticWalk && staticWalk->pending == &filter.left ? staticWalk.get() : nullptr;
+                    auto direct = CompareComponentConstant(filter.left, filter.right, filter.compare, probe);
+                    PredicateResult match = direct ? std::move(*direct)
+                        : co_await ComparePredicateAsync(filter.left, filter.right, filter.compare, probe);
                     if (match.outcome
                         == AlgorithmSemanticPredicateOutcome::Fault)
                     {
@@ -4136,7 +4764,11 @@ private:
                     {
                         if (!BindQueryFrame(scope.contextSlot.value, value))
                             co_return ScopeFault("Scope predicate context exceeded the instruction budget");
-                        const auto match = co_await EvaluatePredicateAsync(predicate);
+                        auto* probe = staticWalk && staticWalk->pending == &predicate.left ? staticWalk.get() : nullptr;
+                        std::optional<PredicateResult> direct;
+                        if (predicate.kind == kernel::AlgorithmSemanticPredicateKind::Compare)
+                            direct = CompareComponentConstant(predicate.left, predicate.right, predicate.compare, probe, &predicate);
+                        const auto match = direct ? std::move(*direct) : co_await EvaluatePredicateAsync(predicate, probe);
                         if (match.outcome == AlgorithmSemanticPredicateOutcome::Fault)
                             co_return ScopeFault(match.message);
                         if (match.outcome != AlgorithmSemanticPredicateOutcome::Match)
@@ -4146,10 +4778,37 @@ private:
                         }
                     }
                 }
-                if (keep) filtered.push_back(value);
+                if (keep)
+                {
+                    filtered.push_back(value);
+                    if (firstOnly) break;
+                }
+                if (staticWalk && staticWalk->first.positions)
+                {
+                    std::uint64_t work = 0;
+                    const auto next = staticWalk->Next(ordinal, work);
+                    if (next == ordinal + 1) continue;
+                    auto available = query_.budget;
+                    if (work > std::numeric_limits<std::uint32_t>::max()
+                        || !available.Consume(static_cast<std::uint32_t>(work)))
+                    {
+                        staticWalk->first = {};
+                        staticWalk->pending = nullptr;
+                        continue;
+                    }
+                    if (!ConsumeWork(static_cast<std::size_t>(work)))
+                        co_return ScopeFault("Semantic expression exceeded the instruction budget");
+                    ordinal = next - 1;
+                    if (!BindQueryFrame(scope.contextSlot.value, staticWalk->Candidate(query_.catalog, ordinal)))
+                        co_return ScopeFault("Scope filter context exceeded the instruction budget");
+                    if (scope.filters.empty()) predicateSpan_ = scope.predicates.front().sourceSpan;
+                    if (!skipped) measured.CacheHit();
+                    skipped = true;
+                }
             }
             output.values = std::move(filtered);
         }
+        else if (firstOnly && output.values.size() > 1) output.values.resize(1);
         const std::size_t count = output.values.size();
         if ((scope.type.cardinality
                 == kernel::AlgorithmSemanticCardinality::ExactlyOne
@@ -4164,6 +4823,9 @@ private:
         }
         if (count == 0) output.status = SemanticStatus::Empty;
         measured.Observe(count);
+        if (scan)
+            scan->PhaseResult((scope.sourceSpan.IsKnown() ? scope.sourceSpan : currentSpan_).begin,
+                query_.budget.Consumed() - workBefore, count, 0, 0, 0);
         if (cacheKey && count <= 65536)
         {
             const auto existing = fieldScopes_.find(*cacheKey);
@@ -4178,7 +4840,7 @@ private:
                 std::optional<ScopeValue> last;
                 if (!candidates.empty()) last = ScopeValue{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
                     scope.queryType, candidates.back().value, {}};
-                const auto work = query_.budget.Report().instructionsConsumed - workBefore - (saveFrame && last ? 1 : 0);
+                const auto work = query_.budget.Consumed() - workBefore - (saveFrame && last ? 1 : 0);
                 fieldScopes_.emplace(*cacheKey, CachedFieldScope{cacheGeneration, output, std::move(last), work});
                 fieldScopeItems_ += count;
             }
@@ -4194,7 +4856,7 @@ private:
     // C1: every logical/quantified predicate uses a continuation frame;
     // only the leaf operations still call the existing Expression and Scope APIs.
     SemanticTask<PredicateResult> EvaluatePredicateLeafAsync(
-        const kernel::AlgorithmSemanticPredicate& predicate)
+        const kernel::AlgorithmSemanticPredicate& predicate, StaticFilterWalk* probe)
     {
         switch (predicate.kind)
         {
@@ -4202,8 +4864,6 @@ private:
             co_return {predicate.literal
                 ? AlgorithmSemanticPredicateOutcome::Match
                 : AlgorithmSemanticPredicateOutcome::NoMatch, {}};
-        case kernel::AlgorithmSemanticPredicateKind::Compare:
-            co_return co_await ComparePredicateAsync(predicate.left, predicate.right, predicate.compare);
         case kernel::AlgorithmSemanticPredicateKind::QueryCountAtLeast:
         {
             std::size_t count = 0;
@@ -4267,7 +4927,7 @@ private:
     }
 
     SemanticTask<PredicateResult> EvaluatePredicateAsync(
-        const kernel::AlgorithmSemanticPredicate& predicate)
+        const kernel::AlgorithmSemanticPredicate& predicate, StaticFilterWalk* probe = nullptr)
     {
         using Kind = kernel::AlgorithmSemanticPredicateKind;
         struct WorkFrame
@@ -4281,7 +4941,11 @@ private:
             AlgorithmSemanticPredicateOutcome unresolved =
                 AlgorithmSemanticPredicateOutcome::NoMatch;
         };
-        std::vector<WorkFrame> work{{&predicate}};
+        alignas(WorkFrame) std::byte scratch[4 * sizeof(WorkFrame)];
+        std::pmr::monotonic_buffer_resource local(scratch, sizeof(scratch));
+        std::pmr::vector<WorkFrame> work(&local);
+        work.reserve(4);
+        work.push_back({&predicate});
         std::optional<PredicateResult> completed;
         while (!work.empty())
         {
@@ -4300,12 +4964,16 @@ private:
                 }
                 switch (node.kind)
                 {
-                case Kind::Literal:
                 case Kind::Compare:
+                    completed = CompareComponentConstant(node.left, node.right, node.compare, probe);
+                    if (!completed) completed = co_await ComparePredicateAsync(node.left, node.right, node.compare, probe);
+                    work.pop_back();
+                    continue;
+                case Kind::Literal:
                 case Kind::QueryCountAtLeast:
                 case Kind::ScheduledEventTypeEquals:
                 case Kind::RngModuloEquals:
-                    completed = co_await EvaluatePredicateLeafAsync(node);
+                    completed = co_await EvaluatePredicateLeafAsync(node, probe);
                     work.pop_back();
                     continue;
                 case Kind::And:
@@ -4332,6 +5000,26 @@ private:
                             "quantified predicate has no Scope"};
                         work.pop_back();
                         continue;
+                    }
+                    if (node.children.empty())
+                    {
+                        if (const auto count = OneHopSize(*node.scope))
+                        {
+                            using Outcome = AlgorithmSemanticPredicateOutcome;
+                            if (!ConsumeWork(*count + 2))
+                                completed = PredicateResult{Outcome::Fault, "Semantic Scope traversal exceeded the instruction budget"};
+                            else if (*count && !SaveQueryFrame(node.scope->contextSlot.value))
+                                completed = PredicateResult{Outcome::Fault, "Predicate context exceeded the instruction budget"};
+                            else
+                            {
+                                const bool match = node.kind == Kind::All || (node.kind == Kind::Exists
+                                    ? *count != 0 : *count >= node.minimumCount
+                                        && (!node.maximumCount || *count <= *node.maximumCount));
+                                completed = PredicateResult{match ? Outcome::Match : Outcome::NoMatch, {}};
+                            }
+                            work.pop_back();
+                            continue;
+                        }
                     }
                     frame.scope = co_await EvaluateScopeAsync(*node.scope);
                     if (frame.scope.status == SemanticStatus::Fault)
@@ -4555,13 +5243,13 @@ private:
         {
             ExpressionResult evaluated = co_await EvaluateExpressionAsync(*effect.operand);
             if (evaluated.status != SemanticStatus::Ok
-                || evaluated.values.size() != 1)
+                || !evaluated.value)
             {
                 co_return ExecutionFailure(evaluated.message.empty()
                     ? "Semantic Effect operand is not a scalar value"
                     : evaluated.message);
             }
-            operand = std::move(evaluated.values.front());
+            operand = std::move(*evaluated.value);
         }
         switch (effect.kind)
         {
@@ -4697,7 +5385,7 @@ private:
             co_return co_await InvokeContextAsync(effect, *target, operand);
         case kernel::AlgorithmSemanticEffectKind::CallContext:
         {
-            if (effect.callIfDefined && !effect.contextProgram.value) break;
+            if ((effect.callIfDefined || effect.callIfSubjectMatches) && !effect.contextProgram.value) break;
             if (staging_ && !staging_->FlushStaged()) co_return ExecutionFailure("staged component writes were rejected");
             if (tick > std::numeric_limits<std::uint64_t>::max() - effect.dueTickOffset)
                 co_return ExecutionFailure("context call due tick overflowed");
@@ -4745,6 +5433,7 @@ private:
                 auto context = query_;
                 context.subject = *target;
                 context.roles.clear();
+                context.inputs = &call.inputs;
                 for (const auto& role : call.roles)
                 {
                     if (role.Kind() == MechanismValueKind::Null) context.roles.push_back(std::nullopt);
@@ -4759,6 +5448,23 @@ private:
                 if (eligibility.outcome == AlgorithmSemanticPredicateOutcome::NoMatch) break;
                 if (eligibility.outcome != AlgorithmSemanticPredicateOutcome::Match)
                     co_return ExecutionFailure("context call eligibility is indeterminate: " + eligibility.message);
+                const auto* compiled = query_.catalog.FindContextProgram(call.program);
+                if (!effect.dueTickOffset && compiled && compiled->admitOnSchedule)
+                {
+                    if (!staging_ || compiled->entries.empty() || contextInvocationDepth_ >= 32)
+                        co_return ExecutionFailure("admission requires a staged context within the call depth limit");
+                    const auto& effects = compiled->entries.front().transaction.effects;
+                    if (!ConsumeWork(effects.contextSlotCount))
+                        co_return ExecutionFailure("admission exceeds the context frame budget");
+                    call.admitted = true;
+                    std::vector<kernel::WorldCommand> commands;
+                    commands.push_back(kernel::WorldCommand::ScheduleEvent(kernel::ContextCallEventType(), {},
+                        tick, 0, kernel::EncodeContextCall(call)));
+                    if (!staging_->Apply(std::move(commands), effect.sourceSpan))
+                        co_return ExecutionFailure("admission could not enqueue the context call");
+                    context.rng = &staging_->Rng();
+                    co_return co_await RunContextBodyAsync(effects, context, ContextEffectPhase::Admission);
+                }
             }
             output.commands.push_back(kernel::WorldCommand::ScheduleEvent(kernel::ContextCallEventType(), {},
                 tick + effect.dueTickOffset, 0, kernel::EncodeContextCall(call)));
@@ -4986,15 +5692,15 @@ private:
         {
             auto argument = EvaluateExpression(call.arguments[index]);
             currentSpan_ = callSpan;
-            if (argument.status != SemanticStatus::Ok || argument.values.size() != 1)
+            if (argument.status != SemanticStatus::Ok || !argument.value)
                 return reject(argument.message.empty()
                     ? "template argument is missing or is not exactly one value" : argument.message);
             const auto expected = call.definition->parameterTypes[index];
             if ((expected != MechanismValueKind::Integer && expected != MechanismValueKind::Decimal
                     && expected != MechanismValueKind::String && expected != MechanismValueKind::Boolean)
-                || argument.values.front().Kind() != expected)
+                || argument.value->Kind() != expected)
                 return reject("template argument does not exactly match its parameter type");
-            saved.parameters.push_back(argument.values.front().Take());
+            saved.parameters.push_back(std::move(*argument.value));
         }
         const auto* target = Frame(call.targetContextSlot);
         if (!target) return reject("template target context is missing");
@@ -5097,11 +5803,32 @@ private:
 
     SemanticTask<BytecodeTransactionOutcome> ExecuteBlocksIterativeAsync(
         const kernel::AlgorithmSemanticEffectBlock& root,
-        const ScopeValue* initial)
+        const ScopeValue* initial,
+        ContextEffectPhase effectPhase = ContextEffectPhase::All)
     {
         using Block = kernel::AlgorithmSemanticEffectBlock;
         using Step = Block::Step;
         using StepKind = Block::StepKind;
+        struct BlockTiming
+        {
+            SemanticExecutor& owner;
+            ExecutionProfileSpan span;
+            source::SourceLocation location;
+            std::uint64_t instructions;
+            std::size_t commands, replays, conflicts, matches{};
+
+            BlockTiming(SemanticExecutor& executor, source::SourceLocation origin, std::size_t depth)
+                : owner(executor), span("effect_phase", depth), location(origin),
+                  instructions(owner.query_.budget.Consumed()),
+                  commands(owner.staging_->CommandCount()), replays(owner.profileReplays_), conflicts(owner.profileConflicts_) {}
+
+            ~BlockTiming()
+            {
+                span.PhaseResult(location, owner.query_.budget.Consumed() - instructions,
+                    matches, owner.staging_->CommandCount() - commands, owner.profileReplays_ - replays,
+                    owner.profileConflicts_ - conflicts);
+            }
+        };
         struct WorkFrame
         {
             enum class Phase : std::uint8_t { Enter, NextIteration, Steps } phase = Phase::Enter;
@@ -5113,6 +5840,7 @@ private:
             std::unique_ptr<SemanticProfileSpan> measured;
             // Stable allocation: templateParameters_ points into saved->parameters.
             std::unique_ptr<TemplateExecutionFrame> saved;
+            std::unique_ptr<BlockTiming> timing;
 
             explicit WorkFrame(const Block& target, const ScopeValue* bound = nullptr)
                 : block(&target)
@@ -5176,6 +5904,8 @@ private:
             const Block& block = *frame.block;
             if (frame.phase == WorkFrame::Phase::Enter)
             {
+                if (executionProfileSink && invocation_ && staging_ && !initial && !parallelDepth_ && work.size() <= 4)
+                    frame.timing = std::make_unique<BlockTiming>(*this, block.sourceSpan.begin, work.size());
                 if (semanticProfileSession)
                     frame.measured = std::make_unique<SemanticProfileSpan>(
                         SemanticProfileStage::Block, block.sourceSpan);
@@ -5207,6 +5937,7 @@ private:
                 }
                 ScopeResult scope = co_await EvaluateScopeAsync(block.scope);
                 if (frame.measured) frame.measured->Observe(scope.values.size());
+                if (frame.timing) frame.timing->matches = scope.values.size();
                 if (scope.status == SemanticStatus::Fault)
                     co_return fail(ExecutionFailure(scope.message));
                 if (scope.values.size() < block.minimumMatches
@@ -5323,6 +6054,12 @@ private:
             {
                 frame.phase = WorkFrame::Phase::NextIteration;
                 continue;
+            }
+            if (effectPhase != ContextEffectPhase::All && &block == &root)
+            {
+                const auto* invocation = step.kind == StepKind::Block ? block.blocks[step.index].templateCall.get() : nullptr;
+                const bool common = invocation && invocation->definition && invocation->definition->contextProgramBody;
+                if (common != (effectPhase == ContextEffectPhase::Admission)) continue;
             }
             if (step.kind == StepKind::Effect)
             {
@@ -5496,7 +6233,6 @@ private:
         std::size_t publishedAt = std::numeric_limits<std::size_t>::max();
         std::size_t replayedChunks = 0;
         std::size_t conflictChunks = 0;
-        std::size_t lastConflict = 0;
         std::size_t lastWriteAt = 0;
         bool conflictBackoff = false;
         bool throughputBackoff = false;
@@ -5510,6 +6246,7 @@ private:
             bool everything = false;
             std::vector<std::uint64_t> digests;
             digests.reserve(writes.size());
+            std::unordered_set<std::uint64_t> columns;
             for (const auto& access : writes)
             {
                 if (access.kind == kernel::WorldAccessKind::Everything)
@@ -5521,6 +6258,15 @@ private:
                 {
                     digests.push_back(kernel::DigestWorldAccess(access));
                     lastWriter[digests.back()] = taken;
+                    if (access.kind == kernel::WorldAccessKind::ComponentField)
+                    {
+                        const auto column = kernel::DigestWorldAccess(kernel::WorldAccessKind::ComponentColumn, access.b, 0, access.c);
+                        if (columns.insert(column).second)
+                        {
+                            digests.push_back(column);
+                            lastWriter[column] = taken;
+                        }
+                    }
                 }
             }
             std::lock_guard<std::mutex> lock(mutex);
@@ -5560,7 +6306,7 @@ private:
                     result.staging->LogWrites(&writes);
                     const WriteLogGuard guard{*result.staging};
                     AlgorithmExecutionBudget budget = from.budget;
-                    const std::uint64_t before = budget.Report().instructionsConsumed;
+                    const std::uint64_t before = budget.Consumed();
                     std::vector<MechanismValue> selfValues = from.selfValues;
                     kernel::MechanismLifecycleState lifecycle = from.lifecycle;
                     SemanticExecutor speculative(frame, *result.staging, budget, selfValues, lifecycle, slot.cancel);
@@ -5621,7 +6367,7 @@ private:
                             }
                         }
                     }
-                    result.work = budget.Report().instructionsConsumed - before;
+                    result.work = budget.Consumed() - before;
                     result.currentSpan = speculative.currentSpan_;
                     result.predicateSpan = speculative.predicateSpan_;
                     result.usable = !speculative.selfTouched_ && !speculative.budgetExceeded_
@@ -5744,12 +6490,9 @@ private:
                 const bool outdated = stale(*result);
                 if (outdated && lastWriteAt > result->from->taken)
                 {
-                    if (++conflictChunks > 1 && next - lastConflict <= 3)
-                    {
-                        conflictBackoff = true;
-                        return std::nullopt;
-                    }
-                    lastConflict = next;
+                    ++conflictChunks;
+                    conflictBackoff = true;
+                    return std::nullopt;
                 }
                 if (!outdated && result->usable && !result->writesEverything)
                 {
@@ -5886,6 +6629,10 @@ private:
         });
         if (!failed)
             BlockHistory().Record(&block, taken < chunkCount || throughputBackoff || serialChunks > chunkCount / 4);
+        profileReplays_ += replayedChunks;
+        profileConflicts_ += conflictChunks;
+        if (executionProfileSink && conflictChunks)
+            ExecutionProfileSpan{"parallel_chunks_conflicted", conflictChunks};
         if (executionProfileSink && replayedChunks)
             ExecutionProfileSpan{"parallel_chunks_replayed", replayedChunks};
         // Whatever the workers left is released here, on this thread, now
@@ -5897,6 +6644,7 @@ private:
     // What Scope, Expression and Predicate read. Always present.
     SemanticQueryContext query_;
     const AlgorithmInvocationContext* invocation_ = nullptr;
+    std::size_t profileReplays_ = 0, profileConflicts_ = 0;
     std::vector<MechanismValue>& selfValues_;
     kernel::MechanismLifecycleState& lifecycle_;
     Frames frames_;
@@ -6010,7 +6758,8 @@ SemanticScopeResult EvaluateSemanticScope(
 
 SemanticPredicateResult EvaluateSemanticPredicate(
     const kernel::AlgorithmSemanticQueryPredicate& predicate,
-    const SemanticQueryContext& context
+    const SemanticQueryContext& context,
+    bool admitted
 )
 {
     kernel::AlgorithmSemanticProgram program;
@@ -6020,7 +6769,7 @@ SemanticPredicateResult EvaluateSemanticPredicate(
     kernel::MechanismLifecycleState lifecycle =
         kernel::MechanismLifecycleState::Active;
     return SemanticExecutor(program, context, selfValues, lifecycle)
-        .EvaluatePredicateStandalone(predicate);
+        .EvaluatePredicateStandalone(predicate, admitted);
 }
 
 BytecodeTransactionOutcome LowerSemanticContextEffects(
@@ -6050,7 +6799,7 @@ BytecodeTransactionOutcome LowerSemanticContextEffects(
     kernel::MechanismLifecycleState lifecycle = kernel::MechanismLifecycleState::Active;
     SemanticExecutor executor(program, query, selfValues, lifecycle, &staging);
     executor.SetWorkers(context.workers);
-    return staging.Complete(executor.LowerContextEffects(effects));
+    return staging.Complete(executor.LowerContextEffects(effects, context.phase));
 }
 
 SemanticPredicateResult EvaluateContextProgramPrecondition(

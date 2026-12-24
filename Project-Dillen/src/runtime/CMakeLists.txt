@@ -20,6 +20,8 @@ dillen_add_component(
         declarative_algorithm_vm.hpp
         kernel_runtime.cpp
         kernel_runtime.hpp
+        prepared_lua.cpp
+        prepared_lua.hpp
         context_call_runtime.cpp
         mechanism_scheduler.cpp
         mechanism_scheduler.hpp
@@ -32,6 +34,7 @@ dillen_add_component(
 )
 
 add_library(dillen::runtime ALIAS project_dillen_runtime)
+target_link_libraries(project_dillen_runtime PRIVATE dillen::lua)
 
 # Stackless semantic continuations require C++20 only in the Runtime library.
 target_compile_features(project_dillen_runtime PRIVATE cxx_std_20)

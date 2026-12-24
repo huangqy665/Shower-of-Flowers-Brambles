@@ -1,6 +1,9 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -45,7 +48,25 @@ enum class WorldAccessKind : std::uint8_t
     Mechanism,
     ScheduledEvents,
     // a = RNG stream.
-    RngStream
+    RngStream,
+    EntityRecord,
+    EntityDefinition,
+    EntityType,
+    EntityCount,
+    EntityAll,
+    ComponentOwners,
+    ComponentTypes,
+    ComponentCount,
+    ComponentAll,
+    RelationCount,
+    RelationAll,
+    MechanismDefinition,
+    MechanismType,
+    MechanismField,
+    MechanismRole,
+    MechanismCount,
+    MechanismAll,
+    ComponentColumn
 };
 
 struct WorldAccess
@@ -91,6 +112,31 @@ constexpr std::uint64_t DigestWorldAccess(const WorldAccess& access) noexcept
     return DigestWorldAccess(access.kind, access.a, access.b, access.c);
 }
 
+struct WorldQueryReads
+{
+    static constexpr std::size_t MaxAccesses = 262144;
+    std::vector<WorldAccess> accesses;
+    std::size_t sorted = 0;
+
+    bool Record(WorldAccess access)
+    {
+        if (!accesses.empty() && accesses.back() == access) return true;
+        if (accesses.size() == MaxAccesses && sorted < MaxAccesses * 3 / 4)
+        {
+            std::sort(accesses.begin(), accesses.end());
+            accesses.erase(std::unique(accesses.begin(), accesses.end()), accesses.end());
+            sorted = accesses.size();
+        }
+        if (sorted && std::binary_search(accesses.begin(), accesses.begin() + sorted, access)) return true;
+        if (accesses.size() == MaxAccesses) return false;
+        accesses.push_back(access);
+        return true;
+    }
+    bool tick = false;
+    bool revision = false;
+    bool publication = false;
+};
+
 struct WorldReadLog
 {
     // Digests of what was read, in no particular order and with repeats.
@@ -100,10 +146,16 @@ struct WorldReadLog
     // A read could not be recorded. The evaluation then counts as having
     // observed everything.
     bool overflowed = false;
+    std::optional<WorldQueryReads> query;
 };
 
 // The log of the speculative evaluation running on this thread, if any.
 inline thread_local WorldReadLog* activeWorldReadLog = nullptr;
+
+inline WorldQueryReads* ActiveWorldQueryReads() noexcept
+{
+    return activeWorldReadLog && activeWorldReadLog->query ? &*activeWorldReadLog->query : nullptr;
+}
 
 // Callable from noexcept readers: a failed append marks the log instead of
 // throwing.
@@ -111,7 +163,7 @@ inline void NoteWorldRead(WorldAccessKind kind, std::uint64_t a = 0, std::uint64
     std::uint32_t c = 0) noexcept
 {
     WorldReadLog* log = activeWorldReadLog;
-    if (!log || kind == WorldAccessKind::Topology) return;
+    if (!log) return;
     if (kind == WorldAccessKind::Everything)
     {
         log->everything = true;
@@ -119,12 +171,32 @@ inline void NoteWorldRead(WorldAccessKind kind, std::uint64_t a = 0, std::uint64
     }
     try
     {
-        log->reads.push_back(DigestWorldAccess(kind, a, b, c));
+        if (log->query)
+        {
+            if (log->overflowed || log->everything) return;
+            if (kind == WorldAccessKind::Topology || kind == WorldAccessKind::RngStream
+                || kind > WorldAccessKind::MechanismAll)
+            {
+                log->everything = true;
+                return;
+            }
+            if (!log->query->Record({kind, a, b, c})) log->overflowed = true;
+        }
+        else if (kind != WorldAccessKind::Topology)
+            log->reads.push_back(DigestWorldAccess(kind, a, b, c));
     }
     catch (...)
     {
         log->overflowed = true;
     }
+}
+
+inline void NoteWorldQueryRead(const WorldAccess& query,
+    const WorldAccess& replay = {WorldAccessKind::Topology}) noexcept
+{
+    if (!activeWorldReadLog) return;
+    const auto& access = activeWorldReadLog->query ? query : replay;
+    NoteWorldRead(access.kind, access.a, access.b, access.c);
 }
 
 // Routes this thread's reads into `log` until destroyed. A null log pauses

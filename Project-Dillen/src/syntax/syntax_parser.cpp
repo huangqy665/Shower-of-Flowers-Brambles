@@ -85,7 +85,6 @@ public:
         }
     }
 
-private:
     Token Next(std::vector<Diagnostic>& diagnostics)
     {
         SkipTrivia();
@@ -132,6 +131,7 @@ private:
         }
     }
 
+private:
     void SkipTrivia()
     {
         while (!AtEnd())
@@ -760,6 +760,67 @@ ParseResult ParseStructuredText(
     Parser parser(result.document.tokens, result.diagnostics);
     result.document.root = parser.ParseRoot();
     return result;
+}
+
+std::vector<Diagnostic> VisitStructuredGroups(
+    std::string_view source,
+    SourceId sourceId,
+    const std::function<void(const Node&)>& consume)
+{
+    Lexer lexer(source, sourceId);
+    std::vector<Diagnostic> diagnostics;
+    std::vector<Token> tokens;
+    std::size_t depth = 0;
+    for (;;)
+    {
+        const auto token = lexer.Next(diagnostics);
+        if (!diagnostics.empty()) return diagnostics;
+        if (token.kind == TokenKind::LeftBrace) ++depth;
+        if (token.kind == TokenKind::RightBrace && depth) --depth;
+        tokens.push_back(token);
+        const bool finished = token.kind == TokenKind::End;
+        if (!finished)
+        {
+            if (depth || token.kind != TokenKind::RightBrace || tokens.size() < 8192) continue;
+            tokens.push_back({TokenKind::End, {}, {token.span.end, token.span.end}});
+        }
+        Parser parser(tokens, diagnostics);
+        const auto group = parser.ParseRoot();
+        if (!diagnostics.empty()) return diagnostics;
+        if (!group.entries.empty()) consume(group);
+        if (finished) return diagnostics;
+        tokens.clear();
+    }
+}
+
+bool RecoverBlockBoundaries(ParseResult& result)
+{
+    const auto& tokens = result.document.tokens;
+    if (result.diagnostics.empty() || tokens.empty() || tokens.back().kind != TokenKind::End) return false;
+    for (const auto& issue : result.diagnostics)
+        if (issue.code != "syntax.unterminated_block" && issue.code != "syntax.unexpected_closing_brace") return false;
+    ParseResult candidate;
+    auto& balanced = candidate.document.tokens;
+    balanced.reserve(tokens.size());
+    std::size_t depth = 0;
+    for (const auto& token : tokens)
+    {
+        if (token.kind == TokenKind::End) break;
+        if (token.kind == TokenKind::LeftBrace) ++depth;
+        if (token.kind == TokenKind::RightBrace)
+        {
+            if (depth == 0) continue;
+            --depth;
+        }
+        balanced.push_back(token);
+    }
+    balanced.insert(balanced.end(), depth, Token{TokenKind::RightBrace, "}", tokens.back().span});
+    balanced.push_back(tokens.back());
+    Parser parser(balanced, candidate.diagnostics);
+    candidate.document.root = parser.ParseRoot();
+    if (!candidate.Succeeded()) return false;
+    result = std::move(candidate);
+    return true;
 }
 
 std::string DecodeQuotedString(std::string_view source)

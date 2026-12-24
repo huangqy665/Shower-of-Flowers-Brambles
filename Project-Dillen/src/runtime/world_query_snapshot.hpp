@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -10,6 +11,7 @@
 #include "algorithm_inbox.hpp"
 #include "authoritative_world.hpp"
 #include "mechanism_query_snapshot.hpp"
+#include "world_read_log.hpp"
 
 namespace dillen::runtime {
 
@@ -64,6 +66,11 @@ public:
     const world::ComponentRecord* Find(
         kernel::EntityId owner,
         kernel::ComponentTypeId type
+    ) const;
+    const kernel::SharedMechanismValue* FindFieldHandle(
+        kernel::EntityId owner,
+        kernel::ComponentTypeId type,
+        kernel::ComponentFieldSlotId field
     ) const;
     const kernel::MechanismValue* FindField(
         kernel::EntityId owner,
@@ -145,6 +152,7 @@ class WorldQuerySnapshot
 {
 public:
     bool IsPublished() const noexcept;
+    bool SameLineage(const WorldQuerySnapshot& other) const noexcept;
     const WorldQueryStamp& Stamp() const noexcept;
     std::uint64_t Publication() const noexcept;
     std::uint64_t Tick() const noexcept;
@@ -161,12 +169,17 @@ public:
 
 private:
     friend class WorldQueryService;
+    friend class WorldQueryDependencies;
+    friend class WorldQueryTransition;
+    struct Lineage {};
 
+    std::array<bool, 5> SharedStores(const WorldQuerySnapshot& other) const noexcept;
     void Publish(
         const world::AuthoritativeWorld& world,
         std::uint64_t publication
     );
 
+    std::shared_ptr<const Lineage> lineage_;
     WorldQueryStamp stamp_;
     EntityQuerySnapshot entities_;
     ComponentQuerySnapshot components_;
@@ -174,6 +187,35 @@ private:
     kernel::MechanismQuerySnapshot mechanisms_;
     ScheduledEventQuerySnapshot scheduledEvents_;
     bool published_ = false;
+};
+
+class WorldQueryTransition
+{
+public:
+    WorldQueryTransition(const WorldQuerySnapshot& prior, const WorldQuerySnapshot& next);
+
+private:
+    friend class WorldQueryDependencies;
+    const WorldQuerySnapshot& prior_;
+    const WorldQuerySnapshot& next_;
+    std::array<bool, 5> shared_;
+    std::vector<kernel::WorldAccess> changedRecords_;
+    std::vector<kernel::WorldAccess> changedFields_;
+    bool aligned_ = false;
+};
+
+class WorldQueryDependencies
+{
+public:
+    WorldQueryDependencies() { log_.query.emplace(); }
+    kernel::WorldReadLog& Log() noexcept { return log_; }
+    void Seal();
+    bool Unchanged(const WorldQuerySnapshot& prior, const WorldQuerySnapshot& next) const;
+    bool Unchanged(const WorldQueryTransition& transition) const;
+
+private:
+    kernel::WorldReadLog log_;
+    bool sealed_ = false;
 };
 
 using WorldQuerySnapshotHandle =
@@ -192,6 +234,8 @@ public:
     WorldQuerySnapshotHandle Acquire() const noexcept;
 
 private:
+    std::shared_ptr<const WorldQuerySnapshot::Lineage> lineage_ =
+        std::make_shared<WorldQuerySnapshot::Lineage>();
     WorldQuerySnapshotHandle current_;
     std::uint64_t nextPublication_ = 1;
 };

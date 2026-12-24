@@ -5,18 +5,9 @@ dillen_add_component(
         cli_inspector.hpp
         declared_session.cpp
         declared_session.hpp
-        standalone_session.cpp
-        standalone_session.hpp
-        standalone_memory_profile.cpp
-        standalone_memory_profile.hpp
-        world_clock.cpp
-        world_clock.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
     PUBLIC_LINKS
-        dillen::connector
-        dillen::world
-        dillen::runtime
-        dillen::persistence
+        dillen::initialization
 )
 
 add_library(dillen::host ALIAS project_dillen_host)

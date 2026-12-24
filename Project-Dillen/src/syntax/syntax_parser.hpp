@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -20,5 +21,13 @@ ParseResult ParseStructuredText(
 );
 
 std::string DecodeQuotedString(std::string_view source);
+
+std::vector<Diagnostic> VisitStructuredGroups(
+    std::string_view source,
+    SourceId sourceId,
+    const std::function<void(const Node&)>& consume
+);
+
+bool RecoverBlockBoundaries(ParseResult& result);
 
 }

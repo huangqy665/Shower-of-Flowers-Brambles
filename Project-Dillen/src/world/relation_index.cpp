@@ -154,13 +154,15 @@ std::vector<RelationRecord> RelationIndex::RemoveConnected(
 )
 {
     std::vector<kernel::RelationId> ids;
-    for (const auto& entry : Read().relations)
+    for (const auto& entry : Read().relationsByType)
     {
-        if (entry.second.source == entity || entry.second.target == entity)
-        {
-            ids.push_back(entry.first);
-        }
+        const auto& outgoing = Outgoing(entry.first, entity);
+        const auto& incoming = Incoming(entry.first, entity);
+        ids.insert(ids.end(), outgoing.begin(), outgoing.end());
+        ids.insert(ids.end(), incoming.begin(), incoming.end());
     }
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
     std::vector<RelationRecord> removed;
     removed.reserve(ids.size());
     for (const kernel::RelationId id : ids)

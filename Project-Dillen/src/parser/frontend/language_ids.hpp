@@ -90,4 +90,6 @@ inline constexpr parser::DefinitionTypeId kStaticDefinitionDocumentType =
     0x44494C4C454E2011ULL;
 inline constexpr parser::DefinitionTypeId kStaticDefinitionTableDocumentType =
     0x44494C4C454E2012ULL;
+inline constexpr parser::ParserId kLuaParser = 0x44494C4C454E1013ULL;
+inline constexpr parser::DefinitionTypeId kLuaDocumentType = 0x44494C4C454E2013ULL;
 }

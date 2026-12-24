@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <iterator>
+#include <limits>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "world_transaction_executor.hpp"
@@ -240,52 +242,133 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransaction(
     return ApplySemanticTransactionCore(program, arguments, currentTick, policy, 0);
 }
 
-SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
-    const kernel::AlgorithmSemanticContextTransaction& program,
-    const SemanticEffectArguments& arguments,
-    std::uint64_t currentTick,
-    const kernel::AlgorithmExecutionPolicy& policy,
-    std::uint64_t consumeContextCall
-)
+namespace {
+
+bool EvaluateTransaction(const kernel::AlgorithmSemanticContextTransaction& program,
+    const SemanticEffectArguments& arguments, std::uint64_t currentTick,
+    const kernel::AlgorithmExecutionPolicy& policy, const world::AuthoritativeWorld& state,
+    const kernel::FrozenRuntimeCatalog& catalog, const kernel::WorkerPool* workers, SemanticTransactionResult& result,
+    bool admitted = false)
 {
-    SemanticTransactionResult result;
-    ExecutionProfileSpan transactionProfile("semantic_transaction", arguments.subject ? arguments.subject->id : 0);
     if (!program.resolved || !program.Precondition().resolved || !program.effects.resolved)
-        return result;
-    if (program.catalogFingerprint != catalog_.Fingerprint())
+        return false;
+    if (program.catalogFingerprint != catalog.Fingerprint())
     {
         result.status = SemanticTransactionStatus::CatalogMismatch;
-        return result;
+        return false;
     }
-    if (currentTick < world_.Tick())
+    if (currentTick < state.Tick())
     {
         result.status = SemanticTransactionStatus::TickRegression;
-        return result;
+        return false;
     }
     AlgorithmExecutionBudget budget(policy);
     WorldQueryService currentView;
-    const auto current = currentView.Publish(world_);
-    SemanticQueryContext query{*current, current->Mechanisms(), catalog_, budget};
+    const auto current = currentView.Publish(state);
+    SemanticQueryContext query{*current, current->Mechanisms(), catalog, budget};
     query.subject = arguments.subject;
     query.roles = arguments.roles;
     query.inputs = &arguments.inputs;
-    result.precondition = EvaluateSemanticPredicate(program.Precondition(), query);
+    result.precondition = EvaluateSemanticPredicate(program.Precondition(), query, admitted);
     result.budget = budget.Report();
     if (result.precondition.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match)
     {
         result.status = SemanticTransactionStatus::PreconditionRejected;
-        return result;
+        return false;
     }
     ExecutionProfileSpan lowerProfile("lower_effects");
     result.effects = LowerSemanticContextEffects(program.effects,
-        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles, workers_, &arguments.inputs});
+        SemanticEffectContext{state, catalog, budget, currentTick, arguments.subject, arguments.roles, workers, &arguments.inputs,
+            admitted ? ContextEffectPhase::Response : ContextEffectPhase::All});
     lowerProfile.Finish(&result.effects.commands);
     result.budget = budget.Report();
     if (!result.effects)
     {
         result.status = SemanticTransactionStatus::EffectsRejected;
-        return result;
+        return false;
     }
+    return true;
+}
+
+}
+
+std::optional<ContextBatchResult> KernelRuntime::TryApplyContextBatch(
+    kernel::ContextProgramId program, kernel::EntityTypeId type, const std::vector<kernel::EntityId>& subjects,
+    const kernel::AlgorithmExecutionPolicy& policy)
+{
+    if (subjects.empty() || world_.Tick() != 0 || eventRetention_ != WorldEventRetention::DispatchOnly
+        || hasEventAlgorithms_ || catalog_.HasAlgorithmEntryPoint(kernel::AlgorithmEntryPoint::Command))
+        return std::nullopt;
+    const auto* compiled = catalog_.FindContextProgram(program);
+    if (!compiled) return std::nullopt;
+    const auto entry = std::find_if(compiled->entries.begin(), compiled->entries.end(),
+        [](const auto& candidate) { return !candidate.id; });
+    if (entry == compiled->entries.end()) return std::nullopt;
+
+    world::WorldTransactionBatch batch(world_, catalog_, world_.Tick());
+    if (!batch.IsOpen()) return std::nullopt;
+    ContextBatchResult report;
+    auto revision = world_.Revision();
+    auto nextFact = events_.NextSequence();
+    for (const auto subject : subjects)
+    {
+        SemanticEffectArguments arguments;
+        arguments.subject = SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
+            type.value, subject.value, {}};
+        SemanticTransactionResult result;
+        ExecutionProfileSpan transactionProfile("semantic_transaction", subject.value);
+        if (!EvaluateTransaction(entry->transaction, arguments, world_.Tick(), policy,
+                batch.WorkingWorld(revision), catalog_, workers_, result))
+        {
+            report.rejected = subject;
+            report.failure = std::move(result);
+            return report;
+        }
+        report.peakInstructions = std::max(report.peakInstructions,
+            static_cast<std::size_t>(result.budget.instructionsConsumed));
+        report.peakCommands = std::max(report.peakCommands, result.effects.commands.size());
+        kernel::WorldTransaction transaction{std::move(result.effects.commands)};
+        std::size_t fields = 0;
+        ExecutionProfileSpan commitProfile("final_commit");
+        auto committed = batch.Apply(transaction, &fields);
+        const auto changes = fields + committed.changes.size();
+        commitProfile.Finish(&transaction.commands, changes);
+        if (!committed)
+        {
+            result.status = SemanticTransactionStatus::CommitRejected;
+            result.commit = std::move(committed);
+            result.effects.commands = std::move(transaction.commands);
+            report.rejected = subject;
+            report.failure = std::move(result);
+            return report;
+        }
+        if (changes >= std::numeric_limits<std::uint64_t>::max() - nextFact)
+            throw std::overflow_error("world event sequence exhausted");
+        nextFact += changes + 1;
+        if (changes) ++revision;
+    }
+    for (std::size_t index = 0; index < subjects.size(); ++index) commands_.ReserveSequence();
+    batch.Commit();
+    world_.revision_ = revision;
+    events_.nextSequence_ = nextFact;
+    lastAlgorithmEventSequence_ = nextFact - 1;
+    PublishSnapshots();
+    return report;
+}
+
+SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
+    const kernel::AlgorithmSemanticContextTransaction& program,
+    const SemanticEffectArguments& arguments,
+    std::uint64_t currentTick,
+    const kernel::AlgorithmExecutionPolicy& policy,
+    std::uint64_t consumeContextCall,
+    bool admitted
+)
+{
+    SemanticTransactionResult result;
+    ExecutionProfileSpan transactionProfile("semantic_transaction", arguments.subject ? arguments.subject->id : 0);
+    if (!EvaluateTransaction(program, arguments, currentTick, policy, world_, catalog_, workers_, result, admitted))
+        return result;
     if (consumeContextCall) result.effects.commands.push_back(kernel::WorldCommand::CancelEvent(consumeContextCall));
     kernel::WorldTransaction transaction{std::move(result.effects.commands)};
     ExecutionProfileSpan commitProfile("final_commit");
@@ -509,16 +592,18 @@ MechanismSchedulerTickResult KernelRuntime::RunTick(
         );
     }
 
-    lastTickAlgorithms_ = algorithmRuntime_.DispatchTick(
-        *querySnapshot_,
-        rngSnapshot_,
-        nextTick
-    );
-    ApplyAlgorithmReport(
-        lastTickAlgorithms_,
-        nextTick,
-        AlgorithmCommitMode::Standard
-    );
+    const auto phases = algorithmRuntime_.PlanTick(*querySnapshot_);
+    lastTickAlgorithms_.invocations.clear();
+    for (const auto& phase : phases)
+    {
+        auto report = algorithmRuntime_.DispatchTickPhase(
+            *querySnapshot_, rngSnapshot_, nextTick, phase.second);
+        ApplyAlgorithmReport(report, nextTick, AlgorithmCommitMode::Standard);
+        lastTickAlgorithms_.invocations.insert(
+            lastTickAlgorithms_.invocations.end(),
+            std::make_move_iterator(report.invocations.begin()),
+            std::make_move_iterator(report.invocations.end()));
+    }
     lastDestroyAlgorithms_ = algorithmRuntime_.DispatchDestroy(
         *querySnapshot_,
         rngSnapshot_,

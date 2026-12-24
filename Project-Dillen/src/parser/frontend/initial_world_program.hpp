@@ -13,6 +13,7 @@ struct InitialWorldProgram
     std::string entityTypeName;
     std::uint32_t instructionBudget = 0;
     parser::SourceSpan sourceSpan;
+    std::uint32_t whileEligibleLimit = 0;
 };
 
 struct InitialEntityComponent

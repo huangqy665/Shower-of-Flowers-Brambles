@@ -41,6 +41,7 @@ struct AlgorithmExecutionPolicy
         AlgorithmFailurePolicy::FailInstance;
     std::uint32_t scriptSliceInstructionBudget = 256;
     std::uint32_t scriptMemoryLimitBytes = 65536;
+    std::uint32_t tickPhase = 0;
 };
 
 struct AlgorithmFaultState

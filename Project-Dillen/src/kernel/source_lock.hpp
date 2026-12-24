@@ -40,6 +40,7 @@ public:
 
 private:
     friend class SourceLockBuilder;
+    friend struct InitializationAccess;
 
     std::vector<SourceLockEntry> entries_;
     std::string sourceMapDigest_;

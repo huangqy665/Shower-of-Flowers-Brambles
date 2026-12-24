@@ -1,5 +1,6 @@
 #include <charconv>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -25,6 +26,8 @@ void PrintUsage(std::ostream& output)
         << "options:\n"
         << "  --window --session <path>     open the declared interactive desktop\n"
         << "  --session <path>              load a declarative session (instead of source/root flags)\n"
+        << "  --initialize-only             prepare the selected session without entering gameplay\n"
+        << "  --load <path>                 restore a declared session without starting a new world\n"
         << "  --date <year.month.day>        select the initial history date\n"
         << "  --source <name>@<priority>=<path> add a Source Layer\n"
         << "  --extension <name>@<version>  add an Extension Ruleset\n"
@@ -106,12 +109,19 @@ int RunStandaloneCli(int argumentCount, char** arguments)
     dillen::host::StandaloneSessionConfig config;
     std::filesystem::path commandFile;
     std::filesystem::path sessionFile;
+    std::filesystem::path saveFile;
+    bool initializeOnly = false;
     std::optional<dillen::parser::NativeStateDate> date;
     bool explicitSources = false;
     bool showPrompt = true;
     for (int index = 1; index < argumentCount; ++index)
     {
         const std::string_view argument(arguments[index]);
+        if (argument == "--initialize-only")
+        {
+            initializeOnly = true;
+            continue;
+        }
         if (argument == "--help")
         {
             PrintUsage(std::cout);
@@ -129,7 +139,8 @@ int RunStandaloneCli(int argumentCount, char** arguments)
             return 2;
         }
         const std::string_view value(arguments[++index]);
-        if (argument == "--content-root")
+        if (argument == "--load") saveFile = std::string(value);
+        else if (argument == "--content-root")
         {
             explicitSources = true;
             config.contentRoot = std::string(value);
@@ -199,9 +210,28 @@ int RunStandaloneCli(int argumentCount, char** arguments)
     dillen::host::DeclaredSession declaredSession;
     dillen::host::StandaloneSessionReport startReport;
     config.nativeStateDate = date;
-    const bool started = sessionFile.empty() ? directSession.Start(config, startReport)
-        : declaredSession.Prepare(sessionFile, startReport)
-            && declaredSession.Select(date, startReport) && declaredSession.Begin(startReport);
+    if ((!saveFile.empty() && (date || initializeOnly || sessionFile.empty()))
+        || (initializeOnly && (sessionFile.empty() || !commandFile.empty())))
+    {
+        PrintUsage(std::cerr);
+        return 2;
+    }
+    bool started = sessionFile.empty() ? directSession.Start(config, startReport)
+        : declaredSession.Prepare(sessionFile, startReport);
+    if (started && std::getenv("DILLEN_CONTENT_AUDIT"))
+        for (const auto& diagnostic : startReport.diagnostics) std::cerr << diagnostic << '\n';
+    if (started && !saveFile.empty())
+    {
+        std::ifstream stream(saveFile, std::ios::binary | std::ios::ate);
+        const auto size = stream.tellg();
+        if (size <= 0 || size > std::streamoff{2147483648}) { std::cerr << "invalid save size\n"; return 4; }
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        stream.seekg(0);
+        if (!stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) return 4;
+        started = declaredSession.Load(bytes, startReport.message);
+    }
+    else if (started && !sessionFile.empty())
+        started = declaredSession.Select(date, startReport) && (initializeOnly || declaredSession.Begin(startReport));
     if (!started)
     {
         std::cerr << "startup failed: " << startReport.message << '\n';
@@ -218,6 +248,16 @@ int RunStandaloneCli(int argumentCount, char** arguments)
         return 3;
     }
 
+    if (initializeOnly)
+    {
+        if (declaredSession.Session()->HasDeferredInitialization())
+        {
+            std::cerr << "A preview checkpoint is not a prepared world\n";
+            return 3;
+        }
+        std::cout << "Dillen initialization complete\n";
+        return 0;
+    }
     auto& session = sessionFile.empty() ? directSession : *declaredSession.Session();
     dillen::host::CliInspector inspector(
         session.Runtime(), session.Catalog()

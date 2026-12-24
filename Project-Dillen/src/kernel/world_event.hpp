@@ -12,6 +12,10 @@ namespace dillen::persistence {
 class RuntimePersistenceService;
 }
 
+namespace dillen::runtime {
+class KernelRuntime;
+}
+
 namespace dillen::kernel {
 
 struct WorldTransactionCommittedEvent
@@ -85,6 +89,7 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend class runtime::KernelRuntime;
 
     void Publish(
         std::uint64_t tick,

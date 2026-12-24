@@ -1,13 +1,8 @@
 #pragma once
 
-#include "session_declaration.hpp"
-#include "standalone_session.hpp"
+#include "session_declaration_loader.hpp"
 
 namespace dillen::host {
-
-bool LoadSessionDeclaration(const std::filesystem::path& path,
-    authoring::SessionDeclaration& declaration, StandaloneSessionConfig& config,
-    StandaloneSessionReport& report);
 
 class DeclaredSession
 {

@@ -105,9 +105,11 @@ public:
     // Kernel Runtime reads this instead of a per-transaction republished Query
     // Snapshot when deciding whether an invocation target is still available.
     const kernel::MechanismInstanceStore& Mechanisms() const noexcept;
+    AuthoritativeWorld WorkingWorld(std::uint64_t revision) const;
 
     kernel::WorldTransactionResult Apply(
-        const kernel::WorldTransaction& transaction
+        const kernel::WorldTransaction& transaction,
+        std::size_t* summarizedFieldChanges = nullptr
     );
 
     // Moves the working copies into the authoritative world. After this the

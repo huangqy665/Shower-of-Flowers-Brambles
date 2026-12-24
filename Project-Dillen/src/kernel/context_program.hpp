@@ -32,6 +32,8 @@ struct ContextProgramDefinition
     std::vector<Predicate> predicates;
     AlgorithmSourceSpan sourceSpan;
     bool reportUnavailable = false;
+    MechanismValue metadata{MechanismValue::Object{}};
+    bool admitOnSchedule = false;
 };
 
 enum class ContextProgramRegisterResult
@@ -72,6 +74,8 @@ struct CompiledContextProgram
     std::vector<CompiledContextEntry> entries;
     AlgorithmSourceSpan sourceSpan;
     std::shared_ptr<const AlgorithmSemanticQueryPredicate> sharedPrecondition;
+    MechanismValue metadata{MechanismValue::Object{}};
+    bool admitOnSchedule = false;
 
     const AlgorithmSemanticQueryPredicate& Precondition() const noexcept
     {

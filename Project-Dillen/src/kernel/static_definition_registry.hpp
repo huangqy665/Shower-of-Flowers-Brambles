@@ -69,6 +69,7 @@ public:
     const std::vector<StaticDefinition>& All() const noexcept;
 
 private:
+    friend struct InitializationAccess;
     void RebuildIndex();
 
     std::vector<StaticDefinition> definitions_;

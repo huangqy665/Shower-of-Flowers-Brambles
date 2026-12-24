@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstdint>
@@ -11,10 +12,12 @@
 #include <iomanip>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -25,6 +28,7 @@
 
 #include "mechanism_command.hpp"
 #include "mechanism_instance.hpp"
+#include "execution_profile.hpp"
 #include "world_transaction.hpp"
 
 namespace dillen::host {
@@ -417,9 +421,9 @@ void CliInspector::PrintHelp(std::ostream& output) const
         << "show component <entity-id> <component-type-id>\n"
         << "show relation <id>\n"
         << "show mechanism <id>\n"
-        << "context check <program-name> <subject-entity-id> [role=entity-id ...]\n"
-        << "context predicate <program-name> <subject-entity-id> <predicate-name> [role=entity-id ...]\n"
-        << "context invoke <program-name> <subject-entity-id> <entry-name|-> [role=entity-id ...]\n"
+        << "context check <program-name> <subject-entity-id> [role=entity-id ...] [--budget=number]\n"
+        << "context predicate <program-name> <subject-entity-id> <predicate-name> [role=entity-id ...] [--budget=number]\n"
+        << "context invoke <program-name> <subject-entity-id> <entry-name|-> [role=entity-id ...] [--budget=number]\n"
         << "tick [count]\n"
         << "set mechanism <id> <field> <scalar-value>\n"
         << "set component <entity-id> <component-type-id> <field> <scalar-value>\n"
@@ -496,11 +500,20 @@ CliCommandResult CliInspector::ExecuteLine(
             kernel::AlgorithmSemanticScopeSubjectKind::Entity, subject->type.value, subjectId, {}};
         const auto& roles = program->entries.front().transaction.effects.subject.roles;
         arguments.roles.resize(roles.size());
+        kernel::AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 65536;
         for (std::size_t index = roleStart; index < tokens.size(); ++index)
         {
             const auto separator = tokens[index].find('=');
             if (separator == std::string::npos) return Failure(errors, "context role expects name=entity-id");
             const auto name = tokens[index].substr(0, separator);
+            if (name == "--budget")
+            {
+                if (index + 1 != tokens.size() || !ParseInteger(std::string_view(tokens[index]).substr(separator + 1),
+                    policy.instructionBudget) || !policy.instructionBudget)
+                    return Failure(errors, "context --budget expects a positive integer as the last argument");
+                continue;
+            }
             const auto role = std::find_if(roles.begin(), roles.end(),
                 [&](const auto& declared) { return declared.schema.name == name; });
             if (role == roles.end()) return Failure(errors, "unknown context role: " + name);
@@ -514,8 +527,6 @@ CliCommandResult CliInspector::ExecuteLine(
             arguments.roles[slot] = std::vector<kernel::MechanismReference>{
                 {kernel::MechanismReferenceKind::Entity, entity->type.value, entityId}};
         }
-        kernel::AlgorithmExecutionPolicy policy;
-        policy.instructionBudget = 65536;
         const auto outcomeName = [](kernel::AlgorithmSemanticPredicateOutcome outcome)
         {
             switch (outcome)
@@ -543,7 +554,7 @@ CliCommandResult CliInspector::ExecuteLine(
         output << "context=" << tokens[2] << " committed=" << (result ? "yes" : "no")
                << " precondition=" << outcomeName(result.precondition.outcome) << '\n';
         if (!result) return Failure(errors, "context transaction rejected; status=" + std::to_string(static_cast<int>(result.status))
-            + " " + result.precondition.message);
+            + " " + (result.effects.message.empty() ? result.precondition.message : result.effects.message));
         return {};
     }
     if (command == "tick")
@@ -555,14 +566,98 @@ CliCommandResult CliInspector::ExecuteLine(
         {
             return Failure(errors, "tick expects a count from 1 to 1000000");
         }
+        const auto* profile = std::getenv("DILLEN_CLOCK_PROFILE");
+        const bool timing = profile && std::string_view(profile) == "1";
+        const auto* detail = std::getenv("DILLEN_CONTEXT_PROFILE");
+        std::optional<runtime::SemanticProfileSession> semanticProfile;
+        if (detail && std::string_view(detail) == "2")
+        {
+            semanticProfile.emplace([&](const runtime::SemanticProfileRecord& record) {
+                if (record.overflow)
+                {
+                    errors << "DILLEN_SEMANTIC dropped=" << record.calls << '\n';
+                    return;
+                }
+                using Stage = runtime::SemanticProfileStage;
+                if (record.selfNanoseconds < 1000000
+                    && (record.stage != Stage::Block || record.inclusiveNanoseconds < 10000000)) return;
+                const auto stage = record.stage == Stage::Block ? "block"
+                    : record.stage == Stage::Scope ? "scope" : "expression";
+                errors << "DILLEN_SEMANTIC stage=" << stage << " at=" << record.source.begin.source
+                       << ':' << record.source.begin.line << ':' << record.source.begin.column
+                       << " kind=" << record.kind << " calls=" << record.calls
+                       << " self_us=" << record.selfNanoseconds / 1000
+                       << " inclusive_us=" << record.inclusiveNanoseconds / 1000
+                       << " items=" << record.items << " max_items=" << record.maximumItems
+                       << " hits=" << record.cacheHits << '\n';
+            });
+        }
+        using CostKey = std::tuple<std::string_view, std::uint64_t, std::size_t, std::uint64_t>;
+        struct Cost { std::size_t calls = 0; std::uint64_t micros = 0; std::uint64_t items = 0; };
+        std::map<CostKey, Cost> costs;
+        std::optional<runtime::ExecutionProfileSession> contextProfile;
+        if (detail && std::string_view(detail) == "1")
+        {
+            contextProfile.emplace([&](const runtime::ExecutionProfileRecord& record) {
+                if (record.begin) return;
+                const std::string_view stage(record.stage);
+                if (stage == "scope_scan" || stage == "context_condition")
+                {
+                    const bool scan = stage == "scope_scan";
+                    auto& cost = costs[{stage, record.location.source, record.location.line, scan ? 0 : record.subject}];
+                    ++cost.calls;
+                    cost.micros += record.elapsedMicroseconds;
+                    cost.items += scan ? record.subject : 0;
+                    return;
+                }
+                if (stage == "invoke_context")
+                {
+                    if (record.elapsedMicroseconds < 100) return;
+                    errors << "DILLEN_CALL name=" << catalog_.Describe(kernel::ContextProgramId{record.subject})
+                           << " elapsed_us=" << record.elapsedMicroseconds << '\n';
+                }
+                else if (stage == "effect_phase" && (record.conflicts || record.elapsedMicroseconds >= 50000))
+                    errors << "DILLEN_PHASE at=" << record.location.source << ":" << record.location.line
+                           << " depth=" << record.subject << " elapsed_us=" << record.elapsedMicroseconds
+                           << " instructions=" << record.instructions << " matches=" << record.matches
+                           << " commands=" << record.commands << " replays=" << record.replays
+                           << " conflicts=" << record.conflicts << '\n';
+            });
+        }
+        using Clock = std::chrono::steady_clock;
         for (std::uint64_t index = 0; index < count; ++index)
         {
             const std::uint64_t nextTick = runtime_.Query().Tick() + 1;
+            const auto start = timing ? Clock::now() : Clock::time_point{};
             if (!runtime_.RunTick(nextTick))
             {
                 return Failure(errors, "Kernel Runtime rejected tick "
                     + std::to_string(nextTick));
             }
+            if (timing)
+                errors << "DILLEN_TICK tick=" << nextTick << " elapsed_us="
+                       << std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start).count() << '\n';
+            for (const auto& invocation : runtime_.LastTickAlgorithms().invocations)
+            {
+                if (timing)
+                    errors << "DILLEN_ALGORITHM tick=" << nextTick << " id=" << Hex(invocation.algorithm.value)
+                           << " elapsed_us=" << invocation.budget.elapsedMicroseconds
+                           << " instructions=" << invocation.budget.instructionsConsumed << '\n';
+                if (!invocation)
+                    errors << "algorithm=" << Hex(invocation.algorithm.value) << " tick=" << nextTick
+                           << " instructions=" << invocation.budget.instructionsConsumed
+                           << " source=" << invocation.sourceSpan.begin.source << ":" << invocation.sourceSpan.begin.line
+                           << " " << invocation.message << '\n';
+            }
+        }
+        for (const auto& [key, cost] : costs)
+        {
+            if (cost.micros < 1000) continue;
+            const auto& [stage, source, line, program] = key;
+            errors << "DILLEN_COST stage=" << stage << " at=" << source << ":" << line
+                   << " calls=" << cost.calls << " elapsed_us=" << cost.micros << " items=" << cost.items;
+            if (program) errors << " name=" << catalog_.Describe(kernel::ContextProgramId{program});
+            errors << '\n';
         }
         output << "tick=" << runtime_.Query().Tick()
                << " revision=" << runtime_.Query().Revision() << '\n';

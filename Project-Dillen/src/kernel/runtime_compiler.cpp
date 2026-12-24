@@ -68,6 +68,8 @@ struct RuntimeCompileSelection
     CompileSelectionWorklist<MechanismSpawnDefinitionId> spawns;
     CompileSelectionWorklist<std::pair<AlgorithmId, std::uint32_t>> algorithms;
     std::set<std::pair<CapabilityId, std::uint32_t>> capabilities;
+    std::set<std::string> requiredScriptEntries;
+    bool usesScriptMap = false;
     std::map<std::pair<AlgorithmId, std::uint32_t>,
         std::shared_ptr<const AlgorithmSemanticProgram>> semanticPrograms;
 };
@@ -1062,6 +1064,10 @@ bool BuildCompileSelection(
             const auto finishExpressionNode =
                 [&](const AlgorithmSemanticExpressionNode& node)
             {
+                if (node.kind == AlgorithmSemanticExpressionKind::ScriptMap) output.usesScriptMap = true;
+                if (node.kind == AlgorithmSemanticExpressionKind::ScriptCall
+                    || node.kind == AlgorithmSemanticExpressionKind::ScriptMap)
+                    output.requiredScriptEntries.emplace(node.fieldName);
                 if (node.staticDefinition)
                 {
                     changed =
@@ -1231,6 +1237,8 @@ bool BuildCompileSelection(
                         for (auto it = effect.invocationRoles.rbegin();
                              it != effect.invocationRoles.rend(); ++it)
                             push(ScanKind::Expression, it->second);
+                        for (const auto& argument : effect.invocationArguments)
+                            push(ScanKind::Expression, argument.expression);
 
                         if (effect.operand)
                             push(ScanKind::Expression, *effect.operand);
@@ -4758,6 +4766,8 @@ bool RuntimeCompiler::Compile(
         compiled.id = id;
         compiled.subject = definition.subject;
         compiled.sourceSpan = definition.sourceSpan;
+        compiled.metadata = definition.metadata;
+        compiled.admitOnSchedule = definition.admitOnSchedule;
         AlgorithmSemanticBuildReport predicateReport;
         AlgorithmSemanticQueryPredicate precondition;
         if (!ResolveQuerySemanticPredicate(definition.precondition, definition.subject,
@@ -4805,6 +4815,9 @@ bool RuntimeCompiler::Compile(
                         definition.canonicalName, issue.message, issue.sourceSpan});
                 return false;
             }
+            for (auto& issue : semanticReport.unavailableOptionalCalls)
+                report.unavailableOptionalCalls.push_back({RuntimeCompileIssueCode::OptionalContextNotSelected,
+                    definition.canonicalName, std::move(issue.message), issue.sourceSpan});
             compiledEntry.transaction.sharedPrecondition = compiled.sharedPrecondition;
             compiledEntry.transaction.catalogFingerprint = candidate.Fingerprint();
             compiledEntry.transaction.resolved = true;
@@ -4881,7 +4894,38 @@ bool RuntimeCompiler::Compile(
         for (auto& [id, program] : candidate.contextPrograms_)
             for (auto& entry : program.entries) entry.transaction.catalogFingerprint = candidate.Fingerprint();
     }
+    if (!ruleset.requiredContextNamespaces.empty())
+    {
+        std::map<std::string, std::vector<const ContextProgramDefinition*>> namespaces;
+        for (const auto& name : ruleset.requiredContextNamespaces) namespaces.try_emplace(name);
+        for (const auto& [id, compiled] : candidate.contextPrograms_)
+        {
+            const auto* definition = contextPrograms->Find(id);
+            const auto& name = definition->canonicalName;
+            const auto separator = name.find("::");
+            if (separator == std::string::npos) continue;
+            const auto target = namespaces.find(name.substr(0, separator));
+            if (target != namespaces.end()) target->second.push_back(definition);
+        }
+        for (auto& [name, selected] : namespaces)
+        {
+            std::sort(selected.begin(), selected.end(), [](const auto* first, const auto* second) {
+                const auto& from = first->sourceSpan.begin;
+                const auto& to = second->sourceSpan.begin;
+                return std::tie(from.source, from.offset, first->canonicalName)
+                    < std::tie(to.source, to.offset, second->canonicalName);
+            });
+            MechanismValue::List identities;
+            identities.reserve(selected.size());
+            for (const auto* definition : selected)
+                identities.emplace_back(definition->canonicalName.substr(name.size() + 2));
+            candidate.contextIdentities_.emplace(name, MechanismValue(std::move(identities)));
+        }
+    }
+    candidate.requiredScriptEntries_.assign(selection.requiredScriptEntries.begin(), selection.requiredScriptEntries.end());
+    candidate.usesScriptMap_ = selection.usesScriptMap;
     ReleaseTemplateSources(candidate);
+    candidate.RebuildStaticFieldIndexes();
     output = std::move(candidate);
     return true;
 }

@@ -70,6 +70,36 @@ bool IsNode(const parser::NativeAssemblyLayout& layout, const syntax::Entry& ent
     return entry.key && std::find(layout.nodes.begin(), layout.nodes.end(), Text(*entry.key)) != layout.nodes.end();
 }
 
+template<class HasDefinition>
+bool OmitUnavailableLeaf(const parser::NativeAssemblyLayout& layout, const std::string& kind,
+    const syntax::Node& node, const HasDefinition& available, parser::DiagnosticBag& diagnostics)
+{
+    const auto required = layout.leafReferences.find(kind);
+    if (required == layout.leafReferences.end()) return false;
+    const auto& mapping = layout.state.fields.at(required->second);
+    const syntax::Entry* selected = nullptr;
+    for (const auto& item : node.entries)
+    {
+        if (IsNode(layout, item)) return false;
+        if (item.key && Text(*item.key) == mapping.sourceName) selected = &item;
+    }
+    if (!selected)
+    {
+        diagnostics.Warning("native_assembly.leaf_unavailable", "omitted " + kind + " without " + mapping.sourceName,
+            parser::ConvertSyntaxSpan(node.span));
+        return true;
+    }
+    if (selected->relation != syntax::RelationOperator::Assign || !selected->value
+        || selected->value->kind != syntax::NodeKind::Scalar) return false;
+    const auto identity = Text(selected->value->scalar);
+    const auto key = kernel::NormalizeMechanismSymbol(mapping.referencePrefix + identity);
+    if (!identity.empty() && kernel::IsValidMechanismSymbol(key)
+        && available(kernel::StableStaticDefinitionTypeId(mapping.referenceType), key)) return false;
+    diagnostics.Warning("native_assembly.leaf_unavailable", "omitted " + kind + " with missing definition: " + key,
+        parser::ConvertSyntaxSpan(selected->span));
+    return true;
+}
+
 }
 
 bool BindNativeAssemblyEffect(
@@ -78,9 +108,11 @@ bool BindNativeAssemblyEffect(
     const NativeAssemblyBindingContext& context,
     const kernel::StaticDefinitionRegistry& definitions,
     kernel::AlgorithmSemanticEffectBlock& output,
+    bool& skipped,
     parser::DiagnosticBag& diagnostics
 )
 {
+    skipped = false;
     using Value = kernel::MechanismValue;
     using Expression = kernel::AlgorithmSemanticExpression;
     using ExpressionNode = kernel::AlgorithmSemanticExpressionNode;
@@ -97,19 +129,27 @@ bool BindNativeAssemblyEffect(
     if (!entry.value || entry.value->kind != syntax::NodeKind::Scalar || (!context.schemas && !context.catalog))
         return reject("native_assembly.effect_invalid", "assembly effect requires a literal file and a Schema catalog", entry.span);
     const parser::NativeSourceDocument* selected = nullptr;
+    std::string path;
     for (const auto* document : context.sources)
     {
         if (!document || !document->assemblyLayout || document->bindingName != property("assembly_binding")) continue;
-        std::string path;
-        if (!FileIdentity(*document->assemblyLayout, entry, path, diagnostics)) return false;
+        if (path.empty() && !FileIdentity(*document->assemblyLayout, entry, path, diagnostics)) return false;
         if (path != parser::FileCatalog::NormalizeVirtualPath(document->source->VirtualPath())) continue;
         if (selected) return reject("native_assembly.effect_ambiguous", "assembly file resolves to more than one source", entry.span);
         selected = document;
     }
+    if (!selected && !path.empty() && declaration.properties.count("missing_file")
+        && property("missing_file") == "report")
+    {
+        diagnostics.Warning("native_assembly.optional_file_missing", "No assembly file mounted: " + path,
+            parser::ConvertSyntaxSpan(entry.span));
+        skipped = true;
+        return true;
+    }
     if (!selected || !selected->structured)
         return reject("native_assembly.effect_source_missing", "assembly effect source is missing or structurally invalid", entry.span);
     const auto& layout = *selected->assemblyLayout;
-    struct Node { const syntax::Node* source; std::string kind; std::string context; std::string parent; };
+    struct Node { const syntax::Node* source; std::string kind; std::string context; std::string parent; bool omitted = false; };
     std::vector<Node> nodes;
     const auto visit = [&](const auto& recurse, const syntax::Node& source, const std::string& kind,
         const std::string& parent, std::size_t depth) -> bool {
@@ -227,7 +267,12 @@ bool BindNativeAssemblyEffect(
     body.maximumMatches = 1;
     std::map<std::tuple<std::string, std::string, std::string, std::string, std::string>, std::size_t> references;
     std::vector<Block> referenceScopes;
-    for (const auto& node : nodes)
+    const bool omitMissingLeaf = declaration.properties.count("missing_leaf_reference")
+        && property("missing_leaf_reference") == "report";
+    const bool lastWins = declaration.properties.count("duplicate_fields") && property("duplicate_fields") == "last";
+    const bool reportUnkeyed = declaration.properties.count("unkeyed") && property("unkeyed") == "report";
+    std::set<const syntax::Entry*> superseded;
+    for (auto& node : nodes)
     {
         const auto span = parser::ConvertSyntaxSpan(node.source->span);
         auto increment = field("assembly_counter", property("counter_component"), property("counter_field"), span);
@@ -241,6 +286,50 @@ bool BindNativeAssemblyEffect(
         increment.nodes.push_back(std::move(addition));
         increment.root = 3;
         set(body, "assembly_counter", property("counter_component"), property("counter_field"), std::move(increment), span);
+        if (omitMissingLeaf && OmitUnavailableLeaf(layout, node.kind, *node.source,
+                [&](auto type, const std::string& key) { return definitions.Find(type, key) != nullptr; }, diagnostics))
+        {
+            node.omitted = true;
+            continue;
+        }
+        if (omitMissingLeaf || lastWins)
+        {
+            std::map<std::string, const syntax::Entry*> last;
+            bool leaf = !node.parent.empty();
+            for (const auto& item : node.source->entries)
+            {
+                if (IsNode(layout, item)) leaf = false;
+                if (!item.key || !item.value || item.value->kind != syntax::NodeKind::Scalar
+                    || item.relation != syntax::RelationOperator::Assign) continue;
+                const auto key = Text(*item.key);
+                auto& previous = last[key];
+                if (lastWins && previous && std::any_of(layout.state.fields.begin(), layout.state.fields.end(),
+                    [&](const auto& candidate) { return candidate.sourceName == key && candidate.operation == "assign"; }))
+                {
+                    superseded.insert(previous);
+                    diagnostics.Warning("native_assembly.superseded_field", "later value replaces field: " + key,
+                        parser::ConvertSyntaxSpan(previous->span));
+                }
+                previous = &item;
+            }
+            if (leaf && omitMissingLeaf && !layout.leafReferences.count(node.kind))
+            {
+                for (const auto& mapping : layout.state.fields)
+                {
+                    if (mapping.referenceKind != "static_definition" || mapping.memberKind != "reference") continue;
+                    const auto assigned = last.find(mapping.sourceName);
+                    Value value;
+                    if (assigned == last.end() || !scalar(*assigned->second, "string", value)) continue;
+                    const auto key = kernel::NormalizeMechanismSymbol(mapping.referencePrefix + std::get<std::string>(value.data));
+                    if (definitions.Find(kernel::StableStaticDefinitionTypeId(mapping.referenceType), key)) continue;
+                    diagnostics.Warning("native_assembly.leaf_unavailable", "omitted leaf with missing definition: " + key,
+                        parser::ConvertSyntaxSpan(assigned->second->span));
+                    node.omitted = true;
+                    break;
+                }
+            }
+        }
+        if (node.omitted) continue;
         Effect create;
         create.kind = EffectKind::InstantiateEntity;
         create.entityDefinition = kernel::StableEntityDefinitionId(
@@ -252,6 +341,7 @@ bool BindNativeAssemblyEffect(
     }
     for (const auto& node : nodes)
     {
+        if (node.omitted) continue;
         const auto span = parser::ConvertSyntaxSpan(node.source->span);
         set(body, node.context, layout.state.identityComponent, layout.state.identityField,
             constant(Value(std::string(selected->source->VirtualPath()) + ":" + node.context), span), span);
@@ -263,7 +353,13 @@ bool BindNativeAssemblyEffect(
         std::set<std::string> assigned;
         for (const auto& item : node.source->entries)
         {
-            if (IsNode(layout, item)) continue;
+            if (IsNode(layout, item) || superseded.count(&item)) continue;
+            if (!item.key && reportUnkeyed && item.value && item.value->kind == syntax::NodeKind::Scalar)
+            {
+                diagnostics.Warning("native_assembly.unkeyed_scalar", "ignored unnamed scalar",
+                    parser::ConvertSyntaxSpan(item.span));
+                continue;
+            }
             if (!item.key) return reject("native_assembly.effect_field_invalid", "assembly fields require explicit names", item.span);
             const auto key = Text(*item.key);
             const auto records = layout.runtimeRecords.find(key);
@@ -590,6 +686,7 @@ bool AppendNativeAssemblyWrites(
     std::size_t selectedCount = 0;
     std::size_t missingCount = 0;
     std::size_t invalidCount = 0;
+    std::size_t omittedLeaves = 0;
     for (const auto& selection : selections)
     {
         if (!selection.selector || !selection.selector->state) return false;
@@ -693,6 +790,10 @@ bool AppendNativeAssemblyWrites(
             diagnostics.Error("native_assembly.relation_type_mismatch", "assembly parent or subject relation has no matching selected Schema", span);
             return false;
         }
+        const auto identityComponent = selection.layout.components.find(selection.layout.state.identityComponent);
+        const auto identityType = kernel::StableComponentTypeId(selection.layout.state.identityComponent);
+        const auto kindSlot = identityComponent == selection.layout.components.end() || selection.layout.leafReferences.empty()
+            ? std::nullopt : catalog.ResolveComponentFieldSlot(identityType, identityComponent->second, selection.layout.kindField);
         for (const auto& node : found->second.nodes)
         {
             const auto* definition = catalog.FindEntityDefinition(node.definition);
@@ -701,6 +802,26 @@ bool AppendNativeAssemblyWrites(
             {
                 diagnostics.Error("native_assembly.definition_missing", "assembly requires selected deferred Entity Definitions", nodeSpan);
                 return false;
+            }
+            if (node.parent && !selection.layout.leafReferences.empty())
+            {
+                const auto data = std::find_if(definition->components.begin(), definition->components.end(),
+                    [&](const auto& item) { return item.type == identityType; });
+                const auto* kind = data != definition->components.end() && kindSlot && kindSlot->value < data->initialValues.size()
+                    ? std::get_if<std::string>(&data->initialValues[kindSlot->value].data) : nullptr;
+                if (!kind)
+                {
+                    diagnostics.Error("native_assembly.kind_missing", "missing hierarchy kind for leaf validation", nodeSpan);
+                    return false;
+                }
+                if (OmitUnavailableLeaf(selection.layout, *kind, *node.source, [&](auto type, const std::string& key) {
+                    const auto* selected = catalog.FindStaticDefinition(kernel::StableStaticDefinitionId(type, key));
+                    return selected && selected->type == type;
+                }, diagnostics))
+                {
+                    ++omittedLeaves;
+                    continue;
+                }
             }
             creates.push_back({kernel::WorldCommand::CreateEntity(node.definition), nodeSpan});
             const auto entity = kernel::StableEntityId(node.definition);
@@ -713,7 +834,7 @@ bool AppendNativeAssemblyWrites(
     if (selectedCount)
         diagnostics.Note("native_assembly.selection_summary", "selected=" + std::to_string(selectedCount)
             + " missing=" + std::to_string(missingCount) + " invalid=" + std::to_string(invalidCount)
-            + " planned_nodes=" + std::to_string(inputs.size()));
+            + " planned_nodes=" + std::to_string(inputs.size()) + " omitted_leaves=" + std::to_string(omittedLeaves));
     std::vector<BoundNativeStateWrite> writes;
     if (!BindNativeStateInputs(inputs, catalog, asOf, writes, diagnostics, index) || !success) return false;
     for (auto& write : staged) creates.push_back(std::move(write));

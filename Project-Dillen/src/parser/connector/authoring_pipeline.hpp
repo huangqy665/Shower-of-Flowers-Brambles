@@ -63,6 +63,7 @@ struct AuthoringLaunchSelection
 struct AuthoringRuntimeData
 {
     kernel::FrozenRuntimeCatalog catalog;
+    std::map<std::string, std::string> luaModules;
     kernel::StaticDefinitionRegistry staticDefinitions;
     std::vector<presentation_contract::PresentationAsset> presentationAssets;
     presentation_contract::PresentationFingerprint presentationFingerprint;

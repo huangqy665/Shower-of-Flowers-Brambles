@@ -74,7 +74,9 @@ struct BoundNativeInteraction
     std::optional<kernel::AlgorithmSemanticQuerySubject> subject;
     std::vector<BoundNativeField> fields;
     std::vector<std::size_t> commitPredicateIndices;
+    bool admitOnSchedule = false;
     std::optional<kernel::AlgorithmSemanticPredicate> unguardedInvocation;
+    kernel::MechanismValue metadata{kernel::MechanismValue::Object{}};
 };
 
 bool BindNativeSourceDocument(

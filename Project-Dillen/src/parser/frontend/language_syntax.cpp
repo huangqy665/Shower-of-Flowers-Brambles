@@ -2,14 +2,60 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <stdexcept>
 #include <utility>
+
+#include "syntax_parser.hpp"
 
 namespace dillen::frontend {
 
 using parser::ParserCursor;
 using parser::Token;
+
+std::vector<NamedCoordinate> ParseNamedCoordinates(std::string_view text, std::string_view group)
+{
+    const auto coordinate = [](const syntax::Node& node, std::string_view key) -> std::optional<double> {
+        for (const auto& member : node.entries)
+        {
+            if (!member.key || member.key->text != key || !member.value) continue;
+            const auto token = member.value->scalar.text;
+            if (token.empty()) return {};
+            double value = 0;
+            const auto end = token.data() + token.size();
+            const auto result = std::from_chars(token.data(), end, value);
+            if (result.ec == std::errc{} && result.ptr == end && std::isfinite(value)) return value;
+        }
+        return {};
+    };
+    std::vector<NamedCoordinate> result;
+    const auto diagnostics = syntax::VisitStructuredGroups(text, 0, [&](const syntax::Node& root) {
+        for (const auto& owner : root.entries)
+        {
+            if (!owner.key || !owner.value) continue;
+            for (const auto& field : owner.value->entries)
+            {
+                if (!field.key || field.key->text != group || !field.value) continue;
+                for (const auto& named : field.value->entries)
+                {
+                    if (!named.key || !named.value) continue;
+                    const auto horizontal = coordinate(*named.value, "x");
+                    const auto vertical = coordinate(*named.value, "y");
+                    if (horizontal && vertical)
+                        result.push_back({owner.key->text, named.key->text, *horizontal, *vertical});
+                }
+            }
+        }
+    });
+    if (!diagnostics.empty())
+        throw std::runtime_error("Invalid coordinate document at line "
+            + std::to_string(diagnostics.front().span.begin.line) + ": " + diagnostics.front().message);
+    return result;
+}
 
 
 bool BindNode(

@@ -273,14 +273,10 @@ AlgorithmStageReport AlgorithmRuntime::DispatchCreate(
     return ExecutePlan(plan, query, rng, tick);
 }
 
-AlgorithmStageReport AlgorithmRuntime::DispatchTick(
-    const WorldQuerySnapshot& query,
-    const kernel::DeterministicRngSnapshot& rng,
-    std::uint64_t tick
-) const
+AlgorithmRuntime::TickPlan AlgorithmRuntime::PlanTick(const WorldQuerySnapshot& query) const
 {
     const kernel::MechanismQuerySnapshot& snapshot = query.Mechanisms();
-    std::vector<PlannedInvocation> plan;
+    TickPlan phases;
     for (const auto& entry : snapshot.All())
     {
         const kernel::MechanismInstance& instance = entry.second;
@@ -296,12 +292,30 @@ AlgorithmStageReport AlgorithmRuntime::DispatchTick(
                     descriptor->entryPoints,
                     kernel::AlgorithmEntryPoint::Tick))
             {
-                PlannedInvocation planned;
-                planned.stage = AlgorithmRuntimeStage::Tick;
-                planned.instance = &instance;
-                plan.push_back(planned);
+                phases[descriptor->executionPolicy.tickPhase].push_back(instance.id);
             }
         }
+    }
+    return phases;
+}
+
+AlgorithmStageReport AlgorithmRuntime::DispatchTickPhase(
+    const WorldQuerySnapshot& query,
+    const kernel::DeterministicRngSnapshot& rng,
+    std::uint64_t tick,
+    const std::vector<kernel::MechanismInstanceId>& participants
+) const
+{
+    const auto& snapshot = query.Mechanisms();
+    std::vector<PlannedInvocation> plan;
+    plan.reserve(participants.size());
+    for (const auto target : participants)
+    {
+        const auto* instance = snapshot.Find(target);
+        if (instance == nullptr || !IsActiveAlgorithmInstance(*instance)) continue;
+        auto& planned = plan.emplace_back();
+        planned.stage = AlgorithmRuntimeStage::Tick;
+        planned.instance = instance;
     }
     return ExecutePlan(plan, query, rng, tick);
 }

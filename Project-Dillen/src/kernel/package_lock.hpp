@@ -37,6 +37,7 @@ public:
 
 private:
     friend class PackageLockBuilder;
+    friend struct InitializationAccess;
 
     void RebuildIndex();
 

@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -211,9 +213,49 @@ struct CompiledStaticDefinition
     std::vector<std::optional<MechanismValue>> values;
 };
 
+bool IsCandidateIndependent(const AlgorithmSemanticExpression& expression,
+    AlgorithmContextSlotId slot);
+
+struct StaticFieldEquality
+{
+    StaticDefinitionFieldSlotId slot;
+    bool fieldOnLeft = true;
+};
+
+StaticFieldEquality StaticFilterEquality(const AlgorithmSemanticScope& scope,
+    std::size_t index);
+
+struct StaticFieldMatches
+{
+    StaticDefinitionFieldSlotId slot;
+    const std::vector<std::uint32_t>* positions = nullptr;
+    std::size_t begin = 0;
+    std::size_t end = 0;
+};
+
+class WorkerPool;
+
+class PreparedScriptLibrary
+{
+public:
+    using Charge = std::function<bool(std::size_t)>;
+    virtual ~PreparedScriptLibrary() = default;
+    virtual bool Invoke(std::string_view entry, const MechanismValue& argument, MechanismValueKind kind,
+        const Charge& charge, MechanismValue& result, std::string& diagnostic) const = 0;
+    virtual bool InvokeIndexed(std::string_view entry, const MechanismValue::Object& frames, MechanismValueKind kind,
+        const WorkerPool* workers, std::uint64_t remaining, const Charge& charge,
+        MechanismValue& result, std::string& diagnostic) const = 0;
+};
+
 class FrozenRuntimeCatalog
 {
 public:
+    const PreparedScriptLibrary* Scripts() const noexcept { return scripts_.get(); }
+    const MechanismValue* ContextIdentities(const std::string& name) const noexcept
+    {
+        const auto found = contextIdentities_.find(name);
+        return found == contextIdentities_.end() ? nullptr : &found->second;
+    }
     bool IsFrozen() const noexcept;
     const CompiledContextProgram* FindContextProgram(ContextProgramId id) const;
     std::size_t ContextProgramCount() const noexcept;
@@ -344,6 +386,12 @@ public:
     const std::vector<std::size_t>& StaticDefinitionIndexesOfType(
         StaticDefinitionTypeId type
     ) const;
+    std::optional<StaticFieldMatches> FindStaticFieldMatches(
+        StaticDefinitionTypeId type,
+        StaticDefinitionFieldSlotId slot,
+        const MechanismValue& value,
+        const StaticFieldMatches* prefix = nullptr
+    ) const;
     std::optional<MechanismFieldSlotId> ResolveFieldSlot(
         MechanismTypeId type,
         std::uint32_t schemaVersion,
@@ -380,6 +428,7 @@ public:
 
 private:
     friend class RuntimeCompiler;
+    friend struct InitializationAccess;
     friend class RuntimeCatalogMemoryInspector;
 
     // Every index from its table. The compiler calls the per-table forms
@@ -399,6 +448,7 @@ private:
     void RebuildAlgorithmCapabilityIndex();
     void RebuildStaticDefinitionLayoutIndex();
     void RebuildStaticDefinitionIndexes();
+    void RebuildStaticFieldIndexes();
 
     RulesetId ruleset_;
     std::uint32_t rulesetVersion_ = 0;
@@ -406,6 +456,7 @@ private:
     RulesetFingerprint fingerprint_;
     PackageLock packageLock_;
     SourceLock sourceLock_;
+    std::shared_ptr<const PreparedScriptLibrary> scripts_;
     source::SourceMap sourceMap_;
     hash_register::SymbolRegistry symbols_;
     std::vector<CompiledMechanismLayout> layouts_;
@@ -417,6 +468,9 @@ private:
     std::vector<CompiledMechanismSpawnDefinition> spawnDefinitions_;
     std::vector<AlgorithmDescriptor> algorithms_;
     std::map<ContextProgramId, CompiledContextProgram> contextPrograms_;
+    std::map<std::string, MechanismValue> contextIdentities_;
+    std::vector<std::string> requiredScriptEntries_;
+    bool usesScriptMap_ = false;
     std::vector<CompiledAlgorithmProgram> algorithmPrograms_;
     std::vector<CompiledControlledScriptProgram> controlledScriptPrograms_;
     std::vector<RuntimeCapabilityContract> capabilities_;
@@ -446,6 +500,18 @@ private:
         staticDefinitionLayoutIndex_;
     std::map<std::uint64_t, std::size_t> staticDefinitionIndex_;
     std::map<std::uint64_t, std::vector<std::size_t>> staticDefinitionTypeIndex_;
+    struct StaticFieldColumn
+    {
+        MechanismValueKind kind = MechanismValueKind::Null;
+        std::vector<std::uint32_t> positions;
+    };
+    struct StaticFieldIndex
+    {
+        StaticFieldColumn first;
+        std::map<StaticDefinitionFieldSlotId, StaticFieldColumn> next;
+    };
+    std::map<std::pair<StaticDefinitionTypeId, StaticDefinitionFieldSlotId>,
+        StaticFieldIndex> staticFieldIndexes_;
     bool frozen_ = false;
 };
 

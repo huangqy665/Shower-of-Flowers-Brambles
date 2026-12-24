@@ -1,6 +1,7 @@
 #include <filesystem>
 #include "authoring_pipeline.hpp"
 #include "language_connector.hpp"
+#include "lua_document.hpp"
 
 #include <algorithm>
 #include <map>
@@ -325,7 +326,7 @@ bool PackageRoleAllows(
     bool native = false
 )
 {
-    if (native || type == parser::kSourceLayoutDocumentType)
+    if (native || type == parser::kSourceLayoutDocumentType || type == kLuaDocumentType)
         return role == PackageRole::Unspecified || role == PackageRole::Content;
     if (type == kPackageManifestDocumentType)
     {
@@ -1415,7 +1416,7 @@ bool AuthoringSession::ValidateAndCompile(
         std::vector<const parser::ParsedFile*> files;
     };
     std::map<std::string, SourceLayerBinding> sourceLayers;
-    for (const parser::ParsedFile& file : workspace.files)
+    for (parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
             || file.catalog.disposition
@@ -1426,6 +1427,11 @@ bool AuthoringSession::ValidateAndCompile(
         SourceLayerBinding& layer = sourceLayers[
             file.catalog.sourceLayerName
         ];
+        if (auto* script = file.result.artifact.As<frontend::LuaDocument>())
+        {
+            if (!runtimeData_->luaModules.emplace(file.catalog.virtualPath, std::move(script->bytecode)).second)
+                diagnostics.Error("dillen.authoring.lua_duplicate", "Duplicate Lua path: " + file.catalog.virtualPath);
+        }
         layer.files.push_back(&file);
         if (file.result.artifact.type != kPackageManifestDocumentType)
         {
@@ -1750,6 +1756,7 @@ bool AuthoringSession::ValidateAndCompile(
     sourceEntries.reserve(workspace.files.size());
     std::vector<source::SourceId> authoritativeSourceIds;
     authoritativeSourceIds.reserve(workspace.files.size());
+    std::set<std::string> presentationNames;
     for (const auto& layerEntry : sourceLayers)
     {
         const std::string& layerName = layerEntry.first;
@@ -1801,14 +1808,7 @@ bool AuthoringSession::ValidateAndCompile(
                     std::filesystem::path(file->catalog.physicalPath)
                         .parent_path()
                         .string();
-                bool duplicate = false;
-                for (const presentation_contract::PresentationAsset& existing
-                    : runtimeData_->presentationAssets)
-                {
-                    duplicate = duplicate
-                        || existing.canonicalName == declared.canonicalName;
-                }
-                if (duplicate)
+                if (!presentationNames.emplace(declared.canonicalName).second)
                 {
                     diagnostics.Error(
                         "dillen.authoring.presentation_asset_duplicate",
@@ -1904,6 +1904,7 @@ bool AuthoringSession::ValidateAndCompile(
     NativeAssemblyBindingContext assemblyContext;
     assemblyContext.schemas = &componentSchemas_;
     std::map<InvocationKey, parser::NativeInteraction*> identities;
+    std::map<InvocationKey, std::size_t> occurrenceCounts;
     std::map<kernel::ContextProgramId, parser::NativeInteraction*> optionalInteractions;
     const auto registerProgram = [&](const kernel::ContextProgramDefinition& definition) {
         const auto* previous = contextPrograms_.Find(definition.id);
@@ -1929,8 +1930,21 @@ bool AuthoringSession::ValidateAndCompile(
         for (auto& item : (*document)->interactions)
         {
             if (item.identity.empty()) continue;
-            const auto [previous, added] = identities.emplace(
-                InvocationKey{item.layout.identityNamespace, item.identity}, &item);
+            const InvocationKey key{item.layout.identityNamespace, item.identity};
+            const auto [previous, added] = identities.emplace(key, &item);
+            if (!added && binding->second->preserveDuplicateInteractions)
+            {
+                auto& occurrence = occurrenceCounts[key];
+                do
+                {
+                    item.identity = key.second + ".occurrence." + std::to_string(++occurrence + 1);
+                }
+                while (!identities.emplace(InvocationKey{key.first, item.identity}, &item).second);
+                diagnostics.Warning("native_binding.interaction_occurrence",
+                    "direct lookup keeps the first definition; additional entry: " + key.first + "::" + item.identity,
+                    parser::ConvertSyntaxSpan(item.entry->span));
+                continue;
+            }
             if (!added)
             {
                 item.unavailableReason = "duplicate interaction identity: " + item.layout.identityNamespace + "::" + item.identity;
@@ -2119,6 +2133,9 @@ bool AuthoringSession::ValidateAndCompile(
         }
         return false;
     }
+    for (const auto& issue : compileReport_.unavailableOptionalCalls)
+        diagnostics.Warning("native_binding.optional_call_unavailable",
+            issue.subject + ": " + issue.message, issue.sourceSpan);
     for (const auto& [id, issue] : compileReport_.unavailableContexts)
     {
         auto& item = *optionalInteractions.at(id);

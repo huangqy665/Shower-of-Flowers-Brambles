@@ -1,4 +1,6 @@
-#include "standalone_session.hpp"
+#include "prepared_content.hpp"
+#include "catalog_archive.hpp"
+#include "runtime_persistence.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -62,28 +64,6 @@ void AppendDiagnostics(
         ));
     }
 }
-
-struct RecordReplaySource
-{
-    std::string subjectType;
-    parser::NativeStateLayout::Field field;
-    struct Definition
-    {
-        std::shared_ptr<const kernel::AlgorithmSemanticContextTransaction> transaction;
-        std::vector<std::string> diagnostics;
-    };
-    std::map<std::string, Definition> definitions;
-};
-
-struct PreparedRecordEffect
-{
-    kernel::EntityTypeId type;
-    kernel::EntityId subject;
-    std::string identity;
-    std::shared_ptr<const kernel::AlgorithmSemanticContextTransaction> transaction;
-};
-
-using RecordEffectPhases = std::map<std::string, std::vector<PreparedRecordEffect>>;
 
 void CompileRecordEffects(RecordReplaySource& source,
     const std::vector<std::shared_ptr<parser::NativeSourceDocument>>& documents,
@@ -208,70 +188,107 @@ std::size_t ConfiguredWorkerThreads(std::size_t requested)
     return kernel::WorkerPool::DefaultThreads();
 }
 
-}
-
-StandaloneSessionReport::operator bool() const noexcept
+bool BuildBaseline(const std::shared_ptr<const StandaloneSessionContent>& content, PreparedHistory& history,
+    const StandaloneMemoryProfileSink& memoryProfile, const std::function<void(const std::string&)>& observer,
+    StandaloneSessionReport& report)
 {
-    return status == StandaloneSessionStatus::Ready;
-}
-
-struct StandaloneSessionContent
-{
-    std::unique_ptr<const authoring::AuthoringRuntimeData> data;
-    source::SourceMap sourceMap;
-    std::vector<std::shared_ptr<const parser::NativeSourceDocument>> nativeSources;
-    std::vector<authoring::BoundNativeInteraction> boundNativeInteractions;
-    std::vector<authoring::InitialWorldProgram> initialWorldPrograms;
-};
-
-struct StandaloneSessionPreparation
-{
-    struct InvariantHistory
+    const auto progress = [&](const std::string& phase) { if (observer) observer(phase); };
+    progress("build_world");
+    world::InitialWorldBuildReport worldReport;
+    if (!world::InitialWorldBuilder{}.Build(content->data->catalog, history.baseline, worldReport))
     {
-        world::ComponentStore components;
-        std::shared_ptr<const authoring::NativeStateInvariantSlice> slice;
-        std::size_t commands;
-    };
-    std::shared_ptr<const StandaloneSessionContent> content;
-    world::AuthoritativeWorld baseline;
-    std::optional<InvariantHistory> invariant;
-    std::vector<std::shared_ptr<const parser::NativeSourceDocument>> stateSources;
-    std::vector<authoring::NativeStateInput> stateInputs;
-    std::shared_ptr<const authoring::NativeStateCatalogIndex> stateIndex;
-    bool stateInputsReady = false;
-    bool retainInteractionsOnly = false;
-    std::vector<std::string> stateDiagnostics;
-    std::vector<authoring::NativeAssemblySelection> assemblies;
-    std::vector<RecordReplaySource> replaySources;
-    std::vector<std::string> diagnostics;
-};
-
-struct StandaloneInitializationContinuation
-{
-    std::size_t nextProgram = 0;
-    std::optional<std::pair<std::uint64_t, std::uint64_t>> pausedAt;
-    RecordEffectPhases recordEffects;
-    std::vector<std::string> priorDiagnostics;
-};
-
-const std::vector<presentation_contract::PresentationAsset>&
-StandaloneSession::PreparedPresentationAssets(const Prepared& prepared)
-{
-    if (!prepared) throw std::logic_error("Standalone session is not prepared");
-    return prepared->content->data->presentationAssets;
+        report.status = StandaloneSessionStatus::WorldBuildFailed;
+        report.message = "initial Authoritative World construction failed";
+        report.worldIssues = std::move(worldReport.issues);
+        return false;
+    }
+    progress("world_built");
+    ProfileWorldMemory(history.baseline, content->data->catalog, "world_built", memoryProfile);
+    progress("prepare_history_inputs");
+    std::vector<const parser::NativeSourceDocument*> documents;
+    std::set<const parser::NativeStateLayout*> layouts;
+    for (const auto& document : history.stateSources)
+    {
+        documents.push_back(document.get());
+        layouts.insert(document->stateLayout.get());
+    }
+    for (const auto& assembly : history.assemblies)
+        layouts.insert(&assembly.layout.state);
+    parser::DiagnosticBag historyDiagnostics;
+    history.stateInputsReady = authoring::CollectNativeStateInputs(documents, content->data->catalog,
+        &content->data->staticDefinitions, history.stateInputs, historyDiagnostics);
+    for (const auto& input : history.stateInputs)
+        if (input.timeline) layouts.insert(input.timeline->layout.get());
+    history.stateIndex = authoring::PrepareNativeStateCatalogIndex(content->data->catalog,
+        std::vector<const parser::NativeStateLayout*>(layouts.begin(), layouts.end()));
+    std::set<kernel::EntityTypeId> assemblyTypes;
+    bool knownAssemblyTypes = true;
+    for (const auto& assembly : history.assemblies)
+    {
+        assemblyTypes.insert(kernel::StableEntityTypeId(assembly.layout.state.subjectEntityType));
+        if (!assembly.selector || !assembly.selector->state || !assembly.selector->state->layout)
+        {
+            knownAssemblyTypes = false;
+            break;
+        }
+        assemblyTypes.insert(kernel::StableEntityTypeId(assembly.selector->state->layout->subjectEntityType));
+    }
+    if (history.stateInputsReady && knownAssemblyTypes)
+    {
+        kernel::WorldTransaction transaction;
+        auto slice = authoring::PrepareNativeStateInvariantSlice(history.stateInputs, content->data->catalog,
+            *history.stateIndex, assemblyTypes, transaction);
+        if (slice && !transaction.commands.empty())
+        {
+            auto staged = history.baseline;
+            const auto applied = world::WorldTransactionExecutor{}.ApplyStaged(staged, transaction, content->data->catalog, 0);
+            if (applied)
+                history.invariant = PreparedHistory::InvariantHistory{
+                    staged.Components(), std::move(slice), transaction.commands.size()};
+            else progress("history_invariant_fallback: command_index=" + std::to_string(applied.commandIndex));
+        }
+    }
+    progress("history_invariant_materialized: commands=" + std::to_string(history.invariant ? history.invariant->commands : 0));
+    AppendDiagnostics(historyDiagnostics, content->sourceMap, history.stateDiagnostics);
+    return true;
 }
 
-StandaloneSession::StandaloneSession() = default;
-StandaloneSession::~StandaloneSession() = default;
+}
 
 StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionConfig& config, StandaloneSessionReport& report)
 {
     report = {};
-    auto prepared = std::make_shared<StandaloneSessionPreparation>();
+    auto prepared = std::make_shared<PreparedHistory>();
     auto content = std::make_shared<StandaloneSessionContent>();
+    const std::size_t workerThreads = ConfiguredWorkerThreads(config.workerThreads);
     const auto progress = [&](const std::string& phase) {
         if (config.progress) config.progress(phase);
     };
+    std::shared_ptr<StandaloneSessionPreparation> bundle;
+    try
+    {
+        progress("validate_inputs");
+        bundle = std::make_shared<StandaloneSessionPreparation>(config);
+        if (bundle->products.Enabled())
+        {
+            progress("input_identity: " + bundle->products.Identity());
+            if (!bundle->products.Refresh() && bundle->products.Contains("history.pack") && RestoreContent(*bundle, workerThreads))
+            {
+                report.diagnostics = bundle->diagnostics;
+                report.message = "Loaded frozen Dillen content";
+                progress("content_hit");
+                return bundle;
+            }
+            if (bundle->products.Required()) throw std::runtime_error("Prepared content is required but missing");
+            progress("content_miss");
+        }
+    }
+    catch (const std::exception& error)
+    {
+        report.status = StandaloneSessionStatus::CatalogBuildFailed;
+        report.message = error.what();
+        return {};
+    }
     progress("source_layouts");
     std::vector<StandaloneSourceLayerConfig> sources = config.sources;
     if (sources.empty() && !config.contentRoot.empty())
@@ -293,11 +310,14 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
         return {};
     }
     std::set<std::string> sourceNames;
-    for (const StandaloneSourceLayerConfig& source : sources)
+    for (auto& source : sources)
     {
         std::error_code pathError;
+        if (bundle->products.Enabled() && !source.root.empty())
+            source.root = std::filesystem::absolute(source.root, pathError).lexically_normal();
         if (source.name.empty()
             || source.root.empty()
+            || pathError
             || !sourceNames.emplace(source.name).second
             || !std::filesystem::is_directory(source.root, pathError)
             || pathError)
@@ -342,7 +362,6 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
     parser::FileCatalogSnapshotOptions snapshotOptions;
     snapshotOptions.collectStats = static_cast<bool>(config.memoryProfile);
     auto fileSnapshot = std::make_shared<parser::FileCatalogSnapshot>(snapshotOptions);
-    const std::size_t workerThreads = ConfiguredWorkerThreads(config.workerThreads);
     kernel::WorkerPool workers(workerThreads);
     const parser::ParallelFor parallelFor = [&workers](
         std::size_t count, const std::function<void(std::size_t)>& task)
@@ -545,7 +564,6 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
 
     const bool retainInteractionsOnly =
         config.nativeSourceRetention == NativeSourceRetention::Interactions;
-    prepared->retainInteractionsOnly = retainInteractionsOnly;
     auto& replaySources = prepared->replaySources;
     std::set<std::string> replayContentTypes;
     std::set<const parser::NativeStateLayout*> replayLayouts;
@@ -602,98 +620,63 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
     content->initialWorldPrograms = authoringSession->InitialWorldPrograms();
     prepared->assemblies = authoringSession->ReleaseNativeAssemblies();
     progress("release_build_data");
-    content->data = authoringSession->ReleaseRuntimeData();
+    auto runtimeData = authoringSession->ReleaseRuntimeData();
     authoringSession.reset();
     progress("build_data_released");
+    try
+    {
+        initialization::PrepareScripts(*runtimeData, workerThreads);
+        content->data = std::move(runtimeData);
+    }
+    catch (const std::exception& error)
+    {
+        report.status = StandaloneSessionStatus::NativeSemanticBindFailed;
+        report.message = error.what();
+        return {};
+    }
     for (auto& replay : replaySources) CompileRecordEffects(replay, replayDocuments, *content->data);
     if (retainInteractionsOnly) for (const auto& document : replayDocuments) document->SetOperators({});
     replayDocuments.clear();
     ProfileNativeSourceMemory(content->nativeSources, content->sourceMap, config.memoryProfile);
     ProfileCatalogMemory(content->data->catalog, content->data->staticDefinitions, config.memoryProfile);
-    progress("build_world");
-    world::InitialWorldBuildReport worldReport;
-    if (!world::InitialWorldBuilder{}.Build(content->data->catalog, prepared->baseline, worldReport))
+    bundle->content = std::move(content);
+    bundle->diagnostics = report.diagnostics;
+    if (!BuildBaseline(bundle->content, *prepared, config.memoryProfile, config.progress, report)) return {};
+    if (bundle->products.Enabled())
     {
-        report.status = StandaloneSessionStatus::WorldBuildFailed;
-        report.message = "initial Authoritative World construction failed";
-        report.worldIssues = std::move(worldReport.issues);
-        return {};
-    }
-    progress("world_built");
-    ProfileWorldMemory(prepared->baseline, content->data->catalog, "world_built", config.memoryProfile);
-    progress("prepare_history_inputs");
-    std::vector<const parser::NativeSourceDocument*> documents;
-    std::set<const parser::NativeStateLayout*> layouts;
-    for (const auto& document : prepared->stateSources)
-    {
-        documents.push_back(document.get());
-        layouts.insert(document->stateLayout.get());
-    }
-    for (const auto& assembly : prepared->assemblies)
-        layouts.insert(&assembly.layout.state);
-    parser::DiagnosticBag historyDiagnostics;
-    prepared->stateInputsReady = authoring::CollectNativeStateInputs(documents, content->data->catalog,
-        &content->data->staticDefinitions, prepared->stateInputs, historyDiagnostics);
-    for (const auto& input : prepared->stateInputs)
-        if (input.timeline) layouts.insert(input.timeline->layout.get());
-    prepared->stateIndex = authoring::PrepareNativeStateCatalogIndex(content->data->catalog,
-        std::vector<const parser::NativeStateLayout*>(layouts.begin(), layouts.end()));
-    std::set<kernel::EntityTypeId> assemblyTypes;
-    bool knownAssemblyTypes = true;
-    for (const auto& assembly : prepared->assemblies)
-    {
-        assemblyTypes.insert(kernel::StableEntityTypeId(assembly.layout.state.subjectEntityType));
-        if (!assembly.selector || !assembly.selector->state || !assembly.selector->state->layout)
+        try
         {
-            knownAssemblyTypes = false;
-            break;
+            progress("store_content");
+            if (initialization::ProductStore(config).Identity() != bundle->products.Identity())
+                throw std::runtime_error("Inputs changed during content compilation");
+            StoreContent(*bundle, *prepared);
+            progress("content_stored");
         }
-        assemblyTypes.insert(kernel::StableEntityTypeId(assembly.selector->state->layout->subjectEntityType));
-    }
-    if (prepared->stateInputsReady && knownAssemblyTypes)
-    {
-        kernel::WorldTransaction transaction;
-        auto slice = authoring::PrepareNativeStateInvariantSlice(prepared->stateInputs, content->data->catalog,
-            *prepared->stateIndex, assemblyTypes, transaction);
-        if (slice && !transaction.commands.empty())
+        catch (const std::exception& error)
         {
-            auto staged = prepared->baseline;
-            const auto applied = world::WorldTransactionExecutor{}.ApplyStaged(staged, transaction, content->data->catalog, 0);
-            if (applied)
-                prepared->invariant = StandaloneSessionPreparation::InvariantHistory{
-                    staged.Components(), std::move(slice), transaction.commands.size()};
-            else progress("history_invariant_fallback: command_index=" + std::to_string(applied.commandIndex));
+            report.status = StandaloneSessionStatus::CatalogBuildFailed;
+            report.message = error.what();
+            return {};
         }
     }
-    progress("history_invariant_materialized: commands=" + std::to_string(prepared->invariant ? prepared->invariant->commands : 0));
-    AppendDiagnostics(historyDiagnostics, content->sourceMap, prepared->stateDiagnostics);
-    prepared->content = std::move(content);
-    prepared->diagnostics = report.diagnostics;
+    bundle->history = std::move(prepared);
     report.message = "Standalone Dillen content is prepared";
-    return prepared;
+    return bundle;
 }
 
-bool StandaloneSession::Start(const StandaloneSessionConfig& config, StandaloneSessionReport& report)
+bool StandaloneSession::RestorePrepared(Prepared prepared, const std::vector<std::uint8_t>& bytes,
+    runtime::WorldEventRetention retention, std::string& message)
 {
+    if (!prepared) { message = "No prepared catalog for restoration"; return false; }
     Reset();
-    if (config.nativeStateDate && !parser::IsValidNativeStateDate(*config.nativeStateDate))
-    {
-        report = {};
-        report.status = StandaloneSessionStatus::InvalidConfiguration;
-        report.message = "native state date must have positive components";
-        return false;
-    }
-    auto prepared = Prepare(config, report);
-    if (!prepared) return false;
-    StandaloneStartOptions options;
-    options.nativeStateDate = config.nativeStateDate;
-    options.worldClock = config.worldClock;
-    options.eventRetention = config.eventRetention;
-    options.progress = config.progress;
-    options.memoryProfile = config.memoryProfile;
-    options.memoryProfileProgram = config.memoryProfileProgram;
-    options.workerThreads = config.workerThreads;
-    return StartPrepared(std::move(prepared), options, report);
+    content_ = prepared->content;
+    if (!workers_) workers_ = std::make_unique<kernel::WorkerPool>(ConfiguredWorkerThreads(0));
+    runtime_ = std::make_unique<runtime::KernelRuntime>(world_, content_->data->catalog, retention);
+    runtime_->SetWorkerPool(workers_.get());
+    const auto loaded = persistence::RuntimePersistenceService{}.Load(*runtime_, bytes);
+    message = loaded.message;
+    if (!loaded) Reset();
+    return static_cast<bool>(loaded);
 }
 
 bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOptions& options, StandaloneSessionReport& report)
@@ -727,9 +710,47 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
     if (!workers_ || workers_->Threads() != workerThreads)
         workers_ = std::make_unique<kernel::WorkerPool>(workerThreads);
     report.diagnostics = prepared->diagnostics;
+    const auto products = prepared->products;
+    const auto useBookmark = products.Enabled() && stop == programs.size()
+        && options.eventRetention == runtime::WorldEventRetention::DispatchOnly;
+    const std::string bookmark = useBookmark ? initialization::BookmarkProduct(options) : std::string{};
+    std::shared_ptr<const PreparedHistory> history;
+    try
+    {
+        if (useBookmark)
+        {
+            std::vector<std::uint8_t> bytes;
+            if (!products.Refresh() && products.Read(bookmark, bytes))
+            {
+                if (!RestorePrepared(prepared, bytes, options.eventRetention, report.message))
+                    throw std::runtime_error("Invalid prepared bookmark: " + report.message);
+                progress("bookmark_hit");
+                return true;
+            }
+            progress("bookmark_miss");
+        }
+        if (products.Required()) throw std::runtime_error("Prepared bookmark is required but missing");
+        std::lock_guard lock(prepared->historyMutex);
+        if (!prepared->history)
+        {
+            auto restored = std::make_shared<PreparedHistory>();
+            RestoreHistory(*prepared, *restored);
+            if (!BuildBaseline(prepared->content, *restored, options.memoryProfile, options.progress, report)) return false;
+            prepared->history = std::move(restored);
+            progress("history_hit");
+        }
+        history = prepared->history;
+    }
+    catch (const std::exception& error)
+    {
+        report.status = StandaloneSessionStatus::WorldBuildFailed;
+        report.message = error.what();
+        Reset();
+        return false;
+    }
     content_ = prepared->content;
-    const auto* invariant = options.nativeStateDate && prepared->invariant ? &*prepared->invariant : nullptr;
-    const auto& base = prepared->baseline;
+    const auto* invariant = options.nativeStateDate && history->invariant ? &*history->invariant : nullptr;
+    const auto& base = history->baseline;
     world_ = invariant ? world::AuthoritativeWorld(base.Entities(), invariant->components, base.Relations(), base.Mechanisms(),
         base.AlgorithmEvents(), base.RngStreams(), base.Tick(), base.Revision()) : base;
     progress("fork_static_world");
@@ -742,14 +763,14 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
         progress("initialize_history");
         parser::DiagnosticBag stateDiagnostics;
         std::vector<authoring::BoundNativeStateWrite> writes;
-        report.diagnostics.insert(report.diagnostics.end(), prepared->stateDiagnostics.begin(), prepared->stateDiagnostics.end());
-        bool stateBound = prepared->stateInputsReady && authoring::BindPreparedNativeStateInputs(prepared->stateInputs,
-            content_->data->catalog, *options.nativeStateDate, writes, stateDiagnostics, prepared->stateIndex.get(),
+        report.diagnostics.insert(report.diagnostics.end(), history->stateDiagnostics.begin(), history->stateDiagnostics.end());
+        bool stateBound = history->stateInputsReady && authoring::BindPreparedNativeStateInputs(history->stateInputs,
+            content_->data->catalog, *options.nativeStateDate, writes, stateDiagnostics, history->stateIndex.get(),
             invariant ? invariant->slice.get() : nullptr, reusedCommands);
         if (stateBound)
         {
-            stateBound = authoring::AppendNativeAssemblyWrites(prepared->assemblies,
-                content_->data->catalog, *options.nativeStateDate, writes, stateDiagnostics, prepared->stateIndex.get());
+            stateBound = authoring::AppendNativeAssemblyWrites(history->assemblies,
+                content_->data->catalog, *options.nativeStateDate, writes, stateDiagnostics, history->stateIndex.get());
         }
         AppendDiagnostics(stateDiagnostics, content_->sourceMap, report.diagnostics);
         if (!stateBound || stateDiagnostics.HasErrors())
@@ -796,9 +817,10 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
     progress("history_invariant_reused: date=" + dateLabel + " commands=" + std::to_string(reusedCommands));
     initialization_ = std::make_unique<StandaloneInitializationContinuation>();
     if (options.nativeStateDate)
-        for (const auto& replay : prepared->replaySources)
+        for (const auto& replay : history->replaySources)
             SelectRecordEffects(replay, world_, *content_->data, initialization_->recordEffects, report.diagnostics);
     const bool retainInteractionsOnly = prepared->retainInteractionsOnly;
+    history.reset();
     prepared.reset();
     progress("history_temporaries_released");
     if (retainInteractionsOnly)
@@ -816,7 +838,26 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
         Reset();
         return false;
     }
-    return RunInitialPrograms(stop, options, report);
+    if (!RunInitialPrograms(stop, options, report)) return false;
+    if (useBookmark && !runtime_->PendingAlgorithmEventCount())
+    {
+        try
+        {
+            std::vector<std::uint8_t> bytes;
+            const auto saved = persistence::RuntimePersistenceService{}.Save(*runtime_, bytes);
+            if (!saved) throw std::runtime_error("Cannot capture prepared world: " + saved.message);
+            products.Write(bookmark, {reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+            progress("bookmark_stored: " + std::to_string(bytes.size()));
+        }
+        catch (const std::exception& error)
+        {
+            report.status = StandaloneSessionStatus::WorldBuildFailed;
+            report.message = error.what();
+            Reset();
+            return false;
+        }
+    }
+    return true;
 }
 
 bool StandaloneSession::HasDeferredInitialization() const noexcept
@@ -876,35 +917,70 @@ bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneSta
         const auto subjects = world_.Entities().FindByType(type);
         kernel::AlgorithmExecutionPolicy policy;
         policy.instructionBudget = initializer.instructionBudget;
-        for (const auto subject : subjects)
+        const auto program = kernel::StableContextProgramId(initializer.programName);
+        const auto failure = [&](kernel::EntityId subject, const runtime::SemanticTransactionResult& result) {
+            parser::DiagnosticBag initializerDiagnostics;
+            initializerDiagnostics.Error("native_state.initial_world_program_failed",
+                "initial world program failed for Entity " + std::to_string(subject.value) + ": " + initializer.programName
+                    + "; " + (result.effects.message.empty() ? result.precondition.message : result.effects.message)
+                    + "; instructions=" + std::to_string(result.budget.instructionsConsumed)
+                    + "; commands=" + std::to_string(result.effects.commands.size()),
+                initializer.sourceSpan);
+            AppendDiagnostics(initializerDiagnostics, content_->sourceMap, report.diagnostics);
+            report.status = StandaloneSessionStatus::InitialWorldProgramFailed;
+            report.message = "initial world program failed; staged session discarded";
+            Reset();
+            return false;
+        };
+        const auto batch = initializer.whileEligibleLimit == 0
+            ? runtime_->TryApplyContextBatch(program, type, subjects, policy)
+            : std::nullopt;
+        std::uint64_t executions = 0;
+        if (batch)
         {
-            runtime::SemanticEffectArguments arguments;
-            arguments.subject = runtime::SemanticScopeSubject{
-                kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, subject.value, {}};
-            const auto result = runtime_->ApplyContextProgram(kernel::StableContextProgramId(initializer.programName),
-                std::nullopt, arguments, 0, policy);
-            peakInstructions = std::max(peakInstructions, result.budget.instructionsConsumed);
-            peakCommands = std::max(peakCommands, result.effects.commands.size());
-            if (!result)
+            if (batch->rejected) return failure(batch->rejected, batch->failure);
+            executions = subjects.size();
+            peakInstructions = batch->peakInstructions;
+            peakCommands = batch->peakCommands;
+        }
+        else
+        {
+            for (const auto subject : subjects)
             {
-                parser::DiagnosticBag initializerDiagnostics;
-                initializerDiagnostics.Error("native_state.initial_world_program_failed",
-                    "initial world program failed for Entity " + std::to_string(subject.value) + ": " + initializer.programName
-                        + "; " + (result.effects.message.empty() ? result.precondition.message : result.effects.message)
-                        + "; instructions=" + std::to_string(result.budget.instructionsConsumed)
-                        + "; commands=" + std::to_string(result.effects.commands.size()),
-                    initializer.sourceSpan);
-                AppendDiagnostics(initializerDiagnostics, content_->sourceMap, report.diagnostics);
-                report.status = StandaloneSessionStatus::InitialWorldProgramFailed;
-                report.message = "initial world program failed; staged session discarded";
-                Reset();
-                return false;
+                runtime::SemanticEffectArguments arguments;
+                arguments.subject = runtime::SemanticScopeSubject{
+                    kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, subject.value, {}};
+                for (std::uint32_t iteration = 0;; ++iteration)
+                {
+                    if (initializer.whileEligibleLimit && iteration == initializer.whileEligibleLimit)
+                    {
+                        runtime::SemanticTransactionResult limit;
+                        limit.precondition = runtime_->CheckContextProgram(program, arguments, policy);
+                        if (limit.precondition.outcome == kernel::AlgorithmSemanticPredicateOutcome::NoMatch) break;
+                        if (limit.precondition.outcome == kernel::AlgorithmSemanticPredicateOutcome::Match)
+                            limit.precondition.message = "initializer still eligible at while_eligible_limit";
+                        return failure(subject, limit);
+                    }
+                    const auto result = runtime_->ApplyContextProgram(program, std::nullopt, arguments, 0, policy);
+                    if (!result)
+                    {
+                        if (initializer.whileEligibleLimit && result.status == runtime::SemanticTransactionStatus::PreconditionRejected
+                            && result.precondition.outcome == kernel::AlgorithmSemanticPredicateOutcome::NoMatch) break;
+                        return failure(subject, result);
+                    }
+                    ++executions;
+                    peakInstructions = std::max(peakInstructions, result.budget.instructionsConsumed);
+                    peakCommands = std::max(peakCommands, result.effects.commands.size());
+                    if (!initializer.whileEligibleLimit) break;
+                }
             }
         }
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - started).count();
         progress("initialize_program_complete: " + initializer.programName
             + " subjects=" + std::to_string(subjects.size())
+            + " executions=" + std::to_string(executions)
+            + " batch=" + (batch ? "yes" : "no")
             + " peak_instructions=" + std::to_string(peakInstructions)
             + " peak_commands=" + std::to_string(peakCommands)
             + " retained_facts=" + std::to_string(runtime_->Events().Size())
@@ -946,119 +1022,6 @@ bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneSta
     report.message = "Standalone Dillen session is ready";
     progress("initialization_complete");
     return true;
-}
-
-void StandaloneSession::Reset()
-{
-    initialization_.reset();
-    runtime_.reset();
-    world_ = {};
-    content_.reset();
-}
-
-bool StandaloneSession::IsReady() const noexcept
-{
-    return runtime_ != nullptr && content_ != nullptr;
-}
-
-const kernel::FrozenRuntimeCatalog& StandaloneSession::Catalog() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->data->catalog;
-}
-
-const kernel::StaticDefinitionRegistry& StandaloneSession::StaticDefinitions() const
-{
-    if (!IsReady()) throw std::logic_error("Standalone session is not ready");
-    return content_->data->staticDefinitions;
-}
-
-const std::vector<presentation_contract::PresentationAsset>&
-StandaloneSession::PresentationAssets() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->data->presentationAssets;
-}
-
-presentation_contract::PresentationFingerprint
-StandaloneSession::PresentationFingerprint() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->data->presentationFingerprint;
-}
-
-const world::AuthoritativeWorld& StandaloneSession::World() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return world_;
-}
-
-const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>&
-StandaloneSession::NativeSources() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->nativeSources;
-}
-
-const authoring::NativeEffectCommand* StandaloneSession::FindNativeEffectCommand(
-    const std::string& library, const std::string& operation) const
-{
-    if (!IsReady()) return nullptr;
-    const auto& commands = content_->data->nativeCommands;
-    const auto found = commands.find({library, operation});
-    return found == commands.end() ? nullptr : &found->second;
-}
-
-const std::vector<authoring::BoundNativeInteraction>&
-StandaloneSession::BoundNativeInteractions() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->boundNativeInteractions;
-}
-
-const source::SourceMap& StandaloneSession::AuthoringSourceMap() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return content_->sourceMap;
-}
-
-runtime::KernelRuntime& StandaloneSession::Runtime()
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return *runtime_;
-}
-
-const runtime::KernelRuntime& StandaloneSession::Runtime() const
-{
-    if (!IsReady())
-    {
-        throw std::logic_error("Standalone session is not ready");
-    }
-    return *runtime_;
 }
 
 }

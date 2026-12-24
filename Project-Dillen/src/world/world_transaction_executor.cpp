@@ -244,7 +244,8 @@ kernel::WorldTransactionResult ApplyToStores(
     const WorldCommandRange& commands,
     const kernel::FrozenRuntimeCatalog& catalog,
     std::uint64_t currentTick,
-    bool recordChanges = true
+    bool recordChanges = true,
+    std::size_t* summarizedFieldChanges = nullptr
 )
 {
     using namespace kernel;
@@ -384,7 +385,7 @@ kernel::WorldTransactionResult ApplyToStores(
                 entities,
                 catalog,
                 previous,
-                recordChanges
+                recordChanges && !summarizedFieldChanges
             );
             if (updated != ComponentFieldSetResult::Updated
                 && updated != ComponentFieldSetResult::Unchanged)
@@ -395,7 +396,9 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->owner.value
                 );
             }
-            if (recordChanges && updated == ComponentFieldSetResult::Updated)
+            if (summarizedFieldChanges && updated == ComponentFieldSetResult::Updated)
+                ++*summarizedFieldChanges;
+            else if (recordChanges && updated == ComponentFieldSetResult::Updated)
             {
                 result.changes.emplace_back(ComponentFieldChange{
                     operation->owner,
@@ -941,8 +944,16 @@ WorldTransactionBatch::Mechanisms() const noexcept
     return mechanisms_;
 }
 
+AuthoritativeWorld WorldTransactionBatch::WorkingWorld(std::uint64_t revision) const
+{
+    if (!open_) throw std::logic_error("Cannot query a closed transaction batch");
+    return AuthoritativeWorld(entities_, components_, relations_, mechanisms_, algorithmInbox_, rngStreams_,
+        currentTick_, revision);
+}
+
 kernel::WorldTransactionResult WorldTransactionBatch::Apply(
-    const kernel::WorldTransaction& transaction
+    const kernel::WorldTransaction& transaction,
+    std::size_t* summarizedFieldChanges
 )
 {
     using namespace kernel;
@@ -965,7 +976,9 @@ kernel::WorldTransactionResult WorldTransactionBatch::Apply(
         rngStreams_,
         WorldCommandRange{transaction.commands, 0, transaction.commands.size()},
         catalog_,
-        currentTick_
+        currentTick_,
+        true,
+        summarizedFieldChanges
     );
     if (!result)
     {

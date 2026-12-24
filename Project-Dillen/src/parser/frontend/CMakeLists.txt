@@ -9,6 +9,8 @@ dillen_add_component(
         language_ids.hpp
         language_syntax.cpp
         language_syntax.hpp
+        lua_document.cpp
+        lua_document.hpp
         native_source_layout.cpp
         native_source_layout.hpp
     PUBLIC_LINKS
@@ -16,3 +18,4 @@ dillen_add_component(
 )
 
 add_library(dillen::frontend ALIAS project_dillen_frontend)
+target_link_libraries(project_dillen_frontend PRIVATE dillen::lua)

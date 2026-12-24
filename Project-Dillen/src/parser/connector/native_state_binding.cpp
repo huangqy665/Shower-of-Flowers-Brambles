@@ -1215,6 +1215,7 @@ bool BindPreparedNativeStateInputs(
     std::map<Edge, parser::SourceSpan> edgeSources;
     std::map<Anchor, std::pair<std::size_t, parser::SourceSpan>> anchors;
     std::map<kernel::RelationTypeId, std::map<bool, std::set<std::size_t>>> orientations;
+    std::vector<std::int64_t> transitionCounts;
     StateIdentityIndex identities(catalog, prepared);
     // Every layout this bind reads stays alive until it returns, so the
     // declaration addresses keying the shared records are unique within it.
@@ -1400,6 +1401,7 @@ bool BindPreparedNativeStateInputs(
                     eraseEdge(edge);
                 }
         }
+        transitionCounts.assign(layout.relations.size(), 0);
         const auto applyRelation = [&](const parser::NativeStateEntry* item)
         {
             if (!item->entry || !item->entry->key) return true;
@@ -1473,12 +1475,17 @@ bool BindPreparedNativeStateInputs(
             orientations[type][incoming].insert(index);
             const Edge edge = incoming ? Edge{type, remote, entity} : Edge{type, entity, remote};
             if (declared->operation == "set")
-                while (!edgesAt(anchor).empty())
+            {
+                const auto& current = edgesAt(anchor);
+                if (!declared->transitionComponent.empty() && (current.size() != 1 || *current.begin() != edge))
+                    ++transitionCounts[static_cast<std::size_t>(declared - layout.relations.begin())];
+                while (!current.empty())
                 {
-                    const Edge previous = *edgesAt(anchor).begin();
+                    const Edge previous = *current.begin();
                     edgeSources[previous] = sourceSpan;
                     eraseEdge(previous);
                 }
+            }
             if (declared->operation == "remove") eraseEdge(edge);
             else insertEdge(edge);
             edgeSources[edge] = sourceSpan;
@@ -1489,6 +1496,42 @@ bool BindPreparedNativeStateInputs(
         };
         for (const auto* item : selected->undated) if (!applyRelation(item)) success = false;
         for (const auto* item : selected->dated) if (!applyRelation(item)) success = false;
+        for (std::size_t slot = 0; slot < layout.relations.size(); ++slot)
+        {
+            const auto& relation = layout.relations[slot];
+            if (relation.transitionComponent.empty()) continue;
+            const auto component = kernel::StableComponentTypeId(relation.transitionComponent);
+            const auto* schema = catalog.FindComponentLayout(component);
+            const auto* entity = catalog.FindEntityDefinition(subject);
+            if (!schema || !entity || relation.operation != "set" ||
+                std::none_of(entity->components.begin(), entity->components.end(), [&](const auto& attached) {
+                    return attached.type == component && attached.schemaVersion == schema->schemaVersion;
+                }))
+            {
+                diagnostics.Error("native_state.transition_target_invalid", "relation transition count requires a set relation and attached component", span);
+                success = false;
+                continue;
+            }
+            const auto field = schema->fieldSlotsByName.find(relation.transitionField);
+            kernel::MechanismValue count(transitionCounts[slot]);
+            if (field == schema->fieldSlotsByName.end() ||
+                schema->fields[field->second.value].kind != kernel::MechanismValueKind::Integer ||
+                !kernel::MechanismValueMatchesSchema(schema->fields[field->second.value], count))
+            {
+                diagnostics.Error("native_state.transition_target_invalid", "relation transition count requires an Integer field accepting the result", span);
+                success = false;
+                continue;
+            }
+            const auto entityId = kernel::StableEntityId(subject);
+            const Target target{entityId.value, component.value, field->second.value};
+            if (!owners.emplace(target, std::make_pair(index, span)).second)
+            {
+                diagnostics.Error("native_state.cross_document_conflict", "relation transition count overlaps another state write", span);
+                success = false;
+                continue;
+            }
+            writes.push_back({kernel::WorldCommand::SetComponentField(entityId, component, field->second, std::move(count)), span});
+        }
         if (!layout.provenanceComponent.empty())
         {
             const auto component = kernel::StableComponentTypeId(layout.provenanceComponent);

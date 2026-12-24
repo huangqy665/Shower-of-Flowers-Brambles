@@ -33,17 +33,19 @@ bool MechanismQuerySnapshot::IsPublished() const noexcept
 
 std::uint64_t MechanismQuerySnapshot::Tick() const noexcept
 {
+    if (auto* reads = ActiveWorldQueryReads()) reads->tick = true;
     return tick_;
 }
 
 std::uint64_t MechanismQuerySnapshot::Revision() const noexcept
 {
+    if (auto* reads = ActiveWorldQueryReads()) reads->revision = true;
     return revision_;
 }
 
 std::size_t MechanismQuerySnapshot::Size() const noexcept
 {
-    NoteWorldRead(WorldAccessKind::Topology);
+    NoteWorldQueryRead({WorldAccessKind::MechanismCount});
     return instances_.Size();
 }
 
@@ -60,7 +62,9 @@ const MechanismValue* MechanismQuerySnapshot::FindField(
     MechanismFieldSlotId field
 ) const
 {
-    const MechanismInstance* instance = Find(id);
+    NoteWorldQueryRead({WorldAccessKind::MechanismField, id.value, 0, field.value},
+        {WorldAccessKind::Mechanism, id.value});
+    const MechanismInstance* instance = instances_.Find(id);
     if (instance == nullptr || field.value >= instance->values.size())
     {
         return nullptr;
@@ -73,7 +77,9 @@ const std::vector<MechanismReference>* MechanismQuerySnapshot::FindRole(
     MechanismRoleSlotId role
 ) const
 {
-    const MechanismInstance* instance = Find(id);
+    NoteWorldQueryRead({WorldAccessKind::MechanismRole, id.value, 0, role.value},
+        {WorldAccessKind::Mechanism, id.value});
+    const MechanismInstance* instance = instances_.Find(id);
     if (instance == nullptr || role.value >= instance->roles.size())
     {
         return nullptr;
@@ -86,21 +92,21 @@ MechanismQuerySnapshot::FindByDefinition(
     MechanismDefinitionId definition
 ) const
 {
-    NoteWorldRead(WorldAccessKind::Topology);
+    NoteWorldQueryRead({WorldAccessKind::MechanismDefinition, definition.value});
     return instances_.FindByDefinition(definition);
 }
 
 const std::vector<MechanismInstanceId>&
 MechanismQuerySnapshot::FindByType(MechanismTypeId type) const
 {
-    NoteWorldRead(WorldAccessKind::Topology);
+    NoteWorldQueryRead({WorldAccessKind::MechanismType, type.value});
     return instances_.FindByType(type);
 }
 
 const MechanismInstanceStore::InstanceMap&
 MechanismQuerySnapshot::All() const noexcept
 {
-    NoteWorldRead(WorldAccessKind::Everything);
+    NoteWorldQueryRead({WorldAccessKind::MechanismAll}, {WorldAccessKind::Everything});
     return instances_.All();
 }
 

@@ -46,7 +46,8 @@ SemanticExpressionResult EvaluateSemanticExpression(
 
 SemanticPredicateResult EvaluateSemanticPredicate(
     const kernel::AlgorithmSemanticQueryPredicate& predicate,
-    const SemanticQueryContext& context
+    const SemanticQueryContext& context,
+    bool admitted = false
 );
 
 SemanticPredicateResult EvaluateContextProgramPrecondition(
@@ -60,6 +61,8 @@ SemanticPredicateResult EvaluateContextProgramPredicate(
     const SemanticQueryContext& context
 );
 
+enum class ContextEffectPhase { All, Admission, Response };
+
 struct SemanticEffectContext
 {
     const world::AuthoritativeWorld& world;
@@ -71,6 +74,7 @@ struct SemanticEffectContext
     // See AlgorithmInvocationContext::workers.
     const kernel::WorkerPool* workers = nullptr;
     const kernel::MechanismValue::Object* inputs = nullptr;
+    ContextEffectPhase phase = ContextEffectPhase::All;
 };
 
 struct SemanticEffectArguments

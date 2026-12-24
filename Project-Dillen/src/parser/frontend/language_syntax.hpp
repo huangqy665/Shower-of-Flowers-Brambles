@@ -11,6 +11,16 @@
 
 namespace dillen::frontend {
 
+struct NamedCoordinate
+{
+    std::string_view owner;
+    std::string_view name;
+    double horizontal;
+    double vertical;
+};
+
+std::vector<NamedCoordinate> ParseNamedCoordinates(std::string_view text, std::string_view group);
+
 struct SyntaxNode
 {
     bool block = false;

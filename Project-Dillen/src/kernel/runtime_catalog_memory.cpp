@@ -584,6 +584,12 @@ private:
         Visit(value.right);
     }
 
+    void Visit(const AlgorithmSemanticEffect::InvocationArgument& value)
+    {
+        Visit(value.name);
+        Visit(value.expression);
+    }
+
     void Visit(const AlgorithmSemanticEffect& value)
     {
         ++current_->effectNodes;
@@ -597,6 +603,7 @@ private:
         Visit(value.callRoleSlots);
         Visit(value.invocationEntry);
         Visit(value.invocationRoles);
+        Visit(value.invocationArguments);
         Visit(value.capabilityName);
         Visit(value.compiledOperation);
         Visit(value.operand);
@@ -678,6 +685,7 @@ private:
         Shared(value.sharedPrecondition, "shared_preconditions");
         Visit(value.predicates);
         Visit(value.entries);
+        Visit(value.metadata);
     }
 
     void Visit(const PackageLockEntry& value)

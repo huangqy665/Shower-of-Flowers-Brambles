@@ -106,7 +106,8 @@ bool ValidateValueReferences(
     const kernel::MechanismInstanceStore& mechanisms,
     const kernel::FrozenRuntimeCatalog& catalog,
     std::size_t depth = 0,
-    bool allowMissingSubjects = false
+    bool allowMissingSubjects = false,
+    std::string* issue = nullptr
 )
 {
     struct Work { const kernel::MechanismValue* value; std::size_t depth; };
@@ -115,12 +116,21 @@ bool ValidateValueReferences(
     {
         const Work work = pending.back();
         pending.pop_back();
-        if (work.depth > 64) return false;
+        if (work.depth > 64)
+        {
+            if (issue) *issue = "Component value exceeds the reference validation depth limit";
+            return false;
+        }
         if (const auto* ref = std::get_if<kernel::MechanismReference>(
                 &work.value->data))
         {
-            if (!ValidateReference(*ref, entities, mechanisms, catalog,
-                    allowMissingSubjects)) return false;
+            if (!ValidateReference(*ref, entities, mechanisms, catalog, allowMissingSubjects))
+            {
+                if (issue)
+                    *issue = "Component value contains a dangling authority reference: target="
+                        + std::to_string(ref->value) + " type=" + std::to_string(ref->type);
+                return false;
+            }
         }
         else if (const auto* list = std::get_if<kernel::MechanismValue::List>(
                 &work.value->data))
@@ -521,11 +531,14 @@ bool RuntimePersistenceService::BuildCandidate(
 
     for (const auto& entry : components.Read().components)
     {
-        for (const kernel::MechanismValue& value : entry.second.values)
+        const auto& record = entry.second;
+        for (std::size_t index = 0; index < record.values.size(); ++index)
         {
-            if (!ValidateValueReferences(value, entities, mechanisms, catalog))
+            if (!ValidateValueReferences(record.values[index], entities, mechanisms, catalog, 0, false, &message))
             {
-                message = "Component value contains a dangling authority reference";
+                const auto* layout = catalog.FindComponentLayout(record.type, record.schemaVersion);
+                message += " owner=" + std::to_string(record.owner.value) + " field="
+                    + catalog.Describe(record.type) + "." + layout->fields[index].name;
                 return false;
             }
         }

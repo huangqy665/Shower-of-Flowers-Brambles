@@ -71,6 +71,7 @@ struct NativeInteractionLayout
     std::vector<std::string> selectedIdentities;
     std::string choiceIdentityField;
     std::vector<std::string> commitPredicateFields;
+    bool admitOnSchedule = false;
     std::string unguardedInvocationField;
     std::string unguardedInvocationValue;
     std::string subjectEntityType;
@@ -91,6 +92,28 @@ struct NativeInteractionLayout
     std::string logicalNone;
     bool caseInsensitive = false;
     bool requireRole = false;
+    std::string metadataProfile;
+
+    static constexpr std::string_view choiceIndexSuffix = "|$index";
+
+    bool HasChoiceIndexFallback() const noexcept
+    {
+        const std::string_view selector = choiceIdentityField;
+        return selector.size() > choiceIndexSuffix.size()
+            && selector.substr(selector.size() - choiceIndexSuffix.size()) == choiceIndexSuffix;
+    }
+
+    std::string_view ChoiceIdentityKey() const noexcept
+    {
+        std::string_view selector = choiceIdentityField;
+        if (HasChoiceIndexFallback()) selector.remove_suffix(choiceIndexSuffix.size());
+        return selector;
+    }
+
+    static std::string IndexedChoiceIdentity(std::size_t index)
+    {
+        return "$index:" + std::to_string(index);
+    }
 };
 
 struct NativeStateLayout
@@ -134,6 +157,8 @@ struct NativeStateLayout
         std::string identityField;
         bool caseInsensitive = false;
         bool reportMissingTarget = false;
+        std::string transitionComponent;
+        std::string transitionField;
     };
 
     std::string subjectEntityType;
@@ -190,6 +215,7 @@ struct NativeAssemblyLayout
     std::string subjectRelation;
     bool reportUnavailableSource = false;
     std::vector<std::string> nodes;
+    std::map<std::string, std::size_t> leafReferences;
     std::map<std::string, std::uint32_t> components;
     NativeStateLayout state;
     SourceSpan declarationSpan;
@@ -229,6 +255,41 @@ struct NativeLayoutSyntax
 
 struct NativeOperatorLibraries;
 
+struct NativeMetadataProfile
+{
+    struct Flag
+    {
+        std::string name, source, subjectType;
+        bool fallback = false, invert = false, requireChoice = false;
+    };
+    struct Number
+    {
+        std::string name, fallback;
+        std::map<std::string, std::int64_t> units;
+        std::uint32_t precision = 0;
+        bool integer = false;
+    };
+    struct Group
+    {
+        std::string source, name, identity;
+        std::vector<Number> numbers;
+        std::string conditionSource, conditionList, predicate;
+        std::vector<Number> conditionNumbers;
+    };
+    struct Variant
+    {
+        std::string name, source, subjectType, replace, replacement;
+    };
+    struct Selector
+    {
+        std::string name, source, member;
+    };
+    std::vector<Flag> flags;
+    std::vector<Selector> selectors;
+    std::vector<Group> groups;
+    std::vector<Variant> variants;
+};
+
 struct NativeOperatorDeclaration
 {
     std::string name;
@@ -242,6 +303,7 @@ struct NativeOperatorDeclaration
     const syntax::Node* afterAssembly = nullptr;
     const syntax::Node* predicateBody = nullptr;
     std::shared_ptr<const NativeOperatorLibraries> effectLibraries;
+    std::shared_ptr<const NativeMetadataProfile> metadata;
 };
 
 using NativeOperatorTable = std::vector<NativeOperatorDeclaration>;
@@ -261,6 +323,12 @@ struct NativeDefinitionLayout
 
 struct NativeSourceBinding
 {
+    struct SourceRepair
+    {
+        std::string match;
+        std::string replacement;
+    };
+    std::map<std::string, std::map<std::size_t, SourceRepair>> sourceRepairs;
     std::string name;
     std::string pattern;
     std::vector<std::string> patternAliases;
@@ -279,6 +347,9 @@ struct NativeSourceBinding
     SourceSpan operatorsFromSpan;
     bool reportUnavailableStructure = false;
     bool reportUnavailableInteraction = false;
+    bool preserveDuplicateInteractions = false;
+    bool appendPredicateBlocks = false;
+    bool recoverBlockBoundaries = false;
     SourceSpan declarationSpan;
 
     void FreezeOperators();

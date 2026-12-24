@@ -12,6 +12,7 @@ struct ContextCallPayload
     MechanismValue subject;
     MechanismValue::List roles;
     MechanismValue::Object inputs;
+    bool admitted = false;
 };
 
 MechanismValue EncodeContextCall(const ContextCallPayload& call);

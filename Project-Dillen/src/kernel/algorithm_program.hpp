@@ -139,7 +139,9 @@ enum class AlgorithmReduce
     Count,
     Minimum,
     Maximum,
-    Collect
+    Collect,
+    Index,
+    CollectFirst
 };
 
 enum class AlgorithmRelationDirection

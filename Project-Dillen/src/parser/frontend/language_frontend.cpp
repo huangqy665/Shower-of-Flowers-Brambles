@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "language_ids.hpp"
+#include "lua_document.hpp"
 
 namespace dillen::frontend {
 
@@ -199,7 +200,7 @@ bool RegisterLanguageFrontend(
         }
     }
 
-    return true;
+    return RegisterLuaFrontend(templates, parsers);
 }
 
 }

@@ -219,10 +219,13 @@ public:
         const kernel::DeterministicRngSnapshot& rng,
         std::uint64_t tick
     ) const;
-    AlgorithmStageReport DispatchTick(
+    using TickPlan = std::map<std::uint32_t, std::vector<kernel::MechanismInstanceId>>;
+    TickPlan PlanTick(const WorldQuerySnapshot& query) const;
+    AlgorithmStageReport DispatchTickPhase(
         const WorldQuerySnapshot& query,
         const kernel::DeterministicRngSnapshot& rng,
-        std::uint64_t tick
+        std::uint64_t tick,
+        const std::vector<kernel::MechanismInstanceId>& participants
     ) const;
     AlgorithmStageReport DispatchEvent(
         const WorldQuerySnapshot& query,

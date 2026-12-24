@@ -29,6 +29,7 @@ bool BindNativeAssemblyEffect(
     const NativeAssemblyBindingContext& context,
     const kernel::StaticDefinitionRegistry& definitions,
     kernel::AlgorithmSemanticEffectBlock& output,
+    bool& skipped,
     parser::DiagnosticBag& diagnostics
 );
 

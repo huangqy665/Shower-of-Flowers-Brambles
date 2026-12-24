@@ -64,6 +64,7 @@ struct StandaloneSessionConfig
     // the machine's hardware concurrency. One runs everything in place.
     // Results are identical for every count.
     std::size_t workerThreads = 0;
+    bool prepareProducts = false;
 };
 
 enum class StandaloneSessionStatus
@@ -118,7 +119,10 @@ public:
 
     using Prepared = std::shared_ptr<const StandaloneSessionPreparation>;
     static Prepared Prepare(const StandaloneSessionConfig& config, StandaloneSessionReport& report);
+    static void ReleaseStaging(const Prepared& prepared);
     static const std::vector<presentation_contract::PresentationAsset>& PreparedPresentationAssets(const Prepared& prepared);
+    bool RestorePrepared(Prepared prepared, const std::vector<std::uint8_t>& bytes,
+        runtime::WorldEventRetention retention, std::string& message);
     bool StartPrepared(Prepared prepared, const StandaloneStartOptions& options, StandaloneSessionReport& report);
     bool HasDeferredInitialization() const noexcept;
     bool FinishInitialization(StandaloneSessionReport& report, std::function<void(const std::string&)> progress = {});

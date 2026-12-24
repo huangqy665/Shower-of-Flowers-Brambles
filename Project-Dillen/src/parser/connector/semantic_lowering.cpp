@@ -1321,6 +1321,7 @@ bool ParseAlgorithmExecutionPolicy(
                 "instruction_budget",
                 "script_slice_instruction_budget",
                 "script_memory_limit_bytes",
+                "tick_phase",
                 "wall_clock_warning_microseconds",
                 "timeout_microseconds", "failure_policy"
             },
@@ -1339,6 +1340,11 @@ bool ParseAlgorithmExecutionPolicy(
             "instruction_budget",
             cursor,
             output.instructionBudget))
+    {
+        return false;
+    }
+    if (FindUnique(node, "tick_phase", cursor, false) != nullptr
+        && !ReadUInt32Property(node, "tick_phase", cursor, output.tickPhase))
     {
         return false;
     }
@@ -2221,12 +2227,18 @@ bool ParseSemanticExpression(
     else if (form == "context_condition")
     {
         if (!body.block || !body.items.empty()
-            || !RejectUnknown(body, {"namespace", "identity", "subject", "predicate", "roles"},
+            || !RejectUnknown(body, {"namespace", "identity", "subject", "predicate", "roles", "inputs"},
                 cursor, "Semantic Context condition")) return false;
         root.kind = kernel::AlgorithmSemanticExpressionKind::ContextCondition;
         if (!ReadStringProperty(body, "namespace", cursor, root.contextNamespace)) return false;
-        if (FindUnique(body, "predicate", cursor, false)
-            && (!ReadStringProperty(body, "predicate", cursor, root.contextPredicate)
+        const auto* predicateValue = FindUnique(body, "predicate", cursor, false);
+        if (predicateValue && predicateValue->block)
+        {
+            kernel::AlgorithmSemanticExpression predicateExpression;
+            if (!ParseSemanticExpression(*predicateValue, predicateExpression, cursor, depth + 1)) return false;
+            root.right = AppendSemanticExpression(output, std::move(predicateExpression));
+        }
+        else if (predicateValue && (!ReadStringProperty(body, "predicate", cursor, root.contextPredicate)
                 || root.contextPredicate.empty()))
         {
             cursor.Diagnostics().Error("dillen.authoring.context_condition_predicate_invalid",
@@ -2265,6 +2277,30 @@ bool ParseSemanticExpression(
                 root.objectKeys.push_back(name);
                 root.elements.push_back(AppendSemanticExpression(output, std::move(role)));
             }
+        }
+        if (const auto* inputs = FindUnique(body, "inputs", cursor, false))
+        {
+            if (!inputs->block || !inputs->items.empty()) return false;
+            kernel::AlgorithmSemanticExpressionNode frame;
+            frame.kind = kernel::AlgorithmSemanticExpressionKind::Object;
+            frame.sourceSpan = ToAlgorithmSourceSpan(inputs->span);
+            std::set<std::string> names;
+            for (std::size_t index = 0; index < inputs->keys.size(); ++index)
+            {
+                std::string name(inputs->keys[index].text);
+                if (name.empty() || !names.insert(name).second)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.context_condition_input_duplicate",
+                        "Context condition inputs require distinct nonempty names", inputs->keys[index].span);
+                    return false;
+                }
+                kernel::AlgorithmSemanticExpression value;
+                if (!ParseSemanticExpression(inputs->values[index], value, cursor, depth + 1)) return false;
+                frame.objectKeys.push_back(std::move(name));
+                frame.elements.push_back(AppendSemanticExpression(output, std::move(value)));
+            }
+            root.elements.push_back(static_cast<kernel::AlgorithmSemanticExpressionNodeId>(output.nodes.size()));
+            output.nodes.emplace_back(std::move(frame));
         }
     }
     else if (form == "definition_fields")
@@ -2420,6 +2456,63 @@ bool ParseSemanticExpression(
         root.right = AppendSemanticExpression(
             output, std::move(rightExpression));
     }
+    else if (form == "pending_contexts")
+    {
+        std::string type;
+        if (!body.block || !body.items.empty()
+            || !RejectUnknown(body, {"namespace", "subject_type"}, cursor, "Pending Context calls")
+            || !ReadStringProperty(body, "namespace", cursor, root.contextNamespace)
+            || !ReadStringProperty(body, "subject_type", cursor, type)
+            || root.contextNamespace.empty() || root.contextNamespace.find("::") != std::string::npos
+            || type.empty()) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::PendingContexts;
+        root.memberReferenceType = kernel::StableEntityTypeId(type).value;
+    }
+    else if (form == "context_data")
+    {
+        if (!body.block || !body.items.empty()
+            || !RejectUnknown(body, {"namespace", "identity"}, cursor, "Semantic Context metadata")
+            || !ReadStringProperty(body, "namespace", cursor, root.contextNamespace)) return false;
+        const auto* identity = FindUnique(body, "identity", cursor, true);
+        kernel::AlgorithmSemanticExpression identityExpression;
+        if (!identity || !ParseSemanticExpression(*identity, identityExpression, cursor, depth + 1)) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::ContextData;
+        root.left = AppendSemanticExpression(output, std::move(identityExpression));
+    }
+    else if (form == "context_identities")
+    {
+        if (body.block || body.scalar.text.empty() || body.scalar.text.find("::") != std::string_view::npos)
+        {
+            cursor.Diagnostics().Error("dillen.authoring.context_namespace",
+                "context_identities requires an unqualified namespace", body.span);
+            return false;
+        }
+        root.kind = kernel::AlgorithmSemanticExpressionKind::ContextIdentities;
+        root.contextNamespace = std::string(body.scalar.text);
+    }
+    else if (form == "script_call")
+    {
+        if (!body.block || !body.items.empty()
+            || !RejectUnknown(body, {"entry", "returns", "argument", "map"}, cursor, "Semantic script call")
+            || !ReadStringProperty(body, "entry", cursor, root.fieldName) || root.fieldName.empty()) return false;
+        bool mapped = false;
+        if (FindUnique(body, "map", cursor, false) && !ReadBoolProperty(body, "map", cursor, mapped)) return false;
+        Token resultType;
+        if (!RequireScalar(FindUnique(body, "returns", cursor, true), cursor, "returns", resultType)) return false;
+        const auto kind = ParseValueKind(resultType, cursor);
+        if (!kind || *kind == kernel::MechanismValueKind::Null || *kind == kernel::MechanismValueKind::Reference)
+        {
+            cursor.Diagnostics().Error("dillen.authoring.script_result", "Expected a script value type", body.span);
+            return false;
+        }
+        const auto* argument = FindUnique(body, "argument", cursor, true);
+        kernel::AlgorithmSemanticExpression input;
+        if (!argument || !ParseSemanticExpression(*argument, input, cursor, depth + 1)) return false;
+        root.kind = mapped ? kernel::AlgorithmSemanticExpressionKind::ScriptMap
+                           : kernel::AlgorithmSemanticExpressionKind::ScriptCall;
+        root.memberKind = *kind;
+        root.left = AppendSemanticExpression(output, std::move(input));
+    }
     else if (form == "seeded_step")
     {
         if (!body.block || !RejectUnknown(body, {"seed", "index", "spread", "round_scale", "trunc_scale"},
@@ -2511,6 +2604,8 @@ bool ParseSemanticExpression(
         else if (reducer == "max") aggregate.reducer = kernel::AlgorithmReduce::Maximum;
         else if (reducer == "require_one") aggregate.reducer = kernel::AlgorithmReduce::RequireOne;
         else if (reducer == "collect") aggregate.reducer = kernel::AlgorithmReduce::Collect;
+        else if (reducer == "collect_first") aggregate.reducer = kernel::AlgorithmReduce::CollectFirst;
+        else if (reducer == "index") aggregate.reducer = kernel::AlgorithmReduce::Index;
         else
         {
             cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Unknown aggregate reducer", body.span);
@@ -2529,11 +2624,13 @@ bool ParseSemanticExpression(
         }
         if (value && !ParseSemanticExpression(*value, aggregate.value, cursor, depth + 1)) return false;
     }
-    else if (form == "sqrt" || form == "floor")
+    else if (form == "sqrt" || form == "floor" || form == "reference_key")
     {
         kernel::AlgorithmSemanticExpression value;
         if (!ParseSemanticExpression(body, value, cursor, depth + 1)) return false;
-        root.kind = form == "floor" ? kernel::AlgorithmSemanticExpressionKind::Floor : kernel::AlgorithmSemanticExpressionKind::SquareRoot;
+        root.kind = form == "reference_key" ? kernel::AlgorithmSemanticExpressionKind::ReferenceKey
+            : form == "floor" ? kernel::AlgorithmSemanticExpressionKind::Floor
+            : kernel::AlgorithmSemanticExpressionKind::SquareRoot;
         root.left = AppendSemanticExpression(output, std::move(value));
     }
     else if (form == "object_filter")
@@ -3527,12 +3624,38 @@ bool ParseSemanticEffect(
     if (name == "invoke_context")
     {
         if (!node.block || !node.items.empty()
-            || !RejectUnknown(node, {"target", "namespace", "identity", "entry", "roles"}, cursor, "Semantic Context invocation")) return false;
+            || !RejectUnknown(node, {"target", "namespace", "identity", "entry", "roles", "inputs",
+                "if_eligible", "defer", "pending"}, cursor, "Semantic Context invocation")) return false;
         if (!ReadStringProperty(node, "namespace", cursor, output.contextNamespace)) return false;
         if (FindUnique(node, "target", cursor, false)
             && !ReadStringProperty(node, "target", cursor, output.targetContext)) return false;
-        if (FindUnique(node, "entry", cursor, false)
-            && (!ReadStringProperty(node, "entry", cursor, output.invocationEntry) || output.invocationEntry.empty())) return false;
+        if (FindUnique(node, "if_eligible", cursor, false)
+            && !ReadBoolProperty(node, "if_eligible", cursor, output.callIfEligible)) return false;
+        if (FindUnique(node, "defer", cursor, false)
+            && !ReadBoolProperty(node, "defer", cursor, output.deferInvocation)) return false;
+        const auto* pending = FindUnique(node, "pending", cursor, false);
+        const auto* entry = FindUnique(node, "entry", cursor, false);
+        if ((pending && (output.deferInvocation || !output.targetContext.empty()
+                || FindUnique(node, "roles", cursor, false) || FindUnique(node, "inputs", cursor, false)))
+            || (output.deferInvocation && entry))
+        {
+            cursor.Diagnostics().Error("dillen.authoring.invocation_mode_invalid",
+                "Pending calls retain their subject, roles and inputs; deferred calls cannot select an entry", node.span);
+            return false;
+        }
+        using Argument = kernel::AlgorithmSemanticEffect::InvocationArgument;
+        if (pending)
+        {
+            output.invocationArguments.push_back({{}, {}, Argument::Purpose::Pending});
+            if (!ParseSemanticExpression(*pending, output.invocationArguments.back().expression, cursor)) return false;
+        }
+        if (entry && entry->block)
+        {
+            output.invocationArguments.push_back({{}, {}, Argument::Purpose::Entry});
+            if (!ParseSemanticExpression(*entry, output.invocationArguments.back().expression, cursor)) return false;
+        }
+        else if (entry && (!ReadStringProperty(node, "entry", cursor, output.invocationEntry)
+            || output.invocationEntry.empty())) return false;
         const auto* identity = FindUnique(node, "identity", cursor, true);
         output.operand.emplace();
         if (!identity || !ParseSemanticExpression(*identity, *output.operand, cursor)) return false;
@@ -3546,12 +3669,30 @@ bool ParseSemanticEffect(
                     || !output.invocationRoles.emplace(std::string(roles->keys[index].text), std::move(expression)).second) return false;
             }
         }
+        if (const auto* inputs = FindUnique(node, "inputs", cursor, false))
+        {
+            if (!inputs->block || !inputs->items.empty()) return false;
+            std::set<std::string> seen;
+            for (std::size_t index = 0; index < inputs->keys.size(); ++index)
+            {
+                std::string key(inputs->keys[index].text);
+                if (key.empty() || !seen.insert(key).second)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.invocation_input_invalid",
+                        "Context input names must be nonempty and unique", inputs->keys[index].span);
+                    return false;
+                }
+                kernel::AlgorithmSemanticExpression expression;
+                if (!ParseSemanticExpression(inputs->values[index], expression, cursor)) return false;
+                output.invocationArguments.push_back({std::move(key), std::move(expression)});
+            }
+        }
         output.kind = kernel::AlgorithmSemanticEffectKind::InvokeContext;
         return true;
     }
     if (name == "call_context")
     {
-        if (!node.block || !RejectUnknown(node, {"target", "namespace", "identity", "delay", "roles", "if_eligible", "if_defined"}, cursor, "Semantic context call")) return false;
+        if (!node.block || !RejectUnknown(node, {"target", "namespace", "identity", "delay", "roles", "if_eligible", "if_defined", "if_subject_matches"}, cursor, "Semantic context call")) return false;
         if (!ReadStringProperty(node, "namespace", cursor, output.contextNamespace)) return false;
         if (FindUnique(node, "if_eligible", cursor, false) && !ReadBoolProperty(node, "if_eligible", cursor, output.callIfEligible)) return false;
         if (FindUnique(node, "target", cursor, false)
@@ -3562,6 +3703,8 @@ bool ParseSemanticEffect(
         output.operand.emplace();
         if (!identity || !ParseSemanticExpression(*identity, *output.operand, cursor)) return false;
         if (FindUnique(node, "if_defined", cursor, false) && !ReadBoolProperty(node, "if_defined", cursor, output.callIfDefined)) return false;
+        if (FindUnique(node, "if_subject_matches", cursor, false)
+            && !ReadBoolProperty(node, "if_subject_matches", cursor, output.callIfSubjectMatches)) return false;
         if (const auto* roles = FindUnique(node, "roles", cursor, false))
         {
             if (!roles->block) return false;
@@ -7154,9 +7297,11 @@ bool ParsePresentationAssetQuery(
     {
         const auto* declaration = &node.values[index];
         kernel::AlgorithmSemanticContextRole role;
-        role.missing = kernel::AlgorithmSemanticRoleMissingPolicy::Fault;
         role.sourceSpan = declaration->span;
         if (!ParseRoleSchema(*declaration, role.schema, cursor)) return false;
+        role.missing = role.schema.minimumCount == 0
+            ? kernel::AlgorithmSemanticRoleMissingPolicy::Empty
+            : kernel::AlgorithmSemanticRoleMissingPolicy::Fault;
         output.binding.roles.push_back(std::move(role));
     }
 
@@ -9560,12 +9705,22 @@ bool ParseRuleset(
         {
             const auto& node = initializers->values[index];
             if (!node.block || !node.items.empty()
-                || !RejectUnknown(node, {"name", "entity_type", "instruction_budget"}, cursor, "initial world program")) return false;
+                || !RejectUnknown(node, {"name", "entity_type", "instruction_budget", "while_eligible_limit"}, cursor, "initial world program")) return false;
             InitialWorldProgram initializer;
             initializer.sourceSpan = node.span;
             if (!ReadStringProperty(node, "name", cursor, initializer.programName)
                 || !ReadStringProperty(node, "entity_type", cursor, initializer.entityTypeName)
                 || !ReadUInt32Property(node, "instruction_budget", cursor, initializer.instructionBudget)) return false;
+            if (FindUnique(node, "while_eligible_limit", cursor, false))
+            {
+                if (!ReadUInt32Property(node, "while_eligible_limit", cursor, initializer.whileEligibleLimit)) return false;
+                if (initializer.whileEligibleLimit == 0)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.initial_world_program_invalid",
+                        "while_eligible_limit must be positive", node.span);
+                    return false;
+                }
+            }
             if (initializer.programName.empty() || !kernel::IsValidMechanismSymbol(initializer.entityTypeName)
                 || initializer.instructionBudget == 0
                 || !seen.emplace(initializer.programName, initializer.entityTypeName).second)

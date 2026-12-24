@@ -1,7 +1,5 @@
 #include "declared_session.hpp"
 
-#include <fstream>
-
 #include "runtime_persistence.hpp"
 
 namespace dillen::host {
@@ -14,62 +12,6 @@ bool Failure(StandaloneSessionReport& report, const std::string& message)
     return false;
 }
 
-}
-
-bool LoadSessionDeclaration(const std::filesystem::path& path,
-    authoring::SessionDeclaration& declaration, StandaloneSessionConfig& config,
-    StandaloneSessionReport& report)
-{
-    report = {};
-    std::error_code error;
-    const auto size = std::filesystem::file_size(path, error);
-    if (error || size > 1024 * 1024) return Failure(report, "Session declaration is missing or exceeds 1 MiB");
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream) return Failure(report, "Cannot open session declaration");
-    std::string bytes(static_cast<std::size_t>(size), '\0');
-    stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    if (!stream || stream.peek() != std::char_traits<char>::eof()) return Failure(report, "Session declaration changed during reading");
-    auto source = std::make_shared<parser::SourceBuffer>(1, path.generic_string(), path.generic_string(), std::move(bytes));
-    parser::DiagnosticBag diagnostics;
-    parser::ParseArtifact parsed;
-    authoring::SessionDeclaration candidate;
-    bool valid = frontend::ParseLanguageDocument(source, 0, 0, diagnostics, parsed);
-    const auto* document = parsed.As<frontend::LanguageDocumentPtr>();
-    valid = valid && document && *document
-        && authoring::BindSessionDeclaration(*document, candidate, diagnostics);
-    for (const auto& diagnostic : diagnostics.All()) report.diagnostics.push_back(parser::FormatDiagnostic(diagnostic, path.generic_string()));
-    if (!valid) return Failure(report, "Invalid session declaration");
-    StandaloneSessionConfig selected;
-    selected.rulesets.root = {kernel::StableRulesetId(candidate.root.name), candidate.root.name, candidate.root.version};
-    for (const auto& extension : candidate.extensions)
-        selected.rulesets.extensions.push_back({kernel::StableRulesetId(extension.name), extension.name, extension.version});
-    for (const auto& layer : candidate.sources)
-    {
-        StandaloneSourceLayerConfig configLayer;
-        configLayer.name = layer.name;
-        configLayer.root = (path.parent_path() / std::filesystem::u8path(layer.path)).lexically_normal();
-        configLayer.priority = layer.priority;
-        configLayer.virtualPrefix = layer.virtualPrefix;
-        configLayer.includePatterns = layer.includes;
-        configLayer.replacePaths = layer.replaces;
-        selected.sources.push_back(std::move(configLayer));
-    }
-    selected.requireNativeSemanticBinding = candidate.requireNativeBinding;
-    selected.nativeSourceRetention = candidate.retainAllSources ? NativeSourceRetention::All : NativeSourceRetention::Interactions;
-    selected.eventRetention = candidate.retainEvents ? runtime::WorldEventRetention::Retained : runtime::WorldEventRetention::DispatchOnly;
-    if (candidate.clock)
-    {
-        const auto& clock = *candidate.clock;
-        selected.worldClock.emplace();
-        selected.worldClock->binding = {
-            kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId(clock.entityType), clock.entityDefinition)),
-            kernel::StableComponentTypeId(clock.component), clock.version,
-            clock.calendar, clock.originUnits, clock.originTick, clock.initialized,
-            clock.unitsPerDay, clock.unitsPerTick, clock.monthLengths};
-    }
-    config = std::move(selected);
-    declaration = std::move(candidate);
-    return true;
 }
 
 bool DeclaredSession::Prepare(const std::filesystem::path& path, StandaloneSessionReport& report)
@@ -99,7 +41,7 @@ bool DeclaredSession::Select(std::optional<parser::NativeStateDate> date, Standa
         (date && selectedDate_ && selectedDate_->year == date->year &&
          selectedDate_->month == date->month && selectedDate_->day == date->day))) return true;
     StandaloneStartOptions options;
-    options.progress = std::move(progress);
+    options.progress = progress ? std::move(progress) : config_.progress;
     options.nativeStateDate = date;
     options.worldClock = config_.worldClock;
     options.eventRetention = config_.eventRetention;
@@ -123,6 +65,7 @@ bool DeclaredSession::Begin(StandaloneSessionReport& report, std::function<void(
         if (!session_->IsReady()) ReturnToSelection();
         return false;
     }
+    StandaloneSession::ReleaseStaging(prepared_);
     begun_ = true;
     return true;
 }
@@ -164,7 +107,23 @@ bool DeclaredSession::Save(std::vector<std::uint8_t>& bytes, std::string& messag
 
 bool DeclaredSession::Load(const std::vector<std::uint8_t>& bytes, std::string& message)
 {
-    if (!begun_ || !session_) { message = "Cannot load before initializing the declared world"; return false; }
+    if (!begun_ || !session_)
+    {
+        if (!prepared_) { message = "Prepare the session declaration before loading"; return false; }
+        auto candidate = std::make_unique<StandaloneSession>();
+        if (!candidate->RestorePrepared(prepared_, bytes, config_.eventRetention, message)) return false;
+        if (config_.worldClock)
+        {
+            WorldClockReading reading;
+            if (!ReadWorldClock(candidate->Runtime(), config_.worldClock->binding, reading, message)) return false;
+        }
+        session_ = std::move(candidate);
+        StandaloneSession::ReleaseStaging(prepared_);
+        selectedDate_.reset();
+        begun_ = true;
+        paused_ = true;
+        return true;
+    }
     const auto report = persistence::RuntimePersistenceService{}.Load(session_->Runtime(), bytes);
     message = report.message;
     if (report) paused_ = true;

@@ -31,6 +31,15 @@ struct PendingContextCall
     std::uint64_t dueTick = 0;
     kernel::ContextProgramId program;
     SemanticEffectArguments arguments;
+    bool admitted = false;
+};
+
+struct ContextBatchResult
+{
+    std::size_t peakInstructions = 0;
+    std::size_t peakCommands = 0;
+    kernel::EntityId rejected;
+    SemanticTransactionResult failure;
 };
 
 class KernelRuntime
@@ -89,6 +98,12 @@ public:
         std::uint64_t currentTick,
         const kernel::AlgorithmExecutionPolicy& policy
     );
+    std::optional<ContextBatchResult> TryApplyContextBatch(
+        kernel::ContextProgramId program,
+        kernel::EntityTypeId type,
+        const std::vector<kernel::EntityId>& subjects,
+        const kernel::AlgorithmExecutionPolicy& policy
+    );
     SemanticTransactionResult PreviewContextProgram(
         kernel::ContextProgramId program,
         std::optional<kernel::ContextEntryId> entry,
@@ -114,6 +129,8 @@ public:
         const SemanticEffectArguments& arguments,
         const kernel::AlgorithmExecutionPolicy& policy
     ) const;
+    SemanticPredicateResult CheckContextCall(std::uint64_t sequence,
+        const kernel::AlgorithmExecutionPolicy& policy) const;
     SemanticPredicateResult QueryContextPredicate(
         kernel::ContextProgramId program,
         kernel::ContextPredicateId predicate,
@@ -151,7 +168,8 @@ private:
         const SemanticEffectArguments& arguments,
         std::uint64_t currentTick,
         const kernel::AlgorithmExecutionPolicy& policy,
-        std::uint64_t consumeContextCall
+        std::uint64_t consumeContextCall,
+        bool admitted = false
     );
 
     kernel::WorldTransactionResult ApplyImmediateCore(

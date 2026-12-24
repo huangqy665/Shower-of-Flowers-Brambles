@@ -44,7 +44,8 @@ enum class RuntimeCompileIssueCode
     SymbolCollision,
     ContextProgramNamespaceInvalid,
     ContextProgramNamespaceMissing,
-    ContextProgramSelectionDuplicate
+    ContextProgramSelectionDuplicate,
+    OptionalContextNotSelected
 };
 
 // Lower one read path for a caller that is not an algorithm.
@@ -91,6 +92,7 @@ struct RuntimeCompileReport
     std::vector<RuntimeCompileIssue> issues;
     RuntimeCompileStatistics statistics;
     std::map<ContextProgramId, RuntimeCompileIssue> unavailableContexts;
+    std::vector<RuntimeCompileIssue> unavailableOptionalCalls;
 
     bool Success() const noexcept;
 };

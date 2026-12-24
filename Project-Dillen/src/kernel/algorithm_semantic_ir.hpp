@@ -84,7 +84,13 @@ enum class AlgorithmSemanticExpressionKind
     IntegerQuotient,
     InputParameter,
     SeededStepRounded,
-    SeededStepTruncated
+    SeededStepTruncated,
+    ScriptCall,
+    ContextIdentities,
+    ContextData,
+    PendingContexts,
+    ScriptMap,
+    ReferenceKey
 };
 
 enum class AlgorithmSemanticDefinitionNumeric
@@ -434,6 +440,13 @@ enum class AlgorithmSemanticEffectKind
 
 struct AlgorithmSemanticEffect
 {
+    struct InvocationArgument
+    {
+        enum class Purpose { Input, Entry, Pending };
+        std::string name;
+        AlgorithmSemanticExpression expression;
+        Purpose purpose = Purpose::Input;
+    };
     struct CallRole
     {
         enum class Source { Missing, Role, Subject, Target };
@@ -465,11 +478,14 @@ struct AlgorithmSemanticEffect
     std::string contextNamespace;
     bool callIfEligible = false;
     bool callIfDefined = false;
+    bool callIfSubjectMatches = false;
+    bool deferInvocation = false;
     ContextProgramId contextProgram;
     std::map<std::string, std::string> callRoles;
     std::vector<CallRole> callRoleSlots;
     std::string invocationEntry;
     std::map<std::string, AlgorithmSemanticExpression> invocationRoles;
+    std::vector<InvocationArgument> invocationArguments;
     std::int32_t priority = 0;
     RngStreamId rngStream;
     std::uint64_t rngSeed = 0;
@@ -632,6 +648,7 @@ struct AlgorithmSemanticBuildIssue
 struct AlgorithmSemanticBuildReport
 {
     std::vector<AlgorithmSemanticBuildIssue> issues;
+    std::vector<AlgorithmSemanticBuildIssue> unavailableOptionalCalls;
 
     bool Success() const noexcept;
 };

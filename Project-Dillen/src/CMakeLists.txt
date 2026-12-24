@@ -12,6 +12,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     add_subdirectory(parser/frontend)
     add_subdirectory(parser/connector)
     add_subdirectory(map)
+    add_subdirectory(Initialization_Layer)
     add_subdirectory(host)
 
     # NOTE: dillen::presentation is built but deliberately NOT linked into

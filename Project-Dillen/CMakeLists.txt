@@ -18,16 +18,10 @@ option(
 )
 option(
     DILLEN_BUILD_MAP_RENDERER
-    "Build the OpenHOI3-derived Godot map host and Dillen native bridge"
+    "Build the native SDL3 / OpenGL desktop and map"
     OFF
 )
-option(DILLEN_BUILD_LEGACY_GL_HELPERS "Build the independent SDL/OpenGL GUI and picking helpers" OFF)
-option(DILLEN_BUILD_MANAGED_MAP "Build the Godot C# map project with the native bridge" ON)
-
-if(DILLEN_BUILD_MAP_RENDERER)
-    # The C++ runtime is linked into the native library loaded by Godot.
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-endif()
+set(DILLEN_GRAPHICS_SESSION "" CACHE FILEPATH "Session for the optional offline graphics package target")
 
 # The renderer is a backend for the presentation layer; it cannot exist
 # without it.
@@ -41,12 +35,10 @@ endif()
 
 dillen_define_project_options()
 
-# Third-party sources exist for the presentation layer and nothing else, so a
-# build without it configures none of them.
-#
-# FreeType turns font bytes into CPU coverage bitmaps. The Godot host consumes
-# those bitmaps through the native GUI bridge; SDL is only an optional legacy
-# helper and is not required by the map renderer.
+if(DILLEN_BUILD_STANDALONE_RUNTIME)
+    enable_language(C)
+    add_subdirectory(lib/lua)
+endif()
 add_subdirectory(lib)
 add_subdirectory(src)
 if(DILLEN_BUILD_MAP_RENDERER)

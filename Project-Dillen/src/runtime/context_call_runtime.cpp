@@ -32,6 +32,7 @@ bool ReadCall(const kernel::ScheduledAlgorithmEvent& event, const kernel::Frozen
     call.sequence = event.sequence;
     call.dueTick = event.dueTick;
     call.program = payload.program;
+    call.admitted = payload.admitted;
     call.arguments.inputs = payload.inputs;
     SemanticScopeSubject subject;
     if (const auto* reference = std::get_if<MechanismReference>(&payload.subject.data))
@@ -110,6 +111,26 @@ bool KernelRuntime::FindContextCall(std::uint64_t sequence, PendingContextCall& 
     return false;
 }
 
+SemanticPredicateResult KernelRuntime::CheckContextCall(std::uint64_t sequence,
+    const kernel::AlgorithmExecutionPolicy& policy) const
+{
+    PendingContextCall call;
+    if (!FindContextCall(sequence, call) || call.dueTick > world_.Tick())
+    {
+        SemanticPredicateResult result;
+        result.message = "pending context call is missing or is not due";
+        return result;
+    }
+    if (!call.admitted) return CheckContextProgram(call.program, call.arguments, policy);
+    AlgorithmExecutionBudget budget(policy);
+    const auto snapshot = AcquireQuerySnapshot();
+    SemanticQueryContext context{*snapshot, snapshot->Mechanisms(), catalog_, budget};
+    context.subject = call.arguments.subject;
+    context.roles = call.arguments.roles;
+    context.inputs = &call.arguments.inputs;
+    return EvaluateSemanticPredicate(catalog_.FindContextProgram(call.program)->Precondition(), context, true);
+}
+
 SemanticTransactionResult KernelRuntime::ApplyContextCall(std::uint64_t sequence,
     std::optional<kernel::ContextEntryId> entry, const kernel::AlgorithmExecutionPolicy& policy)
 {
@@ -130,7 +151,7 @@ SemanticTransactionResult KernelRuntime::ApplyContextCall(std::uint64_t sequence
     const auto* program = catalog_.FindContextProgram(call.program);
     for (const auto& candidate : program->entries)
         if ((!entry && !candidate.id) || (entry && *entry && candidate.id == *entry))
-            return ApplySemanticTransactionCore(candidate.transaction, call.arguments, world_.Tick(), policy, sequence);
+            return ApplySemanticTransactionCore(candidate.transaction, call.arguments, world_.Tick(), policy, sequence, call.admitted);
     result.status = SemanticTransactionStatus::EntryMissing;
     return result;
 }

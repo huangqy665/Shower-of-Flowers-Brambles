@@ -26,6 +26,11 @@ struct ExecutionProfileRecord
     std::uint64_t payloadValues = 0;
     std::uint64_t payloadLogicalBytes = 0;
     std::size_t changes = 0;
+    source::SourceLocation location{};
+    std::uint64_t instructions = 0;
+    std::size_t matches = 0;
+    std::size_t replays = 0;
+    std::size_t conflicts = 0;
 };
 
 using ExecutionProfileSink = std::function<void(const ExecutionProfileRecord&)>;
@@ -242,6 +247,16 @@ public:
     }
 
     ~ExecutionProfileSpan() { Finish(); }
+    void PhaseResult(source::SourceLocation location, std::uint64_t instructions,
+        std::size_t matches, std::size_t commands, std::size_t replays, std::size_t conflicts) noexcept
+    {
+        record_.location = location;
+        record_.instructions = instructions;
+        record_.matches = matches;
+        record_.commands = commands;
+        record_.replays = replays;
+        record_.conflicts = conflicts;
+    }
     ExecutionProfileSpan(const ExecutionProfileSpan&) = delete;
     ExecutionProfileSpan& operator=(const ExecutionProfileSpan&) = delete;
 

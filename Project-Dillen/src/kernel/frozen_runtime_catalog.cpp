@@ -1,6 +1,192 @@
 #include "frozen_runtime_catalog.hpp"
 
+#include <algorithm>
+#include <limits>
+#include <tuple>
+#include <unordered_set>
+#include <variant>
+
+#include "fixed_point.hpp"
+
 namespace dillen::kernel {
+
+bool IsCandidateIndependent(const AlgorithmSemanticExpression& expression,
+    AlgorithmContextSlotId slot)
+{
+    if (expression.root >= expression.nodes.size()) return false;
+    for (const auto& node : expression.nodes)
+    {
+        switch (node.kind)
+        {
+        case AlgorithmSemanticExpressionKind::Constant:
+        case AlgorithmSemanticExpressionKind::TemplateParameter:
+        case AlgorithmSemanticExpressionKind::InputParameter:
+        case AlgorithmSemanticExpressionKind::ScopeValue:
+        case AlgorithmSemanticExpressionKind::Field:
+        case AlgorithmSemanticExpressionKind::ObjectGet:
+        case AlgorithmSemanticExpressionKind::ObjectContains:
+            break;
+        default:
+            return false;
+        }
+        if (node.contextSlot == slot || node.aggregate || node.readPath || node.compiledReadPath)
+            return false;
+    }
+    return true;
+}
+
+StaticFieldEquality StaticFilterEquality(const AlgorithmSemanticScope& scope,
+    std::size_t index)
+{
+    if (scope.root != AlgorithmSemanticScopeRootKind::StaticDefinitionType
+        || !scope.steps.empty() || scope.requiredEntityType || !scope.contextSlot) return {};
+    const auto fieldSlot = [&](const AlgorithmSemanticExpression& expression,
+        const AlgorithmSemanticExpression& other) -> StaticDefinitionFieldSlotId {
+        if (expression.root >= expression.nodes.size()) return {};
+        const auto& field = expression.nodes[expression.root];
+        if (field.kind != AlgorithmSemanticExpressionKind::Field
+            || field.fieldKind != AlgorithmSemanticFieldKind::StaticDefinition
+            || field.target >= expression.nodes.size()
+            || field.type.valueKind == MechanismValueKind::Null
+            || field.type.valueKind == MechanismValueKind::Object
+            || field.type.valueKind == MechanismValueKind::List) return {};
+        const auto& target = expression.nodes[field.target];
+        if (target.kind != AlgorithmSemanticExpressionKind::ScopeValue
+            || target.contextSlot != scope.contextSlot
+            || !IsCandidateIndependent(other, scope.contextSlot)) return {};
+        return field.staticDefinitionField;
+    };
+    const auto equality = [&](const auto& filter) -> StaticFieldEquality {
+        if (filter.compare != AlgorithmCompareOperator::Equal) return {};
+        if (const auto slot = fieldSlot(filter.left, filter.right)) return {slot, true};
+        return {fieldSlot(filter.right, filter.left), false};
+    };
+    if (index < scope.filters.size()) return equality(scope.filters[index]);
+    if (index == 0 && !scope.predicates.empty()
+        && scope.predicates.front().kind == AlgorithmSemanticPredicateKind::Compare)
+        return equality(scope.predicates.front());
+    return {};
+}
+
+namespace {
+
+bool IndexableValue(const MechanismValue& value)
+{
+    if (const auto* decimal = std::get_if<double>(&value.data))
+        return static_cast<bool>(DecimalToInternal(*decimal));
+    return value.IsScalar() && value.Kind() != MechanismValueKind::Null;
+}
+
+bool StaticValueLess(const MechanismValue& left, const MechanismValue& right)
+{
+    switch (left.Kind())
+    {
+    case MechanismValueKind::Boolean:
+        return std::get<bool>(left.data) < std::get<bool>(right.data);
+    case MechanismValueKind::Integer:
+        return std::get<std::int64_t>(left.data) < std::get<std::int64_t>(right.data);
+    case MechanismValueKind::Decimal:
+        return DecimalToInternal(std::get<double>(left.data)).scaled
+            < DecimalToInternal(std::get<double>(right.data)).scaled;
+    case MechanismValueKind::String:
+        return std::get<std::string>(left.data) < std::get<std::string>(right.data);
+    case MechanismValueKind::Reference:
+    {
+        const auto& first = std::get<MechanismReference>(left.data);
+        const auto& second = std::get<MechanismReference>(right.data);
+        return std::tie(first.kind, first.type, first.value)
+            < std::tie(second.kind, second.type, second.value);
+    }
+    default:
+        return false;
+    }
+}
+
+class StaticFilterCollector
+{
+public:
+    using Node = std::variant<const AlgorithmSemanticEffectBlock*,
+        const AlgorithmSemanticPredicate*, const AlgorithmSemanticScope*,
+        const AlgorithmSemanticExpression*>;
+
+    template<class Visitor>
+    void Collect(Node root, const Visitor& visit)
+    {
+        Add(root);
+        while (!pending_.empty())
+        {
+            const auto node = pending_.back();
+            pending_.pop_back();
+            if (const auto* scope = std::get_if<const AlgorithmSemanticScope*>(&node))
+                visit(**scope);
+            std::visit([this](auto* current) { Expand(*current); }, node);
+        }
+    }
+
+private:
+    void Add(Node node)
+    {
+        pending_.push_back(node);
+    }
+
+    void Expand(const AlgorithmSemanticEffectBlock& block)
+    {
+        Add(&block.scope);
+        if (block.trigger) Add(&*block.trigger);
+        for (const auto& child : block.blocks) Add(&child);
+        for (const auto& effect : block.effects)
+        {
+            if (effect.operand) Add(&*effect.operand);
+            for (const auto& role : effect.invocationRoles) Add(&role.second);
+            for (const auto& argument : effect.invocationArguments) Add(&argument.expression);
+        }
+        if (const auto& call = block.templateCall)
+        {
+            for (const auto& argument : call->arguments) Add(&argument);
+            if (call->program && templates_.insert(call->program.get()).second)
+                Add(&call->program->body);
+        }
+    }
+
+    void Expand(const AlgorithmSemanticPredicate& predicate)
+    {
+        if (predicate.scope) Add(&*predicate.scope);
+        for (const auto& child : predicate.children) Add(&child);
+        Add(&predicate.left);
+        Add(&predicate.right);
+    }
+
+    void Expand(const AlgorithmSemanticScope& scope)
+    {
+        for (const auto& filter : scope.filters)
+        {
+            Add(&filter.left);
+            Add(&filter.right);
+        }
+        for (const auto& predicate : scope.predicates) Add(&predicate);
+        for (const auto& neighbor : scope.graphNeighbors) Add(&neighbor);
+        if (scope.graphStart) Add(&*scope.graphStart);
+        if (scope.graphGoal) Add(&*scope.graphGoal);
+        if (scope.graphCost) Add(&*scope.graphCost);
+        if (scope.collection) Add(&*scope.collection);
+    }
+
+    void Expand(const AlgorithmSemanticExpression& expression)
+    {
+        for (const auto& node : expression.nodes)
+            if (node.aggregate && aggregates_.insert(node.aggregate.get()).second)
+            {
+                Add(&node.aggregate->scope);
+                Add(&node.aggregate->value);
+            }
+    }
+
+    std::vector<Node> pending_;
+    std::unordered_set<const AlgorithmSemanticResolvedTemplate*> templates_;
+    std::unordered_set<const AlgorithmSemanticAggregate*> aggregates_;
+};
+
+}
 
 const CompiledContextProgram* FrozenRuntimeCatalog::FindContextProgram(ContextProgramId id) const
 {
@@ -402,6 +588,50 @@ FrozenRuntimeCatalog::StaticDefinitionIndexesOfType(
         : iterator->second;
 }
 
+std::optional<StaticFieldMatches> FrozenRuntimeCatalog::FindStaticFieldMatches(
+    StaticDefinitionTypeId type,
+    StaticDefinitionFieldSlotId slot,
+    const MechanismValue& value,
+    const StaticFieldMatches* prefix
+) const
+{
+    const auto found = staticFieldIndexes_.find({type, prefix ? prefix->slot : slot});
+    if (found == staticFieldIndexes_.end()) return std::nullopt;
+    const auto& index = found->second;
+    const auto* column = &index.first;
+    if (prefix)
+    {
+        const auto next = index.next.find(slot);
+        if (next == index.next.end() || prefix->positions != &index.first.positions
+            || prefix->begin > prefix->end || prefix->end > prefix->positions->size())
+            return std::nullopt;
+        column = &next->second;
+    }
+    if (column->kind != value.Kind() || !IndexableValue(value)) return std::nullopt;
+    const auto& definitions = StaticDefinitionIndexesOfType(type);
+    const auto& positions = column->positions;
+    const auto at = [&](std::uint32_t position) -> const MechanismValue& {
+        const auto ordinal = prefix ? index.first.positions[position] : position;
+        return *staticDefinitions_[definitions[ordinal]].values[slot.value];
+    };
+    auto begin = std::lower_bound(positions.begin(), positions.end(), value,
+        [&](std::uint32_t position, const MechanismValue& key) {
+            return StaticValueLess(at(position), key);
+        });
+    auto end = std::upper_bound(begin, positions.end(), value,
+        [&](const MechanismValue& key, std::uint32_t position) {
+            return StaticValueLess(key, at(position));
+        });
+    if (prefix)
+    {
+        begin = std::lower_bound(begin, end, prefix->begin);
+        end = std::lower_bound(begin, end, prefix->end);
+    }
+    return StaticFieldMatches{slot, &positions,
+        static_cast<std::size_t>(begin - positions.begin()),
+        static_cast<std::size_t>(end - positions.begin())};
+}
+
 std::optional<MechanismFieldSlotId> FrozenRuntimeCatalog::ResolveFieldSlot(
     MechanismTypeId type,
     std::uint32_t schemaVersion,
@@ -710,6 +940,75 @@ void FrozenRuntimeCatalog::RebuildStaticDefinitionIndexes()
     }
 }
 
+void FrozenRuntimeCatalog::RebuildStaticFieldIndexes()
+{
+    staticFieldIndexes_.clear();
+    if (staticDefinitions_.empty()) return;
+    const auto request = [&](const AlgorithmSemanticScope& scope) {
+        const auto first = StaticFilterEquality(scope, 0);
+        if (!first.slot) return;
+        auto& index = staticFieldIndexes_[{scope.staticDefinitionType, first.slot}];
+        const auto second = StaticFilterEquality(scope, 1);
+        if (second.slot && second.slot != first.slot) index.next.try_emplace(second.slot);
+    };
+    {
+        StaticFilterCollector collector;
+        std::unordered_set<const AlgorithmSemanticProgram*> programs;
+        for (const auto& program : algorithmPrograms_)
+            if (program.semanticProgram && programs.insert(program.semanticProgram.get()).second)
+                for (const auto& stage : program.semanticProgram->stages)
+                    for (const auto& statement : stage.second)
+                        collector.Collect(&statement.effectBlock, request);
+        for (const auto& entry : contextPrograms_)
+        {
+            const auto& context = entry.second;
+            collector.Collect(&context.Precondition().predicate, request);
+            for (const auto& predicate : context.predicates)
+                collector.Collect(&predicate.second.predicate, request);
+            for (const auto& compiled : context.entries)
+                collector.Collect(&compiled.transaction.effects.block, request);
+        }
+    }
+
+    for (auto& entry : staticFieldIndexes_)
+    {
+        const auto& definitions = StaticDefinitionIndexesOfType(entry.first.first);
+        if (definitions.size() < 3 || definitions.size() > std::numeric_limits<std::uint32_t>::max())
+            continue;
+        auto& index = entry.second;
+        const auto build = [&](StaticFieldColumn& column, StaticDefinitionFieldSlotId slot,
+            const std::vector<std::uint32_t>* prefix) {
+            const auto count = prefix ? prefix->size() : definitions.size();
+            const auto at = [&](std::uint32_t position) -> const MechanismValue* {
+                const auto ordinal = prefix ? (*prefix)[position] : position;
+                const auto& values = staticDefinitions_[definitions[ordinal]].values;
+                return slot.value < values.size() && values[slot.value] ? &*values[slot.value] : nullptr;
+            };
+            for (std::size_t position = 0; position < count; ++position)
+            {
+                const auto rank = static_cast<std::uint32_t>(position);
+                const auto* value = at(rank);
+                if (!value || value->Kind() == MechanismValueKind::Null) continue;
+                if (!IndexableValue(*value)
+                    || (!column.positions.empty() && column.kind != value->Kind()))
+                {
+                    column = {};
+                    return;
+                }
+                column.kind = value->Kind();
+                column.positions.push_back(rank);
+            }
+            std::stable_sort(column.positions.begin(), column.positions.end(),
+                [&](std::uint32_t first, std::uint32_t second) {
+                    return StaticValueLess(*at(first), *at(second));
+                });
+        };
+        build(index.first, entry.first.second, nullptr);
+        for (auto& next : index.next)
+            build(next.second, next.first, &index.first.positions);
+    }
+}
+
 void FrozenRuntimeCatalog::RebuildIndexes()
 {
     RebuildMechanismLayoutIndex();
@@ -726,6 +1025,7 @@ void FrozenRuntimeCatalog::RebuildIndexes()
     RebuildAlgorithmCapabilityIndex();
     RebuildStaticDefinitionLayoutIndex();
     RebuildStaticDefinitionIndexes();
+    RebuildStaticFieldIndexes();
 }
 
 }
