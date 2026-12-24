@@ -1648,6 +1648,7 @@ int main()
         std::string message;
         for (const auto* file : {"core.gfx", "eu3dialog.gfx", "eventwindow.gui"})
             Require(interpreter.LoadFile(std::string("Dillen-Game/presentation/interface/") + file, message), message);
+        Require(interpreter.LoadFile("Dillen-Game/presentation/events/assets/event_pictures.gfx", message), message);
         Require(interpreter.LoadFile("Dillen-Game/presentation/events/assets/event_binding.gui", message), message);
         const auto* window = interpreter.FindWindow("EventWindow");
         const auto* row = interpreter.FindTemplate("EventOptionButton", "temp_chi");
@@ -1660,8 +1661,12 @@ int main()
         data.Set("event.open", true);
         data.Set("event.ready", true);
         data.Set("event.interactive", true);
-        data.Set("event.fields.title", "title_key");
-        data.Set("event.fields.picture", "Bzura");
+        data.Set("event.window", "EventWindow");
+        data.Set("event.rendered_title", "localized:title_key");
+        data.Set("event.rendered_subtitle", "localized:subtitle_key");
+        data.Set("event.rendered_desc", "localized:description_key");
+        const std::string eventTexture = "gfx/pictures/events/Bzura.tga";
+        data.Set("event.image", eventTexture);
         gui::GuiListModel choices;
         for (int index = 0; index < 6; ++index)
         {
@@ -1679,13 +1684,24 @@ int main()
             && groups.Matches("temp_chi", "CSD") && !groups.Matches("temp_chi", "JAP")
             && !groups.Matches("temp_jap", "jap"), "declared groups or case-sensitive tags were not preserved");
         context.conditionEvaluator = [&](std::string_view condition) {
-            return groups.Contains(condition) ? groups.Matches(condition, "CHI") : data.ResolveBool(condition);
+            return groups.Contains(condition) ? groups.Matches(condition, "CHI") : data.EvaluateCondition(condition);
         };
         context.localizationResolver = [](std::string_view key) {
             return key == "choice_0" ? std::string("山雨欲来.....") : "localized:" + std::string(key);
         };
         context.textureSize = [&](std::string_view name, int& width, int& height) {
             const auto path = interpreter.ResolveTexture(std::string(name), "Dillen-Game/presentation");
+            if (name == "Bzura")
+            {
+                Require(path.filename() == "Bzura.tga"
+                    && path == interpreter.ResolveAssetPath(eventTexture, "Dillen-Game/presentation"),
+                    "native sprite and direct event picture resolved different TGA files");
+                const auto image = dillen::presentation::LoadMaskedSpriteImage(path);
+                Require(static_cast<bool>(image), image.message);
+                width = static_cast<int>(image.width);
+                height = static_cast<int>(image.height);
+                return true;
+            }
             Require(path.extension() == ".dds", "native TGA resource did not resolve to its actual DDS payload");
             const auto image = dillen::presentation::LoadDds(path.string());
             Require(static_cast<bool>(image), image.message);
@@ -1695,6 +1711,9 @@ int main()
         };
         gui::GuiWindowRuntime runtime;
         Require(runtime.Bind(interpreter, "EventWindow"), "native window is not bindable");
+        int pictureWidth = 0, pictureHeight = 0;
+        Require(context.textureSize("Bzura", pictureWidth, pictureHeight) && pictureWidth == 446 && pictureHeight == 203,
+            "native selected event picture was not decoded at its source dimensions");
         Require(interpreter.ValidateWindowSprites("EventWindow", context, message), message);
         const auto checkBackground = [&](const gui::GuiLayoutContext& selected, const std::string& file) {
             const auto* original = interpreter.FindWindow("EventWindow", selected);
@@ -1702,6 +1721,10 @@ int main()
             Require(original && preview && preview->layoutVariant == original->layoutVariant
                 && preview->defaultLayout == original->defaultLayout && preview->moveable == original->moveable,
                 "decision preview lost the selected event layout");
+            Require(selected.conditionEvaluator(original->visibleWhen), "country event window did not open for its own subject");
+            data.Set("event.window", "Event_Province_Window");
+            Require(!selected.conditionEvaluator(original->visibleWhen), "province event opened the country window");
+            data.Set("event.window", "EventWindow");
             for (const auto* layout : {original, preview})
             {
                 const auto background = std::find_if(layout->children.begin(), layout->children.end(),
@@ -1715,7 +1738,21 @@ int main()
                 Require(option != layout->children.end() && option->actions.onClick ==
                         (layout == original ? "event.choose" : "player.decisions.dismiss"),
                     "read-only preview and pending event did not isolate their commands");
+                Require(layout == original ? option->tooltipSource == "item.effect_tip" : option->tooltipSource.empty(),
+                    "pending option effects and preview controls were not isolated");
             }
+            auto four = choices;
+            four.items.resize(4);
+            gui::GuiListRuntimeState bottom;
+            bottom.scrollOffset = 10000;
+            const auto overflow = runtime.BuildListRuntimeLayout("event_options", four, bottom, {}, selected);
+            Require(overflow.items.size() == 4 && overflow.rowStep == 30 && overflow.contentHeight == 118
+                && overflow.maximumScroll == 118 - overflow.viewport.height && overflow.maximumScroll > 0
+                && overflow.scrollOffset == overflow.maximumScroll && overflow.items.back().itemId == 103
+                && overflow.items.back().visible && overflow.items.back().enabled
+                && overflow.items.back().rect.y + overflow.items.back().rect.height - overflow.scrollOffset
+                    == overflow.viewport.y + overflow.viewport.height,
+                "fourth event choice did not scroll fully into its own viewport");
         };
         checkBackground(context, "bg_event_chi.dds");
         const auto nativeWidgets = runtime.ResolveLayout(context);
@@ -1723,8 +1760,26 @@ int main()
             [](const auto& widget) { return widget.definition->name == "event_images"; });
         const auto description = std::find_if(nativeWidgets.begin(), nativeWidgets.end(),
             [](const auto& widget) { return widget.definition->name == "Description"; });
-        Require(picture != nativeWidgets.end() && picture->rect.width == 224 && picture->rect.height == 342,
+        Require(picture != nativeWidgets.end() && picture->spriteName == eventTexture
+            && picture->rect.width == 224 && picture->rect.height == 342,
             "dynamic picture dimensions changed the declared native picture slot");
+        for (const auto* selection : {"Bzura", ""})
+        {
+            data.Set("event.image", selection);
+            const auto alternate = runtime.ResolveLayout(context);
+            Require(std::any_of(alternate.begin(), alternate.end(), [&](const auto& widget) {
+                return widget.definition == picture->definition && widget.spriteName == selection
+                    && widget.definition->spriteName == "GFX_event_no_image"
+                    && widget.rect.width == 224 && widget.rect.height == 342;
+            }), "sprite fallback or native no-image slot changed the event layout");
+        }
+        data.Set("event.image", eventTexture);
+        const auto rendered = runtime.BuildTextCommands(context);
+        for (const auto* field : {"event.rendered_title", "event.rendered_subtitle", "event.rendered_desc"})
+            Require(std::any_of(rendered.begin(), rendered.end(), [&](const auto& command) {
+                return command.definition && command.definition->textSource == field
+                    && !command.definition->localized && command.text == data.ResolveText(field);
+            }), std::string("event text missing or localized twice: ") + field);
         Require(description != nativeWidgets.end() && description->rect.width == 310 && description->rect.height == 435,
             "native maxWidth/maxHeight text-box geometry was ignored");
         const auto layout = runtime.BuildListRuntimeLayout("event_options", choices, {}, {}, context);
@@ -1753,7 +1808,7 @@ int main()
             "short localized native caption is not centered in the actual button rectangle");
         auto japaneseContext = context;
         japaneseContext.conditionEvaluator = [&](std::string_view condition) {
-            return groups.Contains(condition) ? groups.Matches(condition, "JAP") : data.ResolveBool(condition);
+            return groups.Contains(condition) ? groups.Matches(condition, "JAP") : data.EvaluateCondition(condition);
         };
         const auto* japanese = interpreter.FindWindow("EventWindow", japaneseContext);
         checkBackground(japaneseContext, "bg_event_jap.dds");
@@ -1775,7 +1830,7 @@ int main()
             "conditional templates mixed their option prototype or position resources");
         auto communistContext = context;
         communistContext.conditionEvaluator = [&](std::string_view condition) {
-            return groups.Contains(condition) ? groups.Matches(condition, "CHC") : data.ResolveBool(condition);
+            return groups.Contains(condition) ? groups.Matches(condition, "CHC") : data.EvaluateCondition(condition);
         };
         const auto* communist = interpreter.FindWindow("EventWindow", communistContext);
         checkBackground(communistContext, "bg_event_chc.dds");
@@ -1814,7 +1869,7 @@ int main()
             auto fallbackContext = context;
             fallbackContext.conditionEvaluator = [&](std::string_view condition) {
                 Require(condition != "temp_normal", "default identity was evaluated as a country group");
-                return groups.Contains(condition) ? groups.Matches(condition, playerTag) : data.ResolveBool(condition);
+                return groups.Contains(condition) ? groups.Matches(condition, playerTag) : data.EvaluateCondition(condition);
             };
             const auto* fallback = interpreter.FindWindow("EventWindow", fallbackContext);
             checkBackground(fallbackContext, "bg_event_normal.dds");
@@ -1891,7 +1946,8 @@ int main()
                 widgetBinding = { name = Title textSource = changed position = { x = 0 y = 0 } }
             } }
         )", message), "binding was allowed to override native geometry");
-        Require(title->textSource == "event.fields.title", "failed binding partially changed an existing window");
+        Require(title->textSource == "event.rendered_title" && !title->localized,
+            "failed binding partially changed an existing window");
         Require(!interpreter.LoadSource("missing_layout.gui", R"(
             guiBindings = { windowBinding = { name = MissingPreview layoutFrom = MissingWindow } }
         )", message) && !interpreter.FindWindow("MissingPreview"), "an unresolved layout created a preview");
@@ -2018,6 +2074,24 @@ int main()
         Require(cells.size() == 6 && cells[0].rect.x == 47 && cells[2].rect.x == 127
             && cells[3].rect.x == 47 && cells[3].rect.y == 90 && cells[5].rect.x == 127,
             "horizontal repeat ignored the declared origin, wrap boundary or row stride");
+        Require(generic.LoadSource("outside_repeat.gui", R"(
+            guiTypes = {
+                windowType = { name = schedule position = { x = 10 y = 20 } size = { x = 400 y = 400 } }
+                windowType = { name = stamp size = { x = 180 y = 80 } }
+                positionType = { name = below position = { x = 9 y = 442 } }
+                positionType = { name = stride position = { x = 182 y = 0 } }
+            }
+            guiBindings = { windowBinding = { name = schedule
+                repeatBinding = { name = dates template = stamp startPosition = below
+                    stepPosition = stride dataSource = items }
+            } }
+        )", message), message);
+        const auto dates = generic.InstantiateListItems("schedule", "dates", 2, genericContext);
+        const auto* schedule = generic.FindWindow("schedule", genericContext);
+        Require(dates.size() == 2 && dates[0].rect.x == 19 && dates[1].rect.x == 201
+            && dates[0].rect.y == 462 && dates[1].rect.y == 462
+            && schedule && schedule->rect.height == 400,
+            "horizontal repeat cropped external anchors or changed its uncut parent");
         Require(generic.LoadSource("marker_repeat.gui", R"(
             guiTypes = {
                 windowType = { name = plot position = { x = 10 y = 20 } size = { x = 300 y = 200 }

@@ -1040,6 +1040,16 @@ presentation_asset = {
    context_input = { name = values kind = list list_element_kind = integer }
    expression = { input = values }
   }
+  query = { name = hover subject = world result = expression cardinality = many missing = empty
+   context_role = { name = target reference_kind = entity reference_type = dillen.test.author_node minimum_count = 0 maximum_count = 1 }
+   scopes = { scope = { root = role role = target name = selected } }
+   expression = { scope_value = selected }
+  }
+  query = { name = selected subject = world result = expression cardinality = many missing = empty
+   context_role = { name = target reference_kind = entity reference_type = dillen.test.author_node minimum_count = 1 maximum_count = 1 }
+   scopes = { scope = { root = role role = target name = selected } }
+   expression = { scope_value = selected }
+  }
  }
 }
 )", "tests/typed_preview.dasset", parameters), "authored Query inputs did not parse");
@@ -1071,6 +1081,31 @@ presentation_asset = {
                 {QuerySubjectKind::Entity, aEntity.value}, budget, {}, &inputs);
             Check(result.status == runtime::QueryEvaluationStatus::BudgetExceeded && result.items.empty(),
                 "typed List Query traversed input elements beyond its budget");
+        }
+        for (const std::string name : {"hover", "selected"})
+        {
+            const auto* roleQuery = FindQuery(parameters, name);
+            CompiledQueryBinding compiled;
+            std::string message;
+            const bool valid = roleQuery && CompileQueryBinding(roleQuery->binding, catalog, compiled, message);
+            Check(valid, "role Query did not compile: " + name + " " + message);
+            if (!valid) continue;
+            AlgorithmExecutionPolicy policy;
+            runtime::AlgorithmExecutionBudget budget(policy);
+            const runtime::QuerySubject world{QuerySubjectKind::World, 0};
+            const auto absent = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog, world, budget);
+            Check(absent.items.empty() && absent.status == (name == "hover"
+                ? runtime::QueryEvaluationStatus::Empty : runtime::QueryEvaluationStatus::Fault),
+                "absent Query role did not respect minimum_count: " + name);
+            const MechanismReference target{MechanismReferenceKind::Entity, nodeType.value, aEntity.value};
+            const auto present = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog, world,
+                budget, {std::vector<MechanismReference>{target}});
+            Check(present && present.items.size() == 1 && present.items.front().value == MechanismValue(target),
+                "present Query role did not resolve: " + name);
+            const auto excess = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog, world,
+                budget, {std::vector<MechanismReference>{target, target}});
+            Check(excess.status == runtime::QueryEvaluationStatus::Fault && excess.items.empty(),
+                "role Query lost maximum_count enforcement: " + name);
         }
     }
 

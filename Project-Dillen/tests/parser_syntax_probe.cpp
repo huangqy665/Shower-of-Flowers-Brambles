@@ -163,6 +163,31 @@ bool CheckTokenStreamRecovery()
         && tokens.document.tokens.size() == 11;
 }
 
+bool CheckStructuredGroups()
+{
+    std::string text;
+    for (std::size_t index = 0; index < 2048; ++index)
+        text += std::to_string(index) + " = { field = { value = \"}\" } } # }\r\n";
+    std::size_t seen = 0;
+    std::size_t groups = 0;
+    bool valid = true;
+    const auto collect = [&](const dillen::syntax::Node& root) {
+        ++groups;
+        for (const auto& entry : root.entries)
+        {
+            if (!entry.key || entry.key->text != std::to_string(seen)
+                || entry.span.begin.line != seen + 1 || entry.span.begin.source != 8) valid = false;
+            ++seen;
+        }
+    };
+    if (!dillen::syntax::VisitStructuredGroups(text, 8, collect).empty() || !valid || seen != 2048 || groups < 2)
+        return false;
+    text += "last = { field = yes";
+    const auto issues = dillen::syntax::VisitStructuredGroups(text, 8, [](const auto&) {});
+    return issues.size() == 1 && issues[0].code == "syntax.unterminated_block"
+        && issues[0].span.begin.line == 2049;
+}
+
 bool CheckStructuralDiagnosticLocations()
 {
     const dillen::syntax::ParseResult unclosed =
@@ -216,6 +241,11 @@ int main()
     {
         std::cerr << "Parser structural diagnostic locations failed\n";
         return 6;
+    }
+    if (!CheckStructuredGroups())
+    {
+        std::cerr << "Parser grouped structured text probe failed\n";
+        return 7;
     }
     std::cout << "Parser syntax probe: passed\n";
     return 0;

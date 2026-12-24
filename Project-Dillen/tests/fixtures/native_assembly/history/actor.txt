@@ -3,3 +3,5 @@ file = old.txt
 2.1.1 = { file = broken_reference.txt file = new.txt }
 3.1.1 = { file = broken_reference.txt }
 4.1.1 = { file = absent.txt }
+5.1.1 = { rounds = -1 }
+6.1.1 = { rounds = 4 }

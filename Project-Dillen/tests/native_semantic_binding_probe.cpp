@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -27,7 +28,8 @@ std::shared_ptr<parser::NativeSourceDocument> ParseDocument(
     const std::string& operators = {},
     const std::string& libraries = {},
     const std::string& interactionProperties = {},
-    parser::SourceId sourceId = 701
+    parser::SourceId sourceId = 701,
+    const std::string& bindingProperties = {}
 )
 {
     const auto layoutSource = std::make_shared<const parser::SourceBuffer>(
@@ -40,6 +42,7 @@ std::shared_ptr<parser::NativeSourceDocument> ParseDocument(
                 pattern = sample/**/*.txt
                 content_type = sample.text
                 mode = document_or_tokens
+        )" + bindingProperties + R"(
                 interaction = {
                     item_path = story/*
                     identity = field:code
@@ -499,43 +502,203 @@ const kernel::AlgorithmSemanticPredicate* CountryPredicateBody(
     return &predicate.children[1];
 }
 
+bool ReportIdentityFailure(int line, const parser::DiagnosticBag& diagnostics)
+{
+    std::cerr << "Native identity probe failed at " << __FILE__ << ':' << line << '\n';
+    for (const auto& issue : diagnostics.All()) std::cerr << parser::FormatDiagnostic(issue) << '\n';
+    return false;
+}
+
+bool CheckEventSchedule(const parser::ParserRegistry& parsers, parser::DiagnosticBag& diagnostics)
+{
+    const auto schedule = std::find_if(parsers.All().begin(), parsers.All().end(),
+        [](const auto& descriptor) { return descriptor.name == "game.assembly.events"; });
+    if (schedule == parsers.All().end()) return ReportIdentityFailure(__LINE__, diagnostics);
+    {
+        parser::DiagnosticBag rejected;
+        const auto untyped = std::make_shared<const parser::SourceBuffer>(706, "events/other.txt", "events/other.txt",
+            "province_event = { id = 6 trigger = { units_in_province = GER } option = { name = F } }");
+        parser::ParseArtifact parsed;
+        if (!schedule->parseSource(untyped, rejected, parsed)) return ReportIdentityFailure(__LINE__, rejected);
+        const auto* invalid = parsed.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        std::vector<authoring::BoundNativeInteraction> interactions;
+        if (!invalid || !*invalid || authoring::BindNativeSourceDocument(**invalid, interactions, rejected)
+            || !HasCode(rejected, "native_binding.predicate_undefined")) return ReportIdentityFailure(__LINE__, rejected);
+    }
+    const auto sample = std::make_shared<const parser::SourceBuffer>(704, "events/timing.txt", "events/timing.txt", R"(
+        country_event = { id = 1 trigger = { tag = CHI } TRIGGER = { NOT = { tag = JAP tag = GER } }
+            mean_time_to_happen = { months = 36 modifier = { factor = 0.25 OR = { tag = CHI tag = FRA } } }
+            option = { name = A ai_chance = { factor = 0.125 modifier = { factor = 2 tag = CHI } } } }
+        country_event = { id = 2 is_triggered_only = yes
+            mean_time_to_happen = { days = 2 months = 6 years = 4 } option = { name = B } }
+        province_event = { id = 3 mean_time_to_happen = { month = 1 }
+            trigger = { country_units_in_province = GER units_in_province = 1 units_in_province = FROM }
+            option = { name = C } }
+        country_event = { id = 4 is_triggered_only = yes
+            trigger = { alliance_with = JAP neighbour = CGX is_threatend = 40 total_amount_of_brigades = 120 }
+            option = { name = D } }
+        province_event = { id = 5 is_triggered_only = yes fire_only_once = yes
+            trigger = { province_id = 1982 OR = {
+                last_battle_winner_losses = 1000 last_battle_loser_losses = 1000
+                last_air_battle_winner_losses = 1.9 last_air_battle_loser_losses = -1.9
+                last_naval_battle_winner_losses = 0 last_naval_battle_loser_losses = 300
+            } }
+            option = { name = E } }
+    )");
+    parser::ParseArtifact artifact;
+    if (!schedule->parseSource(sample, diagnostics, artifact)) return ReportIdentityFailure(__LINE__, diagnostics);
+    const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+    std::vector<authoring::BoundNativeInteraction> bound;
+    if (!document || !*document || !authoring::BindNativeSourceDocument(**document, bound, diagnostics)
+        || bound.size() != 5 || !HasCode(diagnostics, "native_binding.metadata_unknown_field")
+        || !HasCode(diagnostics, "native_binding.argument_truncated")
+        || HasCode(diagnostics, "native_binding.argument_word_default")) return ReportIdentityFailure(__LINE__, diagnostics);
+    using Value = kernel::MechanismValue;
+    using Kind = kernel::AlgorithmSemanticPredicateKind;
+    for (const auto& interaction : bound)
+    {
+        kernel::ContextProgramDefinition program;
+        if (!authoring::BuildNativeContextProgram(interaction, program, diagnostics)) return ReportIdentityFailure(__LINE__, diagnostics);
+        const auto& metadata = std::get<Value::Object>(program.metadata.data);
+        const std::int64_t days = interaction.identity == "1" ? 1080 : interaction.identity == "2" ? 1460 : 1;
+        if (metadata.at("auto") != Value(interaction.identity == "1") || metadata.at("days") != Value(days)) return ReportIdentityFailure(__LINE__, diagnostics);
+        if (metadata.at("province") != Value(interaction.identity == "3" || interaction.identity == "5")
+            || metadata.at("province_id") != Value(interaction.identity == "5" ? "1982" : ""))
+            return ReportIdentityFailure(__LINE__, diagnostics);
+        if (interaction.identity == "5")
+        {
+            const auto trigger = std::find_if(program.predicates.begin(), program.predicates.end(),
+                [](const auto& predicate) { return predicate.name == "trigger"; });
+            if (trigger == program.predicates.end() || metadata.at("once") != Value(true)
+                || program.precondition.children.size() != 2
+                || std::none_of(program.precondition.children.begin(), program.precondition.children.end(),
+                    [](const auto& predicate) { return predicate.kind == Kind::And && predicate.children.size() == 2; }))
+                return ReportIdentityFailure(__LINE__, diagnostics);
+            const auto& clauses = trigger->predicate.children;
+            const std::vector<std::pair<std::string, double>> expected{
+                {"last_battle_winner_losses", 1000.0}, {"last_battle_loser_losses", 1000.0},
+                {"last_air_battle_winner_losses", 1.0}, {"last_air_battle_loser_losses", -1.0},
+                {"last_naval_battle_winner_losses", 0.0}, {"last_naval_battle_loser_losses", 300.0}};
+            if (clauses.size() != 2 || clauses[0].kind != Kind::Compare
+                || clauses[0].right.nodes.at(0).constant != Value(std::int64_t{1982})
+                || clauses[1].kind != Kind::Or || clauses[1].children.size() != expected.size())
+                return ReportIdentityFailure(__LINE__, diagnostics);
+            for (std::size_t index = 0; index < expected.size(); ++index)
+            {
+                const auto& test = clauses[1].children[index];
+                if (test.kind != Kind::Exists || !test.scope || test.scope->role != "world"
+                    || test.scope->requiredEntityType != kernel::StableEntityTypeId("dillen.world.state")
+                    || test.children.size() != 1) return ReportIdentityFailure(__LINE__, diagnostics);
+                const auto& comparison = test.children.front();
+                if (comparison.kind != Kind::Compare || comparison.compare != kernel::AlgorithmCompareOperator::Greater
+                    || comparison.right.nodes.at(comparison.right.root).constant != Value(expected[index].second))
+                    return ReportIdentityFailure(__LINE__, diagnostics);
+                const auto& left = comparison.left;
+                const auto& read = left.nodes.at(left.root);
+                if (read.kind != kernel::AlgorithmSemanticExpressionKind::ObjectGet
+                    || read.memberKind != kernel::MechanismValueKind::Decimal
+                    || left.nodes.at(read.target).component != kernel::StableComponentTypeId("dillen.script.variables")
+                    || left.nodes.at(read.target).fieldName != "variables"
+                    || left.nodes.at(read.left).constant != Value(expected[index].first)
+                    || left.nodes.at(read.right).constant != Value(0.0))
+                    return ReportIdentityFailure(__LINE__, diagnostics);
+            }
+        }
+        if (interaction.identity == "3")
+        {
+            const auto& clauses = program.precondition.children.at(0).children;
+            if (clauses.size() != 3 || clauses[0].kind != Kind::Exists || clauses[1].kind != Kind::Compare
+                || !clauses[0].scope || clauses[0].scope->predicates.empty() || clauses[0].children.size() != 1
+                || clauses[0].children[0].kind != Kind::Exists || clauses[0].children[0].children.size() != 1
+                || clauses[0].children[0].children[0].right.nodes.at(0).constant != Value(std::string("GER"))
+                || clauses[1].right.nodes.at(0).constant != Value(std::int64_t{1})
+                || clauses[2].kind != Kind::Exists || clauses[2].children.size() != 1
+                || !clauses[2].children[0].scope || clauses[2].children[0].scope->role != "action_source") return ReportIdentityFailure(__LINE__, diagnostics);
+        }
+        if (interaction.identity == "4")
+        {
+            const auto* conditions = CountryPredicateBody(program.precondition.children.at(0));
+            if (!conditions || conditions->children.size() != 4) return ReportIdentityFailure(__LINE__, diagnostics);
+            const auto& clauses = conditions->children;
+            if (!clauses[0].scope || !clauses[0].scope->steps.at(0).bidirectional
+                || !clauses[1].children.at(0).scope || clauses[1].children[0].scope->predicates.empty()
+                || !clauses[2].children.at(0).scope
+                || clauses[2].children[0].scope->steps.at(1).additionalRelations.at(0)
+                    != kernel::StableRelationTypeId("dillen.map.connection")
+                || !clauses[3].left.nodes.at(0).aggregate
+                || clauses[3].left.nodes[0].aggregate->scope.predicates.empty()) return ReportIdentityFailure(__LINE__, diagnostics);
+        }
+        if (interaction.identity != "1") continue;
+        const auto* trigger = CountryPredicateBody(program.precondition.children.at(0));
+        if (!trigger || trigger->children.size() != 2 || trigger->children[1].kind != Kind::Not
+            || trigger->children[1].children.at(0).kind != Kind::Or
+            || trigger->children[1].children[0].children.size() != 2) return ReportIdentityFailure(__LINE__, diagnostics);
+        const auto& option = std::get<Value::Object>(std::get<Value::List>(metadata.at("options").data).at(0).data);
+        if (option.at("factor") != Value(0.125) || option.at("days") != Value(std::int64_t{1})) return ReportIdentityFailure(__LINE__, diagnostics);
+        for (const auto* group : {&metadata, &option})
+        {
+            const auto& modifiers = std::get<Value::List>(group->at("modifiers").data);
+            if (modifiers.size() != 1) return ReportIdentityFailure(__LINE__, diagnostics);
+            const auto& rule = std::get<Value::Object>(modifiers.front().data);
+            if (rule.at("factor") != Value(group == &metadata ? 0.25 : 2.0)
+                || std::none_of(program.predicates.begin(), program.predicates.end(), [&](const auto& predicate) {
+                    return Value(predicate.name) == rule.at("predicate") && predicate.predicate.children.size() == 1;
+                })) return ReportIdentityFailure(__LINE__, diagnostics);
+        }
+    }
+    return !diagnostics.HasErrors();
+}
+
 bool CheckNativeIdentityPredicates()
 {
+    parser::DiagnosticBag diagnostics;
     std::ifstream input("Dillen-Game/events/source_layout.dsource", std::ios::binary);
-    if (!input) return false;
+    if (!input) return ReportIdentityFailure(__LINE__, diagnostics);
     const std::string layoutText((std::istreambuf_iterator<char>(input)),
         std::istreambuf_iterator<char>());
     parser::TemplateRegistry layoutTemplates;
     parser::ParserRegistry layoutParsers;
-    parser::DiagnosticBag diagnostics;
     parser::ParseArtifact layoutArtifact;
-    if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)) return false;
+    if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto* frontend = layoutParsers.Find(parser::kSourceLayoutParser);
     const auto layoutSource = std::make_shared<const parser::SourceBuffer>(703, "events/source_layout.dsource",
         "Dillen-Game/events/source_layout.dsource", layoutText);
-    if (!frontend || !frontend->parseSource(layoutSource, diagnostics, layoutArtifact)) return false;
+    if (!frontend || !frontend->parseSource(layoutSource, diagnostics, layoutArtifact)) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto* bindings = layoutArtifact.As<std::vector<parser::NativeSourceBinding>>();
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
-    if (!bindings) return false;
+    if (!bindings) return ReportIdentityFailure(__LINE__, diagnostics);
     auto allBindings = *bindings;
-    for (const auto* path : ::dillen::tests::NativeEventDependencies)
+    const auto importLayout = [&](const char* path)
     {
         std::ifstream dependency(path, std::ios::binary);
-        if (!dependency) return false;
+        if (!dependency) return ReportIdentityFailure(__LINE__, diagnostics);
         const std::string text((std::istreambuf_iterator<char>(dependency)), std::istreambuf_iterator<char>());
         const auto source = std::make_shared<const parser::SourceBuffer>(705 + static_cast<std::uint32_t>(allBindings.size()), path, path, text);
         parser::ParseArtifact artifact;
-        if (!frontend->parseSource(source, diagnostics, artifact)) return false;
+        if (!frontend->parseSource(source, diagnostics, artifact)) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto* imported = artifact.As<std::vector<parser::NativeSourceBinding>>();
-        if (!imported) return false;
+        if (!imported) return ReportIdentityFailure(__LINE__, diagnostics);
         allBindings.insert(allBindings.end(), imported->begin(), imported->end());
-    }
-    if (!parser::RegisterNativeSourceBindings(allBindings, templates, parsers, diagnostics)) return false;
+        return true;
+    };
+    for (const auto* path : ::dillen::tests::NativeEventDependencies)
+        if (!importLayout(path)) return ReportIdentityFailure(__LINE__, diagnostics);
+    if (std::none_of(allBindings.begin(), allBindings.end(),
+            [](const auto& binding) { return binding.name == "game.events.cleanup"; })
+        && !importLayout("Dillen-Game/country/native/initialization/event_cleanup.dsource"))
+        return ReportIdentityFailure(__LINE__, diagnostics);
+    if (!importLayout("Dillen-Game/assembly/interactions/event_layouts.dsource")
+        || !parser::RegisterNativeSourceBindings(allBindings, templates, parsers, diagnostics)) return ReportIdentityFailure(__LINE__, diagnostics);
+    parser::DiagnosticBag scheduleDiagnostics;
+    if (!CheckEventSchedule(parsers, scheduleDiagnostics)) return false;
+    const auto identityParser = std::find_if(parsers.All().begin(), parsers.All().end(),
+        [](const auto& descriptor) { return descriptor.name == "game.events"; });
+    if (identityParser == parsers.All().end()) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto parse = [&](const std::string& body) {
         parser::ParseArtifact artifact;
         const auto source = std::make_shared<const parser::SourceBuffer>(704, "events/identity.txt", "events/identity.txt", body);
-        if (!parsers.All().front().parseSource(source, diagnostics, artifact))
+        if (!identityParser->parseSource(source, diagnostics, artifact))
             return std::shared_ptr<parser::NativeSourceDocument>{};
         const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
         return document ? *document : nullptr;
@@ -552,18 +715,17 @@ bool CheckNativeIdentityPredicates()
     if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
         || diagnostics.HasErrors() || bound.size() != 6)
     {
-        for (const auto& issue : diagnostics.All()) std::cerr << parser::FormatDiagnostic(issue) << '\n';
-        return false;
+        return ReportIdentityFailure(__LINE__, diagnostics);
     }
     for (std::size_t index = 0; index < 3; ++index)
     {
         const bool province = index == 1;
         const auto* body = &*bound[index].fields[1].predicate;
         if (!province) body = CountryPredicateBody(*body);
-        if (!body || body->children.size() != 1) return false;
+        if (!body || body->children.size() != 1) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto* leaf = &body->children.front();
         if (!province) leaf = CountryPredicateBody(*leaf);
-        if (!leaf) return false;
+        if (!leaf) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto& predicate = *leaf;
         const auto& field = predicate.left.nodes.back();
         if (predicate.kind != kernel::AlgorithmSemanticPredicateKind::Compare
@@ -577,7 +739,7 @@ bool CheckNativeIdentityPredicates()
                 : kernel::AlgorithmCompareOperator::Equal)
             || predicate.right.nodes.front().constant != (province ? kernel::MechanismValue(std::int64_t{630})
                 : kernel::MechanismValue(index == 0 ? "JAP" : "CHI"))
-            || predicate.sourceSpan.begin.source != 704) return false;
+            || predicate.sourceSpan.begin.source != 704) return ReportIdentityFailure(__LINE__, diagnostics);
     }
     const std::vector<std::string> relations = {"dillen.country.core_on_region",
         "dillen.country.controls_region", "dillen.country.owns_region"};
@@ -585,7 +747,7 @@ bool CheckNativeIdentityPredicates()
     {
         const auto* body = &*bound[index].fields[1].predicate;
         if (index == 3) body = CountryPredicateBody(*body);
-        if (!body || body->children.size() != 1) return false;
+        if (!body || body->children.size() != 1) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto& predicate = body->children.front();
         if (predicate.kind != kernel::AlgorithmSemanticPredicateKind::Exists
             || predicate.scope->steps.front().relationType != kernel::StableRelationTypeId(relations[index - 3])
@@ -593,31 +755,31 @@ bool CheckNativeIdentityPredicates()
                 ? kernel::AlgorithmRelationDirection::Outgoing : kernel::AlgorithmRelationDirection::Incoming)
             || predicate.children.front().compare != kernel::AlgorithmCompareOperator::Equal
             || predicate.children.front().left.nodes.back().fieldName != (index == 3 ? "source_id" : "source_tag"))
-            return false;
+            return ReportIdentityFailure(__LINE__, diagnostics);
     }
     document = parse(R"(
         country_event = { id = 27 trigger = { head_of_state = 12001 } }
         country_event = { id = 28 trigger = { head_of_government = 1002 } }
     )");
     if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
-        || diagnostics.HasErrors() || bound.size() != 2) return false;
+        || diagnostics.HasErrors() || bound.size() != 2) return ReportIdentityFailure(__LINE__, diagnostics);
     for (std::size_t index = 0; index < bound.size(); ++index)
     {
         const auto* body = CountryPredicateBody(*bound[index].fields[1].predicate);
-        if (!body || body->children.size() != 1) return false;
+        if (!body || body->children.size() != 1) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto& appointment = body->children.front();
         if (appointment.kind != kernel::AlgorithmSemanticPredicateKind::Exists
             || appointment.scope->steps.front().relationType != kernel::StableRelationTypeId(index == 0
                 ? "dillen.country.head_of_state" : "dillen.country.head_of_government")
             || appointment.scope->steps.front().direction != kernel::AlgorithmRelationDirection::Outgoing
-            || appointment.scope->steps.front().sourceSpan.begin.source != 704) return false;
+            || appointment.scope->steps.front().sourceSpan.begin.source != 704) return ReportIdentityFailure(__LINE__, diagnostics);
         const auto& person = appointment.children.front();
         if (person.scope->requiredEntityType != kernel::StableEntityTypeId("dillen.person")
             || person.children.front().left.nodes.back().component != kernel::StableComponentTypeId("dillen.person.identity")
             || person.children.front().left.nodes.back().fieldName != "source_id"
             || person.children.front().compare != kernel::AlgorithmCompareOperator::Equal
             || person.children.front().right.nodes.front().constant != kernel::MechanismValue(std::int64_t{index == 0 ? 12001 : 1002}))
-            return false;
+            return ReportIdentityFailure(__LINE__, diagnostics);
     }
     document = parse(R"(
         country_event = { id = 7
@@ -631,29 +793,29 @@ bool CheckNativeIdentityPredicates()
             effect = { set_province_flag = Ready } }
     )");
     if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
-        || diagnostics.HasErrors() || bound.size() != 2) return false;
+        || diagnostics.HasErrors() || bound.size() != 2) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto* body = CountryPredicateBody(*bound.front().fields[1].predicate);
-    if (!body) return false;
+    if (!body) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& conditions = body->children;
     if (conditions.size() != 4 || conditions[0].scope->requiredEntityType != kernel::StableEntityTypeId("dillen.country")
         || conditions[0].children.front().left.nodes.back().kind != kernel::AlgorithmSemanticExpressionKind::ObjectContains
         || conditions[0].children.front().left.nodes[2].constant != kernel::MechanismValue("Ready")
         || conditions[1].children.front().compare != kernel::AlgorithmCompareOperator::GreaterOrEqual
         || conditions[3].scope->role != "world"
-        || conditions[3].children.front().scope->requiredEntityType != kernel::StableEntityTypeId("dillen.world.state")) return false;
+        || conditions[3].children.front().scope->requiredEntityType != kernel::StableEntityTypeId("dillen.world.state")) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& variable = conditions[2];
     if (variable.kind != kernel::AlgorithmSemanticPredicateKind::And || variable.children.size() != 2
         || variable.children.front().left.nodes.back().kind != kernel::AlgorithmSemanticExpressionKind::ObjectContains
         || variable.children[1].left.nodes.back().kind != kernel::AlgorithmSemanticExpressionKind::ObjectGet
         || variable.children[1].left.nodes.back().memberKind != kernel::MechanismValueKind::Decimal
         || variable.children[1].right.nodes.front().constant != kernel::MechanismValue(1.5)
-        || variable.children[1].right.nodes.front().sourceSpan.begin.source != 704) return false;
+        || variable.children[1].right.nodes.front().sourceSpan.begin.source != 704) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& actions = *bound.front().fields[2].effect;
     if (actions.blocks.size() != 3 || actions.effects.size() != 2 || actions.sequence.size() != 5
         || actions.effects.front().operand->nodes[3].constant != kernel::MechanismValue(1.5)
         || actions.effects.front().operand->nodes.back().kind != kernel::AlgorithmSemanticExpressionKind::ObjectSet
         || bound[1].fields[1].predicate->children.front().scope->requiredEntityType != kernel::StableEntityTypeId("dillen.map.region")
-        || bound[1].fields[2].effect->blocks.front().scope.requiredEntityType != kernel::StableEntityTypeId("dillen.map.region")) return false;
+        || bound[1].fields[2].effect->blocks.front().scope.requiredEntityType != kernel::StableEntityTypeId("dillen.map.region")) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& addition = *actions.effects[1].operand;
     const auto& sum = addition.nodes[addition.nodes[addition.root].right];
     const auto& previous = addition.nodes[sum.left];
@@ -663,7 +825,7 @@ bool CheckNativeIdentityPredicates()
         || previous.kind != kernel::AlgorithmSemanticExpressionKind::ObjectGet
         || previous.memberKind != kernel::MechanismValueKind::Decimal
         || addition.nodes[previous.right].constant != kernel::MechanismValue(0.0)
-        || addition.nodes[sum.right].constant != kernel::MechanismValue(-0.5)) return false;
+        || addition.nodes[sum.right].constant != kernel::MechanismValue(-0.5)) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& fort = bound[1].fields[1].predicate->children[1];
     if (fort.scope->requiredEntityType != kernel::StableEntityTypeId("dillen.map.region")
         || fort.children.front().kind != kernel::AlgorithmSemanticPredicateKind::And
@@ -671,7 +833,7 @@ bool CheckNativeIdentityPredicates()
         || fort.children.front().children[1].left.nodes[1].component != kernel::StableComponentTypeId("dillen.map.buildings")
         || fort.children.front().children[1].left.nodes[2].constant != kernel::MechanismValue("land_fort")
         || fort.children.front().children[1].left.nodes.back().memberKind != kernel::MechanismValueKind::Integer
-        || fort.children.front().children[1].right.nodes.front().constant != kernel::MechanismValue(std::int64_t{10})) return false;
+        || fort.children.front().children[1].right.nodes.front().constant != kernel::MechanismValue(std::int64_t{10})) return ReportIdentityFailure(__LINE__, diagnostics);
     for (const auto& invalid : std::vector<std::pair<std::string, std::string>>{
             {"which = prepare", "native_binding.parameter_missing"},
             {"which = prepare which = other value = 1", "native_binding.parameter_duplicate"},
@@ -682,7 +844,7 @@ bool CheckNativeIdentityPredicates()
         document = parse("country_event = { id = 9 trigger = { check_variable = { " + invalid.first + " } } }");
         parser::DiagnosticBag rejected;
         if (!document || authoring::BindNativeSourceDocument(*document, bound, rejected)
-            || !bound.empty() || !HasCode(rejected, invalid.second)) return false;
+            || !bound.empty() || !HasCode(rejected, invalid.second)) return ReportIdentityFailure(__LINE__, rejected);
     }
     for (const auto& value : {"1", "1.0", "1.10", "+1.5", "15e-1", "100e-3", "-0.1"})
     {
@@ -690,7 +852,7 @@ bool CheckNativeIdentityPredicates()
             + std::string(value) + " } } }");
         parser::DiagnosticBag accepted;
         if (!document || !authoring::BindNativeSourceDocument(*document, bound, accepted)
-            || accepted.HasErrors()) return false;
+            || accepted.HasErrors()) return ReportIdentityFailure(__LINE__, accepted);
     }
     document = parse(R"(country_event = { id = 10 effect = { random_list = {
         200 = { dissent = 1 }
@@ -698,13 +860,23 @@ bool CheckNativeIdentityPredicates()
         0 = { dissent = 3 }
     } } })");
     if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
-        || diagnostics.HasErrors()) return false;
+        || diagnostics.HasErrors()) return ReportIdentityFailure(__LINE__, diagnostics);
     const auto& selection = bound.front().fields[1].effect->blocks.front();
     if (selection.selectionStream != kernel::StableRngStreamId("dillen.events.effects")
-        || selection.weights != std::vector<std::uint64_t>{200, 300, 0}
+        || selection.weights != std::vector<std::uint64_t>{201, 299, 0}
         || selection.blocks.size() != 3 || selection.scope.root != kernel::AlgorithmSemanticScopeRootKind::Current
-        || selection.blocks[1].blocks.front().weights != std::vector<std::uint64_t>{1, 1}
-        || selection.blocks.front().sourceSpan.begin.source != 704) return false;
+        || selection.blocks[1].blocks.front().weights != std::vector<std::uint64_t>{2, 0}
+        || selection.blocks.front().sourceSpan.begin.source != 704) return ReportIdentityFailure(__LINE__, diagnostics);
+    for (const auto& test : std::vector<std::pair<std::string, std::vector<std::uint64_t>>>{
+            {"30 = {} 40 = {} 30 = {}", {31, 40, 29}},
+            {"0 = {} 3 = {} 1 = {} 0 = {}", {1, 3, 0, 0}},
+            {"18446744073709551615 = {}", {std::numeric_limits<std::uint64_t>::max()}}})
+    {
+        document = parse("country_event = { id = 12 effect = { random_list = { " + test.first + " } } }");
+        if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
+            || bound.front().fields[1].effect->blocks.front().weights != test.second)
+            return ReportIdentityFailure(__LINE__, diagnostics);
+    }
     for (const auto& invalid : std::vector<std::pair<std::string, std::string>>{
             {"", "native_binding.choice_block_required"},
             {"0 = {}", "native_binding.choice_weight_empty"},
@@ -717,11 +889,11 @@ bool CheckNativeIdentityPredicates()
         document = parse("country_event = { id = 11 effect = { random_list = { " + invalid.first + " } } }");
         parser::DiagnosticBag rejected;
         if (!document || authoring::BindNativeSourceDocument(*document, bound, rejected)
-            || !bound.empty() || !HasCode(rejected, invalid.second)) return false;
+            || !bound.empty() || !HasCode(rejected, invalid.second)) return ReportIdentityFailure(__LINE__, rejected);
     }
     document = parse("country_event = { id = 4 trigger = { tag = JAP unknown_condition = yes } }");
     if (!document || authoring::BindNativeSourceDocument(*document, bound, diagnostics)
-        || !bound.empty() || !HasCode(diagnostics, "native_binding.predicate_undefined")) return false;
+        || !bound.empty() || !HasCode(diagnostics, "native_binding.predicate_undefined")) return ReportIdentityFailure(__LINE__, diagnostics);
     return true;
 }
 
@@ -1329,6 +1501,127 @@ bool CheckSharedContextPrograms()
         && rejected.empty() && HasCode(diagnostics, "native_binding.apply_effect_budget");
 }
 
+bool CheckInteractionMetadata()
+{
+    const std::string operators = R"(
+        operator = { name = upcoming role = predicate argument_type = boolean
+            field_source = component component = sample.state field = pending compare = source }
+        operator = { name = timing role = interaction_metadata metadata_body = {
+            flag = { name = active source = manual default = no invert = yes subject_type = sample.actor require_choice = yes }
+            group = { source = time
+                integer = { name = span default = 1 units = { ticks = 1 batches = 5 cycles = 30 periods = 365 } }
+                conditions = { name = rules source = adjust predicate = test
+                    decimal = { name = rate default = 1 precision = 3 units = { ratio = 1 } } }
+            }
+            choices = { name = alternatives identity = key source = weight
+                decimal = { name = base default = 1 precision = 3 units = { share = 1 } }
+                conditions = { name = rules source = adjust predicate = test
+                    decimal = { name = rate default = 1 precision = 3 units = { ratio = 1 } } }
+            }
+            variant = { source = gate name = future replace = enabled with = upcoming }
+        } }
+    )";
+    const std::string properties = "namespace = sample.timing commit_predicate = gate "
+        "metadata_profile = timing choice_data = weight missing_predicate_true = gate";
+    parser::DiagnosticBag diagnostics;
+    auto document = ParseDocument(R"(story = {
+        scene = { code = start gate = { enabled = yes }
+            time = { ticks = 4 batches = 2.9 unknown_unit = 7
+                adjust = { ratio = 0.1259 not = { enabled = no } }
+                adjust = { ratio = -0.5 } }
+            option = { code = choose weight = { share = 0 adjust = { enabled = yes } } visits = 1 }
+            option = { visits = 2 }
+        }
+        scene = { code = stop manual = yes option = { code = end visits = 1 } }
+    })", diagnostics, operators, {}, properties);
+    if (!document || document->interactions.size() != 2) return false;
+    document->interactions.front().layout.choiceIdentityField = "code|$index";
+    std::vector<authoring::BoundNativeInteraction> bound;
+    kernel::ContextProgramDefinition program;
+    if (!authoring::BindNativeSourceDocument(*document, bound, diagnostics) || bound.size() != 2
+        || !authoring::BuildNativeContextProgram(bound.front(), program, diagnostics)
+        || diagnostics.HasErrors() || !HasCode(diagnostics, "native_binding.metadata_unknown_field")
+        || !HasCode(diagnostics, "native_binding.metadata_truncated")
+        || program.predicates.size() != 5 || program.entries.size() != 2
+        || bound.front().commitPredicateIndices.size() != 1) return false;
+    using Value = kernel::MechanismValue;
+    const auto& output = std::get<Value::Object>(program.metadata.data);
+    const auto& rules = std::get<Value::List>(output.at("rules").data);
+    const auto& alternatives = std::get<Value::List>(output.at("alternatives").data);
+    if (output.at("active") != Value(true) || output.at("span") != Value(std::int64_t{10})
+        || rules.size() != 2 || alternatives.size() != 2) return false;
+    const auto& first = std::get<Value::Object>(alternatives[0].data);
+    const auto& second = std::get<Value::Object>(alternatives[1].data);
+    if (first.at("key") != Value("choose") || second.at("key") != Value("$index:1")
+        || first.at("base") != Value(0.0) || second.at("base") != Value(1.0)
+        || std::get<Value::Object>(rules[0].data).at("rate") != Value(0.125)
+        || std::get<Value::Object>(rules[1].data).at("rate") != Value(-0.5)) return false;
+    const auto& nested = std::get<Value::Object>(std::get<Value::List>(first.at("rules").data).at(0).data);
+    if (nested.at("test") != Value("alternatives.0.rules.0") || nested.at("rate") != Value(1.0)) return false;
+    const auto future = std::find_if(program.predicates.begin(), program.predicates.end(),
+        [](const auto& predicate) { return predicate.name == "future"; });
+    if (future == program.predicates.end()
+        || future->predicate.children.at(0).left.nodes.back().fieldName != "pending"
+        || program.precondition.children.at(0).left.nodes.back().fieldName != "enabled") return false;
+    const auto& defaults = std::get<Value::Object>(bound.back().metadata.data);
+    if (defaults.at("active") != Value(false) || defaults.at("span") != Value(std::int64_t{1})) return false;
+    parser::DiagnosticBag repeatedDiagnostics;
+    const std::string append = "repeated_predicate_blocks = append";
+    auto repeated = ParseDocument(R"(story = {
+        scene = { code = staged
+            gate = { upcoming = no } requisite = { enabled = yes }
+            time = { cycles = 36 adjust = { ratio = 2 enabled = no } }
+            gate = { or = { enabled = yes enabled = no } } requisite = { enabled = no }
+            time = { periods = 4 adjust = { ratio = 0.5 not = { enabled = yes } } }
+            option = { code = pick visits = 1 }
+        }
+        scene = { code = short requisite = { enabled = yes }
+            time = { cycles = 36 } option = { code = pick visits = 1 } }
+    })", repeatedDiagnostics, operators, {}, properties + " predicate = requisite commit_predicate = requisite",
+        701, append);
+    if (!repeated || !authoring::BindNativeSourceDocument(*repeated, bound, repeatedDiagnostics)
+        || bound.size() != 2 || !authoring::BuildNativeContextProgram(bound.front(), program, repeatedDiagnostics)
+        || repeatedDiagnostics.HasErrors() || program.precondition.children.size() != 2
+        || std::get<Value::Object>(bound.back().metadata.data).at("span") != Value(std::int64_t{1080})) return false;
+    kernel::ContextProgramRegistry registry;
+    if (registry.Register(program) != kernel::ContextProgramRegisterResult::Added) return false;
+    registry.Freeze();
+    const auto* frozen = registry.Find(program.id);
+    if (!frozen || frozen->metadata != bound.front().metadata) return false;
+    const auto& staged = std::get<Value::Object>(frozen->metadata.data);
+    const auto& stagedRules = std::get<Value::List>(staged.at("rules").data);
+    if (staged.at("span") != Value(std::int64_t{1460}) || stagedRules.size() != 2
+        || std::get<Value::Object>(stagedRules[0].data).at("test") != Value("rules.0")
+        || std::get<Value::Object>(stagedRules[1].data).at("test") != Value("rules.1")) return false;
+    const auto candidate = std::find_if(frozen->predicates.begin(), frozen->predicates.end(),
+        [](const auto& predicate) { return predicate.name == "future"; });
+    const auto& gate = frozen->precondition.children[0];
+    const auto& requisite = frozen->precondition.children[1];
+    if (candidate == frozen->predicates.end() || candidate->predicate.children.size() != 2
+        || gate.children.size() != 2 || requisite.children.size() != 2
+        || requisite.children[0].right.nodes.at(0).constant != Value(true)
+        || requisite.children[1].right.nodes.at(0).constant != Value(false)
+        || gate.children[1].kind != kernel::AlgorithmSemanticPredicateKind::Or
+        || gate.children[1].children.size() != 2 || candidate->predicate.children[1].children.size() != 2) return false;
+    for (std::size_t index = 0; index < 2; ++index)
+        if (gate.children[1].children[index].left.nodes.back().fieldName != "enabled"
+            || candidate->predicate.children[1].children[index].left.nodes.back().fieldName != "pending") return false;
+    parser::DiagnosticBag invalidDuplicate;
+    auto invalidGate = ParseDocument("story = { scene = { code = bad gate = { } gate = { missing = yes } } }",
+        invalidDuplicate, operators, {}, properties + " empty_predicate_true = gate", 701, append);
+    if (!invalidGate || authoring::BindNativeSourceDocument(*invalidGate, bound, invalidDuplicate)
+        || !invalidDuplicate.HasErrors()) return false;
+    for (const auto* invalid : {"adjust = { missing_test = yes }", "ticks = {}", "batches = 9223372036854775807"})
+    {
+        parser::DiagnosticBag rejected;
+        auto broken = ParseDocument(std::string("story = { scene = { code = bad time = { ") + invalid
+            + " } option = { code = pick visits = 1 } } }", rejected, operators, {}, properties);
+        if (!broken || authoring::BindNativeSourceDocument(*broken, bound, rejected)
+            || !bound.empty() || !rejected.HasErrors()) return false;
+    }
+    return true;
+}
+
 bool CheckMissingPredicates()
 {
     const std::string properties = R"(
@@ -1429,6 +1722,75 @@ bool CheckMissingPredicates()
     return true;
 }
 
+bool CheckReportedAlternative()
+{
+    const std::string operators = R"(
+        operator = { name = unknown_label role = predicate operation = report_unknown_alternative
+            argument_field = level argument_type = integer }
+    )";
+    parser::DiagnosticBag diagnostics;
+    auto document = ParseDocument(R"(story = { scene = { code = linked gate = {
+        or = { enabled = no unknown_label = { level = 4 } }
+    } } })", diagnostics, operators);
+    std::vector<authoring::BoundNativeInteraction> bound;
+    if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
+        || diagnostics.HasErrors() || !HasCode(diagnostics, "native_binding.alternative_unrecognized")
+        || bound.size() != 1) return false;
+    const auto& group = bound.front().fields.at(1).predicate->children.at(0);
+    if (group.kind != kernel::AlgorithmSemanticPredicateKind::Or || group.children.size() != 1
+        || group.children.at(0).right.nodes.at(0).constant != kernel::MechanismValue(false)) return false;
+    for (const auto* invalid : {
+            "unknown_label = { level = 4 }",
+            "or = { unknown_label = { level = 4 } }",
+            "or = { enabled = yes unknown_label = { level = invalid } }",
+            "or = { enabled = yes unknown_label = { level = 4 extra = yes } }",
+            "or = { enabled = yes other_label = { level = 4 } }"})
+    {
+        parser::DiagnosticBag rejected;
+        auto broken = ParseDocument(std::string("story = { scene = { code = bad gate = { ") + invalid
+            + " } } }", rejected, operators);
+        if (!broken || authoring::BindNativeSourceDocument(*broken, bound, rejected)
+            || !bound.empty() || !rejected.HasErrors()) return false;
+    }
+    return true;
+}
+
+bool CheckScalarScopeOverloads()
+{
+    const std::string operators = R"(
+        operator = { name = near role = predicate argument_type = integer argument_pattern = "[0-9]+"
+            operation = related_field relation = sample.link direction = outgoing
+            field_source = component component = sample.state field = number compare = eq }
+        operator = { name = near role = predicate argument_type = string argument_pattern = "[A-Z]{3}"
+            operation = related_field relation = sample.link direction = incoming
+            field_source = component component = sample.state field = symbol compare = eq }
+    )";
+    parser::DiagnosticBag diagnostics;
+    auto document = ParseDocument(R"(story = { scene = { code = linked gate = {
+        near = 42 near = ABC near = { enabled = yes }
+    } } })", diagnostics, operators);
+    std::vector<authoring::BoundNativeInteraction> bound;
+    if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
+        || diagnostics.HasErrors() || !HasCode(diagnostics, "native_binding.scalar_scope_overload")
+        || bound.size() != 1) return false;
+    const auto& conditions = bound.front().fields.at(1).predicate->children;
+    if (conditions.size() != 3 || !conditions[0].scope || !conditions[1].scope || !conditions[2].scope
+        || conditions[0].scope->steps.at(0).direction != kernel::AlgorithmRelationDirection::Outgoing
+        || conditions[1].scope->steps.at(0).direction != kernel::AlgorithmRelationDirection::Incoming
+        || conditions[0].children.at(0).right.nodes.at(0).constant != kernel::MechanismValue(std::int64_t{42})
+        || conditions[1].children.at(0).right.nodes.at(0).constant != kernel::MechanismValue("ABC")
+        || conditions[2].scope->steps.at(0).relationType != kernel::StableRelationTypeId("sample.link")) return false;
+    for (const auto* invalid : {"near = wrong", "near = { unknown = yes }"})
+    {
+        parser::DiagnosticBag rejected;
+        auto broken = ParseDocument(std::string("story = { scene = { code = bad gate = { ") + invalid
+            + " } } }", rejected, operators);
+        if (!broken || authoring::BindNativeSourceDocument(*broken, bound, rejected)
+            || !bound.empty() || !rejected.HasErrors()) return false;
+    }
+    return true;
+}
+
 bool CheckRelatedFieldPredicate()
 {
     parser::DiagnosticBag diagnostics;
@@ -1472,6 +1834,21 @@ bool CheckRelatedFieldPredicate()
 
 int main()
 {
+    if (!CheckReportedAlternative())
+    {
+        std::cerr << "Reported alternative handling failed\n";
+        return 89;
+    }
+    if (!CheckScalarScopeOverloads())
+    {
+        std::cerr << "Scalar predicate and block scope overload dispatch failed\n";
+        return 88;
+    }
+    if (!CheckInteractionMetadata())
+    {
+        std::cerr << "Interaction metadata projection or independent predicates failed\n";
+        return 87;
+    }
     if (!CheckSharedContextPrograms())
     {
         std::cerr << "Shared context body, binary macro size or call budget contract failed\n";

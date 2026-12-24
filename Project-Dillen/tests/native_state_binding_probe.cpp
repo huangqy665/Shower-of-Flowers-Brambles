@@ -591,6 +591,28 @@ bool TestRelationInitialization()
     parser::DiagnosticBag conflictDiagnostics;
     if (authoring::BindNativeStateDocuments({province.get(), empty.get()}, catalog, {1936, 1, 1}, writes, conflictDiagnostics)
         || !writes.empty() || !HasCode(conflictDiagnostics, "native_state.cross_document_conflict")) return false;
+    auto countedDeclaration = provinceDeclaration;
+    countedDeclaration.insert(countedDeclaration.find("type = sample.control"),
+        "transition_component = sample.state transition_field = neutrality ");
+    parser::DiagnosticBag countedDiagnostics;
+    const auto counted = ParseHistory("sample/101 - counted.txt", R"(
+        controller = DEF controller = def
+        1937.1.1 = { controller = XYZ controller = abc }
+        1936.1.1 = { controller = ABC controller = abc }
+    )", countedDiagnostics, countedDeclaration);
+    if (!counted) return false;
+    const auto verifyCount = [&](std::uint32_t year, std::int64_t expected)
+    {
+        if (!authoring::BindNativeStateWrites(*counted, catalog, {year, 1, 1}, writes, countedDiagnostics)
+            || writes.empty()) return false;
+        const auto* count = std::get_if<kernel::ComponentSetFieldCommand>(&writes.front().command.payload);
+        return count && count->value == kernel::MechanismValue(expected);
+    };
+    if (!verifyCount(1935, 1) || !verifyCount(1936, 2) || !verifyCount(1937, 4)
+        || !verifyCount(1935, 1)) return false;
+    EditLayout(counted->state->layout, [](auto& layout) { layout.relations.at(1).transitionField = "settings"; });
+    if (authoring::BindNativeStateWrites(*counted, catalog, {1937, 1, 1}, writes, countedDiagnostics)
+        || !writes.empty() || !HasCode(countedDiagnostics, "native_state.transition_target_invalid")) return false;
     for (const std::string body : {"owner = UNKNOWN", "controller = {}", "owner > ABC"})
     {
         parser::DiagnosticBag invalidDiagnostics;

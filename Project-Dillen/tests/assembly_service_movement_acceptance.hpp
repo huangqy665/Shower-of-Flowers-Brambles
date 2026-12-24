@@ -624,11 +624,13 @@ struct Scenario
                         "naval settlement did not reach ship " + std::to_string(ship.value));
                     loss += damage;
                     if (Field<Integer>(ship, combat, "last_fire_units") != hour) continue;
-                    const Entity target{Field<kernel::MechanismReference>(ship, combat, "target").value};
                     const auto& receipt = Field<Value::Object>(ship, combat, "receipt");
-                    Require(std::find(opposing.begin(), opposing.end(), target) != opposing.end()
-                        && receipt.at("units") == Value(hour)
-                        && receipt.at("target_key") == Value(Field<std::string>(target, "dillen.force.node", "key")),
+                    const auto targetsFiredAt = Related(ship, "dillen.force.fire_target");
+                    Require(targetsFiredAt.size() == 1
+                        && std::find(opposing.begin(), opposing.end(), targetsFiredAt.front()) != opposing.end()
+                        && receipt.at("target_key") == Value(Field<std::string>(targetsFiredAt.front(), "dillen.force.node", "key"))
+                        && Field<Integer>(ship, combat, "target_units") == hour
+                        && receipt.at("units") == Value(hour) && receipt.at("engagement") == settled.at("engagement"),
                         "wrong naval fire target or hour");
                     shots += std::get<Integer>(receipt.at("shots").data);
                     hits += std::get<Integer>(receipt.at("hits").data);
@@ -719,7 +721,7 @@ struct Scenario
             const auto lostOrg = std::get<double>(settled.at("organisation_loss").data);
             totalShots += shots;
             totalHits += hits;
-            Require(Field<kernel::MechanismReference>(wing, combat, "target") == Reference(target)
+            Require(Related(wing, "dillen.force.fire_target") == std::vector<Entity>{target}
                 && Field<Integer>(wing, combat, "inputs_units") == hour && Field<Integer>(wing, combat, "target_units") == hour
                 && Field<Integer>(wing, combat, "last_fire_units") == hour && receipt.at("units") == Value(hour)
                 && receipt.at("target_key") == Value(Field<std::string>(target, "dillen.force.node", "key"))

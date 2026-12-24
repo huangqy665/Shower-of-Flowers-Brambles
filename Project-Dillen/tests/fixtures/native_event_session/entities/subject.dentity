@@ -2,7 +2,14 @@ entity_definition = {
     name = sample.event.subject
     entity_type = dillen.country
     components = {
+        component = { type = dillen.script.variables schema_version = 1 }
         component = { type = dillen.diplomacy.threat_origin schema_version = 1 fields = { seat = 630 } }
+        component = { type = dillen.diplomacy.lend_lease_account schema_version = 1 fields = {
+            work = { object = { fear_day = 31 fear_ready = yes fear_candidates = { list = { "CHI" } } } }
+        } }
+        component = { type = dillen.diplomacy.economic_threat schema_version = 1 fields = {
+            felt_milli = { object = { CHI = 4250 } }
+        } }
         component = { type = dillen.country.political_values schema_version = 1 fields = { values = { object = { neutrality = 50.0 national_unity = 60.0 } } } }
         component = {
             type = dillen.country.modifier_inputs schema_version = 1

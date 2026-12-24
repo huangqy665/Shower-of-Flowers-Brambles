@@ -231,6 +231,24 @@ bool CheckOrderedSharedMap()
             return false;
     }
 
+    OrderedSharedMap<int, int> aligned;
+    for (int index = 0; index < 2048; ++index) aligned.emplace(index, index);
+    auto edits = aligned;
+    std::vector<int> changed;
+    const auto visit = [&](const auto& before, const auto& after) {
+        changed.push_back(before.first);
+        return before.first == after.first && after.second - before.second == 1;
+    };
+    if (!aligned.VisitAlignedChanges(edits, visit) || !changed.empty()) return false;
+    for (const int index : {2021, 0, 2047, 507}) ++edits.at(index);
+    if (!aligned.VisitAlignedChanges(edits, visit)
+        || changed != std::vector<int>{0, 507, 2021, 2047}) return false;
+    if (aligned.VisitAlignedChanges(edits, [](const auto&, const auto&) { return false; })) return false;
+    edits.erase(507);
+    if (aligned.VisitAlignedChanges(edits, visit)) return false;
+    edits.emplace(2048, 2048);
+    if (aligned.VisitAlignedChanges(edits, visit)) return false;
+
     OrderedSharedMap<int, int> changing;
     std::map<int, int> expected;
     const auto matches = [&expected](const auto& actual)
@@ -737,6 +755,20 @@ bool CheckRelationMetadataSharing(
         if (entry.first != links.front() && removal.Find(entry.first) != &entry.second)
             return false;
     }
+    world::RelationIndex loop = original;
+    RelationId self;
+    if (loop.Add(type, owners.front(), owners.front(), entities, self)
+        != world::RelationAddResult::Added) return false;
+    const auto withLoop = loop.RemoveConnected(owners.front());
+    if (withLoop.size() != 5 || loop.Find(self) || original.Find(self)
+        || !loop.Incoming(type, owners.front()).empty()
+        || !loop.Outgoing(type, owners.front()).empty()
+        || std::count_if(withLoop.begin(), withLoop.end(), [self](const auto& record) {
+            return record.id == self;
+        }) != 1
+        || !std::is_sorted(withLoop.begin(), withLoop.end(), [](const auto& lhs, const auto& rhs) {
+            return lhs.id < rhs.id;
+        })) return false;
     world::RelationIndex disconnected = original;
     const auto removed = disconnected.RemoveConnected(owners.front());
     std::vector<RelationId> expectedRemoved;

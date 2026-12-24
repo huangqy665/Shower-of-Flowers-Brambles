@@ -837,6 +837,34 @@ void CheckQueryCacheInputs(const Fixture& fixture)
     Publish(publisher, fixture, {{"player", fixture.Subject(3)}}, data);
     const auto* empty = publisher.FindValue("rendered");
     Require(empty && std::get<MechanismValue::List>(empty->data).empty(), "stale projected list survived a valid empty result");
+
+    rendered.content = {Block("input", {Property("name", "incoming"), Property("list", "references"),
+        Property("selected_by", "draft.selection")})};
+    Bind(publisher, fixture, {rendered, Binding("references", "player", neighbours)});
+    gui::GuiListModel selection;
+    data.SetList("draft.selection", selection);
+    Publish(publisher, fixture, {{"player", fixture.Subject(0)}}, data);
+    const auto& original = data.FindList("references")->items;
+    Require(original.size() == 2, "selection source did not publish");
+    selection.items = {ListRow(original.back().id, {}), ListRow(original.front().id, {})};
+    data.SetList("draft.selection", selection);
+    Publish(publisher, fixture, {{"player", fixture.Subject(0)}}, data);
+    const auto* ordered = publisher.FindValue("rendered");
+    Require(ordered && ordered->Kind() == MechanismValueKind::List, "selection was not visible in same pass");
+    const auto& chosen = std::get<MechanismValue::List>(ordered->data);
+    Require(chosen.size() == 2, "selected rows lost");
+    for (std::size_t index = 0; index < chosen.size(); ++index)
+    {
+        const auto& reference = std::get<MechanismValue::Object>(chosen[index].data).at("value");
+        Require(std::get<MechanismReference>(reference.data).value == selection.items[index].id,
+            "selection order or typed reference changed");
+    }
+    Publish(publisher, fixture, {{"player", fixture.Subject(3)}}, data);
+    Require(!publisher.FindValue("rendered"), "stale selection reused a prior world");
+    selection.items.back().id = selection.items.front().id;
+    data.SetList("draft.selection", selection);
+    Publish(publisher, fixture, {{"player", fixture.Subject(0)}}, data);
+    Require(data.ResolveText("rendered.status") == "fault", "duplicate selected row was accepted");
 }
 
 void CheckQueryCachePreloadAndWorld()
@@ -884,10 +912,13 @@ void CheckQueryCachePreloadAndWorld()
     CheckCacheUse(publisher, "first", false);
     Check(data.ResolveNumber("first") == 17, "cache retained an old world value");
     publish(data, secondAssets);
-    CheckCacheUse(publisher, "second", false);
+    CheckCacheUse(publisher, "second", true);
+    Check(data.ResolveNumber("second") == 2.5, "unrelated rank write changed the cached score");
     Require(static_cast<bool>(fixture.runtime->RunTick(fixture.world.Tick() + 1)), "cache tick failed");
     publish(data, secondAssets);
-    CheckCacheUse(publisher, "second", false);
+    CheckCacheUse(publisher, "second", true);
+    Check(publisher.IsCurrent(fixture.runtime->Query(), fixture.catalog) && data.ResolveNumber("second") == 2.5,
+        "empty tick reused the evaluation without refreshing its publication");
     Require(static_cast<bool>(persistence::RuntimePersistenceService{}.Load(*fixture.runtime, saved)), "cache rollback load failed");
     publish(data, firstAssets);
     CheckCacheUse(publisher, "first", false);
@@ -928,6 +959,83 @@ void CheckQueryCachePreloadAndWorld()
     CheckCacheUse(publisher, "first", false);
 }
 
+void CheckQueryCacheDependencies()
+{
+    Fixture fixture;
+    auto optional = fixture.Read("optional");
+    optional.missing = QueryMissingPolicy::Empty;
+    const auto neighbours = fixture.Neighbours();
+    QueryBindingDefinition clock;
+    clock.subject = QuerySubjectKind::World;
+    clock.terminal = QueryTerminalKind::Expression;
+    auto& expression = clock.expression.emplace();
+    for (const auto& value : {MechanismValue(std::int64_t{1}), MechanismValue(std::int64_t{1}),
+        MechanismValue(MechanismValue::List{MechanismValue(std::int64_t{30})}), MechanismValue(true),
+        MechanismValue(std::int64_t{0}), MechanismValue(std::int64_t{0})})
+        expression.nodes.emplace_back().constant = value;
+    auto& calendar = expression.nodes.emplace_back();
+    calendar.kind = AlgorithmSemanticExpressionKind::Calendar;
+    calendar.calendarPart = "units";
+    calendar.elements = {0, 1, 2, 3, 4, 5};
+    expression.root = 6;
+
+    adapter::GuiQueryPublisher publisher;
+    gui::GuiDataRegistry data;
+    Bind(publisher, fixture, {Binding("rank", "player", fixture.Read()), Binding("rows", "player", neighbours),
+        Binding("optional", "player", optional), Binding("clock", "", clock)});
+    Subjects subjects{{"player", fixture.Subject(1)}};
+    const auto publish = [&] { Publish(publisher, fixture, subjects, data); };
+    const auto apply = [&](WorldCommand command) {
+        WorldTransaction transaction;
+        transaction.commands.push_back(std::move(command));
+        Require(static_cast<bool>(fixture.runtime->ApplyImmediate(transaction, fixture.world.Tick())),
+            "cache dependency mutation failed");
+        publish();
+    };
+    const auto checkRows = [&](const std::string& phase) {
+        CheckCacheUse(publisher, "rows", false);
+        SameResult(publisher.Results().at("rows"), fixture.Evaluate(neighbours, subjects.at("player")), phase);
+    };
+
+    publish();
+    CheckStatus(publisher, data, "optional", Status::Empty, "empty", optional.declaration);
+    Require(data.ResolveBool("clock.available") && data.ResolveNumber("clock") == 0, "invalid calendar origin");
+    publish();
+    for (const auto* name : {"rank", "rows", "optional", "clock"}) CheckCacheUse(publisher, name, true);
+    Require(static_cast<bool>(fixture.runtime->RunTick(1)), "cache dependency tick failed");
+    publish();
+    CheckCacheUse(publisher, "rank", true);
+    CheckCacheUse(publisher, "rows", true);
+    CheckCacheUse(publisher, "clock", false);
+    Check(data.ResolveNumber("clock") == 1, "calendar reused the previous tick");
+
+    const auto missingSlot = fixture.catalog.ResolveComponentFieldSlot(fixture.profileType, 1, "optional");
+    const auto rankSlot = fixture.catalog.ResolveComponentFieldSlot(fixture.profileType, 1, "rank");
+    Require(missingSlot && rankSlot, "cache dependency fixture lacks component fields");
+    apply(WorldCommand::SetComponentField(fixture.nodes[1], fixture.profileType, *missingSlot, MechanismValue(std::int64_t{9})));
+    CheckCacheUse(publisher, "optional", false);
+    Check(data.ResolveBool("optional.available") && data.ResolveNumber("optional") == 9,
+        "cached absence hid a newly populated field");
+    CheckCacheUse(publisher, "rank", true);
+    apply(WorldCommand::SetComponentField(fixture.nodes[3], fixture.profileType, *rankSlot, MechanismValue(std::int64_t{13})));
+    checkRows("related target field changed");
+    apply(WorldCommand::RemoveRelation(StableRelationId(fixture.linkType, fixture.nodes[1], fixture.nodes[3])));
+    checkRows("last outgoing relation removed");
+    CheckStatus(publisher, data, "rows", Status::Empty, "empty", neighbours.declaration);
+    publish();
+    CheckCacheUse(publisher, "rows", true);
+    apply(WorldCommand::AddRelation(fixture.linkType, fixture.nodes[1], fixture.nodes[2]));
+    checkRows("first outgoing relation added after cached absence");
+
+    subjects["player"] = fixture.Subject(2);
+    publish();
+    CheckCacheUse(publisher, "rank", false);
+    SameResult(publisher.Results().at("rank"), fixture.Evaluate(fixture.Read(), fixture.Subject(2)), "equal-rank subject switch");
+    checkRows("relation owner switched");
+    CheckCacheUse(publisher, "optional", false);
+    CheckStatus(publisher, data, "optional", Status::Empty, "empty", optional.declaration);
+}
+
 void CheckQueryCacheSnapshotReuse()
 {
     Fixture fixture;
@@ -950,11 +1058,12 @@ void CheckQueryCacheSnapshotReuse()
         "snapshot reuse fixture did not isolate changed component storage");
     adapter::GuiQueryPublisher publisher;
     gui::GuiDataRegistry data;
-    Bind(publisher, fixture, {Binding("rank", "player", fixture.Read())});
+    Bind(publisher, fixture, {Binding("rank", "player", fixture.Read()), Binding("score", "player", fixture.Read("score"))});
     const auto publish = [&] { publisher.Publish(*reused, fixture.catalog, {{"player", fixture.Subject(0)}}, data, fixture.policy); };
     publish();
     publish();
     CheckCacheUse(publisher, "rank", true);
+    CheckCacheUse(publisher, "score", true);
     reused.reset();
     reused.emplace(replacementRuntime.Query());
     Require(&*reused == address && reused->Publication() == publication && reused->Revision() == revision && reused->Tick() == tick,
@@ -962,6 +1071,7 @@ void CheckQueryCacheSnapshotReuse()
     Check(!publisher.IsCurrent(*reused, fixture.catalog), "snapshot address reuse passed publication freshness");
     publish();
     CheckCacheUse(publisher, "rank", false);
+    CheckCacheUse(publisher, "score", false);
     Check(data.ResolveNumber("rank") == 23, "snapshot address reuse returned the old world");
     publish();
     CheckCacheUse(publisher, "rank", true);
@@ -1135,6 +1245,18 @@ void CheckListPublication()
         ListRow(40, {{"label", std::string("delta")}}), ListRow(30, {{"label", std::string("alpha")}})};
     data.SetList("raw", source);
     data.SetList("extra", extra);
+    {
+        Asset keep;
+        keep.kind = "gui_list_binding";
+        keep.content = {Block("view", {Property("name", "selected"), Property("source", "raw"),
+            Property("preserve_order", "yes"), Block("merge", {Property("source", "extra")})})};
+        adapter::GuiListPublisher current;
+        std::string issue;
+        Require(current.Bind({keep}, issue) && current.Publish(data, issue), "preserve_order publication");
+        Check(ListIds(data.FindList("selected")) == ListIds(data.FindList("raw")), "selection sorted by identity");
+        keep.content[0].children.push_back(Block("sort", {Property("field", "rank"), Property("direction", "ascending")}));
+        Check(!current.Bind({keep}, issue), "sort silently overrode preserve_order");
+    }
     Asset asset;
     asset.kind = "gui_list_binding";
     asset.content = {
@@ -3070,6 +3192,37 @@ void CheckLocalListTransactions()
     Check(!store.ApplyAction(action) && *data.FindList("draft.rows") == sorted
             && data.FindList("draft.rows")->revision == sorted.revision,
         "failed attached assignment still cleared the list");
+}
+
+void CheckListSelectionByIdentity()
+{
+    gui::GuiDeclarativeDataStore store;
+    auto& data = *store.Registry();
+    constexpr std::uint64_t first = 16448193729308019337ULL;
+    gui::GuiListModel source;
+    source.items = {ListRow(first, {{"kind", std::string("alpha")}}, "first"),
+        ListRow(29, {{"kind", std::string("beta")}}, "different"),
+        ListRow(18, {{"kind", std::string("alpha")}}, "last")};
+    data.SetList("source", source);
+    gui::GuiActionContext action;
+    action.fallbackOperation = "select_list_ids";
+    action.parameters = {{"source", "source"}, {"target", "selection"}, {"match_field", "kind"},
+        {"match_value", "alpha"}, {"primary", "focus"}, {"count", "total"}, {"many", "group"}};
+    Require(store.ApplyAction(action), "selecting existing row identities failed");
+    const auto selected = *data.FindList("selection");
+    Require(selected.size() == 2 && selected.items.front().id == first && selected.items.back().id == 18
+            && selected.items.front().fields.empty() && data.ResolveText("focus") == std::to_string(first)
+            && data.ResolveNumber("total") == 2 && data.ResolveBool("group"), "selection lost order or identity");
+    source.items.push_back(source.items.front());
+    data.SetList("source", source);
+    Check(!store.ApplyAction(action), "duplicate identity accepted");
+    action.parameters["match_value"] = "absent";
+    Check(!store.ApplyAction(action) && *data.FindList("selection") == selected
+            && data.FindList("selection")->revision == selected.revision && data.ResolveBool("group"),
+        "invalid request changed the previous group");
+    action.parameters["match_value"] = "beta";
+    Check(store.ApplyAction(action) && data.ResolveText("focus") == "29" && data.ResolveNumber("total") == 1
+            && !data.ResolveBool("group") && data.FindList("selection")->empty(), "singleton retained multiple selection");
 }
 
 void CheckStableListToggleAndUpsert()
@@ -5107,6 +5260,7 @@ int main()
         stage("CheckWorldSubjectAndBudget", [&] { CheckWorldSubjectAndBudget(fixture); });
         stage("CheckQueryCacheInputs", [&] { CheckQueryCacheInputs(fixture); });
         stage("CheckQueryCachePreloadAndWorld", [] { CheckQueryCachePreloadAndWorld(); });
+        stage("CheckQueryCacheDependencies", [] { CheckQueryCacheDependencies(); });
         stage("CheckQueryCacheSnapshotReuse", [] { CheckQueryCacheSnapshotReuse(); });
         stage("CheckQueryCacheBudget", [&] { CheckQueryCacheBudget(fixture); });
         stage("CheckTemporaryQueryPublication", [&] { CheckTemporaryQueryPublication(fixture); });
@@ -5145,6 +5299,7 @@ int main()
         stage("CheckConditionBindings", [] { CheckConditionBindings(); });
         stage("CheckListItemActionValues", [] { CheckListItemActionValues(); });
         stage("CheckLocalListTransactions", [] { CheckLocalListTransactions(); });
+        stage("CheckListSelectionByIdentity", [] { CheckListSelectionByIdentity(); });
         stage("CheckStableListToggleAndUpsert", [] { CheckStableListToggleAndUpsert(); });
     }
     catch (const std::exception& exception)

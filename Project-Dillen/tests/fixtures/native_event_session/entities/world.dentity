@@ -2,6 +2,7 @@ entity_definition = {
     name = sample.event.world
     entity_type = dillen.world.state
     components = {
+        component = { type = dillen.world.province_effects schema_version = 1 }
         component = {
             type = dillen.world.clock schema_version = 1
             fields = { calendar = { reference = { type = dillen.calendar.definition name = sample.event.calendar } } }

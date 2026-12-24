@@ -3,6 +3,97 @@ source_layout = {
   name = sample.event.release_hook pattern = hooks/release.txt content_type = sample.event.hook
   mode = document
   interaction = {
+   namespace = sample.notice item_path = notice identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger admit_on_schedule = yes
+   effect = immediate choice = option choice_identity = field:name choice_data = name
+  }
+  interaction = {
+   namespace = sample.delivery item_path = delivery identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
+  operator = {
+   name = at_value role = predicate argument_type = decimal
+   predicate_body = { compare = {
+    left = { field = { source = component component = dillen.country.sentiment name = dissent } }
+    op = eq right = "$argument"
+   } }
+  }
+  operator = {
+   name = increase role = effect argument_type = decimal
+   body = {
+    scope = { root = current required_entity_type = dillen.country }
+    effects = { set_component_field = {
+     component = dillen.country.sentiment field = dissent
+     value = { binary = {
+      left = { field = { source = component component = dillen.country.sentiment name = dissent } }
+      op = add right = "$argument"
+     } }
+    } }
+   }
+  }
+  operator = {
+   name = post_fixed role = effect argument_type = boolean
+   body = { scope = { root = current required_entity_type = dillen.country }
+    effects = { call_context = { namespace = sample.notice identity = { constant = trial } if_eligible = yes } }
+   }
+  }
+  operator = {
+   name = post_selected role = effect argument_type = boolean
+   body = { scope = { root = current required_entity_type = dillen.country }
+    effects = { invoke_context = { namespace = sample.notice identity = { constant = trial } if_eligible = yes defer = yes } }
+   }
+  }
+  operator = {
+   name = consume role = effect argument_type = boolean
+   body = {
+    scope = { root = collection name = notice collection = { pending_contexts = { namespace = sample.notice subject_type = dillen.country } } }
+    effects = { invoke_context = {
+     namespace = sample.notice identity = { constant = trial } entry = accept if_eligible = yes
+     pending = { object_get = { object = { object_get = { object = { scope_value = notice } key = value value_kind = object } } key = sequence value_kind = integer } }
+    } }
+   }
+  }
+  interaction = {
+   namespace = dillen.diplomacy.faction item_path = facts identity = field:id subject_type = dillen.country
+   predicate = leads commit_predicate = leads
+  }
+  interaction = {
+   namespace = dillen.assembly.law item_path = policy identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
+  operator = {
+   name = memberships role = predicate argument_type = integer
+   predicate_body = { compare = {
+    left = { aggregate = { scope = { root = current steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = count missing = fault } }
+    op = eq right = "$argument"
+   } }
+  }
+  operator = {
+   name = review_after_exit role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = departed required_entity_type = dillen.country }
+    sequence = {
+     call_context = { namespace = sample.hook identity = { constant = unavailable } if_defined = yes }
+     call_context = { namespace = dillen.supply.outage identity = { constant = changed } if_subject_matches = yes }
+     set_component_field = { target = departed component = dillen.script.variables field = variables
+     value = { object = { field = { name = reviewed value = yes } } }
+    } }
+   }
+  }
+  interaction = {
+   namespace = dillen.supply.outage item_path = handover identity = field:id subject_type = dillen.map.region
+   context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+   predicate = trigger commit_predicate = trigger effect = effect
+   unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+  }
+  operator = {
+   name = mark_controller_change role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = changed_site required_entity_type = dillen.map.region }
+    sequence = { set_component_field = { target = changed_site component = dillen.supply.outage field = queued value = yes } }
+   }
+  }
+  interaction = {
    namespace = dillen.diplomacy.threat item_path = seat_hook identity = field:id subject_type = dillen.country
    context_role = { name = target entity_type = dillen.map.region cardinality = exactly_one missing = fault }
    predicate = trigger commit_predicate = trigger effect = effect
@@ -10,10 +101,10 @@ source_layout = {
   operator = {
    name = releasing_control_edge role = predicate argument_type = boolean
    predicate_body = { exists = { scope = { root = current name = country }
-    predicate = { exists = {
+    predicate = { not = { predicate = { exists = {
      scope = { root = role role = target name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
      predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } }
-    } }
+    } } } }
    } }
   }
   operator = {

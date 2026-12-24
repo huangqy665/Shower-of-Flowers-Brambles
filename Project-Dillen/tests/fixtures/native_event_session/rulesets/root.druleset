@@ -62,6 +62,10 @@ root_ruleset = {
     }
     required_components = {
         dillen.world.clock = 1
+        dillen.supply.outage = 1
+        dillen.supply.province = 1
+        dillen.world.province_effects = 1
+        dillen.war.state = 1
         dillen.person.identity = 1
         dillen.map.area.identity = 1
         dillen.country.identity = 1
@@ -71,10 +75,13 @@ root_ruleset = {
         dillen.country.government = 1
         dillen.country.control = 1
         dillen.script.flags = 1
+        dillen.script.variables = 1
         dillen.map.geography = 1
         dillen.faction.identity = 1
     }
     required_relations = {
+        dillen.war.attacker = 1
+        dillen.war.defender = 1
         dillen.map.area.member = 1
         dillen.map.connection = 1
         dillen.map.land_connection = 1
@@ -133,8 +140,16 @@ root_ruleset = {
         requirement = { relation = dillen.country.core_on_region name = sample.event.core }
         requirement = { relation = dillen.country.in_faction name = sample.event.membership }
     }
+    initial_entity_components = {
+        attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.supply.outage schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.supply.province schema_version = 1 }
+    }
     required_context_programs = {
+        sample.notice::trial sample.delivery::fixed sample.delivery::selected sample.delivery::answer
         dillen.diplomacy.threat::release_seat
+        dillen.supply.outage::changed
+        dillen.diplomacy.faction::country
+        dillen.assembly.law::diplomacy_changed
         dillen.events::400 dillen.events::401 dillen.events::20990001
         dillen.decisions::new_core_native_decision_direct_probe
         dillen.decisions::new_core_native_decision_queue_probe

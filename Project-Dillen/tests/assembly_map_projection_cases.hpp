@@ -57,6 +57,9 @@ bool CheckMapProjectionCases(const host::StandaloneSession& session, Compile&& c
     };
     const auto minimum = bound("distance_min"), maximum = bound("distance_max");
     const auto fadeIn = duration("fade_in_milliseconds"), fadeOut = duration("fade_out_milliseconds");
+    const auto filter = layer->properties.find("font_filter");
+    if (filter == layer->properties.end() || filter->second != "nearest")
+    { message = "province glyphs require nearest sampling"; return false; }
     if (layer->kind != "map_text_layer" || minimum != 0.0 || maximum != 0.07 || fadeIn != 1500.0 || fadeOut != 150.0)
     { message = "province label style: expected distance band [0, 0.07] and fade durations 1500/150 ms"; return false; }
 

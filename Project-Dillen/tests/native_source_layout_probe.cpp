@@ -223,6 +223,36 @@ bool TestPatternAliases()
         && parse("pattern_alias != events/sample.txt", false);
 }
 
+bool TestIndexedChoices()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    NativeSourceBinding binding;
+    binding.name = "sample.indexed";
+    binding.pattern = "sample.txt";
+    binding.contentType = "sample.indexed";
+    auto& layout = binding.interactions.emplace_back();
+    layout.itemPath = {"scene"};
+    layout.identityField = "id";
+    layout.choiceFields = {"option"};
+    layout.choiceIdentityField = "code|$index";
+    layout.caseInsensitive = true;
+    DiagnosticBag diagnostics;
+    if (!RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return false;
+    const auto source = std::make_shared<const SourceBuffer>(508, "sample.txt", "sample.txt",
+        R"(scene = { id = first option = { CODE = "explicit" } option = { amount = 5 }
+            option = { code = "" } option = { code = first code = second } option = { code = { nested = yes } } })");
+    ParseArtifact artifact;
+    if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return false;
+    const auto* document = artifact.As<std::shared_ptr<NativeSourceDocument>>();
+    if (!document || !*document || (*document)->interactions.size() != 1) return false;
+    const auto& choices = (*document)->interactions.front().choices;
+    return choices.size() == 5 && choices[0].identityValid && choices[0].identity == "explicit"
+        && choices[0].fields.size() == 1 && choices[0].fields.front().role == NativeInteractionFieldRole::Data
+        && choices[1].identityValid && choices[1].identity == "$index:1"
+        && !choices[2].identityValid && !choices[3].identityValid && !choices[4].identityValid;
+}
+
 bool TestInteractionIdentityLayout()
 {
     TemplateRegistry templates;
@@ -257,6 +287,7 @@ bool TestInteractionIdentityLayout()
         && parse("namespace = sample::test", false)
         && parse("namespace = first namespace = second", false)
         && parse("choice_identity = field:", false)
+        && parse("choice_identity = \"field:|$index\"", false)
         && parse("choice_identity = key", false)
         && parse("choice_identity = field:code choice_identity = field:other", false)
         && parse("commit_predicate = unknown", false)
@@ -632,6 +663,7 @@ int main()
         return 25;
     }
     if (!TestPatternAliases()) return 23;
+    if (!TestIndexedChoices()) { std::cerr << "Native indexed choice identity mismatch\n"; return 31; }
     if (!TestInteractionIdentityLayout()) return 22;
     if (!TestContextRoleLayout())
     {
@@ -956,7 +988,7 @@ int main()
             }
         }
     }
-    if (nativeCount != 169 || recoveredCount != 9
+    if (nativeCount != 169 || recoveredCount != 8
         || diagnostics.All().size() < recoveredCount
         || !sawEvent || !sawDecision
         || !sawBelgium || !sawChoiceData
@@ -964,7 +996,7 @@ int main()
         || !sawNegation || !sawDisjunction
         || !sawUppercaseDisjunction
         || !sawWrapperlessDecision
-        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1492)
+        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1505)
     {
         std::cerr << "Native source classification incomplete: "
             << nativeCount << " documents, " << recoveredCount

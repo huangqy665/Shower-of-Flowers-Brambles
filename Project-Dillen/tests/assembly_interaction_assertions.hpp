@@ -11,6 +11,7 @@
 #include "dds_image.hpp"
 #include "file_catalog.hpp"
 #include "gui_condition_binding.hpp"
+#include "gui_text_publisher.hpp"
 #include "native_interaction_panel.hpp"
 
 namespace dillen::tests::assembly_interaction {
@@ -73,6 +74,7 @@ struct Check
     const gui::GuiInterpreter& interpreter;
     const std::vector<adapter::GuiConditionBinding>& conditions;
     const Binding::Localize& localize;
+    adapter::GuiTextPublisher& captions;
 
     bool Captions(const gui::GuiListItem& row, const std::string& titleKey,
         const std::string& descriptionKey, std::string& message) const
@@ -100,9 +102,10 @@ struct Check
         if (slot == children.end() || slot->dataSource != "player.decisions.rows")
             return Fail(message, "decisions_listbox is not bound to the published Decision catalog");
         const auto* model = data.FindList(slot->dataSource);
-        if (!model || model->items.empty()) return Fail(message, "empty native Decision directory");
+        if (!model) return Fail(message, "missing native Decision directory model");
 
         auto navigation = foreground ? *foreground : gui::GuiDataRegistry{};
+        navigation.SetConditions(data.Conditions());
         navigation.Set("app.panel", "diplomacy");
         auto context = navigation.MakeLayoutContext();
         context.listResolver = data.MakeLayoutContext().listResolver;
@@ -145,15 +148,16 @@ struct Check
                 });
             };
             const auto button = control("select_button");
-            if (button == widgets.end() || button->definition->type != gui::WidgetType::Button || button->enabled != *enabled
+            if (button == widgets.end() || button->definition->type != gui::WidgetType::Button || button->enabled != *eligible
                 || button->definition->actions.onClick != "player.decisions.submit")
                 return Fail(message, "native select_button does not follow its own directory item: " + row.text);
-            const auto tooltipMatches = [&](std::string_view name) {
+            const auto tooltipMatches = [&](std::string_view name, std::string_view source) {
                 const auto widget = control(name);
-                return widget != widgets.end() && widget->definition->tooltipSource == "item.description";
+                return widget != widgets.end() && widget->definition->tooltipSource == source;
             };
-            if (!std::get_if<std::string>(row.Find("description")) || !tooltipMatches("name") || !tooltipMatches("info_icon"))
-                return Fail(message, "Decision name/info tooltip is not bound to this directory item's description: " + row.text);
+            if (!std::get_if<std::string>(row.Find("description")) || !tooltipMatches("name", "item.description")
+                || !tooltipMatches("info_icon", "item.allow_tip") || !tooltipMatches("select_button", "item.effect_tip"))
+                return Fail(message, "Decision description, requirements or effects tooltip binding is incorrect: " + row.text);
         }
         return true;
     }
@@ -165,19 +169,28 @@ struct Check
         if (!native || !options || options->size() != 1
             || (event ? native->choices.size() != 1 || native->choices.front().identity != "acknowledge"
                       : !native->choices.empty()))
-            return Fail(message, "missing explicit acknowledge option or unnamed direct entry");
+            return Fail(message, "invalid interaction option: rows=" + std::to_string(options ? options->size() : 0)
+                + " choices=" + std::to_string(native ? native->choices.size() : 0)
+                + " first=" + (native && !native->choices.empty() ? native->choices.front().identity : "(none)")
+                + " window=" + panel.Data().ResolveText(event ? "event.window" : "item.window"));
         const auto& option = options->items.front();
         const auto* identity = std::get_if<std::string>(option.Find(event ? "fields.name" : "identity"));
         const auto* enabled = std::get_if<bool>(option.Find("enabled"));
         if (!option.id || !enabled || !*enabled || !identity || *identity != (event ? "EVTOPTA1001" : "introduction_chi"))
             return Fail(message, "published invocation row does not identify the enabled choice");
 
-        auto context = panel.Data().MakeLayoutContext();
+        auto presentationData = panel.Data();
+        presentationData.SetConditions(data.Conditions());
+        if (event) captions.Publish(presentationData, [&](std::string_view key) -> std::optional<std::string> {
+            const auto translated = localize(key);
+            return translated == key ? std::nullopt : std::optional<std::string>(translated);
+        });
+        auto context = presentationData.MakeLayoutContext();
         context.localizationResolver = localize;
         context.conditionEvaluator = [&](std::string_view expression) {
             for (const auto& condition : conditions)
                 if (const auto match = condition.Evaluate(expression, data)) return *match;
-            return panel.Data().EvaluateCondition(expression);
+            return presentationData.EvaluateCondition(expression);
         };
         std::map<std::string, std::pair<int, int>> dimensions;
         context.textureSize = [&](std::string_view sprite, int& width, int& height) {
@@ -202,7 +215,12 @@ struct Check
         if (button == widgets.end() || !button->visible || !button->enabled)
             return Fail(message, window.Name() + ": eligible row has no visible/enabled native button; window visibleWhen="
                 + window.Definition()->visibleWhen);
-        const auto text = panel.BuildTextCommands(window, context);
+        auto text = panel.BuildTextCommands(window, context);
+        if (event)
+        {
+            const auto body = window.BuildListTextCommands("event_body", context);
+            text.insert(text.end(), body.begin(), body.end());
+        }
         const auto shows = [&](const char* widget, const char* key, std::uint64_t itemId = 0) {
             if (!localize) return false;
             const auto expected = localize(key);
@@ -214,14 +232,16 @@ struct Check
         };
         if (event)
         {
-            if (!shows("Title", "EVTNAME1001") || !shows("Description", "EVTDESC1001")
-                || !shows("EventOptionButton", "EVTOPTA1001", option.id))
-                display += " EventWindow does not render its own CSV title, description and acknowledge label;";
+            if (!shows("Title", "EVTNAME1001")) display += " EventWindow title does not match EVTNAME1001;";
+            if (!shows("Description", "EVTDESC1001") && !shows("body_text", "EVTDESC1001", option.id))
+                display += " EventWindow body does not match EVTDESC1001;";
+            if (!shows("EventOptionButton", "EVTOPTA1001", option.id))
+                display += " EventWindow choice does not match EVTOPTA1001;";
         }
         else
         {
             const auto tooltip = std::find_if(widgets.begin(), widgets.end(), [](const auto& widget) {
-                return widget.visible && widget.definition && widget.definition->name == "info_icon";
+                return widget.visible && widget.definition && widget.definition->name == "name";
             });
             if (!shows("name", "introduction_chi_title") || !localize || tooltip == widgets.end()
                 || !panel.Data().Find(tooltip->definition->tooltipSource)
@@ -338,9 +358,13 @@ struct Check
         const auto decision = kernel::StableContextProgramId("dillen.decisions::introduction_chi");
         if (!binding.Publish(authority, subjects, data, policy, localize, message)) return false;
         const auto* row = FindRow(data, "player.decisions.rows", decision, "introduction_chi");
-        if (!row || !RowState(*row, false, false)) return Fail(message, "spent decision is still visible/eligible or lost its catalog row");
+        if (row) return Fail(message, "spent decision is still published");
         std::string issue;
-        if (!Captions(*row, "introduction_chi_title", "introduction_chi_desc", issue)) display += " spent: " + issue + ";";
+        adapter::NativeInteractionPanel spent;
+        if (!binding.Open(decision.value, subjects, spent, message, 0, localize)) return false;
+        if (spent.Refresh(authority, policy) || spent.Data().ResolveBool("item.visible")
+            || spent.Eligibility().outcome != kernel::AlgorithmSemanticPredicateOutcome::NoMatch)
+            return Fail(message, "spent decision can be reopened or no longer evaluates its potential: " + spent.Message());
         if (!DecisionDirectory(issue)) display += " spent: " + issue + ";";
         restored = [this, &binding, read, before, decision, sequence = call->sequence](const auto& current) {
             runtime::PendingContextCall pending;
@@ -367,18 +391,22 @@ struct Check
         const auto identity = event ? "1001" : "introduction_chi";
         const auto program = kernel::StableContextProgramId(event ? "dillen.events::1001" : "dillen.decisions::introduction_chi");
         const auto* row = FindRow(data, list, program, identity);
-        if (!row || binding.ListName() != list || !authority.Catalog().FindContextProgram(program))
+        const bool published = event || tag == "CHI";
+        if ((row != nullptr) != published || binding.ListName() != list || !authority.Catalog().FindContextProgram(program))
             return Fail(message, std::string("missing frozen/published ") + identity + " in " + list);
-        const auto* source = std::get_if<std::string>(row->Find("source"));
-        if (!source || parser::FileCatalog::NormalizeVirtualPath(*source).rfind(
-                event ? "events/reoccupationoftherhineland.txt:" : "decisions/sf_beginning.txt:", 0) != 0)
-            return Fail(message, std::string(identity) + " unexpected catalog source: " + (source ? *source : "(missing)"));
         std::string display, issue;
-        if (!Captions(*row, event ? "EVTNAME1001" : "introduction_chi_title",
-                event ? "EVTDESC1001" : "introduction_chi_desc", issue)) display = issue + ";";
-        if (event && tag != "ENG") return display.empty() || Fail(message, display);
+        if (row)
+        {
+            const auto* source = std::get_if<std::string>(row->Find("source"));
+            if (!source || parser::FileCatalog::NormalizeVirtualPath(*source).rfind(
+                    event ? "events/reoccupationoftherhineland.txt:" : "decisions/sf_beginning.txt:", 0) != 0)
+                return Fail(message, std::string(identity) + " unexpected catalog source: " + (source ? *source : "(missing)"));
+            if (!Captions(*row, event ? "EVTNAME1001" : "introduction_chi_title",
+                    event ? "EVTDESC1001" : "introduction_chi_desc", issue)) display = issue + ";";
+            if (event && tag != "ENG") return display.empty() || Fail(message, display);
+        }
         const bool eligible = event || tag == "CHI";
-        if (!RowState(*row, eligible, eligible))
+        if (row && !RowState(*row, eligible, eligible))
         {
             const auto* reason = std::get_if<std::string>(row->Find("reason"));
             return Fail(message, std::string(identity) + " unexpected catalog visibility/eligibility: " + (reason ? *reason : "no reason"));
@@ -386,7 +414,8 @@ struct Check
         if (!event && tag == "CHI")
         {
             const auto* other = FindRow(data, list, kernel::StableContextProgramId("dillen.decisions::new_deal"), "new_deal");
-            if (!other || !RowState(*other, false, false)) display += " CHI catalog lacks the hidden new_deal control row;";
+            if (other || !authority.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.decisions::new_deal")))
+                display += " new_deal must be registered but not published to CHI;";
             if (!DecisionDirectory(issue)) display += " opening: " + issue + ";";
         }
         adapter::NativeInteractionPanel panel;
@@ -399,7 +428,7 @@ struct Check
         }
         auto invocation = subjects;
         invocation.erase(event ? "player" : "subject");
-        if (!binding.Open(row->id, invocation, panel, message, 0, localize)) return false;
+        if (!binding.Open(program.value, invocation, panel, message, 0, localize)) return false;
         const bool ready = panel.Refresh(authority, policy);
         using Outcome = kernel::AlgorithmSemanticPredicateOutcome;
         const std::string prefix = event ? "event." : "item.";

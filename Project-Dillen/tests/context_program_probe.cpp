@@ -15,6 +15,7 @@
 #include "context_call.hpp"
 #include "runtime_persistence.hpp"
 #include "worker_pool.hpp"
+#include "world_read_log.hpp"
 
 namespace {
 
@@ -271,6 +272,119 @@ bool CheckRequiredPostcondition()
         && *runtime.Query().Components().FindField(StableEntityId(entity), state.type, *slot) == MechanismValue(std::int64_t{7});
 }
 
+bool CheckIndexedScopeWrites(const runtime::KernelRuntime& engine, const WorkerPool& workers,
+    const ComponentSchema& state, const AlgorithmSemanticEffectBlock& all, const AlgorithmExecutionPolicy& policy)
+{
+    using Root = AlgorithmSemanticScopeRootKind;
+    AlgorithmSemanticProgram source;
+    source.readOwnWrites = true;
+    auto& steps = source.stages[AlgorithmEntryPoint::Tick];
+    const auto roundTrip = [&](Root root, const MechanismFieldSchema& field, MechanismValue replacement) {
+        AlgorithmSemanticStatement step;
+        auto& block = step.effectBlock;
+        block.scope.root = root;
+        block.scope.queryType = root == Root::EntityType ? all.scope.queryType : state.type.value;
+        auto& filter = block.scope.filters.emplace_back();
+        filter.left.root = 1;
+        filter.left.nodes.emplace_back().kind = AlgorithmSemanticExpressionKind::ScopeValue;
+        auto& read = filter.left.nodes.emplace_back();
+        read.kind = AlgorithmSemanticExpressionKind::Field;
+        read.fieldKind = AlgorithmSemanticFieldKind::Component;
+        read.target = 0;
+        read.component = state.type;
+        read.fieldName = field.name;
+        filter.right.root = 0;
+        filter.right.nodes.emplace_back().constant = *field.defaultValue;
+        auto& write = block.effects.emplace_back();
+        write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+        write.component = state.type;
+        write.fieldName = field.name;
+        write.operand = filter.right;
+        write.operand->nodes.front().constant = std::move(replacement);
+        block.minimumMatches = all.minimumMatches;
+        block.trigger = all.trigger;
+        steps.push_back(step);
+        block.trigger.reset();
+        block.minimumMatches = 0;
+        block.maximumMatches = 0;
+        steps.push_back(step);
+        block.minimumMatches = all.minimumMatches;
+        block.maximumMatches.reset();
+        std::swap(filter.right, *write.operand);
+        steps.push_back(std::move(step));
+    };
+    roundTrip(Root::EntityType, state.fields.front(), MechanismValue(std::int64_t{42}));
+    roundTrip(Root::ComponentOwners, state.fields.back(), MechanismValue("changed"));
+
+    AlgorithmSemanticProgram indexed, scan;
+    AlgorithmSemanticBuildReport report;
+    CompiledMechanismLayout layout;
+    if (!ResolveAlgorithmSemanticProgram(source, layout, engine.Catalog(), indexed, report)) return false;
+    for (auto& step : steps)
+    {
+        auto& filter = step.effectBlock.scope.filters.front();
+        std::swap(filter.left, filter.right);
+    }
+    if (!ResolveAlgorithmSemanticProgram(source, layout, engine.Catalog(), scan, report)) return false;
+    const auto execute = [&](const AlgorithmSemanticProgram& program, const WorkerPool* pool,
+                             runtime::AlgorithmExecutionBudget& budget) {
+        MechanismInstance instance;
+        instance.lifecycle = MechanismLifecycleState::Active;
+        auto lifecycle = instance.lifecycle;
+        std::vector<MechanismValue> locals;
+        std::vector<CapabilityBindingSlotId> capabilities;
+        runtime::AlgorithmInvocationContext invocation{runtime::AlgorithmRuntimeStage::Tick, engine.Query().Tick(),
+            instance, engine.Query(), engine.Snapshot(), engine.RngSnapshot(), engine.Catalog(), capabilities,
+            nullptr, nullptr, nullptr, budget, nullptr, pool};
+        return runtime::ExecuteSemanticAlgorithmStage(program, AlgorithmEntryPoint::Tick, invocation, locals, lifecycle);
+    };
+    runtime::AlgorithmExecutionBudget scanBudget(policy);
+    const auto expected = execute(scan, nullptr, scanBudget);
+    if (!expected || expected.commands.size() != 4 * all.minimumMatches) return false;
+    for (const auto limit : {static_cast<std::uint32_t>(4 * all.minimumMatches),
+             static_cast<std::uint32_t>(scanBudget.Report().instructionsConsumed - 1)})
+    {
+        auto limited = policy;
+        limited.instructionBudget = limit;
+        runtime::AlgorithmExecutionBudget walkBudget(limited), indexBudget(limited);
+        const auto walked = execute(scan, nullptr, walkBudget);
+        const auto lookedUp = execute(indexed, nullptr, indexBudget);
+        if (walked || lookedUp || walked.status != lookedUp.status
+            || walkBudget.Status() != runtime::AlgorithmBudgetStatus::InstructionBudgetExceeded
+            || indexBudget.Status() != walkBudget.Status()
+            || indexBudget.Report().instructionsConsumed != walkBudget.Report().instructionsConsumed
+            || !walked.commands.empty() || !lookedUp.commands.empty()) return false;
+    }
+    std::uint64_t replays = 0;
+    runtime::ExecutionProfileSession trace([&](const runtime::ExecutionProfileRecord& record) {
+        if (!record.begin && std::string_view(record.stage) == "parallel_chunks_replayed") replays += record.subject;
+    });
+    for (const bool parallel : {false, true})
+    {
+        runtime::AlgorithmExecutionBudget budget(policy);
+        WorldReadLog reads;
+        WorldReadScope observe(&reads);
+        const auto actual = execute(indexed, parallel ? &workers : nullptr, budget);
+        if (!actual || actual.commands.size() != expected.commands.size()
+            || budget.Report().instructionsConsumed != scanBudget.Report().instructionsConsumed) return false;
+        for (const auto& field : state.fields)
+        {
+            const auto slot = engine.Catalog().ResolveComponentFieldSlot(state.type, state.version, field.name);
+            if (!slot) return false;
+            const auto column = DigestWorldAccess(WorldAccessKind::ComponentColumn, state.type.value, 0, slot->value);
+            if (std::find(reads.reads.begin(), reads.reads.end(), column) == reads.reads.end()) return false;
+        }
+        for (std::size_t index = 0; index < expected.commands.size(); ++index)
+        {
+            const auto* left = std::get_if<ComponentSetFieldCommand>(&expected.commands[index].payload);
+            const auto* right = std::get_if<ComponentSetFieldCommand>(&actual.commands[index].payload);
+            if (!left || !right || left->owner != right->owner || left->component != right->component
+                || left->field != right->field || left->value.Read() != right->value.Read()) return false;
+        }
+    }
+    return replays != 0;
+}
+
 bool CheckParallelInputs()
 {
     using History = runtime::ParallelBlockHistory;
@@ -289,6 +403,11 @@ bool CheckParallelInputs()
     quantity.kind = MechanismValueKind::Integer;
     quantity.defaultValue = MechanismValue(std::int64_t{0});
     state.fields.push_back(quantity);
+    MechanismFieldSchema label;
+    label.name = "label";
+    label.kind = MechanismValueKind::String;
+    label.defaultValue = MechanismValue("initial");
+    state.fields.push_back(label);
     quantity.defaultValue.reset();
     quantity.required = true;
     ContextProgramDefinition definition;
@@ -408,6 +527,11 @@ bool CheckParallelInputs()
         entityType.value, StableEntityId(firstEntity).value, {}};
     AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 2000000;
+    if (!CheckIndexedScopeWrites(serialRuntime, parallelWorkers, state, definition.entries.front().effects, policy))
+    {
+        std::cerr << "Indexed scope writes differ from a literal scan\n";
+        return false;
+    }
     persistence::RuntimePersistenceService persistence;
     std::uint64_t replays = 0, tail = 0, batches = 0;
     const auto applyParallel = [&](std::optional<ContextEntryId> entry) {

@@ -1,5 +1,28 @@
 source_layout = {
     binding = {
+        name = sample.assembly.preparation pattern = preparation.txt content_type = sample.commands
+        interaction = {
+            namespace = sample.assembly.preparation item_path = step identity = field:id
+            subject_type = sample.assembly.actor effect = effect predicate = trigger commit_predicate = trigger
+        }
+        operator = {
+            name = before role = predicate argument_type = integer
+            predicate_body = { compare = {
+                left = { field = { source = component component = sample.assembly.data name = rounds } }
+                op = lt right = "$argument"
+            } }
+        }
+        operator = {
+            name = advance role = effect argument_type = integer
+            body = { scope = { root = current } effects = {
+                set_component_field = { component = sample.assembly.data field = rounds value = { binary = {
+                    left = { field = { source = component component = sample.assembly.data name = rounds } }
+                    op = add right = "$argument"
+                } } }
+            } }
+        }
+    }
+    binding = {
         name = sample.assembly.commands pattern = commands.txt content_type = sample.commands
         interaction = {
             namespace = sample.assembly.commands item_path = command identity = field:id
@@ -8,11 +31,84 @@ source_layout = {
         }
         operator = {
             name = ready role = predicate argument_type = boolean
-            predicate_body = { compare = { left = "$argument" op = eq right = yes } }
+            predicate_body = { and = {
+                predicate = { exists = {
+                    scope = { root = current name = actor }
+                    predicate = { compare = {
+                        left = { object_contains = {
+                            object = { aggregate = {
+                                scope = { root = entity_type type = sample.assembly.actor name = member }
+                                reduce = index value = { object = {
+                                    field = { name = key value = { reference_key = { scope_value = member } } }
+                                    field = { name = value value = yes }
+                                } }
+                            } }
+                            key = { reference_key = { scope_value = actor } }
+                        } }
+                        op = eq right = yes
+                    } }
+                } }
+                predicate = { compare = { left = { script_call = { entry = valid returns = boolean argument = "$argument" } } op = eq right = yes } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = collection name = candidate collection = { list = { item = 2 item = 1 item = 0 } }
+                            where = { compare = {
+                                left = { integer_quotient = { left = 2 right = { object_get = { object = { scope_value = candidate } key = value value_kind = integer } } } }
+                                op = eq right = 2
+                            } }
+                        }
+                        reduce = collect_first value = { object_get = { object = { scope_value = candidate } key = key value_kind = integer } }
+                    } }
+                    op = eq right = { list = { item = 1 } }
+                } }
+                predicate = { compare = {
+                    left = { aggregate = {
+                        scope = { root = collection name = candidate collection = { list = {} } }
+                        reduce = collect_first value = { scope_value = candidate }
+                    } }
+                    op = eq right = { list = {} }
+                } }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { script_call = { entry = valid map = yes returns = boolean argument = { object = {
+                            field = { name = first value = no }
+                            field = { name = second value = "$argument" }
+                        } } } }
+                        key = second value_kind = boolean
+                    } }
+                    op = eq right = yes
+                } }
+                predicate = { compare = {
+                    left = { object_get = {
+                        object = { aggregate = {
+                            scope = { root = collection name = row collection = { list = { item = alpha item = beta } } }
+                            reduce = index value = { object = {
+                                field = { name = key value = { object_get = { object = { scope_value = row } key = value value_kind = string } } }
+                                field = { name = value value = { object_get = { object = { scope_value = row } key = key value_kind = integer } } }
+                            } }
+                        } }
+                        key = beta value_kind = integer
+                    } }
+                    op = eq right = 1
+                } }
+            } }
+        }
+        operator = {
+            name = duplicate role = effect argument_type = string
+            body = { scope = { root = current } effects = {
+                set_component_field = { component = sample.assembly.data field = values value = { aggregate = {
+                    scope = { root = collection collection = { list = { item = 1 item = 2 } } }
+                    reduce = index value = { object = {
+                        field = { name = key value = "$argument" }
+                        field = { name = value value = 5 }
+                    } }
+                } } }
+            } }
         }
         operator = {
             name = import_tree role = effect argument_type = string operation = instantiate_assembly
             assembly_binding = sample.assembly.trees prototype = sample.assembly.prototype
+            missing_leaf_reference = report
             counter_role = allocator counter_component = sample.assembly.data counter_field = counter
             after_assembly = { mark_import = yes }
         }
@@ -43,6 +139,7 @@ source_layout = {
             identity_component = sample.assembly.data
             identity_field = key
             identity_source_field = subject
+            field = { source = rounds component = sample.assembly.data target = rounds }
             provenance_component = sample.assembly.data
             provenance_field = origin
             date_format = ymd_dots
@@ -65,6 +162,8 @@ source_layout = {
             unavailable_source = report
             node = branch
             node = leaf
+            node = attachment
+            leaf_reference = { attachment = category }
             component = { type = sample.assembly.data schema_version = 1 }
             state = {
                 subject_type = sample.assembly.node
@@ -78,6 +177,7 @@ source_layout = {
                 provenance_field = origin
                 field = { source = name component = sample.assembly.data target = values member = name member_kind = string }
                 field = { source = amount component = sample.assembly.data target = values member = amount member_kind = decimal }
+                field = { source = category component = sample.assembly.data target = values member = category member_kind = reference reference_kind = static_definition reference_type = sample.assembly.category reference_prefix = sample.category. missing_target = report }
                 relation = { source = target type = sample.assembly.target direction = outgoing operation = set entity_type = sample.assembly.actor identity_component = sample.assembly.data identity_field = key }
             }
         }

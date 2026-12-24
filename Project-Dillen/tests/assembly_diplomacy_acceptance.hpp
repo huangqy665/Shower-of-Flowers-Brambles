@@ -347,6 +347,34 @@ struct Scenario
         Apply(cancel, actor, {peer, order}, nullptr, false);
     }
 
+    void AutomatedTrade(Entity buyer, Entity seller) const
+    {
+        const auto initial = Checkpoint();
+        const auto* automate = "dillen.diplomacy.economic::automated_trades";
+        const auto* state = "dillen.diplomacy.offer_state";
+        Apply("dillen.assembly.diplomacy::trade", buyer, {seller});
+        const auto order = Receipt(buyer, seller, "trade", "draft");
+        Apply("dillen.diplomacy.economic::edit_trade", buyer, {order}, "metal_buy_10");
+        Apply("dillen.diplomacy.economic::propose_trade", buyer, {seller, order});
+        Apply(automate, seller, {}, nullptr, false);
+        Require(Receipt(buyer, seller, "trade", "pending") == order, "manual trade unexpectedly answered");
+        auto enable = Arguments(seller, {});
+        enable.inputs.emplace("mode", Value(std::int64_t{1}));
+        const auto program = kernel::StableContextProgramId("dillen.ai.control::automate_trade");
+        const auto changed = engine.ApplyContextProgram(program, std::nullopt, enable, engine.Query().Tick(), commandPolicy);
+        Require(changed && Field(seller, "dillen.country.ai", "automate_trade") == Value(true), "enable automatic trade");
+        Apply(automate, seller, {});
+        const auto& rule = std::get<std::string>(Field(order, state, "ai_rule").data);
+        Require(rule == "trade_resource_balance" || rule == "trade_ineligible", "unscored trade: " + rule);
+        const auto score = std::get<std::int64_t>(Field(order, state, "ai_score").data);
+        const auto roll = std::get<std::int64_t>(Field(order, state, "ai_roll").data);
+        const auto* expected = roll < score ? "accepted" : "rejected";
+        Require(roll == 47 && Receipt(buyer, seller, "trade", expected) == order, "automated trade receipt or roll");
+        Apply("dillen.diplomacy.economic::respond_trade", seller, {order}, "accept", false);
+        std::cout << "ASSEMBLY_AUTOMATED_TRADE score=" << score << " roll=" << roll << " receipt=" << expected << std::endl;
+        Reload(initial);
+    }
+
     void TradeAtSea(Entity exporter) const
     {
         const auto* rows = "dillen.diplomacy.economic::rows";
@@ -377,6 +405,7 @@ struct Scenario
         Predicate(rows, "free_gifts", exporter, {importer}, false);
         for (const auto* predicate : {"trading_relations", "sea_corridor", "sea_lane", "trade_stocks", "request_debt", "debt_terms"})
             Predicate(rows, predicate, importer, {exporter}, true);
+        AutomatedTrade(importer, exporter);
         Predicate(request, "trigger", importer, {exporter}, true);
         Apply(request, importer, {exporter});
         const auto permission = Receipt(importer, exporter, "request_debt", "pending");
@@ -748,6 +777,10 @@ struct Scenario
             Require(annex && Linked(attacker, "dillen.country.owns_region", capital)
                 && engine.Query().Relations().Outgoing(kernel::StableRelationTypeId("dillen.country.owns_region"), defender).empty(),
                 "surrender choice did not transfer title: " + annex.precondition.message + " " + annex.effects.message);
+            Reload(Checkpoint());
+            Require(Linked(attacker, "dillen.country.owns_region", capital)
+                && engine.Query().Relations().Outgoing(kernel::StableRelationTypeId("dillen.country.owns_region"), defender).empty(),
+                "annexation did not survive reloading");
             std::cout << "ASSEMBLY_CAPITULATION conquer=1000141 annex=ok reload=ok" << std::endl;
             Reload(occupied);
             constexpr std::int64_t interval = 30 * 24;
@@ -891,10 +924,21 @@ struct Scenario
                 };
                 const auto selected = std::find_if(calls.begin(), calls.end(), matches);
                 const std::string label = std::string(identity) + "/" + option;
-                Require(selected != calls.end() && std::count_if(calls.begin(), calls.end(), matches) == 1
-                    && selected->dueTick == engine.Query().Tick()
-                    && selected->arguments.roles == Arguments(recipient, {actor, recipient, world}).roles,
-                    label + " missing, duplicated, delayed or incorrectly directed event");
+                if (selected == calls.end())
+                {
+                    Predicate(identity, "trigger", recipient, {actor, recipient, world}, true);
+                    throw std::runtime_error(label + " eligible event missing for recipient, queued="
+                        + std::to_string(calls.size()));
+                }
+                Require(std::count_if(calls.begin(), calls.end(), matches) == 1, label + " duplicated");
+                Require(selected->dueTick == engine.Query().Tick(), label + " delayed");
+                auto expectedRoles = Arguments(recipient, {actor, recipient, world}).roles;
+                expectedRoles.emplace_back(std::nullopt);
+                Require(selected->arguments.roles.size() == expectedRoles.size(), label + " role count="
+                    + std::to_string(selected->arguments.roles.size()));
+                for (std::size_t role = 0; role < expectedRoles.size(); ++role)
+                    Require(selected->arguments.roles[role] == expectedRoles[role],
+                        label + " wrong role " + std::to_string(role));
                 const auto applied = engine.ApplyContextCall(selected->sequence, kernel::StableContextEntryId(event, option), commandPolicy);
                 std::cout << "ASSEMBLY_CAPITULATION_CHOICE program=" << label << " instructions="
                     << applied.budget.instructionsConsumed << " line=" << applied.effects.sourceSpan.begin.line << std::endl;
@@ -1230,12 +1274,16 @@ inline bool Check(host::StandaloneSession& session, const Countries& countries, 
         const auto conflict = scenario.History();
         scenario.Prepare({"GER", "ITA"});
         const auto observer = countries.at("GER"), target = countries.at("ITA");
-        const auto strategy = kernel::StableContextProgramId("dillen.diplomacy.offer_ai::strategy_pair");
-        const auto rated = session.Runtime().ApplyContextProgram(strategy, std::nullopt, scenario.Arguments(observer, {target}),
-            session.Runtime().Query().Tick(), commandPolicy);
-        std::cout << "ASSEMBLY_STRATEGY_PAIR instructions=" << rated.budget.instructionsConsumed << std::endl;
-        Require(static_cast<bool>(rated), "faction strategy failed: " + rated.precondition.message + " " + rated.effects.message);
+        const auto strategy = "dillen.diplomacy.offer_ai::strategy_pair";
+        const auto prior = scenario.Standing(observer, target);
+        const bool needsRating = !prior.count("friendliness") || !prior.count("antagonism");
+        scenario.Predicate(strategy, "rankable", observer, {target}, needsRating);
+        scenario.Apply(strategy, observer, {target}, nullptr, needsRating);
         const auto result = scenario.Standing(observer, target);
+        Require(result.count("friendliness") && result.count("antagonism")
+            && (needsRating || result == prior), "pair strategy scores missing or rerated");
+        scenario.Predicate(strategy, "rankable", observer, {target}, false);
+        std::cout << "ASSEMBLY_STRATEGY_PAIR initial=" << !needsRating << " rerate=blocked" << std::endl;
         for (const auto& entry : result)
             Require(entry.first.find("rank_") != 0, "AI ranking leaked temporary state");
         Require(result.at("history_value") == Value(200.0), "strategy modified a historical standing");

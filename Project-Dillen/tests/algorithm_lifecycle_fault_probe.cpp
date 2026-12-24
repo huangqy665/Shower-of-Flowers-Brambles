@@ -1,6 +1,8 @@
 #include <chrono>
 #include <cstdint>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -24,6 +26,8 @@ struct CatalogFixture
     dillen::kernel::AlgorithmId algorithm;
     dillen::kernel::MechanismDefinitionId definition;
     dillen::kernel::MechanismFieldSlotId valueSlot;
+    dillen::kernel::AlgorithmId consumer;
+    dillen::kernel::MechanismDefinitionId consumerDefinition;
 };
 
 bool BuildCatalog(
@@ -31,7 +35,8 @@ bool BuildCatalog(
     dillen::kernel::AlgorithmEntryPoint entryPoints,
     dillen::kernel::AlgorithmExecutionPolicy executionPolicy,
     std::uint32_t count,
-    CatalogFixture& output
+    CatalogFixture& output,
+    std::optional<std::uint32_t> consumerPhase = std::nullopt
 )
 {
     using namespace dillen::kernel;
@@ -67,6 +72,14 @@ bool BuildCatalog(
     {
         return false;
     }
+    if (consumerPhase)
+    {
+        auto consumer = algorithm;
+        consumer.canonicalName += ".consumer";
+        output.consumer = consumer.id = StableAlgorithmId(consumer.canonicalName);
+        consumer.executionPolicy.tickPhase = *consumerPhase;
+        if (algorithms.Register(consumer) != AlgorithmRegisterResult::Added) return false;
+    }
     algorithms.Freeze();
 
     MechanismDefinition definition;
@@ -86,6 +99,16 @@ bool BuildCatalog(
     {
         return false;
     }
+    if (consumerPhase)
+    {
+        auto consumer = definition;
+        consumer.canonicalName += ".consumer";
+        consumer.id = StableMechanismDefinitionId(type, consumer.canonicalName);
+        output.consumerDefinition = consumer.id;
+        consumer.algorithm = output.consumer;
+        if (definitions.Declare(consumer, schemas, algorithms)
+            != MechanismDefinitionDeclareResult::Added) return false;
+    }
     definitions.Freeze();
 
     MechanismSpawnDefinition spawn;
@@ -103,8 +126,6 @@ bool BuildCatalog(
     {
         return false;
     }
-    spawns.Freeze();
-
     RulesetDefinition ruleset;
     ruleset.canonicalName = name + ".ruleset";
     ruleset.id = StableRulesetId(ruleset.canonicalName);
@@ -113,6 +134,20 @@ bool BuildCatalog(
     ruleset.requiredAlgorithms.push_back({algorithm.id, 1});
     ruleset.requiredDefinitions.push_back(definition.id);
     ruleset.requiredMechanismSpawns.push_back(spawn.id);
+    if (consumerPhase)
+    {
+        auto consumer = spawn;
+        consumer.canonicalName += ".consumer";
+        consumer.count = 1;
+        consumer.definition = output.consumerDefinition;
+        consumer.id = StableMechanismSpawnDefinitionId(consumer.definition, consumer.canonicalName);
+        if (spawns.Declare(consumer, definitions, schemas) != MechanismSpawnDeclareResult::Added)
+            return false;
+        ruleset.requiredAlgorithms.push_back({output.consumer, 1});
+        ruleset.requiredDefinitions.push_back(output.consumerDefinition);
+        ruleset.requiredMechanismSpawns.push_back(consumer.id);
+    }
+    spawns.Freeze();
 
     ComponentSchemaRegistry componentSchemas;
     EntityDefinitionRegistry entityDefinitions;
@@ -170,12 +205,72 @@ bool BuildWorld(
     );
 }
 
+bool CheckTickPhases(std::uint32_t phase)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    CatalogFixture fixture;
+    if (!BuildCatalog("dillen.test.lifecycle.snapshot",
+            AlgorithmEntryPoint::Create | AlgorithmEntryPoint::Tick, {}, 2, fixture, phase))
+        return false;
+    runtime::AlgorithmExecutorRegistry executors;
+    for (const auto algorithm : {fixture.algorithm, fixture.consumer})
+    {
+        runtime::AlgorithmExecutorBinding executor;
+        executor.algorithm = algorithm;
+        executor.version = 1;
+        executor.backend = AlgorithmBackend::Native;
+        executor.execute = [&](const runtime::AlgorithmInvocationContext& context,
+                               runtime::AlgorithmExecutionOutput& output)
+        {
+            if (!context.budget.Consume()) return false;
+            if (context.stage == runtime::AlgorithmRuntimeStage::Create)
+            {
+                output.transaction = WorldTransaction::FromMechanismCommands({
+                    MechanismCommand::TransitionLifecycle(context.instance.id,
+                        MechanismLifecycleState::Active)});
+                return true;
+            }
+            std::int64_t sum = 1;
+            for (const auto& entry : context.snapshot.All())
+                sum += std::get<std::int64_t>(entry.second.values[fixture.valueSlot.value].data);
+            output.transaction = WorldTransaction::FromMechanismCommands({
+                MechanismCommand::SetField(context.instance.id, fixture.valueSlot, MechanismValue(sum))});
+            return true;
+        };
+        executors.Register(std::move(executor));
+    }
+    executors.Freeze();
+    world::AuthoritativeWorld world;
+    if (!BuildWorld(fixture, world)) return false;
+    runtime::KernelRuntime runtime(world, fixture.catalog, executors);
+    const auto verify = [&](std::uint64_t tick, std::int64_t producer, std::int64_t consumer)
+    {
+        if (!runtime.RunTick(tick) || runtime.LastTickAlgorithms().CompletedCount() != 3)
+            return false;
+        for (const auto& entry : runtime.Snapshot().All())
+        {
+            const auto expected = entry.second.algorithm == fixture.algorithm ? producer : consumer;
+            if (entry.second.values[fixture.valueSlot.value] != MechanismValue(expected)) return false;
+        }
+        return true;
+    };
+    return verify(1, 1, phase == 0 ? 1 : 3)
+        && verify(2, phase == 0 ? 4 : 6, phase == 0 ? 4 : 16);
+}
+
 }
 
 int main()
 {
     using namespace dillen;
     using namespace dillen::kernel;
+
+    if (!CheckTickPhases(0) || !CheckTickPhases(std::numeric_limits<std::uint32_t>::max()))
+    {
+        std::cerr << "Tick phase snapshot visibility or sparse ordering failed\n";
+        return 30;
+    }
 
     AlgorithmDescriptor invalidBudget;
     invalidBudget.canonicalName = "dillen.test.lifecycle.invalid_budget";

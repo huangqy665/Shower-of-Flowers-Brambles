@@ -316,7 +316,7 @@ struct Scenario
         return modifier + std::get<double>(defence.at("total").data);
     }
 
-    void CheckSide(Entity source, Entity target, double leaderDefence, const char* defenceStat) const
+    std::pair<Integer, Integer> CheckSide(Entity source, Entity target, double leaderDefence, const char* defenceStat) const
     {
         const auto& own = Field<Object>(source, "dillen.force.military", "combat_values");
         const auto& other = Field<Object>(target, "dillen.force.military", "combat_values");
@@ -326,25 +326,43 @@ struct Scenario
             Require(result != nullptr, std::string("missing combat decimal ") + key);
             return *result;
         };
-        const auto* shots = own.get("shots");
-        Require(shots && std::get<Integer>(shots->data) > 0, "both divisions must fire in the first hour");
-        const auto stored = [](double value) {
+        const auto integer = [](const Object& values, const char* key) {
+            const auto* entry = values.get(key);
+            const auto* result = entry ? std::get_if<Integer>(&entry->data) : nullptr;
+            Require(result != nullptr, std::string("missing combat integer ") + key);
+            return *result;
+        };
+        const auto milli = [](double value) -> Integer { return std::llround(value * 1000.0); };
+        const auto stored = [](Integer value) {
             double result = 0.0;
-            const auto internal = kernel::DecimalToInternal(value);
-            Require(internal && kernel::InternalToStorage(internal.scaled, result), "combat test decimal overflow");
+            Require(static_cast<bool>(kernel::InternalToStorage(value * (kernel::kDecimalInternalScale / 1000), result)),
+                "combat efficiency cannot be stored");
             return result;
         };
-        const auto points = static_cast<double>(Skill(source));
-        const auto bonus = stored(points * 0.05 * (1.0 + leaderDefence));
-        Equal(number(own, "leader_skill"), points, "division commander skill");
-        Equal(number(own, "leader_bonus"), bonus, "division commander bonus");
-        const auto base = number(own, "base_efficiency");
-        Require(base > 0.0, "missing base combat efficiency");
-        Equal(number(own, "efficiency"), stored(base * (1.0 + bonus)), "commander efficiency");
-        const auto softness = number(other, "softness");
-        const auto attack = number(own, "hard_attack") * (1.0 - softness) + number(own, "soft_attack") * softness;
-        Equal(number(own, "attack"), stored(attack * number(own, "efficiency")), "hourly attack");
-        Equal(number(own, "defense"), stored(number(other, defenceStat) * number(other, "efficiency")), "hourly defence");
+        const auto points = Skill(source);
+        Equal(number(own, "leader_skill"), static_cast<double>(points), "division commander skill");
+        Equal(number(own, "leader_impact"), 0.05, "combat leader impact");
+        const auto& traits = std::get<Object>(own.at("land_traits").data);
+        const auto bonus = (points * milli(number(own, "leader_impact")) + integer(traits, "leader"))
+            * milli(1.0 + leaderDefence) / 1000;
+        Require(integer(own, "leader_bonus_milli") == bonus, "division commander and trait bonus");
+        Equal(number(own, "leader_bonus"), stored(bonus), "division commander bonus");
+        const auto efficiency = [&](const char* base, const char* effective) {
+            const auto initial = integer(own, base);
+            const auto expected = initial * std::max<Integer>(10, 1000 + bonus) / 1000;
+            Require(initial > 0 && integer(own, effective) == expected, std::string("combat efficiency: ") + effective);
+            return expected;
+        };
+        const auto attack = efficiency("attack_base_milli", "attack_efficiency_milli");
+        const auto defence = efficiency("defence_base_milli", "defence_efficiency_milli");
+        Equal(number(own, "efficiency"), stored(defence), "reported defence efficiency");
+        const auto softness = milli(number(other, "softness"));
+        const auto power = milli(number(own, "hard_attack")) * (1000 - softness) / 1000
+            + milli(number(own, "soft_attack")) * softness / 1000;
+        const auto fire = attack * power / 1000;
+        Require(fire > 0 && number(other, defenceStat) * integer(other, "defence_efficiency_milli") > 0,
+            "both divisions must contribute fire and defence");
+        return {fire / 1000, fire / 1000 + (fire % 1000 >= 10 ? 1 : 0)};
     }
 
     double Total(const Division& division, const char* key) const
@@ -385,7 +403,19 @@ struct Scenario
             readings.Publish(engine.Query(), engine.Catalog(), {{"player", {kernel::QuerySubjectKind::Entity, defender.value}}},
                 data, policy, {}, &session.StaticDefinitions());
             for (const auto& [name, result] : readings.Results())
-                Require(static_cast<bool>(result), name + " " + result.message);
+            {
+                const bool otherDomain = name == "military.battle.air_rows" || name == "military.battle.parts"
+                    || name == "military.battle.structures" || name == "military.battle.stores"
+                    || name == "military.battle.output" || name == "military.battle.positioning";
+                if (otherDomain)
+                {
+                    Require(result.items.empty() && (result || result.status == runtime::QueryEvaluationStatus::Empty
+                        || result.status == runtime::QueryEvaluationStatus::Missing),
+                        "unexpected naval or air projection during land battle: " + name + " " + result.message);
+                }
+                else Require(static_cast<bool>(result), name + " status="
+                    + std::to_string(static_cast<int>(result.status)) + " " + result.message);
+            }
             const auto* row = data.FindStableListItem("military.battles", battle.value);
             Require(row && row->Find("has_marker") && row->Find("score") && row->Find("frame")
                 && row->Find("attacker_share_milli"), "battle score projection missing");
@@ -501,8 +531,12 @@ struct Scenario
                 firstDefence = defenceName;
                 std::cout << "ASSEMBLY_COMBAT_TACTICS attacker=" << attackName << " defender=" << defenceName << std::endl;
                 Require(Skill(attack.unit) > 0 || Skill(defence.unit) > 0, "missing skilled division commander");
-                CheckSide(attack.unit, defence.unit, 0.0, "defensiveness");
-                CheckSide(defence.unit, attack.unit, Skill(defence.unit) > 0 ? DefenceModifier(defender) : 0.0, "toughness");
+                const auto assault = CheckSide(attack.unit, defence.unit, 0.0, "defensiveness");
+                const auto counterfire = CheckSide(defence.unit, attack.unit,
+                    Skill(defence.unit) > 0 ? DefenceModifier(defender) : 0.0, "toughness");
+                const auto volley = counter("shot_count") - shots;
+                Require(volley >= assault.first + counterfire.first && volley <= assault.second + counterfire.second,
+                    "first-hour shots do not match both divisions' attack after stochastic rounding");
                 CheckScores(battle, defender);
             }
             else if (opposed) Require(firstAttack == attackName && firstDefence == defenceName, "premature tactical reroll");
@@ -547,6 +581,36 @@ struct Scenario
         }
         Require(result && engine.Query().Tick() == nextTick && movementCalls == 1 && combatCalls == 1,
             "expected one movement and combat tick per march hour");
+    }
+
+    void Reinforce(Entity battle, Entity region, Entity defender, const Division& attack) const
+    {
+        const auto crew = Roster(defender);
+        const auto join = "dillen.combat.join::defender";
+        for (const auto& division : crew)
+        {
+            if (Related(battle, "dillen.battle.defender").size() >= 5) break;
+            kernel::WorldTransaction undo;
+            Position(attack, division, region, undo);
+            const auto orders = Arguments(division.unit, {defender, battle});
+            if (!Eligible(join, orders))
+            {
+                if (!undo.commands.empty())
+                    Require(static_cast<bool>(engine.ApplyImmediate(undo, engine.Query().Tick())), "restore ineligible reinforcement");
+                continue;
+            }
+            Apply(join, orders);
+            Require(!Eligible(join, orders), "duplicate reinforcement accepted");
+        }
+        Require(Related(battle, "dillen.battle.defender").size() == 5, "expected five defending divisions");
+        MarchHour();
+        const auto& work = Field<Object>(battle, "dillen.battle.resolution", "work");
+        Require(work.count("stacking"), "land battle did not price crowding");
+        const auto& crowd = std::get<Object>(work.at("stacking").data);
+        const auto attackers = std::get<Integer>(crowd.at("attacker").data);
+        const auto defenders = std::get<Integer>(crowd.at("defender").data);
+        std::cout << "ASSEMBLY_COMBAT_CROWD directions=1 divisions=1/5 penalties=" << attackers << "/" << defenders << std::endl;
+        Require(attackers == 0 && defenders == 100, "incorrect one-direction stacking penalty");
     }
 
     void March(const Combatants& sides) const
@@ -597,24 +661,40 @@ struct Scenario
         const auto speed = Field<double>(unit, movement, "speed");
         Require(std::get<kernel::MechanismReference>(step.at("province").data) == Reference(destination)
             && length > 0.0 && speed > 0.0, "invalid player march leg");
-        const auto limit = static_cast<Integer>(std::ceil(length / speed)) + 1;
-        Integer elapsed = 0;
-        while (status() == "moving" && elapsed < limit)
-        {
-            separated();
-            const auto progress = Field<double>(unit, movement, "progress");
-            MarchHour();
-            ++elapsed;
-            if (status() == "moving")
-                Require(Field<double>(unit, movement, "progress") > progress, "march made no hourly progress");
-        }
-        Require(status() == "arrived" && Field<Integer>(unit, movement, "steps") == 1
-            && Field<Value::List>(unit, movement, "route").empty()
-            && Field<kernel::MechanismReference>(unit, movement, "previous") == Reference(origin)
-            && stationed(sides.attack, destination) && stationed(sides.defence, destination),
-            "expected arrival after one border crossing, status=" + status() + " ticks=" + std::to_string(elapsed));
+        const auto world = kernel::StableEntityId(kernel::StableEntityDefinitionId(
+            kernel::StableEntityTypeId("dillen.world.state"), "dillen.world.initial_state"));
+        const auto contact = Arguments(unit, {sides.attacker, garrison, world});
+        Require(Eligible("dillen.combat::land", contact), "opening supply receipt blocked forward contact");
+        const auto supply = kernel::StableComponentTypeId("dillen.supply.unit");
+        const auto configure = [&](bool settled, Integer day, Object amounts) {
+            kernel::WorldTransaction update;
+            const auto set = [&](const char* name, Value value) {
+                const auto slot = engine.Catalog().ResolveComponentFieldSlot(supply, 1, name);
+                Require(slot.has_value(), std::string("missing supply field ") + name);
+                update.commands.push_back(kernel::WorldCommand::SetComponentField(unit, supply, *slot, std::move(value)));
+            };
+            set("settled", Value(settled));
+            set("demand_day", Value(day));
+            set("satisfaction", Value(std::move(amounts)));
+            Require(static_cast<bool>(engine.ApplyImmediate(update, engine.Query().Tick())), "supply scenario setup failed");
+        };
+        const auto amounts = Field<Object>(unit, "dillen.supply.unit", "satisfaction");
+        configure(true, 0, {{"supplies", Value(0.0)}});
+        Require(!Eligible("dillen.combat::land", contact), "zero receipt admitted forward contact");
+        configure(false, 0, {});
+        Require(!Eligible("dillen.combat::land", contact), "unfinished receipt treated as opening supply");
+        configure(true, 0, {{"supplies", Value(0.001)}});
+        Require(Eligible("dillen.combat::land", contact), "smallest positive receipt blocked contact");
+        configure(false, -1, amounts);
+        separated();
+        MarchHour();
+        const auto covered = Field<double>(unit, movement, "progress");
+        Require(status() == "moving" && Field<Integer>(unit, movement, "steps") == 0
+            && Field<Value::List>(unit, movement, "route").size() == 1
+            && covered >= 0.0 && covered <= length && stationed(sides.attack, origin) && stationed(sides.defence, destination),
+            "lookahead consumed the route or entered a defended province");
         const auto contacts = battles();
-        Require(contacts.size() == 1, "arrival tick did not open exactly one battle");
+        Require(contacts.size() == 1, "lookahead did not open exactly one battle");
         const auto battle = contacts.front();
         Require(Related(battle, "dillen.battle.attacker") == std::vector<Entity>{unit}
             && Related(battle, "dillen.battle.defender") == std::vector<Entity>{garrison}
@@ -622,12 +702,13 @@ struct Scenario
             && Related(garrison, "dillen.battle.member", true) == contacts
             && Related(destination, "dillen.country.controls_region", true) == std::vector<Entity>{sides.defender}
             && Field<std::string>(battle, state, "status") == "active", "invalid automatic land engagement");
-        Require(cooldown() > initialCooldown, "arrival did not set attack cooldown");
+        Require(cooldown() > initialCooldown, "contact did not set attack cooldown");
         if (Field<Integer>(battle, state, "hours") == 0) MarchHour();
         const auto shots = Field<Integer>(battle, state, "shot_count");
         Require(battles() == contacts && Field<Integer>(battle, state, "hours") == 1 && shots > 0,
             "automatic battle did not settle its first hour exactly once");
-        std::cout << "ASSEMBLY_COMBAT_MARCH ticks=" << elapsed << " battle=" << battle.value
+        std::cout << "ASSEMBLY_COMBAT_MARCH ticks=1 battle=" << battle.value
+            << " length=" << length << " initial_speed=" << speed << " covered=" << covered
             << " hours=1 shots=" << shots << std::endl;
     }
 
@@ -676,6 +757,7 @@ struct Scenario
                     "unexpected land battle participants");
                 Require(!Eligible("dillen.combat::land", arguments), "duplicate engagement accepted");
                 Advance(battle, defender, attack, defence);
+                Reinforce(battle, region, defender, attack);
                 return Combatants{attacker, defender, std::move(attack), std::move(defence)};
             }
         }

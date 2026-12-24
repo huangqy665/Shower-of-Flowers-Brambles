@@ -751,6 +751,32 @@ void CheckGraphScopes(
     auto negative = graph;
     negative.graphCost = Constant(MechanismValue(std::int64_t{-1}));
     Check(evaluate(negative).status != runtime::SemanticScopeStatus::Ok, "graph accepted a negative edge cost");
+    auto guided = graph;
+    auto guidedCost = Constant(MechanismValue(std::int64_t{3}));
+    guidedCost.nodes.push_back(Constant(MechanismValue(std::int64_t{14})).nodes.front());
+    AlgorithmSemanticExpressionNode weights;
+    weights.kind = AlgorithmSemanticExpressionKind::Object;
+    weights.objectKeys = {"step", "first_visit_estimate"};
+    weights.elements = {0, 1};
+    guidedCost.nodes.push_back(weights);
+    guidedCost.root = 2;
+    guided.graphCost = guidedCost;
+    const auto selected = evaluate(guided);
+    Check(selected.status == runtime::SemanticScopeStatus::Ok && selected.values.size() == 3
+            && selected.values[1].id == std::max(entities[1].value, entities[2].value)
+            && selected.values[2].graphDistance == IntegerToInternal(6).scaled,
+        "first-visit graph did not prefer later ties or included priority in the actual distance");
+    guided.graphCost->nodes[1] = Constant(MechanismValue(std::int64_t{-1})).nodes.front();
+    Check(evaluate(guided).status != runtime::SemanticScopeStatus::Ok, "graph accepted negative priority estimate");
+    guided.graphCost = guidedCost;
+    guided.graphGoal.reset();
+    AlgorithmSemanticQuerySubject guidedSubject;
+    guidedSubject.referenceType = nodeType.value;
+    AlgorithmSemanticScope rejectedScope;
+    std::uint32_t rejectedSlots = 0;
+    AlgorithmSemanticBuildReport rejectedReport;
+    Check(!ResolveQuerySemanticScope(guided, guidedSubject, catalog, rejectedScope, rejectedSlots, rejectedReport),
+        "graph accepted a first-visit estimate without a goal");
     auto same = graph;
     same.graphGoal = graph.graphStart;
     auto identity = evaluate(same);

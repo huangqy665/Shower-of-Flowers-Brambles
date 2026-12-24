@@ -246,7 +246,7 @@ void AuditFieldBinding(
         {
             effectEntry.value = std::make_unique<syntax::Node>(CloneNode(*field.entry->value));
             auto data = interaction.choiceDataFields;
-            data.push_back(interaction.layout.choiceIdentityField);
+            data.emplace_back(interaction.layout.ChoiceIdentityKey());
             auto& entries = effectEntry.value->entries;
             entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const auto& entry) {
                 return entry.key && std::any_of(data.begin(), data.end(), [&](const auto& name) {
@@ -494,7 +494,7 @@ int main(int argc, char** argv)
                 {
                     auto choiceData = interaction.choiceDataFields;
                     if (!interaction.layout.choiceIdentityField.empty())
-                        choiceData.push_back(interaction.layout.choiceIdentityField);
+                        choiceData.emplace_back(interaction.layout.ChoiceIdentityKey());
                     RecordEffectEntries(
                         inventory, document, *field.entry->value,
                         field.role

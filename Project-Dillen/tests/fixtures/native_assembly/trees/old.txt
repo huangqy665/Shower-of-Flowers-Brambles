@@ -3,5 +3,7 @@ branch = {
     name = same
     target = A
     leaf = { name = same amount = 1.5 }
-    leaf = { name = same amount = 2.5 }
+    attachment = { category = absent }
+    attachment = { name = incomplete }
+    attachment = { category = known name = same amount = 2.5 }
 }

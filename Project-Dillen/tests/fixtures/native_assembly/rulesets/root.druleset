@@ -7,5 +7,9 @@ root_ruleset = {
     required_components = { sample.assembly.data = 1 }
     required_relations = { sample.assembly.owns = 1 sample.assembly.parent = 1 sample.assembly.target = 1 }
     required_entity_definitions = { all = yes }
-    required_context_programs = { sample.assembly.commands::load sample.assembly.commands::fail }
+    required_static_definitions = { all = yes }
+    required_context_programs = { sample.assembly.commands::load sample.assembly.commands::fail sample.assembly.commands::duplicate sample.assembly.preparation::advance }
+    initial_world_programs = {
+        program = { name = sample.assembly.preparation::advance entity_type = sample.assembly.actor instruction_budget = 512 while_eligible_limit = 3 }
+    }
 }

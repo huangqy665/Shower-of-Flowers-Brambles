@@ -232,6 +232,51 @@ bool CheckInlineEffects(host::StandaloneSession& session, const runtime::Semanti
     return true;
 }
 
+bool CheckAdmission(host::StandaloneSession& session, const runtime::SemanticEffectArguments& arguments,
+    const kernel::AlgorithmExecutionPolicy& policy)
+{
+    auto& runtime = session.Runtime();
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> baseline, queued, complete, replay;
+    if (!persistence.Save(runtime, baseline)) return false;
+    const auto trial = kernel::StableContextProgramId("sample.notice::trial");
+    const auto choice = kernel::StableContextEntryId(trial, "accept");
+    const auto owner = kernel::EntityId{arguments.subject->id};
+    const auto component = kernel::StableComponentTypeId("dillen.country.sentiment");
+    const auto slot = session.Catalog().ResolveComponentFieldSlot(component, 1, "dissent");
+    if (!slot) return false;
+    const auto value = [&] { return session.World().Components().Find(owner, component)->values[slot->value]; };
+    const auto issue = [&](const char* command) {
+        return runtime.ApplyContextProgram(kernel::StableContextProgramId(command), std::nullopt, arguments, 0, policy);
+    };
+    if (!runtime.ApplyContextProgram(trial, choice, arguments, 0, policy) || value() != kernel::MechanismValue(13.0)
+        || !persistence.Load(runtime, baseline)) return false;
+    for (const auto* command : {"sample.delivery::fixed", "sample.delivery::selected"})
+    {
+        if (!issue(command) || value() != kernel::MechanismValue(11.0)) return false;
+        const auto calls = runtime.PendingContextCalls();
+        if (calls.size() != 1 || calls.front().program != trial || !calls.front().admitted) return false;
+        const auto sequence = calls.front().sequence;
+        if (runtime.CheckContextProgram(trial, arguments, policy).outcome != kernel::AlgorithmSemanticPredicateOutcome::NoMatch
+            || runtime.CheckContextCall(sequence, policy).outcome != kernel::AlgorithmSemanticPredicateOutcome::Match
+            || runtime.ApplyContextProgram(trial, choice, arguments, 0, policy)
+            || !persistence.Save(runtime, queued)) return false;
+        auto shortPolicy = policy;
+        shortPolicy.instructionBudget = 1;
+        if (runtime.ApplyContextCall(sequence, choice, shortPolicy) || runtime.PendingContextCalls().size() != 1
+            || value() != kernel::MechanismValue(11.0) || !runtime.ApplyContextCall(sequence, choice, policy)
+            || value() != kernel::MechanismValue(13.0) || !runtime.PendingContextCalls().empty()
+            || runtime.ApplyContextCall(sequence, choice, policy) || !persistence.Save(runtime, complete)) return false;
+        if (!persistence.Load(runtime, queued) || !runtime.ApplyContextCall(sequence, choice, policy)
+            || !persistence.Save(runtime, replay) || complete != replay) return false;
+        if (!persistence.Load(runtime, queued) || !issue("sample.delivery::answer")
+            || value() != kernel::MechanismValue(13.0) || !runtime.PendingContextCalls().empty()
+            || !persistence.Load(runtime, baseline)) return false;
+    }
+    std::cout << "Admission: single common effect, changed trigger, response, rollback and replay passed\n";
+    return true;
+}
+
 bool CheckPendingCalls(host::StandaloneSession& session, const runtime::SemanticEffectArguments& arguments,
     const kernel::AlgorithmExecutionPolicy& policy)
 {
@@ -618,7 +663,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         host::WorldClockBinding clock{worldEntity, kernel::StableComponentTypeId("dillen.world.clock"), 1,
             "calendar", "origin_units", "origin_tick", "initialized", "units_per_day", "units_per_tick", "month_lengths"};
         kernel::AlgorithmSemanticQueryPredicate datePredicate;
-        if (!compile("country_event", "year = 7 month = 1 date = 7.1.1", datePredicate)
+        if (!compile("country_event", "year = 7 month = 0 date = 7.1.1", datePredicate)
             || evaluate(datePredicate, subject, roles).outcome != Outcome::Fault) return fail("uninitialized clock must not guess a date");
         std::string message;
         persistence::RuntimePersistenceService storage;
@@ -626,9 +671,15 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         if (!storage.Save(session.Runtime(), clockBaseline)) return false;
         if (!host::InitializeWorldClock(session.Runtime(), {clock, {7, 1, 2, 9}}, message)
             || evaluate(datePredicate, subject, roles).outcome != Outcome::Match) return fail("native clock predicates read the declared calendar");
+        kernel::AlgorithmSemanticQueryPredicate fearPredicate;
+        if (!compile("country_event", "base_neutrality = 50 neutrality = 45.75 not = { neutrality = 45.76 }", fearPredicate)
+            || evaluate(fearPredicate, subject, roles).outcome != Outcome::Match)
+            return fail("effective neutrality subtracts the current day's threat from base neutrality");
         std::vector<std::uint8_t> before, after, replay;
         if (!storage.Save(session.Runtime(), before)
-            || !compile("country_event", "date = 7.2.1 month = 2", datePredicate)
+            || !compile("country_event", "month = 1", datePredicate)
+            || evaluate(datePredicate, subject, roles).outcome != Outcome::NoMatch
+            || !compile("country_event", "date = 7.2.1 month = 1", datePredicate)
             || evaluate(datePredicate, subject, roles).outcome != Outcome::NoMatch) return fail("date boundary before advance");
         std::uint64_t completed = 0;
         if (!host::AdvanceWorldClock(session.Runtime(), clock, 1, completed, message)
@@ -637,6 +688,8 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
             || evaluate(datePredicate, subject, roles).outcome != Outcome::NoMatch
             || !host::AdvanceWorldClock(session.Runtime(), clock, 1, completed, message)
             || !storage.Save(session.Runtime(), replay) || replay != after) return fail("date query/save/replay consistency");
+        if (evaluate(fearPredicate, subject, roles).outcome != Outcome::NoMatch)
+            return fail("previous day's threat is not current evidence");
         if (!compile("country_event", "date = 7.1.3", datePredicate)
             || evaluate(datePredicate, subject, roles).outcome != Outcome::Fault
             || !storage.Load(session.Runtime(), clockBaseline)) return fail("invalid dates must fault");
@@ -662,17 +715,46 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
                 return fail("mistyped or missing relation alternative accepted");
         }
     }
+    if (session.World().Revision() != revision) return fail("clock replay changed the initial revision");
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> saved;
+    const auto savedResult = persistence.Save(session.Runtime(), saved);
+    if (!savedResult) return fail("save before ownership fixture: " + savedResult.message);
+    const auto ownership = kernel::StableRelationTypeId("dillen.country.owns_region");
+    const auto control = kernel::StableRelationTypeId("dillen.country.controls_region");
+    const auto neighbor = [&](const char* name) {
+        return kernel::StableEntityId(kernel::StableEntityDefinitionId(regionType, name));
+    };
+    const auto sourceLand = neighbor("sample.event.neighbor_631");
+    const auto recipientLand = neighbor("sample.event.neighbor_633");
+    const auto subjectLand = neighbor("sample.event.neighbor_634");
+    kernel::AlgorithmSemanticQueryPredicate predicate;
+    if (!compile("country_event", "exists = CHI exists = no not = { exists = JAP } controls = 630", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match)
+        return fail("control without ownership must not count as existence");
+    kernel::WorldTransaction territory;
+    territory.commands.push_back(kernel::WorldCommand::AddRelation(ownership, sourceEntity, sourceLand));
+    territory.commands.push_back(kernel::WorldCommand::AddRelation(ownership, recipientEntity, recipientLand));
+    territory.commands.push_back(kernel::WorldCommand::AddRelation(ownership, kernel::EntityId{subject.id}, subjectLand));
+    territory.commands.push_back(kernel::WorldCommand::AddRelation(
+        kernel::StableRelationTypeId("dillen.map.borders"), subjectLand, sourceLand));
+    std::vector<std::uint8_t> populated;
+    if (!session.Runtime().ApplyImmediate(territory, 0) || !persistence.Save(session.Runtime(), populated))
+        return fail("populate sovereign territory for ownership and neighbor predicates");
+    const auto populatedRevision = session.World().Revision();
     for (const auto& clause : std::vector<std::pair<std::string, Outcome>>{
             {"tag = JAP", kernel::AlgorithmSemanticPredicateOutcome::Match},
             {"tag = CHI", kernel::AlgorithmSemanticPredicateOutcome::NoMatch},
             {"exists = CHI", Outcome::Match}, {"exists = JAP", Outcome::Match},
+            {"exists = yes", Outcome::Match}, {"exists = no", Outcome::NoMatch},
             {"exists = ZZZ", Outcome::NoMatch}, {"exists = REB", Outcome::NoMatch},
             {"energy = 5.5", Outcome::Match}, {"energy = 5.6", Outcome::NoMatch},
             {"CHI = { energy = 0 }", Outcome::NoMatch},
             {"government_in_exile = no", Outcome::Match},
             {"government_in_exile = yes", Outcome::NoMatch},
-            {"neutrality = 50 national_unity = 60", Outcome::Match},
-            {"CHI = { neutrality = 0 }", Outcome::NoMatch},
+            {"base_neutrality = 50 national_unity = 60", Outcome::Match},
+            {"CHI = { neutrality = 0 base_neutrality = 50 }", Outcome::Match},
+            {"CHI = { base_neutrality = 50.01 }", Outcome::NoMatch},
             {"foreign_minister = 6001", Outcome::NoMatch}, {"armament_minister = 6001", Outcome::NoMatch},
             {"minister_of_security = 6001", Outcome::NoMatch}, {"minister_of_intelligence = 6001", Outcome::NoMatch},
             {"chief_of_staff = 6001", Outcome::NoMatch}, {"chief_of_army = 6001", Outcome::NoMatch},
@@ -684,10 +766,12 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
             {"or = { tag = CHI TAG = JAP }", kernel::AlgorithmSemanticPredicateOutcome::Match},
             {"owns = 630", Outcome::NoMatch}, {"controls = 630", Outcome::Match},
             {"is_core = 630", Outcome::NoMatch},
-            {"any_owned_province = { province_id = 630 }", Outcome::Match},
+            {"any_owned_province = { province_id = 630 }", Outcome::NoMatch},
+            {"any_owned_province = { province_id = 634 }", Outcome::Match},
             {"sample_all = { controlled_by = JAP }", Outcome::Match},
             {"SAMPLE_ALL = { controlled_by = JAP }", Outcome::Match},
-            {"sample_mixed = { controlled_by = JAP }", Outcome::NoMatch},
+            {"sample_mixed = { controlled_by = JAP }", Outcome::Match},
+            {"sample_mixed = { province_id = 631 controlled_by = JAP }", Outcome::NoMatch},
             {"sample_overlap = { controlled_by = JAP }", Outcome::Match},
             {"sample_empty = {}", Outcome::NoMatch},
             {"sample_unselected = {}", Outcome::NoMatch},
@@ -731,12 +815,14 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
                 "THIS = { tag = CHC FROM = { tag = CHI } tag = CHC } tag = JAP", Outcome::Match},
             {"THIS = { tag = JAP }", Outcome::NoMatch}})
     {
-        kernel::AlgorithmSemanticQueryPredicate predicate;
         if (!compile("country_event", clause.first, predicate)) return false;
         const auto result = evaluate(predicate, subject, roles);
         if (result.outcome != clause.second || result.sourceSpan.begin.source != 993)
         {
-            std::cerr << "Native condition returned the wrong outcome: " << clause.first << " " << result.message << '\n';
+            std::cerr << "Native condition returned the wrong outcome: " << clause.first
+                << " expected=" << static_cast<int>(clause.second) << " actual=" << static_cast<int>(result.outcome)
+                << " expected_source=993 actual_source=" << result.sourceSpan.begin.source
+                << " " << result.message << '\n';
             return false;
         }
         if (evaluate(predicate, std::nullopt, roles).outcome != Outcome::Missing) return false;
@@ -750,14 +836,12 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
             {"controller = { tag = JAP FROM = { tag = CHI } THIS = { tag = CHC } tag = JAP }", Outcome::Match},
             {"controller = { THIS = { tag = JAP } }", Outcome::NoMatch}})
     {
-        kernel::AlgorithmSemanticQueryPredicate predicate;
         if (!compile("province_event", clause.first, predicate)
             || evaluate(predicate, province, roles).outcome != clause.second) return fail("province clause: " + clause.first);
     }
     for (const auto* clause : {"FROM = { tag = JAP }", "not = { FROM = { tag = JAP } }",
             "THIS = { tag = JAP }"})
     {
-        kernel::AlgorithmSemanticQueryPredicate predicate;
         if (!compile("country_event", clause, predicate)
             || evaluate(predicate, subject, {}).outcome != Outcome::Missing) return fail(std::string("missing role: ") + clause);
         auto invalidRoles = roles;
@@ -765,7 +849,6 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         if (std::string(clause).find("FROM") != std::string::npos
             && evaluate(predicate, subject, invalidRoles).outcome != Outcome::Fault) return fail("role cardinality");
     }
-    kernel::AlgorithmSemanticQueryPredicate predicate;
     if (!compile("country_event", "FROM = { tag = CHI }", predicate)) return false;
     auto wrongType = roles;
     wrongType.front()->front().type = regionType.value;
@@ -788,27 +871,39 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         || authoring::ResolveNativeInteractionPredicates(bound, session.Catalog(), mismatch)
         || bound.front().fields[1].resolvedPredicate || mismatch.All().empty()
         || mismatch.All().front().span.begin.source != 993) return fail("controller type diagnostic");
-    if (session.World().Revision() != revision) return fail("query changed world revision");
-    persistence::RuntimePersistenceService persistence;
-    std::vector<std::uint8_t> saved;
-    const auto savedResult = persistence.Save(session.Runtime(), saved);
-    if (!savedResult) return fail("save before state changes: " + savedResult.message);
+    if (session.World().Revision() != populatedRevision) return fail("query changed world revision");
     const auto lifecycle = kernel::StableComponentTypeId("dillen.country.lifecycle");
     const auto active = session.Catalog().ResolveComponentFieldSlot(lifecycle, 1, "active");
     if (!active) return false;
+    const auto activityIs = [&](kernel::EntityId country, bool expected) {
+        const auto* value = session.Runtime().Query().Components().FindField(country, lifecycle, *active);
+        return value && *value == kernel::MechanismValue(expected);
+    };
     kernel::WorldTransaction deactivate;
     deactivate.commands.push_back(kernel::WorldCommand::SetComponentField(
         sourceEntity, lifecycle, *active, kernel::MechanismValue(false)));
     if (!session.Runtime().ApplyImmediate(deactivate, 0)
+        || !activityIs(sourceEntity, false)
+        || !compile("country_event", "FROM = { tag = CHI } CHI = { tag = CHI }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match
+        || !compile("country_event", "not = { FROM = { tag = CHI } }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !compile("country_event", "exists = CHI", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match)
+        return fail("territorial existence must not depend on the lifecycle flag");
+    kernel::WorldTransaction loseLand;
+    loseLand.commands.push_back(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(ownership, sourceEntity, regionEntity)));
+    loseLand.commands.push_back(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(ownership, sourceEntity, sourceLand)));
+    if (!session.Runtime().ApplyImmediate(loseLand, 0)
         || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !compile("country_event", "CHI = { owns = 630 }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !compile("country_event", "any_neighbor_country = {}", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
-        || !persistence.Load(session.Runtime(), saved)
-        || evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("neighbor active state and reload");
-    const auto control = kernel::StableRelationTypeId("dillen.country.controls_region");
+        || !persistence.Load(session.Runtime(), populated)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match
+        || !persistence.Load(session.Runtime(), saved) || session.World().Revision() != revision)
+        return fail("territorial loss and reload");
     const auto membership = kernel::StableRelationTypeId("dillen.country.in_faction");
     const auto factionType = kernel::StableEntityTypeId("dillen.faction");
     const auto factionEntity = kernel::StableEntityId(kernel::StableEntityDefinitionId(factionType, "sample.event.faction"));
@@ -824,7 +919,15 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         || evaluate(predicate, province, roles).outcome != Outcome::Match
         || !compile("country_event", "faction = axis", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
+        || !compile("country_event", "sample_mixed = { controlled_by = JAP }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !compile("country_event", "sample_all = { controlled_by = JAP }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match)
+        return fail("a remaining matching area member must suffice");
+    kernel::WorldTransaction removeLast;
+    removeLast.commands.push_back(kernel::WorldCommand::RemoveRelation(
+        kernel::StableRelationId(control, kernel::EntityId{subject.id}, subjectLand)));
+    if (!session.Runtime().ApplyImmediate(removeLast, 0)
         || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !persistence.Load(session.Runtime(), saved)) return fail("relation mutation and reload");
     if (evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("query after reload");
@@ -856,6 +959,20 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     const auto rebelType = kernel::StableEntityTypeId("dillen.rebel");
     const auto rebel = kernel::StableEntityId(kernel::StableEntityDefinitionId(rebelType, "sample.event.rebel"));
     const auto rebelControl = kernel::StableRelationTypeId("dillen.rebel.controls_region");
+    const auto outage = kernel::StableComponentTypeId("dillen.supply.outage");
+    const auto queuedSlot = session.Catalog().ResolveComponentFieldSlot(outage, 1, "queued");
+    const auto outageIs = [&](bool expected) {
+        if (!queuedSlot) return false;
+        const auto* value = session.Runtime().Query().Components().FindField(regionEntity, outage, *queuedSlot);
+        return value && *value == kernel::MechanismValue(expected);
+    };
+    const auto byOwner = [](std::string_view commands) {
+        return "CHI = { any_owned = { limit = { province_id = 630 } " + std::string(commands) + " } }";
+    };
+    if (!applyCore("630 = { secede_province = CHC }", true) || !outageIs(false)
+        || !session.World().Relations().Find(kernel::StableRelationId(ownership, sourceEntity, regionEntity))
+        || !session.World().Relations().Find(kernel::StableRelationId(control, kernel::EntityId{subject.id}, regionEntity))
+        || !persistence.Load(session.Runtime(), saved)) return fail("third party must not secede a province it cannot give");
     for (const auto* effect : {"change_controller = CHI", "secede_province = CHI"})
     {
         kernel::WorldTransaction rebelOccupies;
@@ -864,13 +981,14 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         rebelOccupies.commands.push_back(kernel::WorldCommand::AddRelation(rebelControl, rebel, regionEntity));
         if (!session.Runtime().ApplyImmediate(rebelOccupies, 0)) return fail("rebel occupation fixture");
         std::vector<std::uint8_t> occupied, transferred, continued;
-        if (!persistence.Save(session.Runtime(), occupied)
-            || !applyCore("630 = { " + std::string(effect) + " }", true)
+        if (!persistence.Save(session.Runtime(), occupied) || !outageIs(false)
+            || !applyCore(byOwner(effect), true)
+            || !outageIs(true)
             || session.World().Relations().Find(kernel::StableRelationId(rebelControl, rebel, regionEntity))
             || !session.World().Relations().Find(kernel::StableRelationId(control, sourceEntity, regionEntity))
             || !persistence.Save(session.Runtime(), transferred)
             || !persistence.Load(session.Runtime(), occupied)
-            || !applyCore("630 = { " + std::string(effect) + " }", true)
+            || !applyCore(byOwner(effect), true)
             || !persistence.Save(session.Runtime(), continued) || transferred != continued
             || !persistence.Load(session.Runtime(), saved)) return fail("rebel to country control transfer and reload");
         kernel::WorldTransaction ambiguousControl;
@@ -884,10 +1002,13 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     if (!compile("country_event", "630 = { owned_by = FROM } CHC = { tag = THIS }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("role identity predicate before effects");
     if (evaluate(predicate, subject, {}).outcome != Outcome::Missing) return fail("role identity missing policy");
-    if (!applyCore("630 = { add_core = FROM secede_province = THIS change_controller = FROM }", true)
-        || !compile("country_event", "630 = { owned_by = THIS controlled_by = FROM } not = { CHI = {} }", predicate)
+    if (!applyCore(byOwner("add_core = FROM secede_province = THIS change_controller = FROM"), true)
+        || !activityIs(sourceEntity, false)
+        || !compile("country_event", "630 = { owned_by = THIS controlled_by = FROM } not = { exists = CHI }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("role relation predicate and source lifecycle after transfer");
     if (!session.World().Relations().Find(kernel::StableRelationId(control, sourceEntity, regionEntity))
+        || !compile("country_event", "not = { 630 = { controller = { tag = CHI } } }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::NoMatch
         || !persistence.Load(session.Runtime(), saved)) return fail("dynamic role targets must preserve province Scope and explicit recipient");
     const Roles missingRoles;
     if (!applyCore("dissent = 1 630 = { secede_province = FROM }", false, &missingRoles)
@@ -896,7 +1017,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     std::vector<std::uint8_t> unchangedRoleFailure;
     if (!persistence.Save(session.Runtime(), unchangedRoleFailure) || unchangedRoleFailure != saved)
         return fail("role target failure changed serialized state");
-    if (!applyCore("630 = { secede_province = this }", true)
+    if (!applyCore(byOwner("secede_province = this"), true)
         || !compile("country_event", "630 = { owned_by = THIS controlled_by = THIS }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("role target case matching and rollback baseline");
@@ -961,14 +1082,27 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         || !applyCore("sample_all = { limit = { province_id = 630 } add_core = JAP }", true)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("named area Effects preserve membership, overlap, limit and empty selection");
-    if (!applyCore("630 = { secede_province = JAP } any_owned = { JAP = { dissent = 1 } }", true)
+    if (!applyCore(byOwner("secede_province = JAP") + " any_owned = { JAP = { dissent = 1 } }", true)
         || !compile("country_event", "dissent >= 11 dissent < 12 owns = 630 controls = 634 not = { owns = 634 }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("any_owned must exclude provinces controlled but not owned");
-    if (!applyCore("630 = { secede_province = JAP } any_owned_province = { JAP = { dissent = 1 } }", true)
+    kernel::WorldTransaction occupiedNeighbor;
+    occupiedNeighbor.commands.push_back(kernel::WorldCommand::AddRelation(ownership, recipientEntity, subjectLand));
+    const auto variables = kernel::StableComponentTypeId("dillen.script.variables");
+    const auto valuesSlot = session.Catalog().ResolveComponentFieldSlot(variables, 1, "variables");
+    const auto reviewed = [&] {
+        if (!valuesSlot) return false;
+        const auto* value = session.Runtime().Query().Components().FindField(
+            kernel::EntityId{subject.id}, variables, *valuesSlot);
+        return value && *value == kernel::MechanismValue(kernel::MechanismValue::Object{
+            {"reviewed", kernel::MechanismValue(true)}});
+    };
+    if (!session.Runtime().ApplyImmediate(occupiedNeighbor, 0)
+        || !applyCore(byOwner("secede_province = JAP") + " any_owned_province = { JAP = { dissent = 1 } }", true)
         || !compile("country_event", "dissent >= 12 dissent < 13", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !applyCore("any_owned_province = { secede_province = CHC }", true)
+        || !reviewed()
         || !compile("province_event", "controlled_by = CHC owned_by = CHC 634 = { controlled_by = CHC owned_by = CHC }", predicate)
         || evaluate(predicate, province, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("owned union deduplicates and snapshots members across ownership mutation");
@@ -991,11 +1125,12 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     inactiveRecipient.commands.push_back(kernel::WorldCommand::SetComponentField(
         recipientEntity, lifecycle, *active, kernel::MechanismValue(false)));
     if (!session.Runtime().ApplyImmediate(inactiveRecipient, 0)
-        || !applyCore("630 = { secede_province = CHC secede_province = ZZZ }", false)
+        || !applyCore(byOwner("secede_province = CHC secede_province = ZZZ"), false)
         || !compile("country_event", "CHI = { owns = 630 } controls = 630", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
-        || !applyCore("630 = { secede_province = chc secede_province = CHC }", true)
-        || !compile("country_event", "630 = { owned_by = CHC controlled_by = CHC } CHC = { is_core = 630 } not = { CHI = {} }", predicate)
+        || !applyCore(byOwner("secede_province = chc secede_province = CHC"), true)
+        || !activityIs(sourceEntity, false) || !activityIs(recipientEntity, true)
+        || !compile("country_event", "630 = { owned_by = CHC controlled_by = CHC } CHC = { is_core = 630 } not = { exists = CHI }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("ownership/control transfer and active invariants");
     std::vector<std::uint8_t> transferred, transferredAgain;
     if (!persistence.Save(session.Runtime(), transferred)
@@ -1003,7 +1138,8 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         || !persistence.Save(session.Runtime(), transferredAgain) || transferred != transferredAgain
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !applyCore("630 = { secede_province = CHI }", true)
-        || !compile("country_event", "630 = { owned_by = CHI controlled_by = CHI } not = { CHC = {} }", predicate)
+        || !activityIs(sourceEntity, true) || !activityIs(recipientEntity, false)
+        || !compile("country_event", "630 = { owned_by = CHI controlled_by = CHI } not = { exists = CHC }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("transfer reload and reactivation");
     const auto exile = session.Catalog().ResolveComponentFieldSlot(lifecycle, 1, "government_in_exile");
@@ -1012,20 +1148,24 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     markExile.commands.push_back(kernel::WorldCommand::SetComponentField(
         sourceEntity, lifecycle, *exile, kernel::MechanismValue(true)));
     if (!session.Runtime().ApplyImmediate(markExile, 0)
-        || !applyCore("630 = { secede_province = CHC }", true)
-        || !compile("country_event", "CHI = { government_in_exile = yes not = { owns = 630 } }", predicate)
+        || !applyCore(byOwner("secede_province = CHC"), true)
+        || !activityIs(sourceEntity, true)
+        || !compile("country_event", "CHI = { government_in_exile = yes not = { owns = 630 } } not = { exists = CHI }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("government in exile retains activity without territory");
     if (!applyCore("neutrality = -1.5 national_unity = 2.5", true)
-        || !compile("country_event", "neutrality = 48.5 national_unity = 62.5", predicate)
+        || !compile("country_event", "base_neutrality = 48.5 national_unity = 62.5", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
-        || !applyCore("neutrality = 1 CHI = { neutrality = 1 }", false)
-        || !compile("country_event", "neutrality < 49", predicate)
+        || !applyCore("neutrality = 1 CHI = { neutrality = 1 }", true)
+        || !compile("country_event", "base_neutrality = 49.5 CHI = { base_neutrality = 51 }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !applyCore("neutrality = -100", true)
-        || !compile("country_event", "neutrality < 0", predicate)
+        || !compile("country_event", "base_neutrality = 0 not = { base_neutrality = 0.01 }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
-        || !persistence.Load(session.Runtime(), saved)) return fail("numeric effects preserve missing values, decimals and unclamped values");
+        || !applyCore("neutrality = 125", true)
+        || !compile("country_event", "base_neutrality = 125 not = { neutrality = 100.01 }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match
+        || !persistence.Load(session.Runtime(), saved)) return fail("neutrality default, decimal deltas, lower bound and effective upper bound");
     parser::DiagnosticBag effectIssues;
     const auto effects = parse(R"(country_event = {
         id = scope_effects
@@ -1094,6 +1234,21 @@ int main()
         for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
         return 1;
     }
+    if (std::none_of(report.diagnostics.begin(), report.diagnostics.end(), [](const auto& message) {
+            return message.find("native_binding.optional_call_unavailable") != std::string::npos
+                && message.find("sample.hook::unavailable") != std::string::npos;
+        }))
+    {
+        std::cerr << "missing optional call was not reported during initialization\n";
+        return 1;
+    }
+    if (std::none_of(report.diagnostics.begin(), report.diagnostics.end(), [](const auto& message) {
+            return message.find("optional call subject does not match the target program: dillen.supply.outage::changed") != std::string::npos;
+        }))
+    {
+        std::cerr << "cross-subject optional call was not reported during initialization\n";
+        return 1;
+    }
     const auto type = kernel::StableEntityTypeId("dillen.country");
     const auto entity = kernel::StableEntityId(kernel::StableEntityDefinitionId(type, "sample.event.subject"));
     const auto component = kernel::StableComponentTypeId("dillen.country.sentiment");
@@ -1106,8 +1261,9 @@ int main()
     const auto higher = kernel::StableContextProgramId("dillen.events::401");
     const auto lowerChoice = kernel::StableContextEntryId(lower, "acknowledge");
     const auto higherChoice = kernel::StableContextEntryId(higher, "acknowledge");
-    if (!slot || session.Catalog().ContextProgramCount() != 7
-        || session.BoundNativeInteractions().size() != 7
+    if (!slot || session.Catalog().ContextProgramCount() != 14
+        || session.BoundNativeInteractions().size() != 14
+        || !session.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.supply.outage::changed"))
         || read() != kernel::MechanismValue(10.0)) return 2;
     const parser::NativeSourceDocument* original = nullptr;
     for (const auto& document : session.NativeSources())
@@ -1142,6 +1298,11 @@ int main()
     }
     kernel::AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 512;
+    if (!CheckAdmission(session, arguments, policy))
+    {
+        std::cerr << "Deferred admission or response contract failed\n";
+        return 28;
+    }
     if (!CheckPendingCalls(session, arguments, policy))
     {
         std::cerr << "Pending context invocation contract failed\n";

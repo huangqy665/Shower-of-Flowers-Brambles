@@ -128,7 +128,7 @@ inline bool CheckAssemblyBuildingDelivery(host::StandaloneSession& session, kern
     return finishDay(2) && industry() == initial + 1;
 }
 
-inline int CheckAssemblySession(bool bindOnly = false)
+inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = false)
 {
     const auto started = std::chrono::steady_clock::now();
     const auto elapsed = [&]() {
@@ -248,6 +248,8 @@ inline int CheckAssemblySession(bool bindOnly = false)
     }
     for (const auto* name : {assembly_interaction::Events, assembly_interaction::Decisions})
         if (!interactions.count(name)) { message = "missing interaction binding"; checkedBinding(name, false); }
+    for (auto& [name, binding] : interactions)
+        checkedBinding(name.c_str(), binding.LinkLayout(interactions, message));
     checkedBinding("binary", binaryTables.Bind(session.PresentationAssets(),
         [](const std::string& path, std::size_t limit, std::string& bytes, std::string& error) {
             std::ifstream source(path, std::ios::binary | std::ios::ate);
@@ -346,7 +348,7 @@ inline int CheckAssemblySession(bool bindOnly = false)
     if (bindOnly) return 0;
     if (!session.FinishInitialization(report)) return failed();
     std::cout << "ASSEMBLY_INITIALIZED seconds=" << elapsed() << std::endl;
-    if (!CheckAssemblyCombat(session, guiAssets, localisation)) return 51;
+    if (!countriesOnly && !CheckAssemblyCombat(session, guiAssets, localisation)) return 51;
     const auto countryType = kernel::StableEntityTypeId("dillen.country");
     const auto identityType = kernel::StableComponentTypeId("dillen.country.identity");
     const auto tagSlot = session.Catalog().ResolveComponentFieldSlot(identityType, 1, "source_tag");
@@ -393,13 +395,19 @@ inline int CheckAssemblySession(bool bindOnly = false)
         if (!countriesToCheck.count(tag)) return 29;
     std::vector<std::uint8_t> opening;
     if (!persistence::RuntimePersistenceService{}.Save(session.Runtime(), opening)) return 32;
-    const bool servicePassed = assembly_service::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
-    if (!assembly_diplomacy::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 50;
-    if (!servicePassed) return 52;
+    if (!countriesOnly)
+    {
+        const bool servicePassed = assembly_service::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        if (!assembly_diplomacy::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 50;
+        if (!servicePassed) return 52;
+    }
+    const auto preparedExpressions = guiAssets.PrepareBindingConditions(session.PresentationAssets());
     for (const auto& [tag, country] : countriesToCheck)
+    try
     {
         auto local = guiAssets.CreateDataStore();
         auto& data = *local.Registry();
+        data.SetConditions(preparedExpressions);
         data.Set("start.date", std::string{"1936.1.1"});
         data.Set("start.tag", tag);
         data.Set("host.busy", false);
@@ -596,11 +604,16 @@ inline int CheckAssemblySession(bool bindOnly = false)
                 {
                     const auto& chain = relations.Outgoing(parent, kernel::EntityId{unit.id});
                     const auto superior = chain.empty() ? 0 : relations.Find(chain.front())->target.value;
-                    const auto* projected = unit.Find("parent");
+                    const auto* projected = unit.Find("oob_parent");
                     if (!published.insert(unit.id).second || !displayed.count(std::to_string(unit.id))
                         || chain.size() > 1 || (superior && !expected.count(superior))
                         || !projected || presentation::gui::GuiDataValueToText(*projected) != std::to_string(superior))
-                    { std::cerr << "ASSEMBLY_COMMAND_CHAIN_FAILED " << tag << " unit=" << unit.id << '\n'; ++validationFailures; }
+                    {
+                        std::cerr << "ASSEMBLY_COMMAND_CHAIN_FAILED " << tag << " unit=" << unit.id
+                            << " expected_parent=" << superior << " projected_parent="
+                            << (projected ? presentation::gui::GuiDataValueToText(*projected) : "missing") << '\n';
+                        ++validationFailures;
+                    }
                     edges += chain.size();
                 }
             if (published != expected || displayed.size() != expected.size())
@@ -993,7 +1006,7 @@ inline int CheckAssemblySession(bool bindOnly = false)
         { std::cerr << "ASSEMBLY_QUEUE_FAILED " << tag << '\n'; ++validationFailures; }
         const auto submitStarted = elapsed();
         assembly_interaction::ReloadCheck interactionRestored;
-        assembly_interaction::Check check{session.Runtime(), policy, data, subjects, guiAssets.Interpreter(), conditions, localize};
+        assembly_interaction::Check check{session.Runtime(), policy, data, subjects, guiAssets.Interpreter(), conditions, localize, text};
         for (const auto& name : publishedInteractions)
             if (!check.Published(name, interactions.at(name), tag, interactionRestored, message))
             { std::cerr << "ASSEMBLY_INTERACTION_FAILED " << tag << ' ' << name << ": " << message << '\n'; ++validationFailures; }
@@ -1011,6 +1024,11 @@ inline int CheckAssemblySession(bool bindOnly = false)
         }
         std::cout << "ASSEMBLY_COMMAND " << tag << " order_convoy=" << (ordered.succeeded ? "committed" : "failed") << " reload=exact" << std::endl;
         ++verified;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "ASSEMBLY_COUNTRY_FAILED " << tag << ": " << error.what() << std::endl;
+        return 53;
     }
     std::cout << "ASSEMBLY_COVERAGE registered=" << countriesToCheck.size() << " active=" << activeCount
         << " inactive=" << countriesToCheck.size() - activeCount << " command_samples=" << verified << std::endl;
@@ -1044,7 +1062,8 @@ inline int CheckAssemblySession(bool bindOnly = false)
     if (!session.StartPrepared(prepared, options, report) || &session.Catalog() != catalog) return failed();
     if (validationFailures)
     { std::cerr << "ASSEMBLY_VALIDATION_FAILED count=" << validationFailures << " seconds=" << elapsed() << std::endl; return 37; }
-    std::cout << "ASSEMBLY_PASSED tags=" << countriesToCheck.size() << " active=" << activeCount
+    std::cout << (countriesOnly ? "ASSEMBLY_COUNTRIES_PASSED" : "ASSEMBLY_PASSED")
+        << " tags=" << countriesToCheck.size() << " active=" << activeCount
         << " command_samples=" << verified << " save_bytes=" << saved.size()
         << " shared_catalog=yes seconds=" << elapsed() << std::endl;
     return 0;

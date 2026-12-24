@@ -72,22 +72,18 @@ const std::vector<Module>& Modules()
         // catalog above. The interpreter still cannot reach Query, Kernel or
         // a graphics API.
         {"presentation_gui", "lib/presentation/gui", {"syntax"}},
-        // The GL backend. It may reach the rest of presentation and the
-        // authoritative layers below it; nothing may reach it. Listed even
-        // though it is only built with DILLEN_BUILD_LEGACY_GL_HELPERS, because the
-        // guard walks the source tree rather than the build graph -- the files
-        // are there either way, and so is the rule.
-        // The GL backend may now also reach the GUI interpreter's own target
-        // -- it draws the vertex buffer that layer builds. The edge runs
-        // exactly one way: presentation_gui only reaches syntax, so the
-        // interpreter still cannot see a graphics API, a window, or the
-        // simulation. That asymmetry is the point of listing it here rather
-        // than letting both sides link each other.
+        {"map_contract", "lib/map/contracts", {}},
+        {"map_native", "lib/map/native", {"map_contract", "desktop", "host", "initialization", "frontend", "runtime",
+         "kernel", "presentation", "presentation_gui", "presentation_contract", "interaction_adapter"}},
+        {"map_desktop", "lib/map/desktop", {"map_contract", "presentation", "presentation_gl", "presentation_gui"}},
         {"presentation_gl",
          "lib/presentation/gl",
-         {"kernel", "world", "runtime", "presentation", "presentation_gui", "source"},
+         {"kernel", "world", "runtime", "presentation", "presentation_gui", "source", "map_contract"},
          {}, {"lib/map/gl"}},
-       {"host", "src/host",{"kernel", "world", "runtime", "persistence","parser", "frontend", "connector", "source"}},
+        {"initialization", "src/Initialization_Layer",
+         {"kernel", "world", "runtime", "persistence", "parser", "frontend", "connector", "source", "syntax"}},
+        {"host", "src/host",
+         {"initialization", "kernel", "world", "runtime", "persistence", "parser", "frontend", "connector", "source"}},
     };
     return modules;
 }
@@ -259,9 +255,13 @@ bool CheckGuardRules(const fs::path& project)
     const Module* gui = OwningModule(project, project / "lib/presentation/gui/future.hpp");
     const Module* desktop = OwningModule(project, project / "lib/desktop/future.hpp");
     const Module* host = OwningModule(project, project / "src/host/future.hpp");
+    const Module* initialization = OwningModule(project, project / "src/Initialization_Layer/future.hpp");
+    const Module* runtime = OwningModule(project, project / "src/runtime/future.hpp");
     if (kernel == nullptr || kernel->name != "kernel"
         || gui == nullptr || gui->name != "presentation_gui"
         || !desktop || !host || !MayInclude(*desktop, *host) || MayInclude(*host, *desktop)
+        || !initialization || !runtime || !MayInclude(*host, *initialization)
+        || MayInclude(*runtime, *initialization) || MayInclude(*initialization, *host)
         || MayInclude(*kernel, *desktop) || MayInclude(*gui, *desktop)
         || OwningModule(project, project / "src/kernel_extra/future.hpp") != nullptr
         || OwningModule(project, project / "Launcher/future.hpp") != nullptr
@@ -351,7 +351,9 @@ bool CheckGuardRules(const fs::path& project)
     const Module* local = OwningModule(project, *localPaths.begin());
     const Module* presentation = OwningModule(project, *presentationPaths.begin());
     const Module* adapter = OwningModule(project, *adapterPaths.begin());
-    const Module* gl = OwningModule(project, project / "lib/map/gl/gpu_picking_gl.hpp");
+    const Module* gl = OwningModule(project, project / "lib/map/gl/surface_device.hpp");
+    const Module* snapshot = OwningModule(project, project / "lib/map/contracts/map_snapshot.hpp");
+    const Module* bridge = OwningModule(project, project / "lib/map/native/dillen_map_bridge.cpp");
     return source != nullptr && MayInclude(*kernel, *source)
         && local == kernel && MayInclude(*kernel, *local)
         && presentation != nullptr && adapter != nullptr
@@ -359,6 +361,8 @@ bool CheckGuardRules(const fs::path& project)
         && OwningModule(project, centroids) == presentation
         && OwningModule(project, project / "lib/map/interaction/gpu_picking.hpp") == presentation
         && gl != nullptr && gl->name == "presentation_gl"
+        && snapshot && bridge && MayInclude(*gl, *snapshot) && !MayInclude(*gl, *bridge)
+        && !MayInclude(*snapshot, *gl) && !MayInclude(*bridge, *gl)
         && MayInclude(*gl, *presentation) && !MayInclude(*presentation, *gl)
         && !MayInclude(*gui, *presentation) && !MayInclude(*kernel, *presentation)
         && MayInclude(*presentation, *adapter) && !MayInclude(*adapter, *presentation)
@@ -386,6 +390,7 @@ int main()
     }
 
     for (const fs::path& removedRoot : {
+        project / "lib/map/godot",
         src / "compatibility",
         src / "parser/parsers/hoi3",
         src / "external",

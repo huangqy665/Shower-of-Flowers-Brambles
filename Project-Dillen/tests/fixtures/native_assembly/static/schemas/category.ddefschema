@@ -1,0 +1,4 @@
+static_definition_schema = {
+    name = sample.assembly.category version = 1
+    fields = { field = { name = weight kind = integer required = yes } }
+}

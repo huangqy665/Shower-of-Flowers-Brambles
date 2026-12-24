@@ -70,6 +70,96 @@ std::shared_ptr<parser::NativeSourceDocument> Variant(
     return document ? *document : nullptr;
 }
 
+bool CheckPendingAudience(const std::shared_ptr<const parser::NativeSourceDocument>& document,
+    const runtime::KernelRuntime& authority, const runtime::SemanticEffectArguments& arguments)
+{
+    const auto& interaction = document->interactions.front();
+    presentation_contract::PresentationAsset asset;
+    asset.kind = "gui_interaction_binding";
+    asset.properties = {
+        {"content_type", document->contentType}, {"namespace", interaction.layout.identityNamespace},
+        {"list", "sample.directory"}, {"subject_role", "actor"}, {"data_prefix", "sample"},
+        {"window", "sample.window"}, {"choice_list", "sample_choices"}, {"choice_source", "sample.choices"},
+        {"choice_action", "sample.choose"}
+    };
+    adapter::NativeInteractionBinding binding;
+    std::string message;
+    if (!binding.Bind(asset, {document}, message)) return false;
+    runtime::PendingContextCall call;
+    call.sequence = 1;
+    call.dueTick = authority.Query().Tick();
+    call.program = kernel::StableContextProgramId(interaction.layout.identityNamespace + "::" + interaction.identity);
+    call.arguments = arguments;
+    if (!binding.AcceptsPending(call, authority)) return false;
+    ++call.dueTick;
+    if (binding.AcceptsPending(call, authority)) return false;
+    --call.dueTick;
+    asset.properties["pending_recipient_component"] = "sample.missing_session";
+    if (binding.Bind(asset, {document}, message)) return false;
+    asset.properties["pending_recipient_type"] = interaction.layout.subjectEntityType;
+    asset.properties["pending_recipient_guard"] = "ready";
+    asset.properties["pending_recipient_field"] = "recipient";
+    asset.properties["pending_subject_type"] = "sample.location";
+    asset.properties["pending_relation"] = "sample.owns";
+    if (binding.Bind(asset, {document}, message)) return false;
+    asset.properties["pending_direction"] = "incoming";
+    if (!binding.Bind(asset, {document}, message) || binding.AcceptsPending(call, authority)) return false;
+    adapter::NativeInteractionPanel panel;
+    adapter::NativeInteractionBinding::Subjects subjects{{"actor", *arguments.subject}};
+    return !binding.Open(call.program.value, subjects, panel, message, call.sequence)
+        && !binding.OpenPending(call, authority, panel, {}, message)
+        && !panel.Data().Find("sample.identity");
+}
+
+bool CheckAlternateLayout(const parser::NativeSourceDocument& original, const runtime::SemanticScopeSubject& actor)
+{
+    auto source = std::make_shared<parser::NativeSourceDocument>();
+    source->structured = true;
+    source->contentType = original.contentType;
+    auto& interaction = source->interactions.emplace_back(original.interactions.front());
+    interaction.layout.contextRoles = {{"site", "sample.site", "zero_or_one", "empty", {}}};
+    using Binding = adapter::NativeInteractionBinding;
+    presentation_contract::PresentationAsset asset;
+    asset.kind = "gui_interaction_binding";
+    asset.properties = {
+        {"content_type", source->contentType}, {"namespace", interaction.layout.identityNamespace},
+        {"list", "sites"}, {"subject_role", "actor"}, {"data_prefix", "sample"},
+        {"window", "site_window"}, {"choice_list", "site_buttons"}, {"choice_source", "site.choices"},
+        {"choice_action", "sample.choose"}, {"choice_stride", "45"}, {"choice_last_offset", "565"}
+    };
+    std::string message;
+    std::map<std::string, Binding> bindings;
+    if (!bindings["site"].Bind(asset, {source}, message)) return false;
+    asset.properties["list"] = "actors";
+    asset.properties["window"] = "actor_window";
+    asset.properties["choice_list"] = "actor_buttons";
+    asset.properties["choice_source"] = "actor.choices";
+    asset.properties["choice_stride"] = "30";
+    asset.properties["role.site"] = "location";
+    asset.properties["layout_binding"] = "site";
+    auto& binding = bindings["actor"];
+    if (binding.Bind(asset, {source}, message)) return false;
+    asset.properties["layout_role"] = "absent";
+    if (binding.Bind(asset, {source}, message)) return false;
+    asset.properties["layout_role"] = "site";
+    if (!binding.Bind(asset, {source}, message) || binding.LinkLayout({}, message)
+        || !binding.LinkLayout(bindings, message)) return false;
+    adapter::NativeInteractionPanel panel;
+    Binding::Subjects subjects{{"actor", actor}};
+    const auto row = binding.FindIdentity(interaction.identity);
+    if (!binding.Open(row, subjects, panel, message) || panel.Spec().windowName != "actor_window"
+        || !panel.Data().FindList("actor.choices")) return false;
+    subjects["location"] = actor;
+    if (binding.Open(row, subjects, panel, message)) return false;
+    subjects["location"].type = kernel::StableEntityTypeId("sample.site").value;
+    if (!binding.Open(row, subjects, panel, message, 93) || panel.Spec().contextCallSequence != 93
+        || panel.Spec().windowName != "site_window" || panel.Spec().choiceListName != "site_buttons"
+        || panel.Spec().choiceStride != 45 || panel.Data().FindList("actor.choices")) return false;
+    const auto* choices = panel.Data().FindList("site.choices");
+    return choices && !choices->items.empty()
+        && std::get<std::int64_t>(*choices->items.back().Find("offset_y")) == 565;
+}
+
 bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEffectArguments arguments,
     const kernel::AlgorithmExecutionPolicy& policy)
 {
@@ -102,6 +192,31 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
     if (!write(kernel::MechanismValue(enabled))) return false;
     Check(panel.Refresh(session.Runtime(), policy) && panel.Data().ResolveBool("event.visible")
         && source->interactions.front().choices.empty(), "direct interaction fabricated an option or lost visibility");
+    presentation_contract::PresentationAsset asset;
+    asset.kind = "gui_interaction_binding";
+    asset.properties = {
+        {"content_type", source->contentType}, {"namespace", source->interactions.front().layout.identityNamespace},
+        {"list", "sample.directory"}, {"subject_role", "actor"}, {"role.world", "world"},
+        {"data_prefix", "sample"}, {"window", "sample.window"}, {"choice_list", "sample_choices"},
+        {"choice_source", "sample.choices"}, {"choice_action", "sample.choose"}, {"submit_without_choice", "yes"},
+        {"visibility_predicate", "potential"}, {"inspect_disabled", "yes"},
+        {"directory_order", "eligible_reverse_then_disabled"}, {"directory_refresh", "disable_only"}
+    };
+    adapter::NativeInteractionBinding binding;
+    if (!binding.Bind(asset, {source}, message)) return false;
+    adapter::NativeInteractionBinding::Subjects subjects{
+        {"actor", *arguments.subject},
+        {"world", {kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, world.value, {}}}
+    };
+    gui::GuiDataRegistry directory;
+    const auto rowId = binding.FindIdentity(source->interactions.front().identity);
+    const auto checkDirectory = [&](bool sameOpenDirectory, bool expected) {
+        if (!binding.Publish(session.Runtime(), subjects, directory, policy, {}, message, sameOpenDirectory)) return false;
+        const auto* row = directory.FindStableListItem(binding.ListName(), rowId);
+        const auto* inspect = row ? std::get_if<bool>(row->Find("enabled")) : nullptr;
+        return inspect && *inspect && binding.CanSubmit(*row) == expected;
+    };
+    Check(checkDirectory(false, true), "eligible row is not executable on opening");
     const auto* rows = panel.Data().FindList("event.options");
     if (!rows || rows->size() != 1) return false;
     gui::GuiActionContext action;
@@ -112,11 +227,14 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
     action.hasListItemId = true;
     action.listItemId = rows->items.front().id;
     if (!write(baseline)) return false;
+    Check(checkDirectory(true, false), "a stale directory row remained executable");
     const auto rejectedRevision = session.World().Revision();
     Check(panel.Submit(action, session.Runtime(), 0, policy).status == runtime::SemanticTransactionStatus::PreconditionRejected
         && session.World().Revision() == rejectedRevision && read() == baseline,
         "direct submission trusted visibility cached before state changed");
     if (!write(kernel::MechanismValue(enabled))) return false;
+    Check(checkDirectory(true, false) && checkDirectory(false, true),
+        "disabled row did not stay inspectable and locked until reopening");
     Check(panel.Open(source, 0, spec, arguments, message) && panel.Refresh(session.Runtime(), policy),
         "direct interaction failed to reopen");
     const auto reopenedRevision = session.World().Revision();
@@ -156,9 +274,11 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
         return false;
     };
     if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)
-        || !layouts.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})
+        || !layouts.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {"source_layout.dsource"}})
         || !layouts.AddLayer({2, "event_operator_libraries", "Dillen-Game/units/native", 0, {}, "native",
-            {"officers.dsource", "operations.dsource"}})) return false;
+            {"officers.dsource", "operations.dsource"}})
+        || !layouts.AddLayer({3, "assembly_interactions", "Dillen-Game/assembly/interactions", 0, {}, "interactions",
+            {"event_layouts.dsource"}})) return fail("layers");
     layoutTemplates.Freeze();
     layoutParsers.Freeze();
     if (!layouts.Build(layoutTemplates, diagnostics)
@@ -177,17 +297,24 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
     parser::ParseWorkspace workspace;
     templates.Freeze();
     parsers.Freeze();
-    if (!catalog.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})
+    if (!catalog.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {"**/*.txt"}})
         || !catalog.Build(templates, diagnostics) || !catalog.Parse(parsers, workspace, diagnostics)) return fail("parse");
+    std::size_t documents = 0;
     std::size_t interactions = 0;
     std::size_t damaged = 0;
+    std::size_t countries = 0;
+    std::size_t provinces = 0;
+    std::size_t choices = 0;
+    std::map<std::string, std::size_t> occurrences;
     bool sawPicture = false;
     const auto revision = session.World().Revision();
     adapter::NativeInteractionPanel panel;
     for (const auto& file : workspace.files)
     {
         const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
-        if (!document) continue;
+        if (!document || !*document || (*document)->bindingName != "game.assembly.events")
+            return fail("unexpected event document binding");
+        ++documents;
         if (!(*document)->structured)
         {
             ++damaged;
@@ -199,6 +326,12 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
         {
             ++interactions;
             const auto& interaction = (*document)->interactions[index];
+            if (interaction.identity.empty() || interaction.layout.identityNamespace != "dillen.events"
+                || interaction.choices.empty()) return fail("incomplete event");
+            ++occurrences[interaction.identity];
+            countries += interaction.layout.subjectEntityType == "dillen.country";
+            provinces += interaction.layout.subjectEntityType == "dillen.map.region";
+            choices += interaction.choices.size();
             Check(interaction.identity != "20990001", "test event leaked into the game corpus");
             std::string message;
             if (!panel.Open(*document, index, PanelSpec(), arguments, message)) return false;
@@ -259,7 +392,15 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
             }
         }
     }
-    Check(interactions == 1256 && damaged == 5, "native Event corpus coverage changed");
+    const auto duplicateGroups = std::count_if(occurrences.begin(), occurrences.end(),
+        [](const auto& entry) { return entry.second > 1; });
+    Check(documents == 105 && interactions == 1321 && countries == 747 && provinces == 574
+        && choices == 1961 && damaged == 0 && occurrences.size() == 1308 && duplicateGroups == 12,
+        "native Event corpus coverage changed: files=" + std::to_string(documents)
+        + " events=" + std::to_string(interactions) + " countries=" + std::to_string(countries)
+        + " provinces=" + std::to_string(provinces) + " choices=" + std::to_string(choices)
+        + " damaged=" + std::to_string(damaged) + " identities=" + std::to_string(occurrences.size())
+        + " duplicate_groups=" + std::to_string(duplicateGroups));
     Check(sawPicture && session.World().Revision() == revision, "corpus preview mutated authority or lost its picture");
     return true;
 }
@@ -274,6 +415,8 @@ int main(int argumentCount, char** argumentsText)
         return dillen::tests::CheckAssemblySession();
     if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-bind")
         return dillen::tests::CheckAssemblySession(true);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-countries")
+        return dillen::tests::CheckAssemblySession(false, true);
     host::StandaloneSessionConfig config;
     config.sources = {
         {"country_contracts", "Dillen-Game/country/contracts", 0, {}, "", {}},
@@ -291,7 +434,8 @@ int main(int argumentCount, char** argumentsText)
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "native/packages/global_flag_decisions.dpackage"}},
         {"event_gui", "Dillen-Game/presentation/events", 0, {}, "", {}},
         {"native_interface", "Dillen-Game/presentation/interface", 0, {}, "",
-            {"core.dasset", "eu3dialog.dasset", "eventwindow.dasset", "packages/native_events.dpackage"}},
+            {"core.dasset", "eu3dialog.dasset", "eventwindow.dasset", "event_province_window.dasset",
+                "packages/native_events.dpackage"}},
         {"fixture_gui", "Project-Dillen/tests/fixtures/interaction_panel_gui", 0, {}, "", {}},
         {"fonts", "Dillen-Game/presentation/fonts", 0, {}, "", {}}
     };
@@ -338,6 +482,8 @@ int main(int argumentCount, char** argumentsText)
     runtime::SemanticEffectArguments arguments;
     arguments.subject = runtime::SemanticScopeSubject{
         kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, entity.value, {}};
+    Check(CheckPendingAudience(original, session.Runtime(), arguments), "pending recipient or sequence guard failed");
+    Check(CheckAlternateLayout(*original, *arguments.subject), "optional role did not select an isolated choice layout");
     kernel::AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 512;
     adapter::NativeInteractionPanel panel;
@@ -555,6 +701,6 @@ int main(int argumentCount, char** argumentsText)
     Check(!panel.Submit(captured, session.Runtime(), 0, policy)
         && session.World().Revision() == destroyedRevision, "GUI submission trusted eligibility cached before subject removal");
     if (failures) return 8;
-    std::cout << "Native interaction panel: passed (1256 Event previews, 248 declared pictures, real-font multiline text, scrolled choices, guarded GUI submission)\n";
+    std::cout << "Native interaction panel: passed (1321 Event previews, 1961 choices, 248 declared pictures, real-font multiline text, scrolled choices, guarded GUI submission)\n";
     return 0;
 }
