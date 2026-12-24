@@ -21,6 +21,8 @@ CMakeUserPresets.json
 *.wsuo
 *.vsidx
 .idea/
+*.codex
+*.claude
 
 # ─────────────────────────────────────────────────────────────
 # Per-developer agent/tool settings (the shared .claude/ config, if any,
@@ -75,6 +77,9 @@ Project-Alice-main.zip
 /Dillen-Game-1936/
 /province/
 /show of flowers/
-/.claude/
 /Project-Dillen/src.zip
 /Project-Dillen.zip
+/~
+/apps
+/LUAClassReference.wiki
+/triggers.md
