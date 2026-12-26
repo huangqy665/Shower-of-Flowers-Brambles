@@ -1,6 +1,8 @@
 # Native source layouts
 
-The standalone session reads active `*.dsource` files before it builds its
+The [session declaration](../Dillen-Game/assembly/game.dsession) selects sources.
+On a cold prepare, the [initialization layer](src/Initialization_Layer/session_builder.cpp)
+reads active `*.dsource` files before it builds its
 normal file catalog. A layout uses the same structured-text lexer and parser
 as authoring documents and GUI documents:
 
@@ -548,11 +550,17 @@ Trigger blocks are still rejected. Future ownership/exile changes must maintain
 the lifecycle state through the declared program; automatic maintenance hooks
 and a full country-lifecycle mechanism are not implemented here.
 
-`apps/native_world_session.hpp` mounts common static contracts/content,
-country/native, map geometry and country/province history, selecting
-`dillen.native_world_root` with an explicit date. Both political viewers and
-the existing map-mode diagnostic use this configuration. Viewer arguments are
-`<Dillen-Game root> [year.month.day]`; the diagnostic default remains 1936.1.1.
+The [formal session](../Dillen-Game/assembly/README.md) selects
+`dillen.native_world_root` and the `dillen.assembly.commands` extension.
+The native history layer explicitly includes layouts for countries, provinces,
+units, leaders, wars and diplomacy. Use `--session Dillen-Game/assembly/game.dsession
+--date 1936.1.1 --initialize-only` from the repository root with the built
+`project-dillen` executable to check preparation without starting play.
+The host does not supply game-specific defaults or restore the removed apps layer.
+
+**Historical validation (October 2026).** The following counts and viewer
+commands describe that revision, not the current [integration status](../Project-Dillen游戏原生内容接入进度记录表.md).
+
 The unused fixed country snapshot is removed; renderer, geometry and political
 Presentation assets are retained. Other historical fields remain ordered source
 syntax until their state contracts are declared; this is not full history

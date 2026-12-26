@@ -1,12 +1,12 @@
 # 声明式会话、输入与展示接线
 
-日期：2026-12-03。对应盘点：`DSL_ASSEMBLY_GAP_AUDIT.md` 的 C1～C4、B1～B3 通用接口部分。
+最初记录于 2026-12-03，对应[专语职责盘点](DSL_ASSEMBLY_GAP_AUDIT.md)的 C1～C4、B1～B3。2026-12-25 核对正式入口：[会话](../../Dillen-Game/assembly/game.dsession) · [桌面声明](../../Dillen-Game/assembly/session/desktop_view.dasset) · [接入与验收](../../Project-Dillen游戏原生内容接入进度记录表.md)。
 
 本文件说明实际已实现的语法与接口；不是完整游戏装配完成报告。下面的 `tools`、`sample` 是用法示例，不是引擎认识的游戏身份。业务计算仍由 Query／Trigger／Effect 承担。
 
 ## 1. 会话声明
 
-`DeclaredSession` 读取一个 `.dsession`，经过现有共享语言前端，再由 Connector 绑定成 `StandaloneSessionConfig`，没有增加词法器或游戏应用层。
+`DeclaredSession` 通过统一前端读取 `.dsession`，Connector 校验会话声明，[初始化层](../src/Initialization_Layer/session_declaration_loader.cpp)再生成 `StandaloneSessionConfig`。没有独立游戏装配宿主。以下以夹具示范可用字段，不表示正式会话也启用同一组开关。
 
 ```text
 session = {
@@ -33,9 +33,9 @@ session = {
 
 生命周期复用现有设施：
 
-- `Prepare`：准备并持有可共享结果，此时还没有日期世界。
-- `Select(date)`：复用准备结果，装配该日期世界；有时钟声明时必须提供日期。失败保留旧会话，不把半成品替换进去。
-- `Begin`：完成预览暂停点后的初始化；不重复创建该世界。
+- `Prepare`：准备并持有跨日期可复用的内容。未指定 `preview_until` 且 `require_native_binding`、`retain_all_sources`、`retain_events` 都为假时可使用持久化初始化产物，实际策略由 `DILLEN_INITIALIZATION_MODE` 决定。
+- `Select(date)`：按日期恢复或构建对应世界。有时钟声明时调用方必须给出日期；正式桌面的初始日期从 `desktop_view` 读取，CLI 应显式传 `--date`。世界尚未开始且日期不变时可复用，失败不会替换原会话。
+- `Begin`：如有预览暂停点则完成剩余初始化，成功后释放暂存。正式会话未设暂停点，不重复建世界。`--initialize-only` 不调用 `Begin`，遇到未完成的预览返回错误。
 - `Advance`：按已声明时钟推进；客户端暂停不改变权威时间规则。
 - `Save/Load`：复用现有持久化；未完成初始化不能保存／载入，跨不相容 Catalog 存档拒绝，成功读档后暂停。
 - `ReturnToSelection`：释放日期世界，保留准备结果。
@@ -150,7 +150,7 @@ content = {
 
 ## 6. 迁移与验收边界
 
-本节保留 2026-12-03 接口批次的边界。2026-12-04 的正式内容迁移入口为 `Dillen-Game/assembly/game.dsession`；各领域的迁移清单及本轮测试结果另见该目录说明和游戏开发概览，不沿用本节的旧验收数字。
+本节保留 2026-12-03 接口批次的边界。2026-12-04 的正式内容迁移入口为 `Dillen-Game/assembly/game.dsession`；各领域的迁移清单及本轮测试结果另见[装配说明](../../Dillen-Game/assembly/README.md)和接入进度记录表，不沿用本节的旧验收数字。
 
 这些能力使旧装配层的参数拼 IR、结构列表构造、宿主动作分支、政治图表私绘等不再是必需接口；但**并未自动将旧业务 C++ 翻译成专语**。旧 `status_readouts` 中的人力计算、外交及生产组合命令、国旗／图片／标签策略和交互目录仍应在下一步逐项改写或挂接现有声明。不能把本文件的新绑定形式直接当作旧资产已全部消费。
 

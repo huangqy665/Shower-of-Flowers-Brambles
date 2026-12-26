@@ -1,6 +1,9 @@
 # Dillen-Game 文件树
 
-`Dillen-Game` 是正式 Authoring Source。目录按**内容领域**组织，Package 角色仍保持严格隔离。
+`Dillen-Game` 是正式游戏内容根。**2026-12-25 核对**：[正式会话](assembly/game.dsession) 选择根规则集 `dillen.native_world_root` v1 和扩展 `dillen.assembly.commands` v1，共声明 59 个 `source` 块。这里统计的是来源声明，不是不同的物理目录数，也不是实局中生效的规则数。
+
+- [装配与启动](assembly/README.md) · [桌面构建与图形包](../Project-Dillen/MAP_PORT_README.md)
+- [游戏专语规则](../Project-Dillen游戏专语接线规则.md) · [接入进度与未通过项](../Project-Dillen游戏原生内容接入进度记录表.md)
 
 ## 规则
 
@@ -15,21 +18,18 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `common/` | 尚未封装的共享静态定义草稿；未来应拆入明确 Contract 或 Content Package |
-| `demo_0_5/contracts/` | Demo 0.5 共享 Contract Package |
-| `demo_0_5/content/` | Demo 0.5 Entity、Relation、Definition、Spawn 与 Root Ruleset |
-| `economy/demo_0_5/` | Demo 0.5 经济 Mechanism Package |
-| `economy/demo_0_5_rebalanced/` | Demo 0.5 可替换经济 Mechanism Package |
-| `technology/demo_0_5/` | Demo 0.5 科研 Mechanism Package |
-| `production/demo_0_5/` | Demo 0.5 生产 Mechanism Package |
-| `map/source/` | 外部地图语料；只供离线 Importer 使用，不进入运行期 |
-| `map/contracts/` | 地图 Entity/Relation/Capability Contract Package |
-| `map/world/` | 由地图语料生成的权威 Content Package 与 Root Ruleset |
-| `production/map_world/` | 地图规模生产机制验证 Package |
-| `presentation/map_world/` | 地图窗口、字体副本、索引纹理和绑定声明 |
-| `presentation/fonts/` | 生成 Presentation Package 时使用的原始字体资源 |
-| `events/`、`decisions/`、`history/` | 后续独立内容包入口，目前仍为草稿 |
-| `rulesets/` | 可替换 Root/Extension Ruleset 的正式入口 |
+| [assembly/](assembly/) | 会话、初始场景、命令、交互及各领域查询与展示绑定。不是引擎中的 C++ 游戏装配层 |
+| `common/`、`common/contracts/`、`common/static_contracts/` | 公共定义、契约与显式选入的 `defines.lua`；不等于扫描整个 common 目录 |
+| `country/contracts/`、`country/native/`、`country/mechanisms/` | 国家契约、原生定义、初始化和运行算法 |
+| `units/`、`diplomacy/native/`、`technology/`、`production/map_world/` | 编制、外交、科研内容和生产机制；源层的依赖与选择以实际包为准 |
+| `map/contracts/`、`map/area_contracts/`、`map/world/` | 省份、区域、关系契约与地图世界内容 |
+| [map/source/](map/source/README.md) | 地理源数据；初始化和离线图形准备均有消费者，不能作为普通构建缓存清理 |
+| `history/` | 按书签投影国家、省份、编制、将领、战争、外交等；外交文件用会话白名单 |
+| `events/`、`decisions/` | 两个源层各选 `**/*.txt`，清单名不限制为单个事件或决议；收录不等于所有条件、效果均通过 |
+| `scripts/` | `native_lua` 选取 Lua 策略模块，由统一前端和初始化层准备，调用边界见 [Lua 备忘录](../Project-Dillen原生lua桥接备忘录.md) |
+| `presentation/`、`localisation/` | 原生 GUI、GFX、贴图、字体和本地化资源。资源存在、声明可达与真实交互是三种不同的检查 |
+
+旧 Demo 路径不再是正式内容入口。小型 Authoring 用例见 [引擎测试夹具](../Project-Dillen/tests/fixtures/authoring/)。
 
 ## 新增机制
 

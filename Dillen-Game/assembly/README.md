@@ -1,6 +1,6 @@
-# 旧装配职责的专语迁移
+# 正式游戏会话与专语装配
 
-更新：2026-12-06。入口：`game.dsession`。本目录属于游戏内容，不属于引擎的新游戏装配层。
+2026-12-25 核对：[game.dsession](game.dsession) 是当前入口。这里是游戏内容，不是引擎的游戏装配层。下方迁移清单和验收日志保留 2026-12-06 的批次范围。
 
 ## 范围
 
@@ -10,13 +10,22 @@
 
 ## 运行桌面会话
 
-在启用 `DILLEN_BUILD_MAP_RENDERER=ON` 的既有 Release 构建上，从仓库根执行：
+按[原生地图构建说明](../../Project-Dillen/MAP_PORT_README.md)构建 `project_dillen_graphics` 后，从仓库根执行下列命令。脚本固定查找 `Project-Dillen/build/frontend-test/bin/Release/project-dillen.exe`；若使用地图预设，则直接运行 `Project-Dillen/build-render/bin/Release/project-dillen.exe`，不必再建一套。
 
 ```powershell
 & .\Dillen-Game\play.cmd
 ```
 
-该入口调用同一 `project-dillen.exe --window --session Dillen-Game/assembly/game.dsession`，停在开始界面；不传入默认玩家。书签预览复用冻结内容，开始按钮才继续初始化并绑定所选玩家。场景顺序、按键、点击目标、更新间隔和存档目录见 `session/desktop_view.dasset`；资产、显示规则和操作由本目录的各域声明提供。普通 CLI 仍可不带 `--window` 运行。
+只验证选定日期的初始化、不打开窗口时，在仓库根用实际构建路径执行：
+
+```powershell
+$exe = 'Project-Dillen/build/frontend-test/bin/Release/project-dillen.exe'
+& $exe --session Dillen-Game/assembly/game.dsession --date 1936.1.1 --initialize-only
+```
+
+`--initialize-only` 在 `Select` 后检查世界是否完整；有延迟初始化的预览将返回失败。它不调用 `Begin`，不验证桌面交互、跨日、AI 连续执行或读档。
+
+`play.cmd` 调用同一 `project-dillen.exe --window --session Dillen-Game/assembly/game.dsession`，停在开始界面；不传入默认玩家。选书签时复用冻结内容，准备或恢复对应日期的世界。正式会话未设 `preview_until`，开始游戏不应再执行一次完整初始化。场景顺序、按键、点击目标、更新间隔和存档目录见 `session/desktop_view.dasset`；资产、显示规则和操作由本目录的各域声明提供。普通 CLI 仍可不带 `--window` 运行。
 
 进入世界后，从顶栏菜单保存；默认槽位为 `player.dsave`，保存在 `Dillen-Game/saves/`。要在本局恢复该存档，按 `~` 打开原生控制台，输入 `load player.dsave` 并回车。保存／读取不接受越出存档根的路径。实窗验收使用单独的临时目录，不碰玩家存档。
 
@@ -58,9 +67,9 @@
 - 旧实现自己尚无有效生产者的历史序列、未定义外交／经济／运输后果等仍为缺口；本次不建立另一套规则。
 - 缺始值、损坏原文、无合法外交资格、未完成 OOB 等仍显式保留；不因展示需要而补零或删除条件。
 - 原 GUI、GFX、CSV、资源编码、根目录只读 `apps/`、OpenHOI3 与逆向目录均未被本轮改写。
-- 源码迁出不等于任意参数组合与所有国家都已逐条操作通过。最新构建、正式语料、七国读数及代表提交的实际结果以游戏开发概览本次记录为准。
+- 源码迁出不等于任意参数组合与所有国家都已逐条操作通过。当前缺口及历次实测见[游戏原生内容接入进度记录表](../../Project-Dillen游戏原生内容接入进度记录表.md)。
 
-## 集中验收入口
+## 2026-12-06 集中验收入口（历史路径，非当前构建步骤）
 
 在仓库根目录复用同一 Release 构建，不另建演示程序：
 
@@ -69,4 +78,4 @@
 - `ctest --test-dir Project-Dillen/build/frontend-test -C Release --output-on-failure`：运行注册的回归。正式语料验收独立于 CTest 计数；两者均不等于已走通正式图形窗口。
 - `Project-Dillen/build/frontend-test/debug/Release/gui_renderer_smoke.exe --desktop-session Dillen-Game/assembly/game.dsession`：在原有测试目标中打开真实窗口，经鼠标和键盘走菜单、书签、地图选国、生产、时钟、存读；需要可用的原生显示驱动，不使用离屏驱动代替。
 
-第 2 步的集中日志为 `assembly-current-build.log`、`assembly-current-world.log`、`assembly-current-tests.log`；第 3 步的窗口操作日志为同目录 `desktop-flow.log`，错误输出为 `desktop-flow.err`。各域 `migration.md` 中的「待集中验证」是交接时的记录；最终通过项、实际覆盖和未验边界以根目录《project dillen游戏开发概览》各步的记录为准。
+第 2 步的集中日志为 `assembly-current-build.log`、`assembly-current-world.log`、`assembly-current-tests.log`；第 3 步的窗口操作日志为同目录 `desktop-flow.log`，错误输出为 `desktop-flow.err`。各域 `migration.md` 中的「待集中验证」是交接时的记录；最终通过项、实际覆盖和未验边界以根目录《Project-Dillen游戏原生内容接入进度记录表》各步的记录为准。

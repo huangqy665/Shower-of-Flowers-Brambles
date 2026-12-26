@@ -2,18 +2,21 @@
 
 ## Architectural authority
 
-`Project Dillen工程开发备忘录.md` is the single source of truth for architecture,
+[核心设计方案](Project-Dillen核心设计方案.md) is the source of truth for architecture,
 system boundaries, dependency direction and roadmap. If a change alters kernel
 boundaries, authoritative-state ownership, dependency direction, ruleset
 semantics or the external-compatibility architecture, update that document **in
 the same change**.
 
-`Project-Dillen/FROZEN_CONTRACTS.md` lists the contract surface frozen by
-Demo 0.2 and, for each item, the guard that enforces it. Read it before
-touching the save codec, the serialized `std::variant` types, the stable-ID
-hashes or the Capability invocation ABI. A guard that fails is asking you one
-question: *did you mean to change the format?* If not, fix the code — never
-re-baseline a golden value to make a build go green.
+Before changing save formats, stable IDs, Capability invocation or thread
+contracts, read §4.2 of the design and check the matching guards in
+[Project-Dillen/tests](Project-Dillen/tests). Keep migrations, format versions
+and tests together. Never re-baseline a golden value just to pass a build.
+
+Use the [engine index](Project-Dillen核心函数表.md) for source locations,
+the [authoring rules](Project-Dillen游戏专语接线规则.md) for content changes,
+and the [progress register](Project-Dillen游戏原生内容接入进度记录表.md)
+for the scope and date of integration results.
 
 ## Commit messages
 
@@ -34,13 +37,25 @@ docs: record scheduler phase contract
 Avoid opaque numeric messages. Keep unrelated changes in separate commits.
 
 ## Before you push
+Use a VS 2022 developer shell with CMake and CTest on `PATH`.
+From the repository root, for a Windows x64 build without Presentation:
 
 ```powershell
-cmake --build --preset dillen-standalone-windows-x64-debug
-ctest  --preset dillen-standalone-windows-x64-debug --output-on-failure
+Push-Location Project-Dillen
+cmake --preset dillen-headless-windows-x64
+cmake --build --preset dillen-headless-windows-x64-debug
+ctest --preset dillen-headless-windows-x64-debug --output-on-failure
+Pop-Location
 ```
 
-CI runs the same on `windows-2022`.
+For the desktop and offline graphics package, follow the
+[native map build instructions](Project-Dillen/MAP_PORT_README.md).
+The [CI workflow](.github/workflows/ci.yml) also covers Windows and Linux.
+As of 2026-12-25 the Windows standalone matrix references a Release build
+preset and a Debug test preset that are **not defined**. For a configured
+standalone tree use `cmake --build Project-Dillen/build-dillen-core --config Debug`
+and `ctest --test-dir Project-Dillen/build-dillen-core -C Debug --output-on-failure`
+from the repository root instead.
 
 ## Do not commit
 
@@ -53,9 +68,9 @@ CI runs the same on `windows-2022`.
 
 ## Style
 
-- C++17, 4-space indent, Allman braces, ~80-column soft limit (see
-  `.editorconfig`).
+- Respect each target’s C++ standard (including C++20 for initialization, runtime
+  and desktop), 4-space indent, Allman braces, ~80-column soft limit.
 - Strong-typed IDs; result-type returns over exceptions in
   kernel / world / runtime.
-- No gameplay semantics in the kernel — a new ordinary mechanism is package
-  content, not kernel C++.
+- No gameplay semantics in the engine or renderer — a new ordinary mechanism is package
+  content, not host, kernel or graphics C++.

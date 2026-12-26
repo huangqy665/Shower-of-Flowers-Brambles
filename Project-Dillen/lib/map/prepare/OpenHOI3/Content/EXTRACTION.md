@@ -18,18 +18,25 @@ There is no simulation, world selection or graphics device in this project.
 Run `Graphics.dll --input DIR --output FILE --cache-root DIR [--graphics-root DIR]`
 with the .NET 8 SDK at build time. The input directory is the static native map
 export: `metadata.json`, north-first dense UInt16 raster `1.bin`, UInt32 source
-table `2.bin` (slot zero reserved) and `resource-INDEX.bin` payloads. The native
+table `2.bin` (slot zero reserved), `icon-anchors.json` and `resource-INDEX.bin` payloads. The native
 exporter owns the manifest digest. The compiler checks the duplicate dimensions,
 buffer sizes, dense ranges, source ID uniqueness and sea definitions. It preserves
 the manifest digest verbatim and separately keys geography by its material inputs.
 Only a fully written package replaces the destination.
 
-## DILGL001
+## DILGL004 (current native package)
 
 Little-endian BinaryWriter layout; strings use a 7-bit encoded UTF-8 byte length.
 The header is eight raw ASCII bytes, Int32 width and height, an Int32 count and
-that many UInt32 source IDs, UInt32 polar colour (zero if absent), then the
-`map_digest` string. The Int32 picture count precedes entries containing logical
+that many UInt32 source IDs, UInt32 polar colour (`0xffffffff` if absent; zero
+is valid), then the `map_digest` string. An Int32 anchor group count follows.
+Each group stores its name, Int32 point count, the dense UInt32 IDs, an Int32
+coordinate count (twice the point count), then interleaved Float64 coordinate
+pairs in the same order. See the [writer](../../Dillen/Host/MapResources.cs#L188)
+and [reader](../../../gl/surface_renderer.cpp#L202). Rebuild older packages;
+the runtime does not translate them.
+
+The Int32 picture count precedes entries containing logical
 name, Int32 width and height, the string `RGBA8`, Int32 byte length, raw bytes and
 Int32 level count **including level zero**. Levels are contiguous, largest first,
 without row padding, halving each dimension down to a minimum of one. Effects,

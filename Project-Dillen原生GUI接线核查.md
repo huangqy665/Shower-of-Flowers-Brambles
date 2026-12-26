@@ -1,5 +1,24 @@
 # Project-Dillen 原生 GUI 接线核查
 
+## 2026-12-25 当前静态清单
+
+从仓库根复跑下列只读命令。以下数字替代旧批次的**静态分母**，不覆盖当时的运行证据。
+
+```powershell
+python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py
+python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py --list issues
+```
+
+| 检查 | 当前读数 | 如何判断 |
+| --- | --- | --- |
+| GUI／GFX 选源 | 100 份 `.gui` 选 83，52 份 `.gfx` 选 32；另有 `.sgui`、`.sgfx` 各 2，均未选 | 共 156 份中选 115 份；再计 1 份布局 `.dsource`，摘要匹配 116/116 |
+| 展示声明及结构路径 | `.dasset` 选 531/533；48 个桌面入口、171 处查询组引用。所选节点 2,804 个，追到 2,338 个，未追到 466 个 | 未追到的 440 个在原生界面，26 个在装配目录。按节点计，不与 2,393 个到达上下文混算 |
+| 按钮和复选框 | 有直接事件 543、禁用 61、隐藏 59、待查 26 | 另有 4 条 `binding-target?` 都指向 [event_windows.dsource:158](Dillen-Game/assembly/interactions/display/event_windows.dsource#L158)。四个事件模板的 `EventOptionButton` 需结合动态选择验证 |
+| 纹理路径 | 6 个风险点：`GFX_button_war_overview`、`GFX_event_bg`、`GFX_unittype_icons` 和陆战、海战、殖民三个 Floater 背景 | 指声明原路径缺失，尚不等于所选界面实际缺图；需要继续核对替代资源和使用条件 |
+| 省份、天气与命令 | 建筑布局、Sprite、36×24 DDS 各 10 项；天气 6 个控件为条件显示，14 个天气图标声明入选；82 条命令声明匹配 | 仅证明声明关系，不证明天气模拟结果、实际像素和点击后结算 |
+
+事件扫描中的 `country_event=695`、`province_event=574`、决议 `entries=255` 是静态识别结果；不能与正式加载器的实例声明数直接相减。完整接入判定见[进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。
+
 ## 2026-12-21 集成复核
 
 以下是 12 月 17 日静态报告之后的增量。后文注明“尚未运行”的断言以当时为准，不替代本节的实测记录。

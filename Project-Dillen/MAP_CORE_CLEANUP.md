@@ -1,5 +1,9 @@
 # Dillen map-core consolidation — OpenHOI3 renderer handoff 2026/12/08
 
+> Historical handoff, not a build guide. Do not apply the archive or its removal
+> instructions to the current tree. The [native desktop](MAP_PORT_README.md)
+> now uses SDL3/OpenGL and an [offline graphics package](lib/map/prepare/RESOURCE_CONTRACT.md).
+
 ## Scope
 
 This change **removes Dillen's previous terrain, border, coastline, river and

@@ -1,5 +1,7 @@
 # Native Event/Decision semantic audit
 
+> 历史语义审计。以下数量和路径仅适用于各批次，当前装载范围见[正式会话](../Dillen-Game/assembly/game.dsession#L171)。事件、决议各按 `**/*.txt` 选源。静态候选数、运行时声明数、可执行效果数不可混用，见[接入进度记录表](../Project-Dillen游戏原生内容接入进度记录表.md)。
+
 ## 接线增量（2026-10-16，源码完成，未构建验收）
 
 - 用户确认恢复接线：Decision 的 potential 控制可见，allow 控制可用，提交前必须同时重验；显式空根块为 true，缺少字段仍报错。规则由布局的两条 commit_predicate 和 empty_predicate_true 声明，Kernel 不按旧字段名判断。Event 的空 trigger 与显式调用特例保持不变；未知字段和空嵌套逻辑块不因此放行。

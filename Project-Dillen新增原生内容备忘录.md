@@ -1,4 +1,8 @@
-# Shower of Flowers最终开发备忘录
+# Project Dillen 新增原生内容备忘录
+
+> **2026-12-25 维护说明**：这是作者的增补清单，红色标记表示规划中的未完成项，不是脚本加载或实局验收结果。内容如何挂载见[正式源目录](Dillen-Game/README.md)，执行缺口见[接入进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。本次未改变任何条目的完成状态。
+
+核对事件组时要查声明主体，不要只搜调用或根据编号区间推断完成。例如长城抗战的 [12206](Dillen-Game/events/SF_Anti_jap_grat_wall.txt#L85) 与 [390050](Dillen-Game/events/SF_Anti_jap_grat_wall.txt#L135) 在同一文件，而红军长征所列 [12212](Dillen-Game/events/SF_Anti_Koumingtang.txt#L28) 与两组都列出的 [390060](Dillen-Game/events/SF_Anti_Koumingtang.txt#L121) 在另一文件。登记或关闭条目时应注明已验证的触发条件、效果和书签；跨组引用不重复计算。
 
 **本次开发备忘录明确开发目标为以下两大类：**
 - **原生内容类**

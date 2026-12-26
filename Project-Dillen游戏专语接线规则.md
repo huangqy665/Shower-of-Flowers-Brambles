@@ -1,6 +1,14 @@
-# Dillen 外部 Authoring 格式（纵向切片 v1）
+# Project Dillen 游戏专语接线规则
 
-本文描述当前已接入 `FileCatalog → Parser Registry → Resolver → Registry → Runtime Compiler → Frozen Runtime Catalog` 的 Dillen 原生外部格式。
+**2026-12-25 核对。** 正式内容从 [game.dsession](Dillen-Game/assembly/game.dsession) 开始。下文的 `sample` 用例说明写法，不是必须加入正式会话的包。通用语法、加载选择和运行时可执行性需分别验证。
+
+| 阶段 | 入口与边界 |
+| --- | --- |
+| 选择来源 | `.dsession` 指定根规则集、扩展、时钟、路径、虚拟前缀及筛选；会话文件不是普通玩法包。见[声明式装配](Project-Dillen/docs/DECLARATIVE_ASSEMBLY.md) |
+| 解析 | [前端注册表](Project-Dillen/src/parser/frontend/language_frontend.cpp) 将路径分派到文档解析器。`.dsource` 用于声明原生来源、布局和语义，不是让内核猜测任意 `.txt` 的游戏含义。详见[原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md) |
+| 连接与准备 | `src/parser/connector` 处理绑定、语义下降和注册，`src/Initialization_Layer` 编排来源核验、构建或恢复冻结目录、历史投影和世界初始化。下文 Runtime Compiler 指准备阶段的编译器，不是逐 tick 编译 |
+| 正式执行 | 主体、角色、类型化输入进入已冻结的查询或命令。展示层读快照，效果通过权威事务提交。不得在 GUI、宿主或引擎按国家和游戏对象名另写规则 |
+| Lua | `.lua` 由同一前端生成模块，初始化时 `PrepareScripts`；`script_call` 只传值和接收声明类型的结果，不等同于受控 Script VM。接口、限制和实际调用见 [Lua 备忘录](Project-Dillen原生lua桥接备忘录.md) §23.4 |
 
 ## 1. 目录与扩展名
 
@@ -20,6 +28,10 @@
 | `static/definitions/**` | `.dstatic` | `static_definition` | `StaticDefinitionRegistry` |
 | `static/definitions/**` | `.dstatictable` | `static_definition_table` | `StaticDefinitionRegistry` |
 | `rulesets/**` | `.druleset` | `root_ruleset` / `extension_ruleset` | `RulesetComposer`、`RulesetRegistry` |
+| `entities/**` | `.dentitytable` | `entity_table` | 批量实体定义，见 §3.6 |
+| `relations/definitions/**` | `.drelationtable` | `relation_table` | 批量关系定义，见 §3.6 |
+| `spawns/**` | `.dspawntable` | `spawn_table` | 批量机制实例声明 |
+| 已选展示源 | `.dasset` | `presentation_asset` | 展示数据与绑定声明 |
 
 路径可以继续包含子目录。文件类型由虚拟路径和扩展名确定，根语句与文件类型不匹配会产生错误。
 
@@ -306,7 +318,7 @@ Definition 是在任何实例存在之前写的，所以它只能命名 Entity �
 绑定到不存在的实例不会被静默吞掉：读路径在运行期第一次求值时就报
 `read path target Mechanism field is missing` 并按 Failure Policy 记录 Fault。
 
-**运行期重绑定尚不存在**，见 `Project Dillen工程开发备忘录` C2 一节的理由。
+本节描述机制角色的装配期绑定。调用 Context 时显式传入角色或值参数并不重写机制实例的角色绑定，参见[声明式装配](Project-Dillen/docs/DECLARATIVE_ASSEMBLY.md)。
 
 ## 3.6 批量表格：`entity_table` 与 `relation_table`
 
@@ -461,7 +473,7 @@ Authoring 在 Package Lock 确定后展开被锁定包的全部具体静态 Defi
 Extension 仍需逐项声明，不能使用 `all` 绕过根规则的增项策略。
 未声明 `all` 的既有显式选择与闭包裁剪保持不变。
 已有原生文本可通过 `.dsource` 的 `definition` 接入同一系统，
-见 `NATIVE_SOURCE_LAYOUT.md` 的 Native static Definitions。
+见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md) 的 Native static Definitions。
 
 ## 4. Mechanism Definition
 
@@ -569,13 +581,13 @@ Native Source / Authoring Text / GUI Text
     → source-linked interaction structure or Authoring IR
 ```
 
-`*.dsource` 声明路径、互动项、身份字段、角色和逻辑词；原生文档保留未知字段、重复字段、原始顺序、结构化值与逐节点 Span。结构异常文档退回 token 保存并排除互动绑定，不由部分结构创建 Runtime 对象。详见 `NATIVE_SOURCE_LAYOUT.md`。
+`*.dsource` 声明路径、互动项、身份字段、角色和逻辑词；原生文档保留未知字段、重复字段、原始顺序、结构化值与逐节点 Span。结构异常文档退回 token 保存并排除互动绑定，不由部分结构创建 Runtime 对象。详见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md)。
 
-历史初始化新增声明式 `member`／`member_kind`，将标量赋值写入 Object 指定成员而不覆盖同级数据；可用 `provenance_component`／`provenance_field` 将来源、日期及缺失／未绑定状态写入普通 Object Component，随既有存档保存。关系默认严格解析，只有显式 `missing_target = report` 且声明来源字段时才允许记录缺失目标而不建伪实体。Root 的 `initial_entity_components` 按显式源包和 Entity 类型附着 Schema 默认值，不改共享 Entity 表或 Kernel。完整语法、冲突与初始化溯源边界见 `NATIVE_SOURCE_LAYOUT.md`；2026-10-15 已通过本切片 9 项定向测试，包括真实原生世界启动与保存／重载字节一致性，不代表全部历史机制或全量回归已验收。
+历史初始化新增声明式 `member`／`member_kind`，将标量赋值写入 Object 指定成员而不覆盖同级数据；可用 `provenance_component`／`provenance_field` 将来源、日期及缺失／未绑定状态写入普通 Object Component，随既有存档保存。关系默认严格解析，只有显式 `missing_target = report` 且声明来源字段时才允许记录缺失目标而不建伪实体。Root 的 `initial_entity_components` 按显式源包和 Entity 类型附着 Schema 默认值，不改共享 Entity 表或 Kernel。完整语法、冲突与初始化溯源边界见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md)；2026-10-15 已通过本切片 9 项定向测试，包括真实原生世界启动与保存／重载字节一致性，不代表全部历史机制或全量回归已验收。
 
 后续同日增量：静态生成 Entity 可用 `source_definition = yes` 直接保存其来源 Definition 引用；历史 `field` 可声明 Entity／Static Definition 身份解析，或通过 `set_member`／`erase_member` 对显式 Object 容器按源值键名初始化。均复用现有值、身份和事务系统；该批尚未接入嵌套实例。验收单列于工程 debug 备忘录 §4.44，不复用前一批 9/9 结论。
 
-随后接入 `.dsource assembly`：显式历史字段选择一个文件，递归节点按主体、文件与层级序号派生身份。所有候选在冻结前登记为 `instantiate_initially = no`，只对截止日期最后选中的树提交创建／字段／关系事务；日期变化不改变 Catalog 身份。未选文件不形成世界实体。显式 `unavailable_source = report` 允许缺失或损坏源保留未装配记录并继续启动，必须写入选择主体的来源 Object，不能把未装配视为零部队。语法与边界见 `NATIVE_SOURCE_LAYOUT.md`，该批结果见 debug §4.45。单位类型定义引用及未知业务仍未自动接线。
+随后接入 `.dsource assembly`：显式历史字段选择一个文件，递归节点按主体、文件与层级序号派生身份。所有候选在冻结前登记为 `instantiate_initially = no`，只对截止日期最后选中的树提交创建／字段／关系事务；日期变化不改变 Catalog 身份。未选文件不形成世界实体。显式 `unavailable_source = report` 允许缺失或损坏源保留未装配记录并继续启动，必须写入选择主体的来源 Object，不能把未装配视为零部队。语法与边界见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md)，该批结果见 debug §4.45。该批次不包含后续单位类型引用接线；来源是否齐全另见接入进度记录表。
 
 2026-10-16 军事人物增量使用通用记录历史：`state.item_path`＋`identity_from_key` 从同一文件提取独立主体，`timeline_field` 显式指定日期包装块；`record_definition_type`／`record_definition_prefix` 使日期历史只取静态 Definition 覆盖顺序中的同一获胜记录。`unavailable_structure = report` 按声明排除整个损坏文件，不装配半份人物，不放松字段类型检查。原生内容明确分离部长／军事人物身份，按记录 `country` 归属、按日期保存 `rank`，不推导死亡或任职资格；OOB `leader` 复用类型化关系与缺引用来源记录。详细验收单列于 debug §4.46。
 
@@ -609,7 +621,7 @@ content = {
 `{ integer_range = { begin = <Integer 表达式> end = <Integer 表达式> } }`
 生成半开区间 `[begin,end)` 的 List，步长为 1。两端相等为空列表；反向、类型不符或预算不足拒绝，分配前计入预算。可交给既有 `root = collection`，仍使用稳定 `{key,value}` 项，不引入战斗专用循环。
 
-Effect `sequence` 支持 `instantiate_graph = { nodes = { node = { entity_type = ... definition = ... ordinal = ... bind = first } } body = { ... } }`。节点使用既有 `instantiate_entity`，绑定名非空且唯一；先创建全部节点，再执行 `body`，以便声明内部引用和关系。最多 4096 个显式节点，绑定只在图块内可见，创建或初始化失败回滚整个事务。它不自动复制任意对象图，也不猜测关系或字段的业务含义。原生文件装配另见 `NATIVE_SOURCE_LAYOUT.md` 的 `instantiate_assembly`。
+Effect `sequence` 支持 `instantiate_graph = { nodes = { node = { entity_type = ... definition = ... ordinal = ... bind = first } } body = { ... } }`。节点使用既有 `instantiate_entity`，绑定名非空且唯一；先创建全部节点，再执行 `body`，以便声明内部引用和关系。最多 4096 个显式节点，绑定只在图块内可见，创建或初始化失败回滚整个事务。它不自动复制任意对象图，也不猜测关系或字段的业务含义。原生文件装配另见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md) 的 `instantiate_assembly`。
 
 ### 持久化整数抽样
 
@@ -625,8 +637,8 @@ Effect `sequence` 支持 `instantiate_graph = { nodes = { node = { entity_type =
 
 Event 的 id、Trigger、主体 Effect、选项及展示元数据使用同一个 CST 与声明式布局。`NativeInteraction::choices` 保留有序选项、显式身份与每个原始字段；未知条件/Effect 不会被丢弃，也不因此获得执行许可。通用 Event 布局已声明 `immediate` / `effect` 主体块和独立 `option_id` 身份字段。
 
-通用 `invoke_context` 可在暂存事务内同步调用已冻结 Context Program：显式目标、动态 String 身份、入口及类型化角色，调用时重验资格，前后读取本事务新值，共享预算／RNG／原子回滚；Algorithm 须声明 `read_own_writes = yes`。它不同于生成待选调用的 `call_context`，也不会替 AI 选择事件选项。完整语法和严格边界见 `docs/round11/context-invocation.md`。
+通用 `invoke_context` 可在暂存事务内同步调用已冻结 Context Program：显式目标、动态 String 身份、入口及类型化角色，调用时重验资格，前后读取本事务新值，共享预算／RNG／原子回滚；Algorithm 须声明 `read_own_writes = yes`。它不同于生成待选调用的 `call_context`，也不会替 AI 选择事件选项。完整语法和严格边界见 [上下文调用契约](Project-Dillen/docs/round11/context-invocation.md)。
 
 可选 `dillen::interaction_adapter` 的 `NativeInteractionPanel` 将这些数据接到已有 GUI 解释器：`Open` 持有共享原文并绑定显式主体/角色，`Refresh` 检查冻结程序来源及当前资格，`ResolveWidgets` 生成可点击的列表行，`BuildTextCommands` 使用相同列表状态生成随行滚动并裁剪的文字，`Submit` 经现有 GUI action bridge 调用冻结 ID 事务入口。GUI 绑定的窗口、列表、动作及数据前缀由调用方指定，不从游戏字段名推断；数据键大小写遵循源布局声明。主体 Effect 先于选择 Effect，失败整笔回滚并保留诊断；展示资格不替代提交重验。缺失身份、未绑定语义、过期/其他面板点击或文本摘要与冻结来源不符时只允许预览。
 
-`Dillen-Game/presentation/events` 是独立 Presentation Package，声明文本、本地化回调、图片和选项控件；图片须由显式 `.gfx` 资源声明提供，缺失资源产生诊断而非推断路径。同时显式挂载 `Dillen-Game/presentation/fonts`，提供控件声明的 `Arial14chi` 与既有字体回调。文本绘制支持自动折行、长词/UTF-8 分行、CRLF、空行、行距及裁剪。适配器和 GUI 包不进入 Standalone 的权威依赖闭包，也不在权威包图声明 Presentation 依赖。详细字段投影与调用边界见 `NATIVE_SOURCE_LAYOUT.md`；这不表示所有游戏操作符已绑定，也不包含事件派发/语义级重放。
+`Dillen-Game/presentation/events` 是独立 Presentation Package，声明文本、本地化回调、图片和选项控件；图片须由显式 `.gfx` 资源声明提供，缺失资源产生诊断而非推断路径。同时显式挂载 `Dillen-Game/presentation/fonts`，提供控件声明的 `Arial14chi` 与既有字体回调。文本绘制支持自动折行、长词/UTF-8 分行、CRLF、空行、行距及裁剪。适配器和 GUI 包不进入 Standalone 的权威依赖闭包，也不在权威包图声明 Presentation 依赖。详细字段投影与调用边界见 [原生来源布局](Project-Dillen/NATIVE_SOURCE_LAYOUT.md)；这不表示所有游戏操作符已绑定，也不包含事件派发/语义级重放。

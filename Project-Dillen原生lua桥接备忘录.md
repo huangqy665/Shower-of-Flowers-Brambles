@@ -1,6 +1,11 @@
 # Project-Dillen 原生 Lua 桥接备忘录
 
-2026-12-17 起，2026-12-21 续核 · 路径以仓库根为准。这里的桥接指现有解析、初始化、冻结目录和语义执行器之间的调用契约，不是第二套游戏宿主。文中的“挂载”“入口存在”“规则调用”“实局命中”是四件不同的事。
+2026-12-17 起，2026-12-21 实测，2026-12-25 静态复核 · 路径以仓库根为准。这里的桥接指现有解析、初始化、冻结目录和语义执行器之间的调用契约，不是第二套游戏宿主。文中的“挂载”“入口存在”“规则调用”“实局命中”是四件不同的事。
+
+**当前查法**：接口与调用约束见 §1～5，当前源码行号用 §23.4，历次运行命中用 §23.5，装配与后续修正分看 §23.6～23.8。§6 是早期调用快照，不能拿其分母和最新索引混算。
+
+- [正式会话](Dillen-Game/assembly/game.dsession) 的 `native_lua` 选取 `scripts/**/*.lua`（74 份），`common/defines.lua` 由另一源层显式选取。不能把 75 份 Lua 源文件都计作国家策略。
+- 对 `Dillen-Game` 下 `.d*` 文件扫描 `script_call = { entry = … }`，按「相对路径、入口名、行号」逐处对照 §23.4：42 个文件、275 处调用、143 个不同入口，未发现缺行或多余位置。复核的是声明，不是 275 次运行成功；没有启用 JEV 或加载模型。
 
 ## 一、架构和决策
 
@@ -78,9 +83,9 @@ script_call = {
 - 旧脚本的 `ForeignMinister_EvaluateDecision`、`ForeignMinister_Tick`、`ForeignMinister_Alignment`、`ForeignMinister_CallAlly`、`DiploScore_*`、`PoliticsMinister_Tick`、`IntelligenceMinister_Tick`、`TechMinister_Tick`、`ProductionMinister_Tick` 使用游戏内容内的适配对象。脚本侧暂存的命令是建议，专语按返回结果验证并提交。参考样例中由 C# Sim 计算的部分则由专语、游戏脚本共同实现；不能把它们算作旧 Lua 自带的宿主 API。
 - `common/on_actions.txt` → `common/static_content/on_actions.dsource` → `dillen.events.actions::initialize` 建立索引。实际调用例：`invoke_context = { namespace = dillen.events.actions identity = province target = site roles = { world = { scope_value = world } recipient = { scope_value = winner } source = { scope_value = loser } } inputs = { channel = on_battle_won } }`。国家通道改用 `identity = country`，如政变通道由实际目标国作为主体。按参考 `COnActions.cs` 取声明顺序首个满足条件者，不按表面数字当权重乱抽；缺 ID 明确跳过，绝不造事件。
 
-## 六、游戏脚本调用台账
+## 六、游戏脚本调用台账（早期快照，现行位置见 §23.4）
 
-以下路径相对 `Dillen-Game/`。正式专语直接引用 131 个入口、257 处调用。调用形式为 `script_call = { entry = 名称 returns = 返回类型 argument = 单值表达式 }`。花括号列实参对象一级键；点号表示取已有值帧。`map:` 指索引调用的单帧而非整批。嵌套结构、单位和原始来源见所列文件行号。`dillen.entry.lua` 还发布独立契约、JEV 和模块诊断入口，不能算作专语业务调用。
+以下路径相对 `Dillen-Game/`。此批次正式专语直接引用 131 个入口、257 处调用。调用形式为 `script_call = { entry = 名称 returns = 返回类型 argument = 单值表达式 }`。花括号列实参对象一级键；点号表示取已有值帧。`map:` 指索引调用的单帧而非整批。嵌套结构、单位和原始来源见所列文件行号。`dillen.entry.lua` 还发布独立契约、JEV 和模块诊断入口，不能算作专语业务调用。
 
 调用记录来自 `build/frontend-test/native-graphics-<标签>.err` 的 `DILLEN_LUA call=… status=ok`，本次汇总 66 次完整运行（`volley6`、`volley6(契约)`、`weather4`、`volley5`、`encounter41e`、`carrier1`、`tradecheck36`、`monthly41a`、`ten41a`、`laws44b`、`strategy33a`、`strategy36a`、`strategy41a`、`rank44`、`strategy46a`、`strategy49a`、`spyphase2`、`shatter1`、`shatter1(契约)`、`intel44b`、`support6`、`shatter4`、`shatter4(契约)`、`shatter7`、`shatter7(契约)`、`tokyoload2`、`seameet11`、`seaLanding4`、`tokyoload3`、`seaLanding5`、`fear36a`、`fear44a`、`tokyoload9`、`hold41b05`、`hold33`、`hold33(契约)`、`airagents1`、`airagents1(契约)`、`airbase44c`、`ai-base-cases`、`ai-base-cases(契约)`、`airbase44d`、`strike44b`、`strike-cases`、`strike-cases(契约)`、`strike-33c`、`strike-36c`、`strike-41c`、`strike-46c`、`strike-49c`、`fleetchecks2`、`fleetchecks2(契约)`、`sector41a`、`sector44a`、`sector49a`、`pursue41b`、`raids41a`、`raidchecks`、`raidchecks(契约)`、`coast41c`、`assign41b`、`districtcheck`、`districtcheck(契约)`、`transfer49valid`、`finalgui21`、`finalgui21(契约)`、`replay1`、`replay8`、`latebook-36z`、`latebook-41z`、`latebook-44z`、`latebook-46z`、`latebook-49z`、`complete21`、`nearest-assembly21`、`nearest41`、`nearest44`、`english21`）。统计含预览、缓存命中，不是事务提交次数。带“契约”的计数是独立探针直接调用，和正常业务调用互斥。131 个正式入口在上述工况中有成功记录，其中 115 个有非契约调用。未命中只说明没有这些调用记录；已命中也不能证明所有分支或同一入口的所有声明位置都跑过。
 
@@ -643,7 +648,7 @@ script_call = {
 - `native-graphics-insurgent41d`：`gui_renderer_smoke --desktop-session Dillen-Game/assembly/game.dsession --opening-country`，启用 `DILLEN_SMOKE_NETWORK`、`DILLEN_SMOKE_NETWORK_AI`、`DILLEN_SMOKE_NETWORK_HOURS` 及 `DILLEN_SMOKE_SCRIPT`（均设为 1，DILLEN_WORKER_THREADS=8，DILLEN_INITIALIZATION_MODE=memory，DILLEN_LUA_TRACE、DILLEN_CLOCK_PROFILE、DILLEN_CONTENT_AUDIT 均为 1）。脚本契约核对未满/恰好门槛、敌对前线与远征派出者、无变更不重发、一个组织在 25 个有效省时积累、第 26 个有效省加入时扩散。随后将两处任务都设为 revolt，临时交给 AI，逐小时检查两个网络的任务与日序。1–23 时均为 build_up（708440），24 时均为 revolt（708441）。不能用首次命令替代日结后的命令，也不能由此断言已实际生成部队。初版 41b 把首次决定当作 24 小时恒值；41c 在结算事件后才还原玩家，触发额外事件阻挡菜单。最终版在完成第 24 小时后、处理计划事件前恢复玩家，实际选择 193904，未自动关窗或跳过门禁；保存 187548990 字节、读回文件哈希，退出码 0。世界重新载入另见 §22。
 - 在 §19.3 的取样上增加 `objectives41b / rising41g / volunteer41j / district41h / insurgent41a`，当前三个声明后缀中共有 275 处直接调用、143 个不同入口。剔除契约区后，日志并集命中 143/143 个名称。新增的六个名称为 `agents_objectives` 和本节、§22 的五个 `resistance_*`。这是**跨版本、含构造初值和显式调用的入口名统计**，不是 275 个位置、151 个已注册导出、全部历史分支或运行性能的验收。
 
-### 23.4 当前调用位置索引
+### 23.4 当前调用位置索引（2026-12-25 逐处复核）
 
 §6 为较早快照，参数与规则变化见 §§15–23。以下从当前 Dillen-Game 的 dsource、dalgorithm、dasset 重扫，按位置排序，冒号前为文件内行号。没有在下表重复计算多处使用的同名入口。
 

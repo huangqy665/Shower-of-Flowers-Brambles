@@ -1,6 +1,12 @@
 # Project Dillen 核心函数表
 
-核对日期：2026-12-24（当前工作树）。按源码与 CMake 目标整理，覆盖 17 个模块、350 个文件、536 组入口。
+**第一次核对日期：2026-12-24**
+
+**第二次核对日期：2026-12-25**（静态核对：536 行、1,280 个符号、1,840 处源码链接及 41 处文内链接；不代表动态调用覆盖率。）
+
+按源码与 CMake 目标整理，覆盖 17 个模块、350 个文件、536 组入口。
+
+架构与版本边界见[核心设计方案](Project-Dillen核心设计方案.md)，业务是否已接入及其验证范围见[原生内容接入进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。第二列路径相对 `Project-Dillen/`，链接以仓库根为起点，源码移动或行号变化时应连同第二部分的调用链一起核对。
 
 **[跳到调用链](#dillen-chains)**：[入口分流](#dillen-flow-1) · [内容编译](#dillen-flow-2) · [选期与缓存](#dillen-flow-3) · [调度与 Lua](#dillen-flow-4) · [事务与查询](#dillen-flow-5) · [存读与回放](#dillen-flow-6) · [GUI 交互](#dillen-flow-7) · [地图打包](#dillen-flow-8) · [帧与拾取](#dillen-flow-9)
 
@@ -575,7 +581,7 @@
 
 ## 二、整体调用关系链
 
-**先分清四个对象**：`FrozenRuntimeCatalog` 回答“有哪些定义、程序和槽位”；`AuthoritativeWorld` 保存“现在的状态”；`WorldQuerySnapshot` 是某次发布的只读世界；`RenderSnapshot` 只携带呈现一帧所需的数据。单个 GUI 点击不会直接改世界，GL 也不遍历权威存储。
+**四大核心设计模块**：`FrozenRuntimeCatalog` 回答“有哪些定义、程序和槽位”；`AuthoritativeWorld` 保存“现在的状态”；`WorldQuerySnapshot` 是某次发布的只读世界；`RenderSnapshot` 只携带呈现一帧所需的数据。单个 GUI 点击不会直接改世界，GL 也不遍历权威存储。
 
 ```text
 Launcher/main.cpp
@@ -587,9 +593,6 @@ Launcher/main.cpp
 读取方向：AuthoritativeWorld → WorldQuerySnapshot → 桌面模型与地图投影
          → RenderSnapshot → SDL / OpenGL → 下一轮输入
 ```
-
-下文的箭头表示调用或产物移交，分支标明触发条件。图形包导出是另一条提前返回的路径，不经过游戏帧循环。
-
 <a id="dillen-flow-1"></a>
 
 ### 1. 编译目标与入口分流

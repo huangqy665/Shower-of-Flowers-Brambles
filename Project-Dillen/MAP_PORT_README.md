@@ -4,11 +4,11 @@
 
 ## 构建和启动
 
-仓库根执行（示例为 Windows x64、VS 2022、CMake、.NET 8 SDK 在 PATH）。只需一套构建目录。若已有离线图形包，构建 C++ 时可以省略 `DILLEN_GRAPHICS_SESSION`，改建 `project_dillen_cli` 并在启动时指定匹配的包。此时配置和运行均不需要 .NET。
+仓库根执行（Windows x64、VS 2022、CMake、.NET 8 SDK 在 PATH）。以下路径与 [play.cmd](../Dillen-Game/play.cmd) 对齐。已有其他构建树时可以复用该树并直接执行其程序，不要为了匹配脚本重复构建。使用已经生成的匹配图形包时，可在未设置 `DILLEN_GRAPHICS_SESSION` 的构建树只建 `project_dillen_cli`，用 `--graphics-package` 指定包，此时不需要 .NET。
 
 ```powershell
 $session = (Resolve-Path Dillen-Game/assembly/game.dsession).Path
-$build = 'build/frontend-test'
+$build = 'Project-Dillen/build/frontend-test'
 cmake -S Project-Dillen -B $build -G 'Visual Studio 17 2022' -A x64 -DDILLEN_BUILD_MAP_RENDERER=ON "-DDILLEN_GRAPHICS_SESSION=$session" -DBUILD_TESTING=ON
 cmake --build $build --config Release --target project_dillen_graphics --parallel 10
 & "$build/bin/Release/project-dillen.exe" --window --session $session
@@ -16,11 +16,11 @@ cmake --build $build --config Release --target project_dillen_graphics --paralle
 
 配置了 `DILLEN_GRAPHICS_SESSION` 的桌面构建可直接双击 `project-dillen.exe` 进入主菜单。无参数启动和单独指定 `--window` 时，默认会话相对可执行文件定位，不依赖当前工作目录。显式指定 `--window --session <文件>` 可覆盖默认会话；单独传入 `--session <文件>` 仍进入命令行模式。
 
-也可以在 `Project-Dillen` 使用配置预设 `dillen-map-renderer-windows-x64` 和构建预设 `dillen-map-renderer-windows-x64-release`。图形包和可执行文件在同一配置目录，游戏内容和初始化层缓存另计。构建和运行应使用同一 `DILLEN_INITIALIZATION_CACHE`。没有发行包时不会尝试现场运行编译器。
+另一种方式是在 `Project-Dillen` 使用配置预设 `dillen-map-renderer-windows-x64` 和构建预设 `dillen-map-renderer-windows-x64-release`。对应程序为 `Project-Dillen/build-render/bin/Release/project-dillen.exe`，并非 `play.cmd` 查找的路径。两种构建方式都将 `map.dgl` 放在可执行文件旁；构建和运行应使用同一 `DILLEN_INITIALIZATION_CACHE`。缺少图形包时不会尝试现场运行编译器。
 
 | 参数 | 用途 |
 | --- | --- |
-| `--session FILE` | 声明会话，未配置默认会话或导出地图输入时必需。初始日期默认读声明；`--date YYYY.M.D` 可以指定日期。 |
+| `--session FILE` | 桌面未配置默认会话或导出地图输入时必需。桌面初始日期读 `desktop_view.initial_date`，可用 `--date YYYY.M.D` 覆盖。进入无窗 CLI 新建带时钟的世界时须显式传 `--date`。 |
 | `--content-root DIR` | 覆盖会话素材根目录。 |
 | `--graphics-package FILE` | 默认加载可执行文件旁的 `map.dgl`。 |
 | `--mode ID` | 选择一个已声明图层。 |

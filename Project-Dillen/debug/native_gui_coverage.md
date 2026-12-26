@@ -1,6 +1,8 @@
 # Dillen 原生 GUI 覆盖审计
 
-2026-12-17 共享工作区快照。**结论：省份建筑的十条静态图标链可追到实际 DDS；省份天气六控件被显式隐藏。** 这是源文件审计，不是正式会话成功启动、实际像素或可玩性验收。并行修复后以重跑结果为准。下文游戏路径相对 `Dillen-Game/`，参考路径相对 `OpenHOI3-main/`。
+**2026-12-25 重跑：** 115 份 GUI/GFX 与 1 份布局声明摘要均匹配。所选 2,804 个节点中结构可追 2,338 个，未追到 466 个。十种建筑纹理有对应文件；六个省份天气控件现为条件显示，不能再按原报告判为一律隐藏。当前明细及判定口径见[原生 GUI 接线核查](../../Project-Dillen原生GUI接线核查.md)。
+
+下文保留 2026-12-17 静态清单作对照，不是正式会话启动、实际像素或可玩性验收。游戏路径相对 `Dillen-Game/`，参考路径相对 `OpenHOI3-main/`。
 
 ## 复跑与全量清单
 
@@ -28,7 +30,7 @@ rg --no-ignore -n 'ShowForProvince|half =|GFX_provinceview_|SetFrame' OpenHOI3-m
 
 去掉 `--match` 即该视图全量。`files` 给出选源状态、路径、加载顺序、资产和会话位置、载荷摘要及物理节点计数；`windows` 含嵌套窗口和独立模板；`widgets` 给出角色、显隐、路径、变体、类型、布局与覆盖绑定位置、有效声明和静态图标状态。`edges` 是入口、列表及模板边；`groups` 是桌面查询组中 asset/interaction 的声明位置和条件；`providers` 是数据候选来源，不是执行日志。`issues` 是定向复核清单，不含所有显式隐藏及未匹配数据键。候选不是失败码。
 
-## 基线与口径
+## 2026-12-17 基线与口径（历史对照）
 
 | 分母 | 本次读数 |
 |---|---|
@@ -43,9 +45,9 @@ rg --no-ignore -n 'ShowForProvince|half =|GFX_provinceview_|SetFrame' OpenHOI3-m
 
 `presentation/interface` 未选的 15 个普通 GUI（省略后缀）：`battleplansinterface`、`brigadeview`、`cgm`、`chat`、`convoys`、`credits`、`election`、`event_province_window`、`hoi3ledgericons`、`lendlease`、`metaserver`、`nudge`、`orders`、`settings`、`unitpanel`。另 3 个是 `presentation/decisions/assets/decision_binding.gui`、`presentation/gfx/interface/country_technology.gui`、`presentation/runtime_gui/assets/runtime_gui.gui`。这是**文件**差集，不是缺失玩法数。例如 `orders.gui` 未选，但 `assembly/statistics/military_panel.gui:45`、`:158` 及 `air_orders_panel.gui:24` 另声明了订单窗口；`unitpanel.gui` 未选不妨碍 `unitpanel.gfx` 被加载。不能据此整批注册。
 
-## 优先复查
+## 2026-12-17 优先复查项（历史对照）
 
-### 1. 省份天气：有资源，正式 GUI 明确关掉了控件
+### 1. 省份天气：当时六个控件隐藏，当前已改为条件显示
 
 - `presentation/interface/province_interface.gui:519` 起为 `day_night`、`weather_icon`、`temperature_txt`、`wind_icon`、`wind_status`、`ground_status_icon`。`assembly/province/province_display.gui:32` 起六条有效 `visibleWhen = no`，未见对应有效帧、文本或进度数据源。原 GUI 温度字面值不是模拟数据。`assembly/bindings/province/assets/view.dasset:74` 起也列 hidden，但它是 `native_province_panel` 元数据，单列为 `panel-hidden`，不据此推断桌面再次执行隐藏。
 - `presentation/interface/province_interface.gfx:39`、`:54`、`:62`、`:78` 中昼夜 2 帧、天气 7 帧、地面 3 帧和风图标文件可读到路径；风条用非 `GFX_` 名 `supply_progress`，来自 `unitpanel.gfx:739` 的两份纹理，经 `desktop_unit_sprites.dasset:4` 选入。不要补造资源。

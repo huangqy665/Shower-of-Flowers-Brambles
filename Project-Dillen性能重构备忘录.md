@@ -1,5 +1,18 @@
 # Project-Dillen 性能重构备忘录
 
+## 2026-12-25 复现入口与版本核对
+
+本次核对代码及构建配置，**未重新计时或测内存**。下方各节是独立的历史对照，不把更换宿主前的版本、启动耗时、日结耗时和静态画面帧时混为一个基线。
+
+| 要测的阶段 | 现行入口 | 对照必须固定的条件 |
+| --- | --- | --- |
+| 解析、冻结目录和历史准备 | [会话加载](Project-Dillen/src/Initialization_Layer/session_declaration_loader.cpp#L53) → [准备逻辑](Project-Dillen/src/Initialization_Layer/session_builder.cpp) → [产物存储](Project-Dillen/src/Initialization_Layer/product_store.cpp#L45) | 同一构建、会话和输入；记录 `DILLEN_INITIALIZATION_CACHE` 与 `DILLEN_INITIALIZATION_MODE`。可持久化时 `refresh` 强制重建、`required` 缺产物则失败、`auto` 允许回退、`memory` 不使用持久化缓存。模式不等于实测命中 |
+| 日期世界 | `content.pack`、`history.pack` 与 `world-<摘要>` 为不同产物；[日期世界键](Project-Dillen/src/Initialization_Layer/product_store.cpp#L79) 包括日期、时钟及事件保留策略 | 正式声明未指定 `preview_until`，且 `require_native_binding`、`retain_all_sources`、`retain_events` 都为 `no`。有暂停点或保留策略不同的工具会话不能按正式会话推断缓存行为 |
+| 无窗初始化与运行 | 同一 [正式会话](Dillen-Game/assembly/game.dsession) 和日期，`--initialize-only` 要求无延迟任务，`--no-prompt` 结合命令输入才可验证后续推进 | 分开记录准备、日期装配、开始、小时与日界；除完成 tick 数，还需检查机制 Fault 和业务状态。12 月 21 日的 AI 反例见下文，不能靠时钟仍走判断正常 |
+| 图形准备与桌面 | [构建与启动](Project-Dillen/MAP_PORT_README.md)；当前离线写入和原生读入均为 `DILGL004`，包含图标锚点。下文 `DILGL003` 是当时版本 | 离线打包、首帧前 GL 编译与上传、交互帧耗时分开统计。历史 `build/frontend-test` 为本地构建路径，不是仓库随附的可执行文件或日志 |
+
+运行时存档格式为 v8；存档、初始化产物和地图包不可互相替代。性能指标与内容缺口分开维护，见[接入进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。
+
 ## 2026-12-16 独立初始化层
 
 本轮以 `0a9eb8df2` 为旧结构对照。目标是把编译结果、图形资源准备、开局历史和世界物化从正式运行路径分离；保持游戏专语为业务来源，不重建 apps，不更换图形宿主。以正式 Release 游戏无窗入口验证，不能把菜单就绪、首次开局、读档、日结或 GPU 帧时相互替代。
