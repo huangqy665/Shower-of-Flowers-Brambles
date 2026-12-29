@@ -456,7 +456,7 @@ theatre = {
 			location = 5825
 			leader = 60282 # Murray M.M.
 			regiment = { type = infantry_brigade name = "第27'猎狼犬'步兵团" historical_model = 5 }
-			regiment = { type = infantry_brigade name = "第35’仙人掌'步兵团" historical_model =  }
+			regiment = { type = infantry_brigade name = "第35’仙人掌'步兵团" }
 			regiment = { type = infantry_brigade name = "第298步兵团" historical_model = 5 }
 			regiment = { type = artillery_brigade historical_model = 3 }
 			regiment = { type = artillery_brigade historical_model = 3 }
@@ -515,7 +515,6 @@ theatre = {
 		regiment = { type = garrison_brigade name = "第1约翰逊岛步兵团" experience = 60 historical_model = 3 }
 		regiment = { type = garrison_brigade name = "第1约翰逊岛步兵团" experience = 60 historical_model = 3 }
 	}
-}
 
 armygroup = {
 	name = "美国远东军事部队"

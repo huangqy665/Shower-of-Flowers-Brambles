@@ -1404,7 +1404,6 @@ army = {
 		location = 5664
 		regiment = { type = hq_brigade name = "绥署长官部" historical_model = 4 }
 		regiment = { type = cavalry_brigade name = "长官部守备" strength = 20 historical_model = 1 }  
-		division= {
 corps = {
 	       	name = "整编第44师"				
 	location = 5621
@@ -1742,6 +1741,7 @@ regiment = { type = infantry_brigade experience = 40 builder = USA historical_mo
                  }  
            }   
       }
+	}
 armygroup = {
 	       	name = "北平行营"				
 	location = 4979	

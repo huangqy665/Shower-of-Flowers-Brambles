@@ -351,6 +351,7 @@ theatre = {
                                }
                       }
             }
+	}
 armygroup = {
         name = "日本侵华海军"
 	location = 5474
@@ -364,6 +365,7 @@ armygroup = {
 	ship = { type = destroyer name = "第2驱逐舰支队" experience = 60 historical_model = 3 }
 	ship = { type = destroyer name = "第3驱逐舰支队" experience = 60 historical_model = 3 }
         ship = { type = submarine name = "第1潜艇分队" experience = 60 historical_model = 3 } 
+}
 }
 }
 theatre = {
@@ -906,6 +908,8 @@ navy = {
 	base = 5315
 	location = 5315
 	ship = { type = destroyer name = "第20驱逐舰支队" historical_model = 1 }
+}
+	}
 }
 theatre = {
 	name = "关东军"

@@ -11,11 +11,8 @@ source_layout = {
         name = game.commander_records
         pattern = leaders/**/*.txt
         content_type = game.commander_records
-        mode = document_or_tokens
+        mode = document
         text_encoding = GBK
-        source_repair = { file = leaders/JAP.txt line = 4608 match = "******追加*" replace = "#******追加*" }
-        source_repair = { file = leaders/JAP.txt line = "10986,10998,11012,11024,11037,11050,11063,11075,11087,11099,11111,11124,11137,11150,11163,11176,11190,11204,11216,11229,11244,11259,11271,11283,11295,11307,11322,11335,11348,11360,11372,11384,11397,11412,11426,11440,11455,11468,11482,11494,11507,11522,11536,11550,11563,11576,11588,11602,11616,11630,11646,11659,11672,11686,11698,11712,11725,11738,11750,11763,11777,11790,11803,11817,11829" match = "maxskill" replace = "max_skill" }
-        unavailable_structure = report
         definition = {
             type = dillen.commander.definition
             schema_version = 1

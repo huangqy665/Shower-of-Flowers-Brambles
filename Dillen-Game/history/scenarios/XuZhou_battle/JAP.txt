@@ -247,7 +247,7 @@ civil_law = repression
 	neutrality = 30
 } # Anti-Comintern Pact
 1938.1.1 = {
-capital = capital = 5494
+capital = 5494
 oob = "scenarios/XuZhou_battle/JAP_OOB.txt"
 } # Anti-Comintern Pact
 1938.9.1 = {
@@ -854,7 +854,7 @@ oob = "scenarios/XuZhou_battle/JAP_OOB.txt"
 	total_exploitation = USA
 }
 1942.6.9 = {
-	remove_counntry_flag = the_destiny
+	clr_country_flag = the_destiny
 }
 1943.2.1 = { oob = "JAP_TheTideHasTurned.txt"
 	infantry_theory = 7.5

@@ -25,7 +25,7 @@ armygroup = {
 					regiment = { type = artillery_brigade experience = 60 name = "第285炮兵团" experience = 60  historical_model = 2 }
 			regiment = { type = anti_tank_brigade experience = 60 name = "第208反坦克团" experience = 60  historical_model = 2 }
 			regiment = { type = engineer_brigade name = "第223工兵团" experience = 55 historical_model = 1 }
-			regiment = { type = cavalry_brigadeR name = "第153骑兵团" experience = 55 historical_model = 1 }
+			regiment = { type = cavalry_brigade name = "第153骑兵团" experience = 55 historical_model = 1 }
 				}
 	 division = {
 				name = "第122步兵师"
@@ -36,7 +36,7 @@ armygroup = {
 					regiment = { type = artillery_brigade experience = 60 name = "第290炮兵团" experience = 60  historical_model = 2 }
 			regiment = { type = anti_tank_brigade experience = 60 name = "第161反坦克团" experience = 60  historical_model = 2 }
 			regiment = { type = engineer_brigade name = "第276工兵团" experience = 55 historical_model = 1 }
-			regiment = { type = cavalry_brigadeR name = "第163骑兵团" experience = 55 historical_model = 1 }
+			regiment = { type = cavalry_brigade name = "第163骑兵团" experience = 55 historical_model = 1 }
 				}
 			}
 			division = {
@@ -48,7 +48,7 @@ armygroup = {
 					regiment = { type = artillery_brigade experience = 60 name = "第143炮兵团" experience = 60  historical_model = 2 }
 			regiment = { type = anti_tank_brigade experience = 60 name = "第143反坦克团" experience = 60  historical_model = 2 }
 			regiment = { type = engineer_brigade name = "第14工兵团" experience = 55 historical_model = 1 }
-			regiment = { type = cavalry_brigadeR name = "第143骑兵团" experience = 55 historical_model = 1 }
+			regiment = { type = cavalry_brigade name = "第143骑兵团" experience = 55 historical_model = 1 }
 				}
 			division = {
 					name = "第52步兵师"
@@ -58,7 +58,7 @@ armygroup = {
 					regiment = { type = infantry_brigade name = "第58步兵团" historical_model = 2 organisation = 10 }
 					regiment = { type = artillery_brigade experience = 60 name = "第158炮兵团" experience = 60  historical_model = 2 }
 			regiment = { type = anti_tank_brigade experience = 60 name = "第54反坦克团" experience = 60  historical_model = 2 }
-			regiment = { type = cavalry_brigadeR name = "第62骑兵团" experience = 55 historical_model = 1 }
+			regiment = { type = cavalry_brigade name = "第62骑兵团" experience = 55 historical_model = 1 }
 				}
 				division= {
 			name = "第1坦克师"
@@ -562,6 +562,7 @@ army = {
 						regiment = { type = sp_artillery_brigade experience = 60 name = "第480榴弹炮团" historical_model = 2 }
 					regiment = { type = anti_air_brigade experience = 60 name = "第405高射炮团" experience = 60  historical_model = 2 }
 			}
+			}
 			corps = {			
 			 name = "第99步兵军"		
 			 location = 782	
@@ -611,4 +612,5 @@ army = {
 			}		
 		}
 	}
+}
 }

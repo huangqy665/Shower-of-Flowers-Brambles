@@ -1036,7 +1036,6 @@ corps = {
 	}
 	division= {
 		name = "第一二三师"
-                 leader = 
 		location = 5569
                 expeditionary_owner = CSC
 		regiment = { type = militia_brigade name = "三六七旅" historical_model = 0 }
@@ -1044,7 +1043,6 @@ corps = {
 	}
 	division= {
 		name = "第一二四师"
-                       leader = 
 		location = 5569
                 expeditionary_owner = CSC
 		regiment = { type = militia_brigade name = "三七零旅" historical_model = 0 }
@@ -1212,13 +1210,12 @@ corps = {
 		name = "第一三五师"
 		location = 7457
                 expeditionary_owner = CSC
-		expeditionary_owner = CSC
 		regiment = { type = militia_brigade name = "十三旅" historical_model = 0 }
 		regiment = { type = militia_brigade name = "十四旅" historical_model = 0 }
 	}
 }
 }
-}
+	corps = {
         name = "国民革命军第60军"
         leader = 4000102   		
         location = 7520	

@@ -31,6 +31,7 @@
 			               regiment = { type = militia_brigade name = "第1051团" experience = 15 historical_model = 1 }
 			               regiment = { type = infantry_brigade name = "第1052团" experience = 15 historical_model = 1 }			               
                                                               }
+	}
                          division = {
 		                              name = "皖西地方武装"
 		                              location = 5469
@@ -66,4 +67,5 @@
 		                          location = 5594
 		                          regiment = { type = militia_brigade historical_model = 0 }
 		                          regiment = { type = militia_brigade historical_model = 0 }
-                                                        }		            		
+                                                        }
+}

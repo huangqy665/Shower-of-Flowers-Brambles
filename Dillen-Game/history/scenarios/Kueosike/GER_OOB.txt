@@ -322,7 +322,7 @@ theatre = {
 		name = "第41装甲军"
 		location = 1941 # Riga
 		leader = 665 # Br鋗er	
-		regiment = { type = hq_brigade name = "第41装甲军司令部" historical_model = 0 }sp_artillery_brigade }
+		regiment = { type = hq_brigade name = "第41装甲军司令部" historical_model = 0 }
 		regiment = { type = artillery_brigade experience = 60 name = "第64炮营、第424炮营" historical_model = 2 }
 		regiment = { type = artillery_brigade experience = 60 name = "第427炮营、第616炮营" historical_model = 2 }
 		regiment = { type = rocket_artillery_brigade experience = 60 name = "第53重火箭炮团" historical_model = 2 }
@@ -802,7 +802,7 @@ army = {
 					regiment = { type = GER_ss experience = 80 name = "党卫军第5装甲掷弹兵团" historical_model = 5 }
 					regiment = { type = GER_ss experience = 80 name = "党卫军第6装甲掷弹兵团" historical_model = 5 }
 					regiment = { type = anti_tank_brigade experience = 80 name = "党卫军第3反坦克营" historical_model = 4 }
-					regiment = { type = heavy_armor_brigade? experience = 80  historical_model = 8 }
+					regiment = { type = heavy_armor_brigade experience = 80  historical_model = 8 }
 			}
 	} 
 }

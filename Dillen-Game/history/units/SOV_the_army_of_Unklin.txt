@@ -38,7 +38,6 @@ armygroup = {
 					regiment = { type = infantry_brigade name = "第1061步兵团" historical_model = 2 organisation = 10 }
 					regiment = { type = infantry_brigade name = "第52步兵团" historical_model = 2 organisation = 10 }
 				}
-			}
 			division = {
 					name = "第50步兵师"
 					location = 1351
@@ -330,5 +329,4 @@ regiment = { type = infantry_brigade name = "第1174步兵团" historical_model = 2 
 				regiment = { type = cavalry_brigade  experience = 55 historical_model = 1 }
 			}
 			}
-}
 }

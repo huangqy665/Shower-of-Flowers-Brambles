@@ -1,7 +1,7 @@
 armygroup = {				
 		 name = "国民革命军第十八集团军"			
 		 location = 7417			
-		 leader = 76312   Zhu De			
+		 leader = 76312 # Zhu De
 		 regiment = { type = hq_brigade name = "第十八集团军总司令部" experience = 40 historical_model = 1 }			
 		 regiment = { type = chc_gundam name = "八路军总部特务团" experience = 30 historical_model = 1 }
 		 regiment = { type = artillery_brigade name = "八路军总部炮团" experience = 30 historical_model = 1 }

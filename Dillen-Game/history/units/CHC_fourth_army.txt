@@ -487,7 +487,8 @@
 				location = 7139		
 				regiment = { type = infantry_brigade name = "第3步兵旅" experience = 30 historical_model = 3 }	
 				regiment = { type = infantry_brigade name = "第4步兵旅" experience = 30 historical_model = 3 }		
-			}			
+			}
+		}
                         corps = {
                         name = "东北野战军特种兵司令部"		
 			location = 7139	
@@ -530,4 +531,5 @@
 				regiment = { type = armor_brigade name = "战车第3大队" experience = 30 historical_model = 3 }	
 			}
 	}		
+}
 }

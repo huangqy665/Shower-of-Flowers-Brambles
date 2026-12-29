@@ -2,7 +2,7 @@
 country_event = {
          id = 1     
          fire_only_once = yes
-         tirgger = {
+         trigger = {
                tag = CHI  
                JAP = { controls = 6070 
                       controls = 7610 
@@ -21,7 +21,7 @@ country_event = {
 country_event = {
          id = 2  
          fire_only_once = yes
-         tirgger = {
+         trigger = {
                tag = CHI
                JAP = { controls = 6070 
                       controls = 7610 
@@ -85,7 +85,7 @@ country_event = {
 country_event = {
          id = 3   
          fire_only_once = yes
-         tirgger = {
+         trigger = {
                tag = JAP         
                JAP = { controls = 6070 
                       controls = 7610 
@@ -103,10 +103,10 @@ country_event = {
                  load_oob = "JAP_SA1944.txt"
         }
 }
-country_enent = {
+country_event = {
          id = 4  
          fire_only_once = yes
-         tirgger = {
+         trigger = {
                tag = ENG        
                JAP = { controls = 6070 
                       controls = 7610 

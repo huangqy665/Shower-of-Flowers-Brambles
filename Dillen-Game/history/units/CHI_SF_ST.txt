@@ -161,6 +161,7 @@ division= {
 				regiment = { type = infantry_brigade experience = 15 historical_model = 1 }
 				regiment = { type = infantry_brigade experience = 15 historical_model = 2 }
 }
+			}
 corps = {
 		name = "税警总团"
 		location = 14181
@@ -277,6 +278,7 @@ corps = {
 				regiment = { type = infantry_brigade experience = 15 historical_model = 2 }
 			}
 		}
+	}
 	}
 	armygroup = {
 		name = "左翼作战军"

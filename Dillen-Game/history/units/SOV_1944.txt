@@ -601,6 +601,7 @@ regiment = { type = sp_artillery_brigade experience = 60 name = "第106榴弹炮兵旅
     }
 		}
 	}
+	}
 	armygroup = {
 		name = "卡累利阿方面军"
 		location = 240
@@ -608,7 +609,6 @@ regiment = { type = sp_artillery_brigade experience = 60 name = "第106榴弹炮兵旅
 		regiment = { type = hq_brigade name = "卡累利阿方面军" experience = 60  historical_model = 2 }
 regiment = { type = rocket_artillery_brigade experience = 60 name = "第44近卫迫击炮团" historical_model = 2 }
 			regiment = { type = anti_air_brigade experience = 60 name = "第32、298独立防空炮营" historical_model = 2 }
-		}
 		army = {
 			name = "第14合成集团军"
 			location = 59
@@ -852,6 +852,7 @@ army = {
 						regiment = { type = sp_artillery_brigade experience = 60 name = "第480榴弹炮团" historical_model = 2 }
 					regiment = { type = anti_air_brigade experience = 60 name = "第405高射炮团" experience = 60  historical_model = 2 }
 			}
+			}
 			corps = {			
 			 name = "第99步兵军"		
 			 location = 782	
@@ -936,6 +937,7 @@ army = {
 	location = 782
 	wing = { type = interceptor  name = "第324歼击机师" historical_model = 1 experience = 65 }
 }  
+	}
 	}
 	}
 	armygroup = {
@@ -1282,7 +1284,6 @@ army = {
 					regiment = { type = infantry_brigade experience = 45 historical_model = 7 }
 				}
 			}
-		}
 		army = {
 			name = "第43集团军"
 			location = 1446
@@ -1436,6 +1437,7 @@ air = {
 }  
 	}
 		}
+	}
 	armygroup = {
 		name = "波罗的海第2方面军"
 		location = 1066
@@ -3196,6 +3198,7 @@ regiment = { type = engineer_brigade experience = 60 name = "第41摩托化工程兵旅"
 	regiment = { type = tank_destroyer_brigade experience = 60 name = "第148加农炮旅" historical_model = 2 }
 		regiment = { type = anti_air_company experience = 60 name = "第518防空炮团" historical_model = 2 }	
 regiment = { type = engineer_brigade experience = 60 name = "第48工程兵旅" historical_model = 2 }
+			}
 			corps = {
 				name = "第96步兵军"
 				location = 2048
@@ -4546,7 +4549,7 @@ regiment = { type = anti_air_company experience = 60 name = "第1257防空炮团" his
 			regiment = { type = sp_artillery_brigade experience = 60 name = "第101超重型榴弹炮旅" historical_model = 2 }
 			regiment = { type = sp_artillery_brigade experience = 60 name = "第91加农炮旅" historical_model = 2 }
 			regiment = { type = rocket_artillery_brigade experience = 60 name = "第17迫击炮旅" historical_model = 2 }
-}·
+}
 division = {
 					name = "直属工兵部队"
 					location = 2968
@@ -4576,6 +4579,7 @@ division= {
 					regiment = { type = infantry_brigade experience = 65 name = "第626步兵团" historical_model = 7 }
 					regiment = { type = infantry_brigade experience = 65 name = "第683步兵团" historical_model = 7 }
 				}
+			}
 			corps = {
 				name = "第21步兵军"
 				location = 3037
@@ -4692,7 +4696,6 @@ division= {
 	regiment = { type = rocket_artillery_brigade experience = 60 name = "	第128﹑476﹑497迫击炮团" historical_model = 2 }
 regiment = { type = engineer_brigade experience = 60 name = "第19工程兵旅" historical_model = 2 }
 
-}
 division= {
 			name = "第10高射炮师"
 			location = 3172 # Aleksandrov
@@ -4802,7 +4805,7 @@ regiment = { type = anti_air_company experience = 60 name = "第580防空炮团" hist
 			regiment = { type = sp_artillery_brigade experience = 60 name = "第1榴弹炮旅" historical_model = 2 }
 			regiment = { type = rocket_artillery_brigade experience = 60 name = "第116加农炮旅" historical_model = 2 }
 			regiment = { type = rocket_artillery_brigade experience = 60 name = "第7迫击炮旅" historical_model = 2 }
-}·
+}
 division = {
 					name = "直属工兵部队"
 					location = 3038
@@ -4987,7 +4990,7 @@ division= {
 					location = 3037
 			regiment = { type = anti_air_brigade experience = 60 name = "第1400﹑1404防空炮团" historical_model = 2 }
 			regiment = { type = anti_air_brigade experience = 60 name = "第1408﹑1412防空炮团" historical_model = 2 }
-}·
+}
 division = {
 					name = "直属工兵部队"
 					location = 2573
@@ -5319,7 +5322,6 @@ regiment = { type = engineer_brigade experience = 60 name = "第9工程兵旅" histor
 			regiment = { type = hq_brigade name = "第3近卫坦克集团军司令部" historical_model = 5 }			
 	regiment = { type = rocket_artillery_brigade experience = 60 name = "	第36、91近卫迫击炮团" historical_model = 2 }
 			regiment = { type = anti_air_brigade experience = 60 name = "第1381、1394团" historical_model = 2 }
-		}
 			division = {
 				name = "直属部队"
         location = 2403
@@ -5720,7 +5722,7 @@ regiment = { type = engineer_brigade experience = 60 name = "第9工程兵旅" histor
 	regiment = { type = tank_destroyer_brigade experience = 60 name = "第114﹑115近卫反坦克炮团,第263﹑290迫击炮团" historical_model = 2 }
 	regiment = { type = engineer_brigade experience = 60 name = "第60工程兵旅" historical_model = 2 }
 		regiment = { type = anti_air_company experience = 60 name = "第162近卫防空炮团" historical_model = 2 }
-		rregiment = { type = heavy_armor_brigade experience = 60 name = "第27近卫坦克旅" historical_model = 7 }
+		regiment = { type = heavy_armor_brigade experience = 60 name = "第27近卫坦克旅" historical_model = 7 }
 	division = {
 				name = "第16突破炮兵师"
 				location = 3038
@@ -6689,7 +6691,6 @@ regiment = { type = engineer_brigade experience = 60 name = "第9工程兵旅" histor
 		}
 	}
  }
-}
 theatre = {
 	name = "远东方面军"
 	location = 4390
@@ -7133,4 +7134,3 @@ navy = {
 	ship = { type = submarine name = "第5潜艇" historical_model = 0 }
 	ship = { type = submarine name = "第6潜艇" historical_model = 1 }
             }
-}

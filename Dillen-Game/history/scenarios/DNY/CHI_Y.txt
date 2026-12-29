@@ -6,7 +6,7 @@ army = {
 		name = "中国远征军第11集团军"
 		location = 9526
 		regiment = { type = hq_brigade name = "中国远征军第11集团军司令部" historical_model = 1 }
-		regiment = { type = cavalry_brigade name = "司令部守备部队" strength = 20 historical_model =  }
+		regiment = { type = cavalry_brigade name = "司令部守备部队" strength = 20 }
                 regiment = { type = artillery_brigade name = "第5军炮兵营" experience = 25 strength = 20 historical_model = 3 }
                 regiment = { type = armored_car_brigade experience = 70 name = "战车防御营" historical_model = 2 }
                 	division= {
@@ -92,7 +92,7 @@ corps = {
 		name = "中国远征军第20集团军"
 		location = 9547
 		regiment = { type = hq_brigade name = "中国远征军第20集团军司令部" historical_model = 1 }
-		regiment = { type = cavalry_brigade name = "司令部守备部队" strength = 20 historical_model =  }
+		regiment = { type = cavalry_brigade name = "司令部守备部队" strength = 20 }
                 regiment = { type = artillery_brigade name = "野炮营" experience = 25 strength = 20 historical_model = 3 }
                 regiment = { type = anti_air_brigade experience = 70 name = "高炮营" historical_model = 1 }
                 regiment = { type = alpine_artillery_brigade experience = 70 name = "山炮营" historical_model = 2 }
@@ -166,4 +166,6 @@ corps = {
 				regiment = { type = chi_star_destroyer experience = 35 builder = USA historical_model = 3 }
                                 regiment = { type = chi_star_destroyer experience = 35 builder = USA historical_model = 3 }
 		}
-	}       
+	}
+	}
+}

@@ -143,7 +143,7 @@ theatre = {
 					name = "第2纵队"
 					location = 5301
 				  regiment = { type = light_bergsjaeger name = "第4旅" strength = 80 experience = 35 historical_model = 3 }
-					regiment = { type = bergsjaeger_brigadee name = "第5旅" strength = 80 experience = 35 historical_model = 3 }
+					regiment = { type = bergsjaeger_brigade name = "第5旅" strength = 80 experience = 35 historical_model = 3 }
 					regiment = { type = partisan_bergsjaeger name = "第6旅" strength = 80 experience = 35 historical_model = 3 }
 				}	
 		division= {
@@ -1058,7 +1058,6 @@ corps = {
 				}							
 		}	
     }
-}
 armygroup = {
 		name = "晋察冀军区"
 		location = 4932

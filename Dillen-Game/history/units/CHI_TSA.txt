@@ -75,7 +75,6 @@ armygroup = {
 				regiment = { type = infantry_brigade historical_model = 2 }
 			}
 		}
-        }
 		corps = {
 		name = "第80军"
 		location = 7404
@@ -84,7 +83,7 @@ armygroup = {
 				name = "第79师"
 				location = 9170
 				regiment = { type = infantry_brigade name = "第235旅" historical_model = 0 }
-				regiment = { type = militia_brigade "第237旅"  historical_model = 0 }
+				regiment = { type = militia_brigade name = "第237旅"  historical_model = 0 }
                 }
                    division= {
 				name = "第97师"

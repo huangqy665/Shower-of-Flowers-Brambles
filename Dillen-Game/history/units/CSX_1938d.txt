@@ -60,6 +60,7 @@ armygroup = {
 			}
 
 			}
+	}
 	army = {
                 expeditionary_owner = CHI
 		name = "第2集团军"
@@ -73,7 +74,7 @@ armygroup = {
 			division= {
 				name = "第27师"
 				location = 7411
-				regiment = { type = militia_brigadee historical_model = 0 }
+				regiment = { type = militia_brigade historical_model = 0 }
 				regiment = { type = infantry_brigade historical_model = 0 }
 			}
 			division= {
@@ -259,3 +260,4 @@ armygroup = {
 
 			}
 		}
+}

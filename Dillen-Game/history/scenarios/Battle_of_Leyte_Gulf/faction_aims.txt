@@ -5,8 +5,8 @@ axis = {
 	BOL_Axis = {
                   trigger = {
 		not = { JAP = { total_amount_of_brigades = 35 } }
-		primary = yes
-                  }
+	}
+	primary = yes
 	}
 }
 
@@ -17,7 +17,7 @@ allies = {
 	BOL_Allies = {
                        trigger = {
 		not = { USA = { total_amount_of_brigades = 45 } }
-		primary = yes
-                       }
+	}
+	primary = yes
 	}
 }		

@@ -858,7 +858,7 @@ oob = "scenarios/WuHan battle/JAP_OOB.txt"
 	total_exploitation = USA
 }
 1942.6.9 = {
-	remove_counntry_flag = the_destiny
+	clr_country_flag = the_destiny
 }
 1943.2.1 = { oob = "JAP_TheTideHasTurned.txt"
 	infantry_theory = 7.5

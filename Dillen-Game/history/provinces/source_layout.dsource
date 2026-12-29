@@ -44,6 +44,7 @@ source_layout = {
             relation = {
                 source = owner
                 type = dillen.country.owns_region
+                set_before = controller
                 direction = incoming
                 operation = set
                 entity_type = dillen.country

@@ -167,15 +167,12 @@ armygroup = {
 				# location = 7391	
 				# regiment = { type = bergsjaeger_brigade name = "第658团" historical_model = 1 }	
 				# regiment = { type = bergsjaeger_brigade name = "第686团" historical_model = 1 }	
-			}		
 			# division= {		
 				# name = "第344旅"	
 				# location = 7391	
 				# regiment = { type = militia_brigade name = "第687团" historical_model = 2 }	
 				# regiment = { type = militia_brigade name = "第519团" historical_model = 2 }	
 				# regiment = { type = militia_brigade name = "第688团" historical_model = 2 }	
-			}		
-		}			
 		# corps = {			
 			# name = "第120师"		
 			# location = 7418		
@@ -186,14 +183,11 @@ armygroup = {
 				# location = 7418	
 				# regiment = { type = bergsjaeger_brigade name = "第715团" historical_model = 1 }	
 				# regiment = { type = bergsjaeger_brigade name = "第716团" historical_model = 1 }	
-			}		
 			# division= {		
 				# name = "第359旅"	
 				# location = 5385	
 				# regiment = { type = militia_brigade name = "第717团" historical_model = 2 }	
 				# regiment = { type = militia_brigade name = "第718团" historical_model = 2 }	
-			}		
-		}			
 		# corps = {			
 			# name = "第129师"		
 			# location = 7411		
@@ -203,7 +197,6 @@ armygroup = {
 				# location = 7405	
 				# regiment = { type = bergsjaeger_brigade name = "第769团" historical_model = 1 }	
 				# regiment = { type = bergsjaeger_brigade name = "第770团" historical_model = 1 }	
-			}		
 			# division= {		
 				# name = "第386旅"	
 				# location = 7411	
@@ -211,9 +204,6 @@ armygroup = {
 				# regiment = { type = bergsjaeger_brigade name = "第772团" historical_model = 1 }	
                                 
 				# regiment = { type = bergsjaeger_brigade name = "独立团" historical_model = 1 }	
-			}			
-		}			
-	}				
 	army = {
 		name = "第19集团军"
 		location = 5174

@@ -33,7 +33,7 @@
 				division= {
 			name = "第63'瑟瑞尼'步兵师"
 			location = 5138 # Rodos
-			regiment = { type = infantry_brigade "第91步兵团" historical_model = 2 }
+			regiment = { type = infantry_brigade name = "第91步兵团" historical_model = 2 }
 			regiment = { type = infantry_brigade name = "第92步兵团" historical_model = 2 }
 			regiment = { type = artillery_brigade name = "炮兵团" historical_model = 1 }
 		}
@@ -46,7 +46,7 @@ corps = {
 				division= {
 			name = "第61'苏尔特'步兵师"
 			location = 5138 # Rodos
-			regiment = { type = infantry_brigade "第87步兵团" historical_model = 2 }
+			regiment = { type = infantry_brigade name = "第87步兵团" historical_model = 2 }
 			regiment = { type = infantry_brigade name = "第88步兵团" historical_model = 2 }
 			regiment = { type = artillery_brigade name = "炮兵团" historical_model = 1 }
 		}
@@ -59,7 +59,7 @@ corps = {
 				division= {
 			name = "第64'卡坦扎罗'步兵师"
 			location = 5138 # Rodos
-			regiment = { type = infantry_brigade "第92步兵团" historical_model = 2 }
+			regiment = { type = infantry_brigade name = "第92步兵团" historical_model = 2 }
 			regiment = { type = infantry_brigade name = "第93步兵团" historical_model = 2 }
 			regiment = { type = artillery_brigade name = "炮兵团" historical_model = 1 }
 		}

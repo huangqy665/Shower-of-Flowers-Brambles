@@ -73,6 +73,8 @@ theatre = {
 				location = 7613
 				regiment = { type = armor_brigade experience = 40 historical_model = 3 }
 			}
+		}
+	}
 			air = {
 	name = "印度空军司令部"
 	base = 9545
@@ -108,4 +110,5 @@ navy = {
 	ship = { type = light_cruiser name = "HMS 格拉斯哥号" historical_model = 3 }
 	ship = { type = light_cruiser name = "HMS 毛里求斯号" historical_model = 3 }
 	ship = { type = destroyer name = "第26驱逐支队" historical_model = 0 }
+}
 }

@@ -3,23 +3,13 @@ source_layout = {
         name = game.force_history
         pattern = units/**/*.txt
         content_type = game.force_history_text
-        mode = document_or_tokens
-        brace_recovery = boundaries
+        mode = document
         text_encoding = GBK
-        source_repair = { file = units/CHI_Y.txt line = "9,95" match = "historical_model =  }" replace = "}" }
-        source_repair = { file = units/CSC2.txt line = "27,35" match = "leader =" replace = "" }
-        source_repair = { file = units/USA_dayofinfamy.txt line = 459 match = "historical_model =  }" replace = "}" }
-        source_repair = { file = units/CHI_1938d.txt line = "1039,1047" match = "leader =" replace = "" }
-        source_repair = { file = units/29a.txt line = 31 match = "川西北屯殖军name" replace = "川西北屯殖军 name" }
-        source_repair = { file = units/CXM_KSD.txt line = 5 match = "historical_model = 0 }" replace = "historical_model = 0 } }" }
-        source_repair = { file = units/SOV_the_army_of_notthern.txt line = "28,39,51,61" match = "cavalry_brigadeR" replace = "cavalry_brigade" }
-        source_repair = { file = units/SOV_the_army_of_Eastern.txt line = "24,35,47,57" match = "cavalry_brigadeR" replace = "cavalry_brigade" }
-        source_repair = { file = units/CHC_1946.txt line = 146 match = "bergsjaeger_brigadee" replace = "bergsjaeger_brigade" }
-        source_repair = { file = units/CHC_1949.txt line = 1890 match = "imilitia_brigade" replace = "militia_brigade" }
-        source_repair = { file = units/CSX_1938d.txt line = 76 match = "militia_brigadee" replace = "militia_brigade" }
         assembly = {
             selector_binding = game.country_history
             selector_field = oob
+            selector_requires_outgoing = dillen.country.owns_region
+            selector_exempt_identity = REB
             directory = units
             name_prefix = dillen.force.
             kind_field = kind
@@ -29,9 +19,13 @@ source_layout = {
             unavailable_source = report
             runtime_records = {
                 source = military_construction component = dillen.force.node target = values member = construction_lines
-                columns = { country = string cost = decimal progress = decimal duration = decimal }
+                columns = {
+                    country = string cost = decimal progress = decimal duration = decimal
+                    is_reserve = boolean manpower = decimal name = string status = decimal
+                    size = integer factor = decimal accumulated_experiance = decimal accumulated_progress = decimal
+                }
                 items = parts key_field = type
-                item_columns = { name = string historical_model = integer }
+                item_columns = { name = string historical_model = integer experience = decimal organisation = decimal }
             }
             node = theatre
             node = armygroup
@@ -68,6 +62,7 @@ source_layout = {
                 provenance_component = dillen.source.initialization
                 provenance_field = history
                 field = { source = military_access operation = collect_by_key component = dillen.force.node target = values member = access_by_tag member_kind = boolean }
+                field = { source = last_election component = dillen.force.node target = values member = last_election member_kind = string }
                 field = { source = name component = dillen.force.node target = values member = name member_kind = string }
                 field = { source = type component = dillen.force.node target = values member = type member_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition reference_prefix = dillen.unit. missing_target = report }
                 field = { source = historical_model component = dillen.force.node target = values member = historical_model member_kind = integer }
