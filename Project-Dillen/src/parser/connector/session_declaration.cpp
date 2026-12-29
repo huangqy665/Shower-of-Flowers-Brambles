@@ -40,7 +40,7 @@ bool BindSessionDeclaration(const frontend::LanguageDocumentPtr& document,
     frontend::ParsedRoot parsed;
     if (!document->valid || !frontend::ParseRoot(cursor, parsed) || !cursor.AtEnd()
         || parsed.keyword.text != "session"
-        || !frontend::RejectUnknown(parsed.body, {"root", "extension", "source", "clock",
+        || !frontend::RejectUnknown(parsed.body, {"root", "extension", "source", "clock", "openings",
             "preview_until", "require_native_binding", "retain_all_sources", "retain_events"}, cursor, "session"))
     {
         diagnostics.Error("session.invalid", "Expected one session declaration", parsed.body.span);
@@ -99,11 +99,25 @@ bool BindSessionDeclaration(const frontend::LanguageDocumentPtr& document,
             || clock.version == 0) return false;
         result.clock = std::move(clock);
     }
+    if (const auto* node = frontend::FindUnique(parsed.body, "openings", cursor, false))
+    {
+        SessionOpeningDeclaration openings;
+        if (!frontend::RejectUnknown(*node, {"definition_type", "date_field"}, cursor, "session openings")
+            || !frontend::ReadStringProperty(*node, "definition_type", cursor, openings.definitionType)
+            || !frontend::ReadStringProperty(*node, "date_field", cursor, openings.dateField)) return false;
+        result.openings = std::move(openings);
+    }
     if (!frontend::ReadStringProperty(parsed.body, "preview_until", cursor, result.previewUntil, false)
         || !frontend::ReadBoolProperty(parsed.body, "require_native_binding", cursor, result.requireNativeBinding, false)
         || !frontend::ReadBoolProperty(parsed.body, "retain_all_sources", cursor, result.retainAllSources, false)
         || !frontend::ReadBoolProperty(parsed.body, "retain_events", cursor, result.retainEvents, false)
         || diagnostics.HasErrors()) return false;
+    if (result.openings && (result.openings->definitionType.empty() || result.openings->dateField.empty()
+        || !result.previewUntil.empty() || result.retainEvents || result.retainAllSources || result.requireNativeBinding))
+    {
+        diagnostics.Error("session.openings", "Openings require a definition type, a date field and complete detached worlds", parsed.body.span);
+        return false;
+    }
     output = std::move(result);
     return true;
 }

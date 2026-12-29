@@ -2840,6 +2840,145 @@ struct MetadataProjector
         return true;
     }
 
+    bool PartProbe(const parser::NativePredicate& node, const std::vector<kernel::AlgorithmSemanticScope>& scopes,
+        bool presence, const std::string& name, Object& record)
+    {
+        const auto& layout = interaction.layout;
+        BoundNativeField field;
+        field.role = parser::NativeInteractionFieldRole::Predicate;
+        field.source = node.entry;
+        field.identity = name;
+        auto& predicate = field.predicate.emplace();
+        if (presence)
+        {
+            predicate.kind = kernel::AlgorithmSemanticPredicateKind::Literal;
+            predicate.literal = true;
+            predicate.sourceSpan = parser::ConvertSyntaxSpan(node.entry->span);
+        }
+        else if (!BindPredicate(node, document, layout, predicate, diagnostics, definitions,
+                     cache, 1, scopes.empty())) return false;
+        for (auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope)
+        {
+            AlgorithmSemanticPredicate wrapper;
+            wrapper.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
+            wrapper.scope = *scope;
+            wrapper.sourceSpan = scope->sourceSpan;
+            wrapper.children.push_back(std::move(predicate));
+            predicate = std::move(wrapper);
+        }
+        GuardPredicate(predicate, layout.subjectGuardComponent, layout.subjectGuardField,
+            parser::ConvertSyntaxSpan(interaction.entry->span));
+        record["predicate"] = Value(name);
+        bound.fields.push_back(std::move(field));
+        return true;
+    }
+
+    bool ProjectParts(const Profile::PredicateParts& spec, Object& output)
+    {
+        using Kind = parser::NativePredicateKind;
+        const auto& layout = interaction.layout;
+        const auto matches = [&](const std::string& name) { return KeyEquals(name, spec.source, layout.caseInsensitive); };
+        if (output.count(spec.name) || std::none_of(layout.predicateFields.begin(), layout.predicateFields.end(), matches))
+            return Error(diagnostics, "native_binding.metadata_parts_invalid",
+                "predicate_parts requires a unique name and a declared predicate: " + spec.source, interaction.entry->span);
+        const parser::NativePredicate* root = nullptr;
+        for (const auto& field : interaction.fields)
+        {
+            if (!field.predicate || !Matches(*field.entry, spec.source)) continue;
+            if (root || field.predicate->kind != Kind::All)
+                return Error(diagnostics, "native_binding.metadata_parts_invalid",
+                    "predicate_parts requires one predicate block: " + spec.source, field.entry->span);
+            root = &*field.predicate;
+        }
+        if (!root && std::none_of(layout.missingPredicateTrueFields.begin(), layout.missingPredicateTrueFields.end(), matches))
+            return Error(diagnostics, "native_binding.metadata_parts_missing",
+                "predicate_parts source is missing: " + spec.source, interaction.entry->span);
+
+        struct Frame
+        {
+            const std::vector<parser::NativePredicate>* children;
+            std::size_t next;
+            std::int64_t parent;
+            std::size_t scopeDepth;
+        };
+        List parts;
+        std::vector<Frame> stack;
+        std::vector<kernel::AlgorithmSemanticScope> scopes;
+        if (root) stack.push_back({&root->children, 0, 0, 0});
+        while (!stack.empty())
+        {
+            auto& frame = stack.back();
+            if (frame.next == frame.children->size())
+            {
+                stack.pop_back();
+                continue;
+            }
+            const auto& node = frame.children->at(frame.next++);
+            if (stack.size() > 64 || !node.entry || !node.entry->key || !node.entry->value)
+                return Error(diagnostics, "native_binding.metadata_parts_invalid",
+                    "invalid or excessively nested predicate part", interaction.entry->span);
+            scopes.resize(frame.scopeDepth);
+            const auto& entry = *node.entry;
+            Object record;
+            record["parent"] = Value(frame.parent);
+            record["key"] = Value(std::string(entry.key->text));
+            record["value"] = Value(entry.value->kind == NodeKind::Scalar ? Text(entry) : std::string{});
+            const auto* children = &node.children;
+            std::string kind;
+            if (node.kind == Kind::All) kind = "all";
+            else if (node.kind == Kind::Any) kind = "any";
+            else if (node.kind == Kind::Not)
+            {
+                if (node.children.size() != 1 || node.children.front().entry != node.entry)
+                    return Error(diagnostics, "native_binding.metadata_parts_invalid",
+                        "invalid negation group", entry.span);
+                kind = "not";
+                children = &node.children.front().children;
+            }
+            else
+            {
+                const NativeOperatorDeclaration* declaration = nullptr;
+                if (entry.value->kind == NodeKind::Block
+                    && (!FindOperator(document, entry, true, layout.caseInsensitive, declaration, diagnostics)
+                        || (!declaration && !FindKeyScope(document, entry, "predicate_scope",
+                            declaration, diagnostics, definitions)))) return false;
+                if (declaration && declaration->role == "predicate_scope")
+                {
+                    record["operator"] = Value(declaration->name);
+                    if (std::any_of(spec.inheritedScopes.begin(), spec.inheritedScopes.end(),
+                            [&](const auto& name) { return KeyEquals(name, declaration->name, layout.caseInsensitive); }))
+                        kind = "inherited";
+                    else
+                    {
+                        const auto quantifier = Property(*declaration, "quantifier");
+                        if (!declaration->scopePaths.empty() || !Property(*declaration, "members_relation").empty()
+                            || (!quantifier.empty() && quantifier != "exists"))
+                            return Error(diagnostics, "native_binding.metadata_parts_scope",
+                                "predicate_parts requires an explicit scope policy: " + declaration->name, entry.span);
+                        kind = "scope";
+                        auto& selected = scopes.emplace_back();
+                        if (!Scope(*declaration, selected, diagnostics, &entry, definitions)) return false;
+                        selected.sourceSpan = parser::ConvertSyntaxSpan(entry.span);
+                        for (auto& step : selected.steps) step.sourceSpan = selected.sourceSpan;
+                    }
+                }
+                else
+                {
+                    kind = "atom";
+                    children = nullptr;
+                }
+                if (!PartProbe(node, scopes, kind == "scope",
+                        spec.name + "." + std::to_string(parts.size() + 1), record)) return false;
+            }
+            record["kind"] = Value(std::move(kind));
+            parts.emplace_back(std::move(record));
+            if (children && !children->empty())
+                stack.push_back({children, 0, static_cast<std::int64_t>(parts.size()), scopes.size()});
+        }
+        output[spec.name] = Value(std::move(parts));
+        return true;
+    }
+
     bool Project()
     {
         const auto& layout = interaction.layout;
@@ -2909,6 +3048,21 @@ struct MetadataProjector
                 choices.emplace_back(std::move(record));
             }
             output[group.name] = Value(std::move(choices));
+        }
+        for (const auto& spec : profile.predicateParts)
+        {
+            if (std::count_if(profile.predicateParts.begin(), profile.predicateParts.end(), [&](const auto& other) {
+                    return KeyEquals(spec.source, other.source, layout.caseInsensitive);
+                }) != 1)
+                return Error(diagnostics, "native_binding.metadata_parts_invalid",
+                    "duplicate predicate_parts source: " + spec.source, interaction.entry->span);
+            for (const auto& name : spec.inheritedScopes)
+                if (std::none_of(document.Operators().begin(), document.Operators().end(), [&](const auto& candidate) {
+                        return candidate.role == "predicate_scope" && KeyEquals(candidate.name, name, layout.caseInsensitive);
+                    }))
+                    return Error(diagnostics, "native_binding.metadata_parts_scope",
+                        "inherit_scope requires a declared predicate scope: " + name, interaction.entry->span);
+            if (!ProjectParts(spec, output)) return false;
         }
         bound.metadata = Value(std::move(output));
         return true;

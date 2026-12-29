@@ -1,5 +1,24 @@
 source_layout = {
     binding = {
+        name = sample.assembly.series
+        pattern = series/*.txt
+        content_type = sample.series
+        definition = {
+            type = sample.assembly.series schema_version = 1 item_path = "." item_excluded_keys = alpha
+            name_prefix = sample.series. duplicate_fields = reject
+            field = { target = position source = series_ordinal }
+            field = { target = local_position source = ordinal }
+            field = { target = weight source = value }
+        }
+        definition = {
+            type = sample.assembly.series schema_version = 1 item_path = "." item_keys = alpha
+            name_prefix = sample.series. duplicate_fields = reject
+            field = { target = position source = series_ordinal }
+            field = { target = local_position source = ordinal }
+            field = { target = weight source = value }
+        }
+    }
+    binding = {
         name = sample.assembly.preparation pattern = preparation.txt content_type = sample.commands
         interaction = {
             namespace = sample.assembly.preparation item_path = step identity = field:id
@@ -153,10 +172,18 @@ source_layout = {
         assembly = {
             selector_binding = sample.assembly.history
             selector_field = file
+            selector_requires_outgoing = sample.assembly.owns
+            selector_exempt_identity = A
             directory = trees
             name_prefix = sample.instance.
             kind_field = kind
             root_kind = document
+            runtime_records = {
+                source = order component = sample.assembly.data target = values member = orders
+                columns = { quantity = integer enabled = boolean }
+                items = parts key_field = category
+                item_columns = { label = string amount = decimal }
+            }
             parent_relation = sample.assembly.parent
             subject_relation = sample.assembly.owns
             unavailable_source = report
@@ -179,6 +206,7 @@ source_layout = {
                 field = { source = amount component = sample.assembly.data target = values member = amount member_kind = decimal }
                 field = { source = category component = sample.assembly.data target = values member = category member_kind = reference reference_kind = static_definition reference_type = sample.assembly.category reference_prefix = sample.category. missing_target = report }
                 relation = { source = target type = sample.assembly.target direction = outgoing operation = set entity_type = sample.assembly.actor identity_component = sample.assembly.data identity_field = key }
+                relation = { source = mentor type = sample.assembly.mentor direction = outgoing operation = set entity_type = sample.assembly.actor identity_component = sample.assembly.data identity_field = key missing_target = report }
             }
         }
     }

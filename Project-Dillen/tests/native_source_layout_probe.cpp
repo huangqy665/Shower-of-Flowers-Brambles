@@ -52,6 +52,9 @@ bool AddGameLayers(FileCatalog& catalog)
         2, "decisions", game / "decisions", 0, {}, "decisions", {}
     }) && catalog.AddLayer({
         3, "flags", "Project-Dillen/tests/fixtures/native_flag_interactions", 0, {}, "", {}
+    }) && catalog.AddLayer({
+        4, "interactions", game / "assembly" / "interactions", 0, {}, "",
+        {"event_layouts.dsource", "decision_layouts.dsource"}
     });
 }
 
@@ -528,6 +531,94 @@ bool TestSharedOperatorLifetime()
         && importedSyntaxLifetime.expired() && localSyntaxLifetime.expired();
 }
 
+bool TestVerbatimDocument()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
+    const auto* frontend = parsers.Find(kSourceLayoutParser);
+    if (!frontend) return false;
+    for (const std::string option : {
+        "mode = document_or_tokens brace_recovery = boundaries",
+        "source_repair = { file = sample.txt line = 1 match = x replace = y }"
+    })
+    {
+        const auto source = std::make_shared<const SourceBuffer>(515, "sample.dsource", "sample.dsource",
+            "source_layout = { binding = { name = sample.raw pattern = sample.txt content_type = sample.raw "
+            "text_encoding = UTF-8 " + option + " } }");
+        DiagnosticBag rejected;
+        ParseArtifact artifact;
+        if (frontend->parseSource(source, rejected, artifact) || !rejected.HasErrors()) return false;
+    }
+    NativeSourceBinding binding;
+    binding.name = "sample.raw";
+    binding.pattern = "sample.txt";
+    binding.contentType = "sample.raw";
+    binding.mode = NativeSourceMode::Document;
+    binding.textEncoding = "UTF-8";
+    DiagnosticBag diagnostics;
+    if (!RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return false;
+    templates.Freeze();
+    parsers.Freeze();
+    const auto match = templates.Match("sample.txt");
+    if (!match) return false;
+    const auto* native = parsers.Find(match->parser);
+    if (!native) return false;
+    for (const std::string bytes : {"item = { child = { value = yes }", "item = { value = yes } }"})
+    {
+        const auto source = std::make_shared<const SourceBuffer>(516, "sample.txt", "sample.txt", bytes);
+        DiagnosticBag rejected;
+        ParseArtifact artifact;
+        if (native->parseSource(source, rejected, artifact) || !rejected.HasErrors()) return false;
+        if (rejected.All().front().span.begin.source != source->Id() || source->Bytes() != bytes) return false;
+    }
+    return true;
+}
+
+bool TestHistoryDocuments()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    DiagnosticBag diagnostics;
+    ParseWorkspace workspace;
+    FileCatalog catalog;
+    NativeSourceBinding history;
+    history.name = "check.history";
+    history.contentType = history.name;
+    history.pattern = "history/**/*.txt";
+    history.mode = NativeSourceMode::Document;
+    history.textEncoding = "UTF-8_or_GBK";
+    NativeSourceBinding western = history;
+    western.name = "check.history.western";
+    western.pattern = "history/scenarios/fall_blau/*.txt";
+    western.textEncoding = "windows-1252";
+    western.priority = 1;
+    if (!RegisterNativeSourceBindings({history, western}, templates, parsers, diagnostics)
+        || !catalog.AddLayer({1, "history", "Dillen-Game/history", 0, {}, "history", {}})) return false;
+    templates.Freeze();
+    parsers.Freeze();
+    if (!catalog.Build(templates, diagnostics) || !catalog.Parse(parsers, workspace, diagnostics))
+    {
+        PrintDiagnostics(diagnostics, workspace);
+        return false;
+    }
+    std::size_t scenarios = 0, orders = 0;
+    for (const auto& file : workspace.files)
+    {
+        const auto* document = file.result.artifact.As<std::shared_ptr<NativeSourceDocument>>();
+        if (!document || !*document || !(*document)->structured || !(*document)->structuralIssues.empty())
+        {
+            std::cerr << "Incomplete native history document: " << file.catalog.virtualPath << '\n';
+            return false;
+        }
+        if (file.catalog.virtualPath.rfind("history/scenarios/", 0) == 0) ++scenarios;
+        if (file.catalog.virtualPath.rfind("history/units/", 0) == 0) ++orders;
+    }
+    std::cout << "Native history documents=" << workspace.files.size() << " scenarios=" << scenarios
+        << " orders=" << orders << '\n';
+    return scenarios && orders;
+}
+
 bool TestCommitPredicateSet()
 {
     TemplateRegistry templates;
@@ -657,6 +748,10 @@ int main()
     if (!TestSharedOperatorLifetime()) { std::cerr << "Shared operator table or source lifetime failed\n"; return 30; }
     if (!TestOperatorSources()) return 26;
     if (!TestCommitPredicateSet()) return 27;
+    if (!TestVerbatimDocument()) { std::cerr << "Native source must be parsed verbatim\n"; return 33; }
+#ifdef _WIN32
+    if (!TestHistoryDocuments()) return 34;
+#endif
     if (!CheckDeclaredEncoding())
     {
         std::cerr << "Native declared encoding lost text or original source locations\n";
@@ -694,9 +789,9 @@ int main()
         PrintDiagnostics(diagnostics, layoutWorkspace);
         return 2;
     }
-    if (layoutWorkspace.files.size() != 9)
+    if (layoutWorkspace.files.size() != 10)
     {
-        std::cerr << "Expected nine source layouts including history Decision effects\n";
+        std::cerr << "Expected ten source layouts including the production interaction bindings\n";
         return 3;
     }
 
@@ -774,11 +869,17 @@ int main()
     bool sawNegation = false;
     bool sawDisjunction = false;
     bool sawUppercaseDisjunction = false;
-    bool sawWrapperlessDecision = false;
+    bool sawAfricaFirstDecision = false;
     bool sawSameNameDecision = false;
     bool sawFormalDecision = false;
     bool sawSelectedProvince = false;
     std::size_t interactionCount = 0;
+    std::size_t decisionFiles = 0;
+    std::size_t decisionCount = 0;
+    std::size_t implicitAllowCount = 0;
+    std::size_t exileCommands = 0;
+    std::size_t flagFixtures = 0;
+    std::set<std::string> interactionIds;
     for (const ParsedFile& file : workspace.files)
     {
         if (file.result.artifact.type == kSourceLayoutDocumentType)
@@ -801,14 +902,18 @@ int main()
         }
         ++nativeCount;
         recoveredCount += !(*document)->structured;
-        sawEvent = sawEvent || (*document)->bindingName == "game.events";
-        sawDecision = sawDecision
-            || (*document)->bindingName == "game.decisions";
-        const bool eventBinding = (*document)->bindingName == "game.events"
+        const bool decisionBinding = (*document)->bindingName == "game.assembly.decisions";
+        decisionFiles += decisionBinding;
+        if ((*document)->bindingName == "game.events.exile") exileCommands += (*document)->interactions.size();
+        if (file.catalog.virtualPath == "events/newcorenativeeffectprobe.txt"
+            || file.catalog.virtualPath == "decisions/newcorenativeeffectprobe.txt")
+            flagFixtures += (*document)->interactions.size();
+        sawEvent = sawEvent || (*document)->bindingName == "game.assembly.events";
+        sawDecision = sawDecision || decisionBinding;
+        const bool eventBinding = (*document)->bindingName == "game.assembly.events"
             || (*document)->bindingName.compare(0, 12, "game.events.") == 0;
         if ((eventBinding && file.catalog.virtualPath.compare(0, 7, "events/") != 0)
-            || ((*document)->bindingName == "game.decisions"
-                && file.catalog.virtualPath.compare(0, 10, "decisions/") != 0))
+            || (decisionBinding && file.catalog.virtualPath.compare(0, 10, "decisions/") != 0))
         {
             std::cerr << "Native layout captured an unrelated mechanism path\n";
             return 24;
@@ -820,7 +925,7 @@ int main()
         }
         if (file.catalog.virtualPath == "decisions/usa.txt")
         {
-            sawFormalDecision = (*document)->bindingName == "game.decisions"
+            sawFormalDecision = decisionBinding
                 && std::any_of((*document)->interactions.begin(), (*document)->interactions.end(),
                     [](const auto& interaction) { return interaction.identity == "new_deal"
                         && interaction.layout.commitPredicateFields.size() == 2; })
@@ -845,6 +950,36 @@ int main()
         for (const NativeInteraction& interaction : (*document)->interactions)
         {
             ++interactionCount;
+            const auto qualified = interaction.layout.identityNamespace + "::" + interaction.identity;
+            if ((decisionBinding || eventBinding) && !interactionIds.emplace(qualified).second)
+            {
+                std::cerr << "Duplicate native interaction identity: " << qualified << '\n';
+                return 34;
+            }
+            if (decisionBinding)
+            {
+                ++decisionCount;
+                const auto& layout = interaction.layout;
+                std::size_t potentialCount = 0;
+                std::size_t allowCount = 0;
+                for (const auto& field : interaction.fields)
+                {
+                    if (field.role != NativeInteractionFieldRole::Predicate || !field.entry || !field.entry->key) continue;
+                    potentialCount += field.entry->key->text == "potential";
+                    allowCount += field.entry->key->text == "allow";
+                }
+                if (layout.identityNamespace != "dillen.decisions"
+                    || layout.commitPredicateFields != std::vector<std::string>{"potential", "allow"}
+                    || layout.missingPredicateTrueFields != std::vector<std::string>{"allow"}
+                    || potentialCount != 1 || allowCount > 1
+                    || CountRole(interaction, NativeInteractionFieldRole::Predicate) != potentialCount + allowCount
+                    || CountRole(interaction, NativeInteractionFieldRole::Effect) != 1)
+                {
+                    std::cerr << "Incomplete production decision: " << interaction.identity << '\n';
+                    return 32;
+                }
+                implicitAllowCount += allowCount == 0;
+            }
             if (file.catalog.virtualPath == "events/reoccupationoftherhineland.txt"
                 && (interaction.layout.identityNamespace != "dillen.events" || interaction.choices.size() != 1
                     || interaction.choices.front().identity != "acknowledge" || (*document)->Operators().empty()))
@@ -916,9 +1051,8 @@ int main()
                     interaction, NativeInteractionFieldRole::Choice
                 ) == 2 && interaction.layout.subjectEntityType
                     == "dillen.country";
-                sawChoiceData = interaction.choiceDataFields.size() == 2
-                    && interaction.choiceDataFields[0] == "name"
-                    && interaction.choiceDataFields[1] == "ai_chance";
+                sawChoiceData = interaction.choiceDataFields
+                    == std::vector<std::string>{"option_id", "name", "ai_chance"};
                 for (const NativeInteractionField& field :
                     interaction.fields)
                 {
@@ -958,7 +1092,7 @@ int main()
             {
                 sawProvinceEvent = CountRole(
                     interaction, NativeInteractionFieldRole::Predicate
-                ) == 1 && CountRole(
+                ) == 2 && CountRole(
                     interaction, NativeInteractionFieldRole::Choice
                 ) == 2 && interaction.layout.subjectEntityType
                     == "dillen.map.region";
@@ -980,7 +1114,7 @@ int main()
             if (file.catalog.virtualPath == "decisions/sf_ita.txt"
                 && interaction.identity == "Africa_first")
             {
-                sawWrapperlessDecision = CountRole(
+                sawAfricaFirstDecision = CountRole(
                     interaction, NativeInteractionFieldRole::Predicate
                 ) == 2 && CountRole(
                     interaction, NativeInteractionFieldRole::Effect
@@ -988,27 +1122,35 @@ int main()
             }
         }
     }
-    if (nativeCount != 169 || recoveredCount != 8
-        || diagnostics.All().size() < recoveredCount
+    if (nativeCount != 170 || recoveredCount != 0 || diagnostics.HasErrors()
+        || decisionFiles != 62 || decisionCount != 284 || implicitAllowCount != 36
+        || exileCommands != 3 || flagFixtures != 4
+        || interactionCount != 1321 + decisionCount + exileCommands + flagFixtures
         || !sawEvent || !sawDecision
         || !sawBelgium || !sawChoiceData
         || !sawAnschluss || !sawProvinceEvent
         || !sawNegation || !sawDisjunction
         || !sawUppercaseDisjunction
-        || !sawWrapperlessDecision
-        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1505)
+        || !sawAfricaFirstDecision
+        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince)
     {
         std::cerr << "Native source classification incomplete: "
             << nativeCount << " documents, " << recoveredCount
             << " recovered, " << interactionCount
-            << " interactions; examples " << sawBelgium << '/'
+            << " interactions; decisions " << decisionCount << '/' << implicitAllowCount
+            << " in " << decisionFiles << " files; exile/fixtures " << exileCommands << '/' << flagFixtures
+            << "; bindings " << sawSameNameDecision << '/' << sawFormalDecision << '/' << sawSelectedProvince
+            << "; choice " << sawChoiceData
+            << "; examples " << sawBelgium << '/'
             << sawAnschluss << '/' << sawProvinceEvent
             << "; logic " << sawNegation << '/' << sawDisjunction
             << '/' << sawUppercaseDisjunction
-            << "; wrapperless " << sawWrapperlessDecision
+            << "; Africa first " << sawAfricaFirstDecision
             << '\n';
         return 9;
     }
-    std::cout << "Native source layout probe: passed\n";
+    std::cout << "Native source layout probe: passed; decisions=" << decisionCount << " files=" << decisionFiles
+              << " allow=" << decisionCount - implicitAllowCount << " implicit_allow=" << implicitAllowCount
+              << " recovered=" << recoveredCount << '\n';
     return 0;
 }

@@ -966,10 +966,25 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         const auto* value = session.Runtime().Query().Components().FindField(regionEntity, outage, *queuedSlot);
         return value && *value == kernel::MechanismValue(expected);
     };
+    const auto nationalismIs = [&](std::int64_t expected) {
+        const auto component = kernel::StableComponentTypeId("dillen.map.strategic");
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(component, 1, "nationalism_milli");
+        if (!slot) return false;
+        const auto* value = session.Runtime().Query().Components().FindField(regionEntity, component, *slot);
+        return value && *value == kernel::MechanismValue(expected);
+    };
+    const auto tracedTransfer = [&] {
+        const auto component = kernel::StableComponentTypeId("dillen.script.variables");
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(component, 1, "variables");
+        if (!slot) return false;
+        const auto* value = session.Runtime().Query().Components().FindField(regionEntity, component, *slot);
+        return value && *value == kernel::MechanismValue(kernel::MechanismValue::Object{
+            {"country", kernel::MechanismValue(true)}, {"rebel", kernel::MechanismValue(true)}});
+    };
     const auto byOwner = [](std::string_view commands) {
         return "CHI = { any_owned = { limit = { province_id = 630 } " + std::string(commands) + " } }";
     };
-    if (!applyCore("630 = { secede_province = CHC }", true) || !outageIs(false)
+    if (!applyCore("630 = { secede_province = CHC }", true) || !outageIs(false) || !nationalismIs(0)
         || !session.World().Relations().Find(kernel::StableRelationId(ownership, sourceEntity, regionEntity))
         || !session.World().Relations().Find(kernel::StableRelationId(control, kernel::EntityId{subject.id}, regionEntity))
         || !persistence.Load(session.Runtime(), saved)) return fail("third party must not secede a province it cannot give");
@@ -984,6 +999,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         if (!persistence.Save(session.Runtime(), occupied) || !outageIs(false)
             || !applyCore(byOwner(effect), true)
             || !outageIs(true)
+            || !tracedTransfer()
             || session.World().Relations().Find(kernel::StableRelationId(rebelControl, rebel, regionEntity))
             || !session.World().Relations().Find(kernel::StableRelationId(control, sourceEntity, regionEntity))
             || !persistence.Save(session.Runtime(), transferred)
@@ -1004,6 +1020,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     if (evaluate(predicate, subject, {}).outcome != Outcome::Missing) return fail("role identity missing policy");
     if (!applyCore(byOwner("add_core = FROM secede_province = THIS change_controller = FROM"), true)
         || !activityIs(sourceEntity, false)
+        || !nationalismIs(13000)
         || !compile("country_event", "630 = { owned_by = THIS controlled_by = FROM } not = { exists = CHI }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match) return fail("role relation predicate and source lifecycle after transfer");
     if (!session.World().Relations().Find(kernel::StableRelationId(control, sourceEntity, regionEntity))
@@ -1095,7 +1112,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         const auto* value = session.Runtime().Query().Components().FindField(
             kernel::EntityId{subject.id}, variables, *valuesSlot);
         return value && *value == kernel::MechanismValue(kernel::MechanismValue::Object{
-            {"reviewed", kernel::MechanismValue(true)}});
+            {"cleared", kernel::MechanismValue(true)}, {"reviewed", kernel::MechanismValue(true)}});
     };
     if (!session.Runtime().ApplyImmediate(occupiedNeighbor, 0)
         || !applyCore(byOwner("secede_province = JAP") + " any_owned_province = { JAP = { dissent = 1 } }", true)
@@ -1261,8 +1278,11 @@ int main()
     const auto higher = kernel::StableContextProgramId("dillen.events::401");
     const auto lowerChoice = kernel::StableContextEntryId(lower, "acknowledge");
     const auto higherChoice = kernel::StableContextEntryId(higher, "acknowledge");
-    if (!slot || session.Catalog().ContextProgramCount() != 14
-        || session.BoundNativeInteractions().size() != 14
+    if (!slot || session.Catalog().ContextProgramCount() != 17
+        || session.BoundNativeInteractions().size() != 17
+        || !session.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.force.theatre::changed"))
+        || !session.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.force.theatre::admit"))
+        || !session.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.allied_objectives::clear"))
         || !session.Catalog().FindContextProgram(kernel::StableContextProgramId("dillen.supply.outage::changed"))
         || read() != kernel::MechanismValue(10.0)) return 2;
     const parser::NativeSourceDocument* original = nullptr;

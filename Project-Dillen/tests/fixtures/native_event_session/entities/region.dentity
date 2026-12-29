@@ -3,6 +3,7 @@ entity_definition = {
     entity_type = dillen.map.region
     components = {
         component = { type = dillen.map.buildings schema_version = 1 fields = {} }
+        component = { type = dillen.map.underground schema_version = 1 fields = {} }
         component = {
             type = dillen.map.geography
             schema_version = 1

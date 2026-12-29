@@ -472,14 +472,10 @@ kernel::MechanismValue::Object CollectFieldOrigins(const parser::NativeStateTime
 {
     const auto& layout = *timeline.layout;
     kernel::MechanismValue::Object origins;
-    const auto collect = [&](const parser::NativeStateEntry* item) {
-        if (!item->entry || !item->entry->key) return;
-        const auto& key = *item->entry->key;
-        const auto spelling = key.kind == syntax::TokenKind::QuotedString
-            ? syntax::DecodeQuotedString(key.text) : std::string(key.text);
-        const auto alias = layout.fieldAliases.find(spelling);
-        const auto& name = alias == layout.fieldAliases.end() ? spelling : alias->second;
-        const auto assignment = StateOrigin(*item, "source", &sharedOrigins);
+    const auto recordOrigin = [&](const parser::NativeStateEntry* item, const std::string& name, const std::string& via) {
+        auto assignment = StateOrigin(*item, "source", &sharedOrigins);
+        if (!via.empty())
+            std::get<kernel::MechanismValue::Object>(assignment.data).emplace("via_source", kernel::MechanismValue(via));
         auto origin = assignment;
         auto& record = std::get<kernel::MechanismValue::Object>(origin.data);
         record.insert_or_assign("status", kernel::MechanismValue(
@@ -491,6 +487,18 @@ kernel::MechanismValue::Object CollectFieldOrigins(const parser::NativeStateTime
         assignments.push_back(assignment);
         record.emplace("assignments", kernel::MechanismValue(std::move(assignments)));
         origins[name] = std::move(origin);
+    };
+    const auto collect = [&](const parser::NativeStateEntry* item) {
+        if (!item->entry || !item->entry->key) return;
+        const auto& key = *item->entry->key;
+        const auto spelling = key.kind == syntax::TokenKind::QuotedString
+            ? syntax::DecodeQuotedString(key.text) : std::string(key.text);
+        const auto alias = layout.fieldAliases.find(spelling);
+        const auto& name = alias == layout.fieldAliases.end() ? spelling : alias->second;
+        for (const auto& relation : layout.relations)
+            if (!relation.setBefore.empty() && relation.sourceName == spelling && !item->invalidDate)
+                recordOrigin(item, relation.setBefore, spelling);
+        recordOrigin(item, name, {});
     };
     for (const auto& item : timeline.entries) if (item.invalidDate) collect(&item);
     for (const auto* item : selection.undated) collect(item);
@@ -596,7 +604,8 @@ static bool BindNativeComponentWrites(
     parser::DiagnosticBag& diagnostics,
     kernel::MechanismValue::Object& origins,
     StateIdentityIndex& identities,
-    SharedOriginValues& sharedOrigins
+    SharedOriginValues& sharedOrigins,
+    const NativeStateMembers* extra = nullptr
 )
 {
     output.clear();
@@ -1053,6 +1062,40 @@ static bool BindNativeComponentWrites(
     {
         if (!collect(item)) return false;
     }
+    if (extra)
+    {
+        for (const auto& [address, members] : extra->fields)
+        {
+            const auto component = kernel::StableComponentTypeId(address.first);
+            const auto* layout = catalog.FindComponentLayout(component);
+            const auto attached = std::find_if(entity->components.begin(), entity->components.end(),
+                [&](const auto& candidate) { return candidate.type == component; });
+            const auto slot = layout ? catalog.ResolveComponentFieldSlot(component, layout->schemaVersion, address.second)
+                                     : std::nullopt;
+            if (!slot || attached == entity->components.end() || attached->schemaVersion != layout->schemaVersion
+                || slot->value >= attached->initialValues.size())
+            {
+                diagnostics.Error("native_state.record_target_missing", "record target must be an attached field", documentSpan);
+                return false;
+            }
+            auto& target = values.try_emplace(std::make_pair(component, *slot), attached->initialValues[slot->value]).first->second;
+            auto* object = std::get_if<kernel::MechanismValue::Object>(&target.data);
+            if (!object)
+            {
+                diagnostics.Error("native_state.record_target_invalid", "record target must be an Object", documentSpan);
+                return false;
+            }
+            for (const auto& [name, value] : members) (*object)[name] = value;
+            if (!kernel::MechanismValueMatchesSchema(layout->fields[slot->value], target))
+            {
+                diagnostics.Error("native_state.record_value_invalid", "record members violate the target Schema", documentSpan);
+                return false;
+            }
+            writes.push_back({kernel::WorldCommand::SetComponentField(
+                kernel::StableEntityId(subjectDefinition), component, *slot, target), documentSpan});
+        }
+        for (const auto& [key, origin] : extra->origins) origins[key] = origin;
+    }
     output = std::move(writes);
     return true;
 }
@@ -1096,7 +1139,7 @@ std::shared_ptr<const NativeStateInvariantSlice> PrepareNativeStateInvariantSlic
         const auto& timeline = *input.timeline;
         const auto& layout = *timeline.layout;
         const auto* entity = catalog.FindEntityDefinition(subject);
-        if (sourceCounts.at(subject) != 1 || !entity || !entity->instantiateInitially || assemblyTypes.count(entity->type)
+        if (input.members || sourceCounts.at(subject) != 1 || !entity || !entity->instantiateInitially || assemblyTypes.count(entity->type)
             || !layout.baselineThenChronological || layout.fields.empty()
             || std::any_of(timeline.entries.begin(), timeline.entries.end(), [](const auto& entry) {
                 return entry.date.has_value() || entry.invalidDate;
@@ -1306,8 +1349,9 @@ bool BindPreparedNativeStateInputs(
         else
         {
             origins = CollectFieldOrigins(*timeline, *selected, sharedOrigins);
-            if (!layout.fields.empty() && !BindNativeComponentWrites(
-                    document, *timeline, catalog, subject, *selected, bound, diagnostics, origins, identities, sharedOrigins))
+            if ((!layout.fields.empty() || documents[index].members) && !BindNativeComponentWrites(
+                    document, *timeline, catalog, subject, *selected, bound, diagnostics, origins, identities, sharedOrigins,
+                    documents[index].members))
             {
                 success = false;
                 continue;
@@ -1402,15 +1446,10 @@ bool BindPreparedNativeStateInputs(
                 }
         }
         transitionCounts.assign(layout.relations.size(), 0);
-        const auto applyRelation = [&](const parser::NativeStateEntry* item)
+        const auto applyOne = [&](const parser::NativeStateEntry* item, const auto declared)
         {
-            if (!item->entry || !item->entry->key) return true;
             const auto& entry = *item->entry;
-            const auto key = entry.key->kind == syntax::TokenKind::QuotedString
-                ? syntax::DecodeQuotedString(entry.key->text) : std::string(entry.key->text);
-            const auto declared = std::find_if(layout.relations.begin(), layout.relations.end(),
-                [&key](const auto& candidate) { return candidate.sourceName == key; });
-            if (declared == layout.relations.end()) return true;
+            const auto& key = declared->sourceName;
             const auto sourceSpan = parser::ConvertSyntaxSpan(entry.span);
             const auto reject = [&](const std::string& code, const std::string& message)
             {
@@ -1493,6 +1532,31 @@ bool BindPreparedNativeStateInputs(
             auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(key).data);
             origin["identity"] = kernel::MechanismValue(text);
             return true;
+        };
+        const auto applyRelation = [&](const parser::NativeStateEntry* item)
+        {
+            if (!item->entry || !item->entry->key) return true;
+            const auto& token = *item->entry->key;
+            const auto key = token.kind == syntax::TokenKind::QuotedString
+                ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
+            const auto find = [&](const std::string& source) {
+                return std::find_if(layout.relations.begin(), layout.relations.end(),
+                    [&](const auto& relation) { return relation.sourceName == source; });
+            };
+            const auto declared = find(key);
+            if (declared == layout.relations.end()) return true;
+            if (!declared->setBefore.empty())
+            {
+                const auto first = find(declared->setBefore);
+                if (first == layout.relations.end() || first == declared || !first->setBefore.empty())
+                {
+                    diagnostics.Error("native_state.invalid_set_before", "invalid preceding state relation",
+                        parser::ConvertSyntaxSpan(item->entry->span));
+                    return false;
+                }
+                if (!applyOne(item, first)) return false;
+            }
+            return applyOne(item, declared);
         };
         for (const auto* item : selected->undated) if (!applyRelation(item)) success = false;
         for (const auto* item : selected->dated) if (!applyRelation(item)) success = false;

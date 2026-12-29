@@ -28,6 +28,4 @@ std::vector<Diagnostic> VisitStructuredGroups(
     const std::function<void(const Node&)>& consume
 );
 
-bool RecoverBlockBoundaries(ParseResult& result);
-
 }

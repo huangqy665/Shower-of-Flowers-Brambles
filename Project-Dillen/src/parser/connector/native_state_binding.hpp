@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "diagnostic.hpp"
@@ -40,10 +43,17 @@ struct BoundNativeStateWrite
     parser::SourceSpan sourceSpan;
 };
 
+struct NativeStateMembers
+{
+    std::map<std::pair<std::string, std::string>, kernel::MechanismValue::Object> fields;
+    kernel::MechanismValue::Object origins;
+};
+
 struct NativeStateInput
 {
     const parser::NativeSourceDocument* document = nullptr;
     const parser::NativeStateTimeline* timeline = nullptr;
+    const NativeStateMembers* members = nullptr;
 };
 
 struct NativeStateInvariantSlice;

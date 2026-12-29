@@ -1,6 +1,6 @@
 # Project Dillen 核心设计方案
 
-> **2026-12-25 核对**：以当前源码、CMake 目标和正式会话为准。§2 说明现行模块，§6 区分当前入口与历次交付。按日期记录的计划和验收数字只对当时版本有效。
+> **2026-12-30 核对**：以当前源码、CMake 目标和正式会话为准。§2 说明现行模块，§6 区分当前入口与历次交付。按日期记录的计划和验收数字只对当时版本有效。
 > 游戏规则与装配归 `Dillen-Game`；`Project-Dillen` 提供通用解析、初始化、运行、持久化与可选展示。
 > 早期拆分的验证记录见[架构调整验证](Project-Dillen/ARCHITECTURE_REFACTOR_VALIDATION.md)，不代表后续 Lua、原生桌面和正式语料的运行结果。
 
@@ -169,7 +169,7 @@ Component 默认值与 Entity 字段已接入结构化作者初值；历史初�
 
 作者文本、原生显式文本和 GUI 共用 `src/syntax` 的 Lexer / CST。`*.dsource` 声明文件匹配、互动项路径、身份字段、字段角色及逻辑操作符；`parser` 保留重复字段、原始顺序、字节内容与逐节点 Span。原生文档保留范围由会话配置决定。正式会话不要求全量常驻语法树；不要把 Source Map 的诊断身份与解析暂存的生命周期混为一谈。
 
-正式会话分别选入 [events](Dillen-Game/assembly/game.dsession#L171) 和 [decisions](Dillen-Game/assembly/game.dsession#L180) 下的 `**/*.txt`。2026-12-25 文件核对为 105 和 62 份；静态扫描将其中 4 和 3 份列为 `parse-review`，这是复核候选，不是加载失败计数。运行时声明数、跳过原因和未支持语义见[接入记录](Project-Dillen游戏原生内容接入进度记录表.md)。
+正式会话分别选入 [events](Dillen-Game/assembly/game.dsession#L173) 和 [decisions](Dillen-Game/assembly/game.dsession#L184) 下的 `**/*.txt`。2026-12-29 复核：105 份事件、62 份决议原文均可结构化解析。原生输入的语法、编号和引用错误只在源文件修订；布局不支持按行替换、自动补括号或用读入次序给重号事件命名。声明的编码、字段类型、重复键及日期选择语义不变。原文级检查不证明所有后果可执行，见[接入记录](Project-Dillen游戏原生内容接入进度记录表.md#L276)。
 
 通用操作符把已声明的条件和效果下降到 Semantic IR。带命名空间的交互登记为 Context Program，由 Ruleset 显式选择，冻结入口、谓词、类型化参数和来源；同命名空间重名拒绝。读路径按谓词 ID 查询，不临时拼装 IR。选项提交时以当前权威状态重验主体、角色和资格，再通过事务执行。后续效果能读取此前暂存写入；预览成功不代表完整效果已经执行。
 
@@ -198,7 +198,7 @@ Component 默认值与 Entity 字段已接入结构化作者初值；历史初�
 ### 3.7 GUI、地图与原生内容
 
 - GUI 解释器位于 `lib/presentation/gui`，原生内容决定布局、显示和动作。桌面经声明式查询取数；控件可达不代表命令可提交。
-- 选用地图构建时，`project_dillen_graphics` 通过 `--export-map-input` 和离线工具生成 `map.dgl`（`DILGL004`）。SDL3/OpenGL 在首帧前校验包并准备设备资源，正式游玩不调用 Godot、C# 场景宿主或 FX 转换器。
+- 选用地图构建时，`project_dillen_graphics` 通过 `--export-map-input` 和离线工具生成 `map.dgl`（`DILGL005`）。SDL3/OpenGL 在首帧前校验包并准备设备资源，正式游玩不调用 Godot、C# 场景宿主或 FX 转换器。
 - 地图有归属、控制、视野、文字、天气及对象等数据通路，完整性按[接入记录](Project-Dillen游戏原生内容接入进度记录表.md)逐项核对。渲染资源不能代替权威状态。
 - 原生 Lua 与受控 Script VM 不是两条独立的业务入口。Lua 经 `parser/frontend` → `parser/connector` → 初始化层 `PrepareScripts` → 冻结目录 `Scripts()`；语义表达式 `script_call` 传值调用，写入仍走事务。JEV 仅预留接口，不启动模型。
 

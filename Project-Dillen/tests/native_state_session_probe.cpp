@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -16,11 +17,101 @@
 #include "declared_session.hpp"
 #include "mechanism_ids.hpp"
 #include "fixed_point.hpp"
+#include "initialization_test_setting.hpp"
 #include "package_content_digest.hpp"
+#include "product_store.hpp"
 #include "standalone_session.hpp"
 #include "runtime_persistence.hpp"
 
 namespace {
+
+bool CheckSealedOpenings(dillen::host::StandaloneSessionConfig config, const std::vector<std::uint8_t>& baseline)
+{
+    using namespace dillen;
+    config.eventRetention = runtime::WorldEventRetention::DispatchOnly;
+    config.openings = authoring::SessionOpeningDeclaration{"sample.opening", "date"};
+    std::vector<std::string> phases;
+    config.progress = [&](const std::string& phase) { phases.push_back(phase); };
+    host::StandaloneSessionReport report;
+    auto prepared = host::StandaloneSession::Prepare(config, report);
+    if (!prepared || std::count(phases.begin(), phases.end(), "initialization_complete") != 2
+        || phases.back() != "openings_sealed: 2") return false;
+    host::StandaloneSession session;
+    host::StandaloneStartOptions options;
+    options.eventRetention = config.eventRetention;
+    options.worldClock = config.worldClock;
+    options.progress = config.progress;
+    const auto select = [&](std::uint32_t year) {
+        phases.clear();
+        options.nativeStateDate = parser::NativeStateDate{year, 1, 1};
+        options.worldClock->initialDate = {year, 1, 1, 0};
+        return session.StartPrepared(prepared, options, report) && session.FinishInitialization(report, options.progress)
+            && phases == std::vector<std::string>{"opening_activated"};
+    };
+    const persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> image;
+    if (!select(1936) || !persistence.Save(session.Runtime(), image) || image != baseline) return false;
+    const auto* catalog = &session.Catalog();
+    if (!session.Runtime().RunTick(1) || session.Runtime().CaptureOpening() || !select(1937) || &session.Catalog() != catalog
+        || !persistence.Save(session.Runtime(), image) || image == baseline
+        || select(1938) || session.IsReady() || !phases.empty()
+        || !select(1936) || !persistence.Save(session.Runtime(), image) || image != baseline) return false;
+    options.pauseAfterInitialProgram = "sample.resource.stage::checkpoint";
+    if (select(1936) || session.IsReady() || !phases.empty()) return false;
+    config.openings->dateField = "missing";
+    if (host::StandaloneSession::Prepare(config, report) || report) return false;
+    std::cout << "Sealed openings: unique dates, no selection replay, stable bytes, unknown date rejected\n";
+    return true;
+}
+
+bool CheckOpeningProducts(dillen::host::StandaloneSessionConfig config)
+{
+    using namespace dillen;
+    const tests::InitializationTestSetting root{"DILLEN_INITIALIZATION_CACHE"};
+    const tests::InitializationTestSetting mode{"DILLEN_INITIALIZATION_MODE"};
+    const auto cache = (config.contentRoot.parent_path() / "products").generic_u8string();
+    if (!root.Set(reinterpret_cast<const char*>(cache.c_str())) || !mode.Set("auto")) return false;
+    std::vector<std::string> phases;
+    config.eventRetention = runtime::WorldEventRetention::DispatchOnly;
+    config.prepareProducts = true;
+    config.progress = [&](const std::string& phase) { phases.push_back(phase); };
+    config.preparation = host::SessionPreparation::ContentOnly;
+    host::StandaloneSessionReport report;
+    const auto count = [&](const char* name) { return std::count(phases.begin(), phases.end(), name); };
+    if (!host::StandaloneSession::Prepare(config, report) || count("build_world") || count("content_stored") != 1)
+        return false;
+    config.openings = authoring::SessionOpeningDeclaration{"sample.opening", "date"};
+    config.preparation = host::SessionPreparation::ExportOpenings;
+    phases.clear();
+    if (!host::StandaloneSession::Prepare(config, report) || count("build_world") != 1
+        || count("initialization_complete") != 2 || count("content_hit") != 1) return false;
+    phases.clear();
+    if (!host::StandaloneSession::Prepare(config, report) || count("bookmark_hit") != 2
+        || count("build_world") || count("initialization_complete")) return false;
+    config.preparation = host::SessionPreparation::Frozen;
+    if (!host::StandaloneSession::Prepare(config, report)) return false;
+    config.preparation = host::SessionPreparation::ExportOpenings;
+    const initialization::ProductStore products(config);
+    host::StandaloneStartOptions options;
+    options.eventRetention = config.eventRetention;
+    options.worldClock = config.worldClock;
+    options.nativeStateDate = config.nativeStateDate;
+    std::string saved;
+    if (!products.Read(initialization::BookmarkProduct(options), saved)) return false;
+    options.worldClock->initialDate.year = 1937;
+    options.nativeStateDate->year = 1937;
+    products.Write(initialization::BookmarkProduct(options), saved);
+    for (const auto preparation : {host::SessionPreparation::ExportOpenings, host::SessionPreparation::Frozen})
+    {
+        config.preparation = preparation;
+        phases.clear();
+        if (host::StandaloneSession::Prepare(config, report) || count("initialization_complete")
+            || report.message.find("1937.1.1: Prepared world clock does not match opening") == std::string::npos)
+            return false;
+    }
+    std::cout << "Opening products: one baseline, cold and hot export, wrong-date payload rejected twice\n";
+    return true;
+}
 
 bool CheckDeclaredOpening(const std::filesystem::path& directory, dillen::parser::NativeStateDate date,
     const std::vector<std::uint8_t>& baseline)
@@ -136,6 +227,14 @@ bool CheckResourceStockpileInitialization()
         initializer = { id = checkpoint invoke = explicit effect = { mark_checkpoint = yes } }
         samples = { preview = { effect = { mark_checkpoint = no } } play = { effect = { mark_checkpoint = yes } } }
     )";
+    files["static/schemas/opening.ddefschema"] = R"(
+        static_definition_schema = { name = sample.opening version = 1
+            fields = { field = { name = date kind = string required = yes } } }
+    )";
+    for (const std::string id : {"first", "alias", "second"})
+        files["static/definitions/" + id + ".dstatic"] = "static_definition = { name = sample.opening." + id
+            + " type = sample.opening schema_version = 1 fields = { date = \""
+            + (id == "second" ? "1937.1.1" : "1936.1.1") + "\" } }";
     files["static/definitions/calendar.dstatic"] = R"(
         static_definition = { name = sample.resource.calendar type = dillen.calendar.definition schema_version = 1 fields = {
             units_per_day = 24 units_per_tick = 1 month_lengths = { list = { 31 28 31 30 31 30 31 31 30 31 30 31 } }
@@ -345,6 +444,7 @@ bool CheckResourceStockpileInitialization()
     std::vector<std::uint8_t> baseline, altered, restored, unchanged;
     if (!persistence.Save(session.Runtime(), baseline)) return false;
     if (!CheckDeclaredOpening(fixture.path, *config.nativeStateDate, baseline)) return false;
+    if (!CheckSealedOpenings(config, baseline)) return false;
     {
         host::StandaloneSession preview;
         if (preview.HasDeferredInitialization() || preview.FinishInitialization(report)) return false;
@@ -355,6 +455,7 @@ bool CheckResourceStockpileInitialization()
             {"sample.resource.checkpoint", "sample.resource.stage", "sample.resource.commands", {"change"}}
         };
         frozenConfig.workerThreads = 1;
+        if (!CheckOpeningProducts(frozenConfig)) return false;
         auto prepared = host::StandaloneSession::Prepare(frozenConfig, report);
         host::StandaloneStartOptions options;
         options.nativeStateDate = config.nativeStateDate;

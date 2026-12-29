@@ -61,6 +61,20 @@ source_layout = {
    namespace = dillen.assembly.law item_path = policy identity = field:id subject_type = dillen.country
    predicate = trigger commit_predicate = trigger effect = effect
   }
+  interaction = {
+   namespace = dillen.allied_objectives item_path = departure identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
+  operator = {
+   name = record_departure role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = member required_entity_type = dillen.country }
+    sequence = {
+     set_component_field = { target = member component = dillen.script.variables field = variables
+      value = { object = { field = { name = cleared value = yes } } } }
+    }
+   }
+  }
   operator = {
    name = memberships role = predicate argument_type = integer
    predicate_body = { compare = {
@@ -76,7 +90,7 @@ source_layout = {
      call_context = { namespace = sample.hook identity = { constant = unavailable } if_defined = yes }
      call_context = { namespace = dillen.supply.outage identity = { constant = changed } if_subject_matches = yes }
      set_component_field = { target = departed component = dillen.script.variables field = variables
-     value = { object = { field = { name = reviewed value = yes } } }
+     value = { object_set = { object = { field = { source = component component = dillen.script.variables name = variables context = departed } } key = reviewed value = yes } }
     } }
    }
   }
@@ -85,6 +99,33 @@ source_layout = {
    context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
    predicate = trigger commit_predicate = trigger effect = effect
    unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+  }
+  interaction = {
+   namespace = dillen.force.theatre item_path = theatre_site identity = field:id subject_type = dillen.map.region
+   predicate = trigger commit_predicate = trigger effect = effect
+   unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+  }
+  interaction = {
+   namespace = dillen.force.theatre item_path = theatre_member identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger
+  }
+  operator = {
+   name = trace_control role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = site required_entity_type = dillen.map.region }
+    sequence = {
+     effect_block = {
+      scope = { root = named context = site name = rebel_owner steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+      sequence = { set_component_field = { target = site component = dillen.script.variables field = variables
+       value = { object_set = { object = { field = { source = component component = dillen.script.variables name = variables context = site } } key = rebel value = yes } } } }
+     }
+     effect_block = {
+      scope = { root = named context = site name = country_owner steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+      sequence = { set_component_field = { target = site component = dillen.script.variables field = variables
+       value = { object_set = { object = { field = { source = component component = dillen.script.variables name = variables context = site } } key = country value = yes } } } }
+     }
+    }
+   }
   }
   operator = {
    name = mark_controller_change role = effect argument_type = boolean

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <deque>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -53,6 +54,14 @@ bool FileIdentity(const parser::NativeAssemblyLayout& layout, const syntax::Entr
     return true;
 }
 
+std::string SelectorIdentity(std::string value, bool insensitive)
+{
+    if (insensitive)
+        for (auto& character : value)
+            if (character >= 'A' && character <= 'Z') character = static_cast<char>(character - 'A' + 'a');
+    return value;
+}
+
 std::string EncodeIdentity(const std::string& value)
 {
     static constexpr char digits[] = "0123456789abcdef";
@@ -97,6 +106,98 @@ bool OmitUnavailableLeaf(const parser::NativeAssemblyLayout& layout, const std::
         && available(kernel::StableStaticDefinitionTypeId(mapping.referenceType), key)) return false;
     diagnostics.Warning("native_assembly.leaf_unavailable", "omitted " + kind + " with missing definition: " + key,
         parser::ConvertSyntaxSpan(selected->span));
+    return true;
+}
+
+bool AssemblyScalar(const syntax::Entry& source, const std::string& kind, kernel::MechanismValue& result)
+{
+    using Value = kernel::MechanismValue;
+    if (!source.relation || *source.relation != syntax::RelationOperator::Assign
+        || !source.value || source.value->kind != syntax::NodeKind::Scalar) return false;
+    const auto text = Text(source.value->scalar);
+    if (kind == "string") { result = Value(text); return true; }
+    if (kind == "boolean") {
+        if (text != "yes" && text != "no") return false;
+        result = Value(text == "yes"); return true;
+    }
+    const auto numeric = !text.empty() && text.front() == '+' ? text.substr(1) : text;
+    if (kind == "integer") {
+        std::int64_t number = 0;
+        const auto parsed = std::from_chars(numeric.data(), numeric.data() + numeric.size(), number);
+        if (parsed.ec != std::errc{} || parsed.ptr != numeric.data() + numeric.size()) return false;
+        result = Value(number); return true;
+    }
+    if (kind == "decimal") {
+        double number = 0;
+        const auto parsed = std::from_chars(numeric.data(), numeric.data() + numeric.size(), number);
+        if (parsed.ec != std::errc{} || parsed.ptr != numeric.data() + numeric.size() || !std::isfinite(number)) return false;
+        result = Value(number); return true;
+    }
+    return false;
+}
+
+template<typename Lookup>
+bool AppendAssemblyRecord(const parser::NativeAssemblyLayout& layout,
+    const parser::NativeAssemblyLayout::RuntimeRecords& schema, const std::string& key, const syntax::Entry& item,
+    NativeStateMembers& members, const Lookup& resolve, parser::DiagnosticBag& diagnostics)
+{
+    using Value = kernel::MechanismValue;
+    const auto reject = [&](const std::string& code, const std::string& message, syntax::SourceSpan span) {
+        diagnostics.Error(code, message, parser::ConvertSyntaxSpan(span));
+        return false;
+    };
+    if (!item.relation || *item.relation != syntax::RelationOperator::Assign
+        || !item.value || item.value->kind != syntax::NodeKind::Block)
+        return reject("native_assembly.record_expected", "record must be an assigned block: " + key, item.span);
+    const auto identity = std::find_if(layout.state.fields.begin(), layout.state.fields.end(),
+        [&](const auto& field) { return field.sourceName == schema.keyField; });
+    if (identity == layout.state.fields.end())
+        return reject("native_assembly.record_key_missing", "missing record key mapping: " + schema.keyField, item.span);
+    const auto type = kernel::StableStaticDefinitionTypeId(identity->referenceType);
+    Value::Object row;
+    Value::List items;
+    for (const auto& child : item.value->entries)
+    {
+        if (!child.key || !child.relation || *child.relation != syntax::RelationOperator::Assign || !child.value)
+            return reject("native_assembly.record_invalid", "record members require assignments", child.span);
+        const auto name = Text(*child.key);
+        const auto column = schema.columns.find(name);
+        if (column != schema.columns.end())
+        {
+            Value value;
+            if (!AssemblyScalar(child, column->second, value) || !row.emplace(name, std::move(value)).second)
+                return reject("native_assembly.record_invalid", "invalid or repeated record column: " + name, child.span);
+            continue;
+        }
+        const auto* definition = resolve(type, kernel::NormalizeMechanismSymbol(identity->referencePrefix + name));
+        if (!definition || child.value->kind != syntax::NodeKind::Block)
+            return reject("native_assembly.record_key_invalid", "undeclared record item: " + name, child.span);
+        Value::Object fields;
+        fields.emplace(schema.keyField, Value(kernel::MechanismReference{
+            kernel::MechanismReferenceKind::StaticDefinition, type.value, definition->id.value}));
+        for (const auto& field : child.value->entries)
+        {
+            if (!field.key) return reject("native_assembly.record_invalid", "unnamed record item field", field.span);
+            const auto label = Text(*field.key);
+            const auto kind = schema.itemColumns.find(label);
+            Value value;
+            if (kind == schema.itemColumns.end() || !AssemblyScalar(field, kind->second, value)
+                || !fields.emplace(label, std::move(value)).second)
+                return reject("native_assembly.record_invalid", "invalid or repeated record item field: " + label, field.span);
+        }
+        items.emplace_back(std::move(fields));
+    }
+    if (items.empty()) return reject("native_assembly.record_empty", "record requires at least one typed item", item.span);
+    row.emplace(schema.items, Value(std::move(items)));
+    auto& destination = members.fields[{schema.component, schema.target}];
+    destination.try_emplace(schema.member, Value::List{});
+    auto* rows = std::get_if<Value::List>(&destination.at(schema.member).data);
+    if (!rows) return reject("native_assembly.effect_target_duplicate", "conflicting record destination: " + key, item.span);
+    rows->emplace_back(std::move(row));
+    const auto recordSpan = parser::ConvertSyntaxSpan(item.span);
+    members.origins.emplace(key + ":" + std::to_string(rows->size()), Value(Value::Object{
+        {"status", Value("applied")}, {"line", Value(std::int64_t(recordSpan.begin.line))},
+        {"column", Value(std::int64_t(recordSpan.begin.column))}}));
     return true;
 }
 
@@ -226,30 +327,6 @@ bool BindNativeAssemblyEffect(
         effect.sourceSpan = span;
         appendEffect(block, std::move(effect));
     };
-    const auto scalar = [](const syntax::Entry& source, const std::string& kind, Value& result) {
-        if (!source.relation || *source.relation != syntax::RelationOperator::Assign
-            || !source.value || source.value->kind != syntax::NodeKind::Scalar) return false;
-        const auto text = Text(source.value->scalar);
-        if (kind == "string") { result = Value(text); return true; }
-        if (kind == "boolean") {
-            if (text != "yes" && text != "no") return false;
-            result = Value(text == "yes"); return true;
-        }
-        const auto numeric = !text.empty() && text.front() == '+' ? text.substr(1) : text;
-        if (kind == "integer") {
-            std::int64_t number = 0;
-            const auto parsed = std::from_chars(numeric.data(), numeric.data() + numeric.size(), number);
-            if (parsed.ec != std::errc{} || parsed.ptr != numeric.data() + numeric.size()) return false;
-            result = Value(number); return true;
-        }
-        if (kind == "decimal") {
-            double number = 0;
-            const auto parsed = std::from_chars(numeric.data(), numeric.data() + numeric.size(), number);
-            if (parsed.ec != std::errc{} || parsed.ptr != numeric.data() + numeric.size() || !std::isfinite(number)) return false;
-            result = Value(number); return true;
-        }
-        return false;
-    };
     Block result;
     result.sourceSpan = parser::ConvertSyntaxSpan(entry.span);
     result.scope.root = Root::Current;
@@ -265,8 +342,42 @@ bool BindNativeAssemblyEffect(
     body.sourceSpan = result.sourceSpan;
     body.minimumMatches = 1;
     body.maximumMatches = 1;
-    std::map<std::tuple<std::string, std::string, std::string, std::string, std::string>, std::size_t> references;
-    std::vector<Block> referenceScopes;
+    struct ReferenceGroup
+    {
+        std::map<std::tuple<std::string, std::string, std::string, std::string, std::string>, std::size_t> indices;
+        std::vector<Block> scopes;
+    };
+    ReferenceGroup required, reported;
+    const auto resolvedOrigin = [&](const std::string& contextName, const std::string& key,
+                                    const Value::Object& origin, kernel::AlgorithmSourceSpan span) {
+        auto expression = field(contextName, layout.state.provenanceComponent, layout.state.provenanceField, span);
+        const auto append = [&](ExpressionNode node) {
+            const auto index = static_cast<kernel::AlgorithmSemanticExpressionNodeId>(expression.nodes.size());
+            expression.nodes.push_back(std::move(node));
+            return index;
+        };
+        const auto fields = append(constant(Value("fields"), span).nodes.front());
+        ExpressionNode read;
+        read.kind = ExpressionKind::ObjectGet;
+        read.memberKind = kernel::MechanismValueKind::Object;
+        read.target = expression.root;
+        read.left = fields;
+        read.sourceSpan = span;
+        ExpressionNode patch;
+        patch.kind = ExpressionKind::ObjectSet;
+        patch.target = append(std::move(read));
+        patch.left = append(constant(Value(key), span).nodes.front());
+        patch.right = append(constant(Value(origin), span).nodes.front());
+        patch.sourceSpan = span;
+        ExpressionNode update;
+        update.kind = ExpressionKind::ObjectSet;
+        update.target = expression.root;
+        update.left = fields;
+        update.right = append(std::move(patch));
+        update.sourceSpan = span;
+        expression.root = append(std::move(update));
+        return expression;
+    };
     const bool omitMissingLeaf = declaration.properties.count("missing_leaf_reference")
         && property("missing_leaf_reference") == "report";
     const bool lastWins = declaration.properties.count("duplicate_fields") && property("duplicate_fields") == "last";
@@ -319,7 +430,7 @@ bool BindNativeAssemblyEffect(
                     if (mapping.referenceKind != "static_definition" || mapping.memberKind != "reference") continue;
                     const auto assigned = last.find(mapping.sourceName);
                     Value value;
-                    if (assigned == last.end() || !scalar(*assigned->second, "string", value)) continue;
+                    if (assigned == last.end() || !AssemblyScalar(*assigned->second, "string", value)) continue;
                     const auto key = kernel::NormalizeMechanismSymbol(mapping.referencePrefix + std::get<std::string>(value.data));
                     if (definitions.Find(kernel::StableStaticDefinitionTypeId(mapping.referenceType), key)) continue;
                     diagnostics.Warning("native_assembly.leaf_unavailable", "omitted leaf with missing definition: " + key,
@@ -348,8 +459,9 @@ bool BindNativeAssemblyEffect(
         set(body, node.context, layout.state.identityComponent, layout.kindField, constant(Value(node.kind), span), span);
         relate(body, layout.subjectRelation, "assembly_subject", node.context, span);
         if (!node.parent.empty()) relate(body, layout.parentRelation, node.context, node.parent, span);
-        std::map<std::pair<std::string, std::string>, Value::Object> objects;
-        Value::Object origins;
+        NativeStateMembers bound;
+        auto& objects = bound.fields;
+        auto& origins = bound.origins;
         std::set<std::string> assigned;
         for (const auto& item : node.source->entries)
         {
@@ -365,59 +477,10 @@ bool BindNativeAssemblyEffect(
             const auto records = layout.runtimeRecords.find(key);
             if (node.parent.empty() && records != layout.runtimeRecords.end())
             {
-                if (!item.relation || *item.relation != syntax::RelationOperator::Assign
-                    || !item.value || item.value->kind != syntax::NodeKind::Block)
-                    return reject("native_assembly.record_expected", "record must be an assigned block: " + key, item.span);
-                const auto& schema = records->second;
-                const auto identity = std::find_if(layout.state.fields.begin(), layout.state.fields.end(),
-                    [&](const auto& field) { return field.sourceName == schema.keyField; });
-                if (identity == layout.state.fields.end())
-                    return reject("native_assembly.record_key_missing", "missing record key mapping: " + schema.keyField, item.span);
-                const auto type = kernel::StableStaticDefinitionTypeId(identity->referenceType);
-                Value::Object row;
-                Value::List items;
-                for (const auto& child : item.value->entries)
-                {
-                    if (!child.key || !child.relation || *child.relation != syntax::RelationOperator::Assign || !child.value)
-                        return reject("native_assembly.record_invalid", "record members require assignments", child.span);
-                    const auto name = Text(*child.key);
-                    const auto column = schema.columns.find(name);
-                    if (column != schema.columns.end())
-                    {
-                        Value value;
-                        if (!scalar(child, column->second, value) || !row.emplace(name, std::move(value)).second)
-                            return reject("native_assembly.record_invalid", "invalid or repeated record column: " + name, child.span);
-                        continue;
-                    }
-                    const auto* definition = definitions.Find(type, kernel::NormalizeMechanismSymbol(identity->referencePrefix + name));
-                    if (!definition || child.value->kind != syntax::NodeKind::Block)
-                        return reject("native_assembly.record_key_invalid", "undeclared record item: " + name, child.span);
-                    Value::Object fields;
-                    fields.emplace(schema.keyField, Value(kernel::MechanismReference{
-                        kernel::MechanismReferenceKind::StaticDefinition, type.value, definition->id.value}));
-                    for (const auto& field : child.value->entries)
-                    {
-                        if (!field.key) return reject("native_assembly.record_invalid", "unnamed record item field", field.span);
-                        const auto label = Text(*field.key);
-                        const auto kind = schema.itemColumns.find(label);
-                        Value value;
-                        if (kind == schema.itemColumns.end() || !scalar(field, kind->second, value)
-                            || !fields.emplace(label, std::move(value)).second)
-                            return reject("native_assembly.record_invalid", "invalid or repeated record item field: " + label, field.span);
-                    }
-                    items.emplace_back(std::move(fields));
-                }
-                if (items.empty()) return reject("native_assembly.record_empty", "record requires at least one typed item", item.span);
-                row.emplace(schema.items, Value(std::move(items)));
-                auto& members = objects[{schema.component, schema.target}];
-                members.try_emplace(schema.member, Value::List{});
-                auto* rows = std::get_if<Value::List>(&members.at(schema.member).data);
-                if (!rows) return reject("native_assembly.effect_target_duplicate", "conflicting record destination: " + key, item.span);
-                rows->emplace_back(std::move(row));
-                const auto recordSpan = parser::ConvertSyntaxSpan(item.span);
-                origins.emplace(key + ":" + std::to_string(rows->size()), Value(Value::Object{
-                    {"status", Value("applied")}, {"line", Value(std::int64_t(recordSpan.begin.line))},
-                    {"column", Value(std::int64_t(recordSpan.begin.column))}}));
+                const auto resolve = [&](kernel::StaticDefinitionTypeId type, const std::string& name) {
+                    return definitions.Find(type, name);
+                };
+                if (!AppendAssemblyRecord(layout, records->second, key, item, bound, resolve, diagnostics)) return false;
                 continue;
             }
             if (!assigned.insert(key).second)
@@ -434,7 +497,7 @@ bool BindNativeAssemblyEffect(
                     return reject("native_assembly.effect_mapping_unsupported", "runtime assembly requires explicit assigned typed members", item.span);
                 if (declared->memberKind == "reference")
                 {
-                    if (declared->referenceKind != "static_definition" || !scalar(item, "string", value))
+                    if (declared->referenceKind != "static_definition" || !AssemblyScalar(item, "string", value))
                         return reject("native_assembly.effect_reference_invalid", "runtime assembly field requires a declared static reference", item.span);
                     const auto type = kernel::StableStaticDefinitionTypeId(declared->referenceType);
                     const auto* definition = definitions.Find(type, kernel::NormalizeMechanismSymbol(
@@ -442,7 +505,7 @@ bool BindNativeAssemblyEffect(
                     if (!definition) return reject("native_assembly.effect_reference_missing", "runtime assembly static reference is missing: " + key, item.span);
                     value = Value(kernel::MechanismReference{kernel::MechanismReferenceKind::StaticDefinition, type.value, definition->id.value});
                 }
-                else if (!scalar(item, declared->memberKind, value))
+                else if (!AssemblyScalar(item, declared->memberKind, value))
                     return reject("native_assembly.effect_value_invalid", "runtime assembly field does not match its declared type: " + key, item.span);
                 if (!objects[{declared->componentName, declared->targetName}].emplace(declared->member, value).second)
                     return reject("native_assembly.effect_target_duplicate", "runtime assembly fields overlap the same member", item.span);
@@ -462,7 +525,7 @@ bool BindNativeAssemblyEffect(
                     if (column == layout.state.fields.end())
                         return reject("native_assembly.effect_field_undefined", "unknown keyed assembly field under " + key, nested.span);
                     Value member;
-                    if (!scalar(nested, column->memberKind, member))
+                    if (!AssemblyScalar(nested, column->memberKind, member))
                         return reject("native_assembly.effect_value_invalid", "invalid value for keyed assembly field: " + column->sourceName, nested.span);
                     auto& members = objects[{column->componentName, column->targetName}];
                     members.emplace(column->member, Value(Value::Object{}));
@@ -501,13 +564,15 @@ bool BindNativeAssemblyEffect(
                     return reject("native_assembly.effect_identity_invalid", "runtime assembly identity Schema is unsupported or ambiguous", item.span);
             }
             Value identity;
-            if (!scalar(item, kind, identity))
+            if (!AssemblyScalar(item, kind, identity))
                 return reject("native_assembly.effect_identity_invalid", "runtime assembly relation identity does not match its Schema", item.span);
             const auto identityText = kind == "integer" ? std::to_string(std::get<std::int64_t>(identity.data))
                 : std::get<std::string>(identity.data);
-            const auto inserted = references.emplace(std::make_tuple(relation->entityType, relation->identityComponent,
-                relation->identityField, kind, identityText), referenceScopes.size());
-            const auto targetName = "assembly_reference_" + std::to_string(inserted.first->second);
+            auto& group = relation->reportMissingTarget ? reported : required;
+            const auto inserted = group.indices.emplace(std::make_tuple(relation->entityType, relation->identityComponent,
+                relation->identityField, kind, identityText), group.scopes.size());
+            const auto targetName = (relation->reportMissingTarget ? "assembly_report_" : "assembly_reference_")
+                + std::to_string(inserted.first->second);
             if (inserted.second)
             {
                 Block target;
@@ -517,18 +582,26 @@ bool BindNativeAssemblyEffect(
                 target.scope.queryType = kernel::StableEntityTypeId(relation->entityType).value;
                 target.scope.name = targetName;
                 target.scope.sourceSpan = itemSpan;
-                target.minimumMatches = 1;
+                target.minimumMatches = relation->reportMissingTarget ? 0 : 1;
                 target.maximumMatches = 1;
                 kernel::AlgorithmSemanticScopeFilter filter;
                 filter.left = field("", relation->identityComponent, relation->identityField, itemSpan);
                 filter.right = constant(identity, itemSpan);
                 filter.sourceSpan = itemSpan;
                 target.scope.filters.push_back(std::move(filter));
-                referenceScopes.push_back(std::move(target));
+                group.scopes.push_back(std::move(target));
             }
             const bool incoming = relation->direction == "incoming";
-            relate(body, relation->relationName, incoming ? targetName : node.context,
+            auto& destination = relation->reportMissingTarget ? group.scopes[inserted.first->second] : body;
+            relate(destination, relation->relationName, incoming ? targetName : node.context,
                 incoming ? node.context : targetName, itemSpan);
+            if (relation->reportMissingTarget)
+            {
+                origin.emplace("identity", Value(identityText));
+                set(destination, node.context, layout.state.provenanceComponent, layout.state.provenanceField,
+                    resolvedOrigin(node.context, key, origin, itemSpan), itemSpan);
+                origin.at("status") = Value("unresolved");
+            }
             origins.emplace(key, Value(std::move(origin)));
         }
         for (auto& object : objects)
@@ -545,7 +618,8 @@ bool BindNativeAssemblyEffect(
             set(body, node.context, layout.state.provenanceComponent, layout.state.provenanceField, constant(std::move(provenance), span), span);
         }
     }
-    for (auto iterator = referenceScopes.rbegin(); iterator != referenceScopes.rend(); ++iterator)
+    for (auto& target : reported.scopes) appendBlock(body, std::move(target));
+    for (auto iterator = required.scopes.rbegin(); iterator != required.scopes.rend(); ++iterator)
     {
         appendBlock(*iterator, std::move(body));
         body = std::move(*iterator);
@@ -600,10 +674,8 @@ bool DeclareNativeAssemblies(
                 NativeAssemblyCandidate candidate{found->second, {}};
                 if (candidate.document->structured)
                 {
-                    auto subject = source.document->state->subjectKey;
-                    if (source.document->state->layout && source.document->state->layout->identityCaseInsensitive)
-                        for (auto& character : subject)
-                            if (character >= 'A' && character <= 'Z') character = static_cast<char>(character - 'A' + 'a');
+                    const auto subject = SelectorIdentity(source.document->state->subjectKey,
+                        source.document->state->layout && source.document->state->layout->identityCaseInsensitive);
                     const auto prefix = layout.namePrefix + EncodeIdentity(subject) + "." + EncodeIdentity(file);
                     const auto append = [&](const auto& recurse, const syntax::Node& node, const std::string& ordinal,
                         const std::string& kind, kernel::EntityDefinitionId parent, std::size_t depth) -> bool
@@ -681,12 +753,53 @@ bool AppendNativeAssemblyWrites(
     std::vector<BoundNativeStateWrite> creates;
     std::vector<BoundNativeStateWrite> relations;
     std::vector<NativeStateInput> inputs;
+    std::deque<NativeStateMembers> selectedRecords;
     std::set<std::pair<kernel::EntityDefinitionId, std::string>> subjects;
     bool success = true;
     std::size_t selectedCount = 0;
     std::size_t missingCount = 0;
     std::size_t invalidCount = 0;
     std::size_t omittedLeaves = 0;
+    std::map<kernel::RelationTypeId, std::set<kernel::EntityId>> eligible;
+    for (const auto& selection : selections)
+    {
+        if (selection.layout.selectorRequiresOutgoing.empty()) continue;
+        const auto key = kernel::StableRelationTypeId(selection.layout.selectorRequiresOutgoing);
+        const auto* relation = catalog.FindRelationLayout(key);
+        if (!relation || !selection.selector || !selection.selector->state || !selection.selector->state->layout
+            || (relation->sourceType && *relation->sourceType != kernel::StableEntityTypeId(
+                selection.selector->state->layout->subjectEntityType)))
+        {
+            diagnostics.Error("native_assembly.invalid_selector_relation",
+                "selector_requires_outgoing must identify an outgoing relation of the selector subject");
+            return false;
+        }
+        eligible.try_emplace(key);
+    }
+    if (!eligible.empty())
+    {
+        std::set<kernel::RelationId> removed;
+        for (auto write = output.rbegin(); write != output.rend(); ++write)
+        {
+            if (const auto* removal = std::get_if<kernel::RelationRemoveCommand>(&write->command.payload))
+                removed.insert(removal->relation);
+            else if (const auto* addition = std::get_if<kernel::RelationAddCommand>(&write->command.payload))
+            {
+                const auto group = eligible.find(addition->type);
+                if (group != eligible.end() && !removed.count(kernel::StableRelationId(
+                    addition->type, addition->source, addition->target)))
+                    group->second.insert(addition->source);
+            }
+        }
+        for (const auto& edge : catalog.RelationDefinitions())
+        {
+            const auto group = eligible.find(edge.type);
+            if (group == eligible.end()) continue;
+            const auto source = kernel::StableEntityId(edge.source);
+            if (!removed.count(kernel::StableRelationId(edge.type, source, kernel::StableEntityId(edge.target))))
+                group->second.insert(source);
+        }
+    }
     for (const auto& selection : selections)
     {
         if (!selection.selector || !selection.selector->state) return false;
@@ -713,6 +826,7 @@ bool AppendNativeAssemblyWrites(
             diagnostics.Error("native_assembly.selector_conflict", "multiple histories select the same subject assembly", span);
             return false;
         }
+        const auto inputStart = inputs.size();
         const auto recordStatus = [&](const std::string& status, const std::string& reason) -> bool
         {
             const auto& selectorLayout = *selection.selector->state->layout;
@@ -743,7 +857,11 @@ bool AppendNativeAssemblyWrites(
                         (*record)["assembly_status"] = Value(reason);
                         if (status == "assembled")
                         {
-                            (*record)["node_count"] = Value(static_cast<std::int64_t>(found->second.nodes.size()));
+                            const auto planned = inputs.size() - inputStart;
+                            const auto declared = found->second.nodes.size();
+                            (*record)["node_count"] = Value(static_cast<std::int64_t>(planned));
+                            (*record)["source_node_count"] = Value(static_cast<std::int64_t>(declared));
+                            (*record)["omitted_leaves"] = Value(static_cast<std::int64_t>(declared - planned));
                             (*record)["root"] = Value(kernel::MechanismReference{
                                 kernel::MechanismReferenceKind::Entity,
                                 kernel::StableEntityTypeId(selection.layout.state.subjectEntityType).value,
@@ -756,6 +874,19 @@ bool AppendNativeAssemblyWrites(
             diagnostics.Error("native_assembly.provenance_missing", "assembly reporting requires explicit selector provenance in the same initialization transaction", span);
             return false;
         };
+        if (!selection.layout.selectorRequiresOutgoing.empty())
+        {
+            const auto relation = kernel::StableRelationTypeId(selection.layout.selectorRequiresOutgoing);
+            const auto& timeline = *selection.selector->state;
+            const bool insensitive = timeline.layout->identityCaseInsensitive;
+            const bool exempt = !selection.layout.selectorExemptIdentity.empty()
+                && SelectorIdentity(timeline.subjectKey, insensitive) == SelectorIdentity(selection.layout.selectorExemptIdentity, insensitive);
+            if (!exempt && !eligible.at(relation).count(kernel::StableEntityId(subject.entityDefinition)))
+            {
+                if (!recordStatus("skipped", "ineligible_subject")) return false;
+                continue;
+            }
+        }
         if (found == selection.candidates.end() || !found->second.document->structured || found->second.nodes.empty())
         {
             const bool missing = found == selection.candidates.end();
@@ -774,7 +905,6 @@ bool AppendNativeAssemblyWrites(
             }
             continue;
         }
-        if (!recordStatus("assembled", "complete_source")) return false;
         const auto subjectType = catalog.FindEntityDefinition(subject.entityDefinition)->type;
         const auto nodeType = kernel::StableEntityTypeId(selection.layout.state.subjectEntityType);
         const auto parentType = kernel::StableRelationTypeId(selection.layout.parentRelation);
@@ -828,8 +958,29 @@ bool AppendNativeAssemblyWrites(
             relations.push_back({kernel::WorldCommand::AddRelation(ownerType, kernel::StableEntityId(subject.entityDefinition), entity), span});
             if (node.parent)
                 relations.push_back({kernel::WorldCommand::AddRelation(parentType, entity, kernel::StableEntityId(node.parent)), nodeSpan});
-            inputs.push_back({found->second.document.get(), &node.timeline});
+            const NativeStateMembers* members = nullptr;
+            if (!node.parent && !selection.layout.runtimeRecords.empty())
+            {
+                const auto resolve = [&](kernel::StaticDefinitionTypeId type, const std::string& name) {
+                    return catalog.FindStaticDefinition(kernel::StableStaticDefinitionId(type, name));
+                };
+                for (const auto& entry : node.source->entries)
+                {
+                    if (!entry.key) continue;
+                    const auto record = selection.layout.runtimeRecords.find(Text(*entry.key));
+                    if (record == selection.layout.runtimeRecords.end()) continue;
+                    if (!members)
+                    {
+                        selectedRecords.emplace_back();
+                        members = &selectedRecords.back();
+                    }
+                    if (!AppendAssemblyRecord(selection.layout, record->second, record->first, entry,
+                            selectedRecords.back(), resolve, diagnostics)) return false;
+                }
+            }
+            inputs.push_back({found->second.document.get(), &node.timeline, members});
         }
+        if (!recordStatus("assembled", "complete_source")) return false;
     }
     if (selectedCount)
         diagnostics.Note("native_assembly.selection_summary", "selected=" + std::to_string(selectedCount)

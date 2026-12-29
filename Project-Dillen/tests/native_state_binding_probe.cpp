@@ -610,6 +610,53 @@ bool TestRelationInitialization()
     };
     if (!verifyCount(1935, 1) || !verifyCount(1936, 2) || !verifyCount(1937, 4)
         || !verifyCount(1935, 1)) return false;
+    for (const std::string before : {"owner", "add_core", "unknown"})
+    {
+        auto invalid = countedDeclaration;
+        invalid.insert(invalid.find("type = sample.owner"), "set_before = " + before + " ");
+        parser::DiagnosticBag invalidDiagnostics;
+        if (ParseHistory("sample/101 - invalid.txt", "owner = ABC", invalidDiagnostics, invalid)
+            || !HasCode(invalidDiagnostics, "source_layout.invalid_set_before")) return false;
+    }
+    auto linkedDeclaration = countedDeclaration;
+    linkedDeclaration.insert(linkedDeclaration.find("type = sample.owner"), "set_before = controller ");
+    linkedDeclaration += " provenance_component = sample.state provenance_field = origin ";
+    const auto linked = ParseHistory("sample/101 - linked.txt", R"(
+        owner = ABC controller = DEF
+        1938.1.1 = { owner = XYZ controller = abc }
+        1937.1.1 = { owner = XYZ controller = DEF owner = xyz }
+        1936.1.1 = { controller = ABC owner = abc }
+    )", countedDiagnostics, linkedDeclaration);
+    if (!linked) return false;
+    const auto verifyLinked = [&](std::uint32_t year, kernel::EntityId owner, kernel::EntityId controller,
+        std::int64_t transitions, bool implicit)
+    {
+        if (!authoring::BindNativeStateWrites(*linked, catalog, {year, 1, 1}, writes, countedDiagnostics)) return false;
+        kernel::WorldTransaction transaction;
+        for (const auto& write : writes) transaction.commands.push_back(write.command);
+        world::AuthoritativeWorld initialized;
+        world::InitialWorldBuildReport report;
+        if (!world::InitialWorldBuilder{}.Build(catalog, initialized, report)
+            || !world::WorldTransactionExecutor{}.Apply(initialized, transaction, catalog, 0)
+            || !initialized.Relations().Find(kernel::StableRelationId(kernel::StableRelationTypeId("sample.owner"), owner, first))
+            || !initialized.Relations().Find(kernel::StableRelationId(kernel::StableRelationTypeId("sample.control"), controller, first)))
+            return false;
+        using Value = kernel::MechanismValue;
+        const auto stateType = kernel::StableComponentTypeId("sample.state");
+        const auto* state = initialized.Components().Find(first, stateType);
+        const auto originSlot = catalog.ResolveComponentFieldSlot(stateType, 1, "origin");
+        const auto countSlot = catalog.ResolveComponentFieldSlot(stateType, 1, "neutrality");
+        if (!state || !originSlot || !countSlot || state->values[countSlot->value] != Value(transitions)) return false;
+        const auto& origin = std::get<Value::Object>(state->values[originSlot->value].data);
+        const auto& fields = std::get<Value::Object>(origin.at("fields").data);
+        const auto& control = std::get<Value::Object>(fields.at("controller").data);
+        const auto& assignments = std::get<Value::List>(control.at("assignments").data);
+        return std::get<Value::Object>(assignments.front().data).at("via_source") == Value(std::string("owner"))
+            && (implicit ? control.at("via_source") == Value(std::string("owner")) : !control.count("via_source"));
+    };
+    if (!verifyLinked(1935, first, second, 2, false) || !verifyLinked(1936, first, first, 3, true)
+        || !verifyLinked(1937, third, third, 6, true) || !verifyLinked(1938, third, first, 7, false)
+        || !verifyLinked(1935, first, second, 2, false)) return false;
     EditLayout(counted->state->layout, [](auto& layout) { layout.relations.at(1).transitionField = "settings"; });
     if (authoring::BindNativeStateWrites(*counted, catalog, {1937, 1, 1}, writes, countedDiagnostics)
         || !writes.empty() || !HasCode(countedDiagnostics, "native_state.transition_target_invalid")) return false;

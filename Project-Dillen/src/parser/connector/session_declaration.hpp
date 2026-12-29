@@ -30,12 +30,18 @@ struct SessionClockDeclaration
     std::string unitsPerDay, unitsPerTick, monthLengths;
 };
 
+struct SessionOpeningDeclaration
+{
+    std::string definitionType, dateField;
+};
+
 struct SessionDeclaration
 {
     SessionRulesetDeclaration root;
     std::vector<SessionRulesetDeclaration> extensions;
     std::vector<SessionSourceDeclaration> sources;
     std::optional<SessionClockDeclaration> clock;
+    std::optional<SessionOpeningDeclaration> openings;
     std::string previewUntil;
     bool requireNativeBinding = false;
     bool retainAllSources = false;

@@ -1,6 +1,6 @@
 # Native Event/Decision semantic audit
 
-> 历史语义审计。以下数量和路径仅适用于各批次，当前装载范围见[正式会话](../Dillen-Game/assembly/game.dsession#L171)。事件、决议各按 `**/*.txt` 选源。静态候选数、运行时声明数、可执行效果数不可混用，见[接入进度记录表](../Project-Dillen游戏原生内容接入进度记录表.md)。
+> 历史语义审计。以下数量和路径仅适用于各批次，当前装载范围见[事件](../Dillen-Game/assembly/game.dsession#L173)和[决议](../Dillen-Game/assembly/game.dsession#L184)。事件、决议各按 `**/*.txt` 选源。静态候选数、运行时声明数、可执行效果数不可混用，见[接入进度记录表](../Project-Dillen游戏原生内容接入进度记录表.md#L276)。
 
 ## 接线增量（2026-10-16，源码完成，未构建验收）
 

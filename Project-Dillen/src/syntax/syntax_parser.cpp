@@ -793,36 +793,6 @@ std::vector<Diagnostic> VisitStructuredGroups(
     }
 }
 
-bool RecoverBlockBoundaries(ParseResult& result)
-{
-    const auto& tokens = result.document.tokens;
-    if (result.diagnostics.empty() || tokens.empty() || tokens.back().kind != TokenKind::End) return false;
-    for (const auto& issue : result.diagnostics)
-        if (issue.code != "syntax.unterminated_block" && issue.code != "syntax.unexpected_closing_brace") return false;
-    ParseResult candidate;
-    auto& balanced = candidate.document.tokens;
-    balanced.reserve(tokens.size());
-    std::size_t depth = 0;
-    for (const auto& token : tokens)
-    {
-        if (token.kind == TokenKind::End) break;
-        if (token.kind == TokenKind::LeftBrace) ++depth;
-        if (token.kind == TokenKind::RightBrace)
-        {
-            if (depth == 0) continue;
-            --depth;
-        }
-        balanced.push_back(token);
-    }
-    balanced.insert(balanced.end(), depth, Token{TokenKind::RightBrace, "}", tokens.back().span});
-    balanced.push_back(tokens.back());
-    Parser parser(balanced, candidate.diagnostics);
-    candidate.document.root = parser.ParseRoot();
-    if (!candidate.Succeeded()) return false;
-    result = std::move(candidate);
-    return true;
-}
-
 std::string DecodeQuotedString(std::string_view source)
 {
     std::string output;

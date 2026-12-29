@@ -159,6 +159,7 @@ struct NativeStateLayout
         bool reportMissingTarget = false;
         std::string transitionComponent;
         std::string transitionField;
+        std::string setBefore;
     };
 
     std::string subjectEntityType;
@@ -207,6 +208,8 @@ struct NativeAssemblyLayout
     std::map<std::string, RuntimeRecords> runtimeRecords;
     std::string selectorBinding;
     std::string selectorField;
+    std::string selectorRequiresOutgoing;
+    std::string selectorExemptIdentity;
     std::string directory;
     std::string namePrefix;
     std::string kindField;
@@ -284,10 +287,16 @@ struct NativeMetadataProfile
     {
         std::string name, source, member;
     };
+    struct PredicateParts
+    {
+        std::string name, source;
+        std::vector<std::string> inheritedScopes;
+    };
     std::vector<Flag> flags;
     std::vector<Selector> selectors;
     std::vector<Group> groups;
     std::vector<Variant> variants;
+    std::vector<PredicateParts> predicateParts;
 };
 
 struct NativeOperatorDeclaration
@@ -323,12 +332,6 @@ struct NativeDefinitionLayout
 
 struct NativeSourceBinding
 {
-    struct SourceRepair
-    {
-        std::string match;
-        std::string replacement;
-    };
-    std::map<std::string, std::map<std::size_t, SourceRepair>> sourceRepairs;
     std::string name;
     std::string pattern;
     std::vector<std::string> patternAliases;
@@ -349,7 +352,6 @@ struct NativeSourceBinding
     bool reportUnavailableInteraction = false;
     bool preserveDuplicateInteractions = false;
     bool appendPredicateBlocks = false;
-    bool recoverBlockBoundaries = false;
     SourceSpan declarationSpan;
 
     void FreezeOperators();

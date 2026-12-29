@@ -736,7 +736,7 @@ bool ReadStateLayout(
                 if (part.first != "source" && part.first != "type" && part.first != "direction"
                     && part.first != "operation" && part.first != "entity_type"
                     && part.first != "identity_component" && part.first != "identity_field" && part.first != "case_insensitive"
-                    && part.first != "transition_component" && part.first != "transition_field"
+                    && part.first != "transition_component" && part.first != "transition_field" && part.first != "set_before"
                     && part.first != "missing_target")
                 {
                     diagnostics.Error("source_layout.invalid_state_relation", "unknown state relation property: " + part.first, ConvertSyntaxSpan(property.span));
@@ -752,6 +752,7 @@ bool ReadStateLayout(
             relation.identityField = relationProperties["identity_field"];
             relation.transitionComponent = relationProperties["transition_component"];
             relation.transitionField = relationProperties["transition_field"];
+            relation.setBefore = relationProperties["set_before"];
             const auto& caseRule = relationProperties["case_insensitive"];
             if (relation.sourceName.empty() || relation.relationName.empty() || relation.entityType.empty()
                 || relation.identityComponent.empty() || relation.identityField.empty()
@@ -1057,11 +1058,27 @@ bool ReadStateLayout(
         if (dynamic) dynamicTargets.insert(target);
     }
     for (const auto& relation : layout.relations)
+    {
         if (!sourceNames.emplace(relation.sourceName).second)
         {
             diagnostics.Error("source_layout.duplicate_state_field", "state source field is mapped twice", ConvertSyntaxSpan(entry.span));
             return false;
         }
+        if (relation.setBefore.empty()) continue;
+        const auto first = std::find_if(layout.relations.begin(), layout.relations.end(),
+            [&](const auto& other) { return other.sourceName == relation.setBefore; });
+        if (first == layout.relations.end() || first->relationName == relation.relationName
+            || relation.operation != "set" || first->operation != "set" || !first->setBefore.empty()
+            || first->entityType != relation.entityType || first->identityComponent != relation.identityComponent
+            || first->identityField != relation.identityField || first->caseInsensitive != relation.caseInsensitive
+            || first->reportMissingTarget != relation.reportMissingTarget)
+        {
+            diagnostics.Error("source_layout.invalid_set_before",
+                "set_before requires a distinct, unchained set relation with the same identity and missing-target policy",
+                ConvertSyntaxSpan(entry.span));
+            return false;
+        }
+    }
     layout.relationBaseline = properties["relation_baseline"];
     layout.provenanceComponent = properties["provenance_component"];
     layout.provenanceField = properties["provenance_field"];
@@ -1240,6 +1257,7 @@ bool ReadAssemblyLayout(const Entry& entry, NativeAssemblyLayout& layout, Diagno
         {
             if (part.value->kind != NodeKind::Scalar
                 || (key != "selector_binding" && key != "selector_field" && key != "directory"
+                    && key != "selector_requires_outgoing" && key != "selector_exempt_identity"
                     && key != "name_prefix" && key != "kind_field" && key != "root_kind"
                     && key != "parent_relation" && key != "subject_relation" && key != "unavailable_source")
                 || !properties.emplace(key, ScalarText(*part.value)).second) return reject();
@@ -1251,6 +1269,18 @@ bool ReadAssemblyLayout(const Entry& entry, NativeAssemblyLayout& layout, Diagno
         if (policy != "error" && policy != "report") return reject();
         layout.reportUnavailableSource = policy == "report";
         properties.erase("unavailable_source");
+    }
+    if (properties.count("selector_requires_outgoing"))
+    {
+        layout.selectorRequiresOutgoing = properties.at("selector_requires_outgoing");
+        if (layout.selectorRequiresOutgoing.empty()) return reject();
+        properties.erase("selector_requires_outgoing");
+        if (properties.count("selector_exempt_identity"))
+        {
+            layout.selectorExemptIdentity = properties.at("selector_exempt_identity");
+            if (layout.selectorExemptIdentity.empty()) return reject();
+            properties.erase("selector_exempt_identity");
+        }
     }
     if (properties.size() != 8 || !hasState || layout.nodes.empty()
         || !layout.components.count(layout.state.identityComponent)
@@ -1324,7 +1354,7 @@ bool ReadProperty(
     if (key != "name" && key != "pattern"
         && key != "content_type" && key != "priority" && key != "mode"
         && key != "text_encoding" && key != "unavailable_structure" && key != "unavailable_interaction"
-        && key != "operators_from" && key != "delimiter" && key != "end_row" && key != "brace_recovery"
+        && key != "operators_from" && key != "delimiter" && key != "end_row"
         && key != "duplicate_interaction" && key != "repeated_predicate_blocks")
     {
         diagnostics.Error(
@@ -1418,12 +1448,32 @@ bool ReadMetadataNumbers(const Node& group, std::vector<NativeMetadataProfile::N
 bool ReadMetadataProfile(const Entry& entry, NativeMetadataProfile& profile)
 {
     std::map<std::string, std::string> properties;
-    if (!MetadataProperties(entry, properties, {}, {"flag", "group", "choices", "variant", "selector"})
+    if (!MetadataProperties(entry, properties, {}, {"flag", "group", "choices", "variant", "selector", "predicate_parts"})
         || entry.value->entries.empty()) return false;
     std::set<std::string> names;
     for (const auto& item : entry.value->entries)
     {
         std::map<std::string, std::string> fields;
+        if (item.key->text == "predicate_parts")
+        {
+            if (!MetadataProperties(item, fields, {"name", "source"}, {"inherit_scope"})
+                || fields["name"].empty() || fields["source"].empty()
+                || fields["name"].find("::") != std::string::npos
+                || !names.insert(fields["name"]).second) return false;
+            auto& projection = profile.predicateParts.emplace_back();
+            projection.name = fields["name"];
+            projection.source = fields["source"];
+            for (const auto& nested : item.value->entries)
+            {
+                if (nested.key->text != "inherit_scope") continue;
+                std::map<std::string, std::string> scope;
+                if (!MetadataProperties(nested, scope, {"operator"}, {}) || scope["operator"].empty()
+                    || std::find(projection.inheritedScopes.begin(), projection.inheritedScopes.end(),
+                        scope["operator"]) != projection.inheritedScopes.end()) return false;
+                projection.inheritedScopes.push_back(scope["operator"]);
+            }
+            continue;
+        }
         if (item.key->text == "selector")
         {
             if (!MetadataProperties(item, fields, {"name", "source", "member"}, {})
@@ -1644,92 +1694,6 @@ bool ReadOperatorDeclaration(
     return true;
 }
 
-bool ReadSourceRepair(const Entry& entry, NativeSourceBinding& binding)
-{
-    if (!entry.value || entry.value->kind != NodeKind::Block
-        || entry.relation != syntax::RelationOperator::Assign) return false;
-    std::map<std::string, std::string> fields;
-    for (const auto& field : entry.value->entries)
-    {
-        if (!field.key || !field.value || field.value->kind != NodeKind::Scalar
-            || field.relation != syntax::RelationOperator::Assign
-            || !fields.emplace(std::string(field.key->text), ScalarText(*field.value)).second) return false;
-    }
-    if (fields.size() != 4 || !fields.count("file") || !fields.count("line")
-        || !fields.count("match") || !fields.count("replace")) return false;
-    auto file = FileCatalog::NormalizeVirtualPath(fields.at("file"));
-    const auto& numbers = fields.at("line");
-    const auto& match = fields.at("match");
-    const auto& replacement = fields.at("replace");
-    if (numbers.empty() || file.empty() || match.empty()
-        || match == replacement || match.find_first_of("\r\n") != std::string::npos
-        || replacement.find_first_of("\r\n") != std::string::npos) return false;
-    const auto end = numbers.data() + numbers.size();
-    const char* cursor = numbers.data();
-    for (;;)
-    {
-        std::size_t line = 0;
-        const auto read = std::from_chars(cursor, end, line);
-        if (read.ec != std::errc{} || !line || line > std::numeric_limits<std::uint32_t>::max()) return false;
-        if (!binding.sourceRepairs[file].emplace(line, NativeSourceBinding::SourceRepair{
-            match, replacement}).second) return false;
-        if (read.ptr == end) return true;
-        if (*read.ptr != ',') return false;
-        cursor = read.ptr + 1;
-    }
-}
-
-void ApplySourceRepairs(const std::map<std::size_t, NativeSourceBinding::SourceRepair>& repairs,
-    const SourceBuffer& source, std::string& decoded, std::vector<std::size_t>& offsets, DiagnosticBag& diagnostics)
-{
-    const std::string_view text(decoded);
-    std::vector<std::size_t> mapping;
-    std::string result;
-    std::size_t cursor = 0;
-    std::size_t line = 1;
-    std::size_t start = 0;
-    const auto original = [&](std::size_t index) { return offsets.empty() ? index : offsets[index]; };
-    const auto copy = [&](std::size_t stop) {
-        result.append(text.substr(cursor, stop - cursor));
-        while (cursor < stop) mapping.push_back(original(cursor++));
-    };
-    for (const auto& [number, correction] : repairs)
-    {
-        while (line < number && start < text.size())
-        {
-            const auto next = text.find_first_of("\r\n", start);
-            if (next == std::string_view::npos) { start = text.size(); break; }
-            start = next + 1;
-            if (text[next] == '\r' && start < text.size() && text[start] == '\n') ++start;
-            ++line;
-        }
-        const auto row = text.substr(start, text.find_first_of("\r\n", start) - start);
-        const auto position = static_cast<std::uint32_t>(line);
-        const SourceSpan fileSpan{{source.Id(), original(start), position, 1},
-            {source.Id(), original(start + row.size()), position, static_cast<std::uint32_t>(row.size() + 1)}};
-        const auto found = row.find(correction.match);
-        if (line != number || found == std::string_view::npos
-            || row.find(correction.match, found + 1) != std::string_view::npos)
-        {
-            diagnostics.Warning("native_source.repair_mismatch",
-                "source_repair no longer matches exactly once; source left intact", fileSpan);
-            continue;
-        }
-        copy(start + found);
-        result.append(correction.replacement);
-        for (std::size_t index = 0; index < correction.replacement.size(); ++index)
-            mapping.push_back(original(cursor + std::min(index, correction.match.size() - 1)));
-        cursor += correction.match.size();
-        diagnostics.Note("native_source.repair_applied", "applied declared source_repair at line "
-            + std::to_string(number), fileSpan);
-    }
-    if (cursor == 0) return;
-    copy(text.size());
-    mapping.push_back(original(cursor));
-    decoded.swap(result);
-    offsets.swap(mapping);
-}
-
 bool ReadBinding(
     const Entry& entry,
     NativeSourceBinding& binding,
@@ -1806,17 +1770,6 @@ bool ReadBinding(
                 else if (!read(part)) return false;
             }
             binding.definitions.push_back(std::move(layout));
-            continue;
-        }
-        if (property.key && property.key->text == "source_repair")
-        {
-            if (!ReadSourceRepair(property, binding))
-            {
-                diagnostics.Error("source_layout.invalid_repair",
-                    "source_repair requires a file, unique positive line numbers, literal match and single-line replacement",
-                    ConvertSyntaxSpan(property.span));
-                return false;
-            }
             continue;
         }
         if (property.key && property.key->text == "pattern_alias")
@@ -2024,16 +1977,6 @@ bool ReadBinding(
         diagnostics.Error("source_layout.invalid_mode", "delimited Definition sources require one separator and no interaction/state extraction", binding.declarationSpan);
         return false;
     }
-    if (const auto recovery = properties.find("brace_recovery"); recovery != properties.end())
-    {
-        if (binding.mode != NativeSourceMode::DocumentOrTokens || ScalarText(*recovery->second) != "boundaries")
-        {
-            diagnostics.Error("source_layout.invalid_brace_recovery",
-                "brace_recovery = boundaries requires document_or_tokens mode", binding.declarationSpan);
-            return false;
-        }
-        binding.recoverBlockBoundaries = true;
-    }
     const auto unavailable = properties.find("unavailable_structure");
     if (unavailable != properties.end())
     {
@@ -2052,11 +1995,12 @@ bool ReadBinding(
     {
         const auto policy = ScalarText(*unavailableInteraction->second);
         if ((policy != "error" && policy != "report")
-            || (policy == "report" && (binding.mode != NativeSourceMode::DocumentOrTokens
+            || (policy == "report" && ((binding.mode != NativeSourceMode::Document
+                && binding.mode != NativeSourceMode::DocumentOrTokens)
                 || binding.interactions.empty() || binding.assembly || binding.state || !binding.definitions.empty())))
         {
             diagnostics.Error("source_layout.invalid_interaction_policy",
-                "interaction reporting requires a document_or_tokens interaction binding", binding.declarationSpan);
+                "interaction reporting requires a structured interaction binding", binding.declarationSpan);
             return false;
         }
         binding.reportUnavailableInteraction = policy == "report";
@@ -2080,11 +2024,6 @@ bool ReadBinding(
             return false;
         }
         binding.preserveDuplicateInteractions = true;
-    }
-    if (!binding.sourceRepairs.empty() && binding.textEncoding.empty())
-    {
-        diagnostics.Error("source_layout.repair_encoding", "source_repair requires a text encoding", binding.declarationSpan);
-        return false;
     }
     if (binding.assembly && (binding.state || !binding.interactions.empty() || !binding.definitions.empty()))
     {
@@ -2736,12 +2675,6 @@ bool ParseNativeSource(
             "text encoding is declared here", binding.declarationSpan);
         return false;
     }
-    if (!binding.sourceRepairs.empty())
-    {
-        const auto selected = binding.sourceRepairs.find(FileCatalog::NormalizeVirtualPath(document->source->VirtualPath()));
-        if (selected != binding.sourceRepairs.end())
-            ApplySourceRepairs(selected->second, *document->source, document->decodedBytes, originalOffsets, diagnostics);
-    }
     const std::string_view parseBytes = binding.textEncoding.empty()
         ? document->source->Bytes() : std::string_view(document->decodedBytes);
     if (binding.mode == NativeSourceMode::Delimited && (binding.delimiter.size() != 1
@@ -2759,14 +2692,6 @@ bool ParseNativeSource(
             ? syntax::ParseMode::TokensOnly
             : syntax::ParseMode::Document
     );
-    if (!parsed.Succeeded() && binding.recoverBlockBoundaries)
-    {
-        auto issues = parsed.diagnostics;
-        if (syntax::RecoverBlockBoundaries(parsed))
-            for (const auto& issue : issues)
-                diagnostics.Warning("native_source.boundary_recovered",
-                    std::string(document->source->VirtualPath()) + ": " + issue.message, ConvertSyntaxSpan(issue.span));
-    }
     RestoreSourceLocations(parsed, document->source->Bytes(), originalOffsets);
     if (!parsed.Succeeded()
         && binding.mode == NativeSourceMode::DocumentOrTokens)

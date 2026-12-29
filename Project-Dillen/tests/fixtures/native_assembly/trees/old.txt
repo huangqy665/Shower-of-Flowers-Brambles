@@ -1,9 +1,13 @@
 ignored = documented_only
+name = basket
+order = { quantity = 0 enabled = no known = { label = first amount = 2.5 } }
 branch = {
     name = same
+    order = { quantity = 100 known = { label = nested } }
     target = A
     leaf = { name = same amount = 1.5 }
     attachment = { category = absent }
     attachment = { name = incomplete }
     attachment = { category = known name = same amount = 2.5 }
 }
+order = { quantity = 2 known = { label = second } known = { label = third } }

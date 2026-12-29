@@ -40,13 +40,17 @@ bool CheckPreparedPolicies(const dillen::kernel::FrozenRuntimeCatalog& catalog)
     const auto& fields = std::get<Value::Object>(first.data);
     if (fields.at("revisions") != Value(std::int64_t{1}) || fields.at("none") != Value(Value::List{})
         || fields.at("rows") != std::get<Value::Object>(arguments.data).at("rows")) return false;
-    for (const auto* key : {"missing", "sparse", "cyclic", "unbounded"})
+    for (const auto* key : {"missing", "sparse", "cyclic"})
     {
         if (policies->Invoke(key, arguments, Kind::Object, allow, replay, message) || message.empty())
             return false;
     }
-    if (policies->Invoke("observe", arguments, Kind::Boolean, allow, replay, message)
-        || policies->Invoke("observe", arguments, Kind::Object, deny, replay, message)) return false;
+    work = 0;
+    if (policies->Invoke("unbounded", arguments, Kind::Object, charge, replay, message)
+        || message != "Lua instruction quota exceeded" || work <= 1000000 || work > 2000000
+        || policies->Invoke("observe", arguments, Kind::Boolean, allow, replay, message)
+        || policies->Invoke("observe", arguments, Kind::Object, deny, replay, message)
+        || message != "parent work budget or execution cancelled") return false;
     dillen::kernel::WorkerPool workers(3);
     Value::Object frames;
     for (int index = 0; index < 7; ++index) frames.emplace(std::to_string(index), arguments);
@@ -107,8 +111,36 @@ int main()
     const auto values = session.Catalog().ResolveComponentFieldSlot(component, 1, "values");
     const auto origin = session.Catalog().ResolveComponentFieldSlot(component, 1, "origin");
     if (!values || !origin) return 3;
-    std::set<kernel::EntityId> duplicates;
     using Value = kernel::MechanismValue;
+    const auto series = kernel::StableStaticDefinitionTypeId("sample.assembly.series");
+    const auto checkPosition = [&](const char* key, std::int64_t globalIndex, std::int64_t localIndex)
+    {
+        const auto id = kernel::StableStaticDefinitionId(series, std::string("sample.series.") + key);
+        const auto checkField = [&](const char* name, std::int64_t expected)
+        {
+            const auto slot = session.Catalog().ResolveStaticDefinitionFieldSlot(id, name);
+            const auto* value = slot ? session.Catalog().FindStaticDefinitionValue(id, *slot) : nullptr;
+            return value && *value == Value(expected);
+        };
+        return checkField("position", globalIndex) && checkField("local_position", localIndex);
+    };
+    if (!checkPosition("zeta", 0, 0) || !checkPosition("alpha", 1, 0)
+        || !checkPosition("beta", 2, 1) || !checkPosition("gamma", 3, 0)) return 35;
+    const auto owner = kernel::StableEntityId(kernel::StableEntityDefinitionId(
+        kernel::StableEntityTypeId("sample.assembly.actor"), "sample.assembly.owner"));
+    const auto checkPlannedNodes = [&](std::int64_t planned)
+    {
+        const auto* actor = session.World().Components().Find(owner, component);
+        if (!actor) return false;
+        const auto& root = std::get<Value::Object>(actor->values[origin->value].data);
+        const auto& sources = std::get<Value::Object>(root.at("fields").data);
+        const auto& file = std::get<Value::Object>(sources.at("file").data);
+        return file.at("node_count") == Value(planned) && file.at("source_node_count") == Value(planned + 2)
+            && file.at("omitted_leaves") == Value(std::int64_t{2});
+    };
+    if (!checkPlannedNodes(4)) return 27;
+    std::set<kernel::EntityId> duplicates;
+    std::size_t manifests = 0;
     for (const auto entity : session.World().Entities().FindByType(kernel::StableEntityTypeId("sample.assembly.node")))
     {
         const auto* record = session.World().Components().Find(entity, component);
@@ -117,9 +149,31 @@ int main()
         const auto* provenance = std::get_if<Value::Object>(&record->values[origin->value].data);
         if (!fields || !provenance || provenance->at("path") != Value("trees/old.txt")) return 5;
         const auto name = fields->find("name");
+        if (fields->count("orders"))
+        {
+            ++manifests;
+            const auto& orders = std::get<Value::List>(fields->at("orders").data);
+            const auto& metadata = std::get<Value::Object>(provenance->at("fields").data);
+            if (name == fields->end() || name->second != Value("basket") || orders.size() != 2
+                || !metadata.count("order:1") || !metadata.count("order:2")) return 31;
+            const auto& first = std::get<Value::Object>(orders.at(0).data);
+            const auto& second = std::get<Value::Object>(orders.at(1).data);
+            const auto& single = std::get<Value::List>(first.at("parts").data);
+            const auto& pair = std::get<Value::List>(second.at("parts").data);
+            if (first.at("quantity") != Value(std::int64_t{0}) || first.at("enabled") != Value(false)
+                || second.at("quantity") != Value(std::int64_t{2}) || second.count("enabled")
+                || single.size() != 1 || pair.size() != 2) return 32;
+            const auto& part = std::get<Value::Object>(single.at(0).data);
+            const auto kind = kernel::StableStaticDefinitionTypeId("sample.assembly.category");
+            if (part.at("label") != Value("first") || part.at("amount") != Value(2.5)
+                || part.at("category") != Value(kernel::MechanismReference{kernel::MechanismReferenceKind::StaticDefinition,
+                    kind.value, kernel::StableStaticDefinitionId(kind, "sample.category.known").value})
+                || std::get<Value::Object>(pair.at(0).data).at("label") != Value("second")
+                || std::get<Value::Object>(pair.at(1).data).at("label") != Value("third")) return 33;
+        }
         if (name != fields->end() && name->second == Value("same")) duplicates.insert(entity);
     }
-    if (duplicates.size() != 3
+    if (manifests != 1 || duplicates.size() != 3
         || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.parent")).size() != 3
         || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.owns")).size() != 4
         || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.target")).size() != 1) return 6;
@@ -134,7 +188,7 @@ int main()
         || !persistence.Save(session.Runtime(), restored) || restored != saved) return 7;
     config.nativeStateDate = parser::NativeStateDate{2, 1, 1};
     if (!start() || session.World().Entities().Size() != 3
-        || session.Catalog().Fingerprint() != fingerprint) return 8;
+        || session.Catalog().Fingerprint() != fingerprint || !checkPlannedNodes(2)) return 8;
     if (!persistence.Load(session.Runtime(), saved) || session.World().Entities().Size() != 5
         || !persistence.Save(session.Runtime(), restored) || restored != saved) return 9;
     config.nativeStateDate = parser::NativeStateDate{3, 1, 1};
@@ -151,8 +205,6 @@ int main()
     if (!launch(sibling)) return 23;
     config.nativeStateDate = parser::NativeStateDate{4, 1, 1};
     if (!start() || session.World().Entities().Size() != 1) return 11;
-    const auto owner = kernel::StableEntityId(kernel::StableEntityDefinitionId(
-        kernel::StableEntityTypeId("sample.assembly.actor"), "sample.assembly.owner"));
     const auto* record = session.World().Components().Find(owner, component);
     if (!record) return 12;
     const auto rounds = session.Catalog().ResolveComponentFieldSlot(component, 1, "rounds");
@@ -174,6 +226,38 @@ int main()
     parser::DiagnosticBag diagnostics;
     if (authoring::AppendNativeAssemblyWrites({strict}, session.Catalog(), *config.nativeStateDate, rejected, diagnostics)
         || !diagnostics.HasErrors() || !rejected.empty()) return 15;
+    const auto checkSelector = [&](const std::string& relation, const std::string& exemption, bool addEdge,
+                                   const std::string& expected, bool removeEdge = false) {
+        auto gated = strict;
+        gated.layout.reportUnavailableSource = true;
+        gated.layout.selectorRequiresOutgoing = relation;
+        gated.layout.selectorExemptIdentity = exemption;
+        const auto* original = session.World().Components().Find(owner, component);
+        std::vector<authoring::BoundNativeStateWrite> writes{
+            {kernel::WorldCommand::SetComponentField(owner, component, *origin, original->values[origin->value]), {}}};
+        if (addEdge)
+            writes.push_back({kernel::WorldCommand::AddRelation(kernel::StableRelationTypeId("sample.assembly.owns"),
+                owner, *duplicates.begin()), {}});
+        if (removeEdge)
+            writes.push_back({kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(
+                kernel::StableRelationTypeId("sample.assembly.owns"), owner, *duplicates.begin())), {}});
+        const auto initialCount = writes.size();
+        parser::DiagnosticBag messages;
+        const auto accepted = authoring::AppendNativeAssemblyWrites({gated}, session.Catalog(), *config.nativeStateDate,
+            writes, messages);
+        if (expected.empty()) return !accepted && messages.HasErrors() && writes.size() == 1;
+        if (!accepted || messages.HasErrors() || writes.size() != initialCount) return false;
+        const auto& update = std::get<kernel::ComponentSetFieldCommand>(writes.front().command.payload);
+        const auto& history = std::get<Value::Object>(update.value.Read().data);
+        const auto& origins = std::get<Value::Object>(history.at("fields").data);
+        return std::get<Value::Object>(origins.at("file").data).at("assembly_status") == Value(expected);
+    };
+    if (!checkSelector("sample.assembly.owns", {}, false, "ineligible_subject")
+        || !checkSelector("sample.assembly.owns", {}, true, "missing_source")
+        || !checkSelector("sample.assembly.owns", {}, true, "ineligible_subject", true)
+        || !checkSelector("sample.assembly.owns", "A", false, "missing_source")
+        || !checkSelector("sample.assembly.target", {}, false, {})
+        || !checkSelector("sample.assembly.unknown", {}, false, {})) return 26;
     runtime::SemanticEffectArguments arguments;
     const auto actorType = kernel::StableEntityTypeId("sample.assembly.actor");
     arguments.subject = runtime::SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity, actorType.value, owner.value};
@@ -190,6 +274,7 @@ int main()
         || !persistence.Save(session.Runtime(), restored) || saved != restored) return 22;
     if (!invoke("load") || !invoke("load") || session.World().Entities().Size() != 5
         || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.target")).size() != 2
+        || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.mentor")).size() != 2
         || !persistence.Save(session.Runtime(), restored)) return 17;
     const auto counter = session.Catalog().ResolveComponentFieldSlot(component, 1, "counter");
     if (!counter || session.World().Components().Find(owner, component)->values[counter->value] != Value(std::int64_t{8}))
@@ -200,6 +285,12 @@ int main()
         const auto* state = session.World().Components().Find(node, component);
         const auto* members = state ? std::get_if<Value::Object>(&state->values[values->value].data) : nullptr;
         if (!members || members->find("initialized") == members->end() || members->at("initialized") != Value(true)) return 19;
+        const auto& metadata = std::get<Value::Object>(state->values[origin->value].data);
+        const auto& records = std::get<Value::Object>(metadata.at("fields").data);
+        const auto& mentor = std::get<Value::Object>(records.at("mentor").data);
+        const bool child = members->count("name") != 0;
+        if (mentor.at("status") != Value(child ? "unresolved" : "applied")
+            || mentor.at("identity") != Value(child ? "ABSENT" : "A")) return 36;
     }
     if (!invoke("load") || session.World().Entities().Size() != 7 || !persistence.Save(session.Runtime(), continued)
         || !persistence.Load(session.Runtime(), restored) || !invoke("load")

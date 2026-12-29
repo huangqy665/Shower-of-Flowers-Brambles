@@ -1,0 +1,34 @@
+static_definition = {
+    name = dillen.supply.native type = dillen.supply.rules schema_version = 1
+    fields = {
+        years_of_nationalism = 13.0
+        normal_distribution_factor = 1.0
+        ic_to_supplies = 1.0
+        newgame_base_days = 1
+        newgame_days_per_month = 1
+        newgame_min_months = 1
+        newgame_max_months = 1
+        newgame_subject_resource_cap = 1.0
+        ic_to_money = 1.0
+        newgame_money_fraction = 1.0
+        pool_days = 1.0
+        minimum_unit_supplies = 0.05
+        warmup_distance_cap = 1
+        warmup_extra_steps = 1
+        refinery_stock_cap = 1.0
+        refinery_buffer_days = 1.0
+        refinery_ic_divisor = 1.0
+        para_pool_days = 1.0
+        supply_tax = 0.0
+        mud_tax = 0.0
+        partisan_tax = 0.0
+        throughput_impact = 1.0
+        distance_band_pixels = 1.0
+        distance_max_weight = 1
+        owned_controlled_bonus = 1.0
+        redeployment_supply = 1.0
+        weather_mud = 0.0
+        weather_frozen = no
+        provenance = "sample.event.session"
+    }
+}

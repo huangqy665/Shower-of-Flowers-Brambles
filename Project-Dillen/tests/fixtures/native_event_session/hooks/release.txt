@@ -1,6 +1,9 @@
 seat_hook = { id = release_seat trigger = { releasing_control_edge = yes } effect = { forget_released_seat = yes } }
 handover = { id = changed invoke = explicit effect = { mark_controller_change = yes } }
+theatre_site = { id = changed invoke = explicit effect = { trace_control = yes } }
+theatre_member = { id = admit trigger = { memberships = 1 } }
 facts = { id = country leads = { memberships = 1 } }
+departure = { id = clear trigger = { memberships = 1 } effect = { record_departure = yes } }
 policy = { id = diplomacy_changed trigger = { memberships = 0 } effect = { review_after_exit = yes } }
 notice = { id = trial trigger = { at_value = 10.0 } immediate = { increase = 1.0 } option = { name = accept increase = 2.0 } }
 delivery = { id = fixed trigger = { at_value = 10.0 } effect = { post_fixed = yes post_selected = yes } }

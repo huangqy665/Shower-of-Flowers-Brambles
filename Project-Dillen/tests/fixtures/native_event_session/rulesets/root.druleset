@@ -60,10 +60,20 @@ root_ruleset = {
             maximum_patch = 0
         }
     }
+    required_static_definitions = {
+        requirement = { type = dillen.occupation_policy.definition name = sample.event.occupation }
+        requirement = { type = dillen.supply.rules name = dillen.supply.native }
+    }
     required_components = {
         dillen.world.clock = 1
+        dillen.ai.session = 1
         dillen.supply.outage = 1
         dillen.supply.province = 1
+        dillen.map.underground = 1
+        dillen.map.strategic = 1
+        dillen.country.occupation_policy = 1
+        dillen.country.laws = 1
+        dillen.map.buildings = 1
         dillen.world.province_effects = 1
         dillen.war.state = 1
         dillen.person.identity = 1
@@ -78,6 +88,7 @@ root_ruleset = {
         dillen.script.variables = 1
         dillen.map.geography = 1
         dillen.faction.identity = 1
+        dillen.diplomacy.faction_seat = 1
     }
     required_relations = {
         dillen.war.attacker = 1
@@ -88,6 +99,7 @@ root_ruleset = {
         dillen.map.borders = 1
         dillen.country.owns_region = 1
         dillen.country.controls_region = 1
+        dillen.country.underground_network = 1
         dillen.rebel.controls_region = 1
         dillen.country.core_on_region = 1
         dillen.country.in_faction = 1
@@ -142,6 +154,11 @@ root_ruleset = {
     }
     initial_entity_components = {
         attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.supply.outage schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.script.variables schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.map.strategic schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.country component = dillen.country.occupation_policy schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.country component = dillen.country.laws schema_version = 1 }
+        attach = { source_package = sample.event.session entity_type = dillen.country component = dillen.diplomacy.faction_seat schema_version = 1 }
         attach = { source_package = sample.event.session entity_type = dillen.map.region component = dillen.supply.province schema_version = 1 }
     }
     required_context_programs = {
@@ -149,6 +166,9 @@ root_ruleset = {
         dillen.diplomacy.threat::release_seat
         dillen.supply.outage::changed
         dillen.diplomacy.faction::country
+        dillen.allied_objectives::clear
+        dillen.force.theatre::changed
+        dillen.force.theatre::admit
         dillen.assembly.law::diplomacy_changed
         dillen.events::400 dillen.events::401 dillen.events::20990001
         dillen.decisions::new_core_native_decision_direct_probe

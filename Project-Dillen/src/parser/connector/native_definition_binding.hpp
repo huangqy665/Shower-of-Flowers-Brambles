@@ -11,6 +11,7 @@ struct BoundNativeDefinition
     kernel::StaticDefinitionDraft draft;
     parser::SourceSpan sourceSpan;
     std::string replacementOrderSource;
+    std::string seriesOrdinalField;
     std::string importedDocumentPath;
 };
 

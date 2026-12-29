@@ -79,7 +79,7 @@ bool ReadValue(
     const syntax::Node& node,
     const kernel::StaticDefinitionValueSchema& schema,
     const std::string& referencePrefix,
-    bool lastWins,
+    const std::string& duplicatePolicy,
     kernel::MechanismValue& output,
     parser::DiagnosticBag& diagnostics,
     const ValueReadOptions& options = {},
@@ -132,9 +132,12 @@ bool ReadValue(
             }
             else
             {
-                if (!lastWins && frame.object.find(frame.key) != frame.object.end())
+                if (duplicatePolicy == "reject" && frame.object.find(frame.key) != frame.object.end())
                     return reject(*frame.node, "duplicate static Object field: " + frame.key);
-                frame.object.insert_or_assign(frame.key, std::move(*completed));
+                if (duplicatePolicy == "first")
+                    frame.object.try_emplace(frame.key, std::move(*completed));
+                else
+                    frame.object.insert_or_assign(frame.key, std::move(*completed));
             }
             ++frame.next;
             frame.waiting = false;
@@ -286,7 +289,7 @@ bool ReadEntries(
     const syntax::Node& node,
     const kernel::StaticDefinitionValueSchema& schema,
     const Properties& properties,
-    bool lastWins,
+    const std::string& duplicatePolicy,
     kernel::MechanismValue& output,
     parser::DiagnosticBag& diagnostics
 )
@@ -309,7 +312,7 @@ bool ReadEntries(
         if (!Assigned(entry)) return reject("keyed entries require named assignments");
         kernel::MechanismValue value;
         if (!ReadValue(*entry.value, valueField->value, Property(properties, "reference_prefix"),
-                lastWins, value, diagnostics, ReadOptions(properties))) return false;
+                duplicatePolicy, value, diagnostics, ReadOptions(properties))) return false;
         kernel::MechanismValue record(kernel::MechanismValue::Object{
             {keyName, kernel::MechanismValue(Text(*entry.key))}, {valueName, std::move(value)}});
         if (!kernel::ValidateAndCompleteStaticDefinitionValue(element, record))
@@ -385,7 +388,7 @@ bool BindNativeDefinitions(
             || !ValidSourceIdentityEncoding(identityEncoding)
             || parsedVersion.ec != std::errc{}
             || parsedVersion.ptr != versionText.data() + versionText.size()
-            || (duplicates != "reject" && duplicates != "last")
+            || (duplicates != "reject" && duplicates != "first" && duplicates != "last")
             || (!duplicateDefinitions.empty() && duplicateDefinitions != "reject" && duplicateDefinitions != "last")
             || (duplicateDefinitions == "last") != !orderSource.empty()
             || (!documentFrom.empty() && documentFrom != "value")
@@ -399,6 +402,7 @@ bool BindNativeDefinitions(
         std::map<std::string, const Properties*> mappings;
         std::map<std::string, std::regex> itemPatterns;
         std::map<std::string, std::set<std::string>> sourceFields;
+        std::string seriesOrdinalField;
         for (const auto& field : layout.fields)
         {
             for (const auto& property : field)
@@ -423,7 +427,9 @@ bool BindNativeDefinitions(
             const auto declared = std::find_if(schema->fields.begin(), schema->fields.end(),
                 [&target](const auto& candidate) { return candidate.name == target; });
             if (declared == schema->fields.end() || !mappings.emplace(target, &field).second
-                || (source != "key" && source != "parent_key" && source != "ordinal"
+                || (source == "series_ordinal" && (!seriesOrdinalField.empty() || !orderSource.empty()
+                    || declared->value.kind != kernel::MechanismValueKind::Integer))
+                || (source != "key" && source != "parent_key" && source != "ordinal" && source != "series_ordinal"
                     && source != "value" && source != "field" && source != "document_field" && source != "constant"
                     && source != "items" && source != "keys")
                 || (field.count("match_parent_path") && (source != "keys" || Property(field, "match_parent_path").empty()))
@@ -457,6 +463,7 @@ bool BindNativeDefinitions(
                     && declared->value.kind != kernel::MechanismValueKind::Reference))
                 return reject("layout_invalid", "invalid or duplicate static field mapping: " + target,
                     layout.declarationSpan);
+            if (source == "series_ordinal") seriesOrdinalField = target;
             if (source == "items" || source == "keys")
             {
                 try { itemPatterns.emplace(target, std::regex(Property(field, "item_pattern"))); }
@@ -522,6 +529,7 @@ bool BindNativeDefinitions(
                 BoundNativeDefinition item;
                 item.sourceSpan = span;
                 item.replacementOrderSource = orderSource;
+                item.seriesOrdinalField = seriesOrdinalField;
                 const parser::NativeSourceDocument* imported = nullptr;
                 if (!documentFrom.empty())
                 {
@@ -585,7 +593,7 @@ bool BindNativeDefinitions(
                                     parser::ConvertSyntaxSpan(member.span));
                             kernel::MechanismValue value;
                             if (!ReadValue(*member.value, *field.value.listElement, referencePrefix,
-                                    duplicates == "last", value, diagnostics, ReadOptions(properties))) return false;
+                                    duplicates, value, diagnostics, ReadOptions(properties))) return false;
                             selected.push_back(std::move(value));
                         }
                         kernel::MechanismValue value(std::move(selected));
@@ -635,7 +643,7 @@ bool BindNativeDefinitions(
                         {
                             kernel::MechanismValue parsed;
                             if (!ReadValue(*value, *field.value.listElement, referencePrefix,
-                                    duplicates == "last", parsed, diagnostics, ReadOptions(properties))) return false;
+                                    duplicates, parsed, diagnostics, ReadOptions(properties))) return false;
                             collected.push_back(std::move(parsed));
                         }
                         kernel::MechanismValue value(std::move(collected));
@@ -684,7 +692,7 @@ bool BindNativeDefinitions(
                             selectedKey.scalar = *member.key;
                             selectedKey.span = member.key->span;
                             kernel::MechanismValue itemValue;
-                            if (!ReadValue(selectedKey, *field.value.listElement, referencePrefix, duplicates == "last",
+                            if (!ReadValue(selectedKey, *field.value.listElement, referencePrefix, duplicates,
                                 itemValue, diagnostics, ReadOptions(properties))) return false;
                             selected.push_back(std::move(itemValue));
                         }
@@ -694,11 +702,14 @@ bool BindNativeDefinitions(
                     }
                     else if (!Property(properties, "entry_key_field").empty())
                         {
-                            if (!ReadEntries(*value, field.value, properties, duplicates == "last", parsed, diagnostics)) return false;
+                            if (!ReadEntries(*value, field.value, properties, duplicates, parsed, diagnostics)) return false;
                         }
-                        else if (!ReadValue(*value, field.value, referencePrefix, duplicates == "last", parsed, diagnostics,
+                        else if (!ReadValue(*value, field.value, referencePrefix, duplicates, parsed, diagnostics,
                                 ReadOptions(properties))) return false;
-                        definition.fields.insert_or_assign(field.name, std::move(parsed));
+                        if (duplicates == "first")
+                            definition.fields.try_emplace(field.name, std::move(parsed));
+                        else
+                            definition.fields.insert_or_assign(field.name, std::move(parsed));
                     }
                 }
                 if (entry.value->kind == syntax::NodeKind::Block)

@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -697,6 +698,16 @@ bool AuthoringSession::Resolve(
         }
     }
     std::map<std::string, std::map<std::string, std::size_t>> nativeFileOrders;
+    struct SeriesEntry
+    {
+        std::string filename;
+        std::string path;
+        std::size_t offset;
+        std::size_t draft;
+        std::string field;
+    };
+    using Series = std::pair<std::string, kernel::StaticDefinitionTypeId>;
+    std::map<Series, std::vector<SeriesEntry>> ordinalSeries;
     for (const parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
@@ -811,6 +822,16 @@ bool AuthoringSession::Resolve(
                         continue;
                     }
                     nativeDraftOrders.emplace(item.draft.definition.id, std::move(candidate));
+                }
+                if (!item.seriesOrdinalField.empty())
+                {
+                    const auto& path = file.source->VirtualPath();
+                    const auto filename = file.catalog.physicalPath.empty()
+                        ? std::filesystem::u8path(path).filename() : file.catalog.physicalPath.filename();
+                    const auto bytes = filename.generic_u8string();
+                    ordinalSeries[{(*native)->bindingName, item.draft.definition.type}].push_back({
+                        std::string(bytes.begin(), bytes.end()), std::string(path), item.sourceSpan.begin.offset,
+                        staticDrafts.size(), std::move(item.seriesOrdinalField)});
                 }
                 staticDrafts.push_back(std::move(item.draft));
                 staticDraftSites.push_back({&file, item.sourceSpan});
@@ -971,6 +992,19 @@ bool AuthoringSession::Resolve(
     if (diagnostics.HasErrors())
     {
         return false;
+    }
+    for (auto& series : ordinalSeries)
+    {
+        auto& entries = series.second;
+        std::sort(entries.begin(), entries.end(), [](const SeriesEntry& left, const SeriesEntry& right)
+        {
+            return std::tie(left.filename, left.path, left.offset, left.draft)
+                < std::tie(right.filename, right.path, right.offset, right.draft);
+        });
+        std::int64_t ordinal = 0;
+        for (const auto& entry : entries)
+            staticDrafts[entry.draft].definition.fields.insert_or_assign(
+                entry.field, kernel::MechanismValue(ordinal++));
     }
     // Every source has now been read, so `extends` can be resolved without the
     // result depending on file order. This has to happen before the Freeze

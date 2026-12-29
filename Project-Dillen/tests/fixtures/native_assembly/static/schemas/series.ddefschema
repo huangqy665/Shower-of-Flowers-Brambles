@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = sample.assembly.series version = 1
+    fields = {
+        field = { name = position kind = integer required = yes }
+        field = { name = local_position kind = integer required = yes }
+        field = { name = weight kind = integer required = yes }
+    }
+}

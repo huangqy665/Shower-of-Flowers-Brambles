@@ -12,7 +12,7 @@ source_layout = {
         name = game.events
         pattern = events/**/*.txt
         content_type = game.event_text
-        mode = document_or_tokens
+        mode = document
         priority = 0
         interaction = {
             item_path = country_event
@@ -84,6 +84,11 @@ the tokens and emits `native_source.structure_recovered` warnings if the
 source has malformed structure. The resulting document records whether a tree
 is available and retains the original structural diagnostics. Lexical errors
 remain fatal in every mode.
+
+Use `document` for executable event and decision sources. A token fallback
+retains evidence for inspection; it does not repair the document. Fix broken
+syntax, duplicate numeric event IDs and references in the original inputs.
+Layouts do not patch lines, balance braces or derive identities from file order.
 
 Layouts are discovered through the same source-layer overlay and explicit
 include rules as other files. With no include filter, discovery reads all

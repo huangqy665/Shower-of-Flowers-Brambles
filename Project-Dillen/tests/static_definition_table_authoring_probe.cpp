@@ -186,7 +186,7 @@ bool CheckNestedNativeValues()
         {"any", Value(Value::List{Value(Value::Object{{"all", Value(Value::List{})}})})},
         {"enabled", Value(false)}});
     std::vector<authoring::BoundNativeDefinition> bound;
-    for (const std::string policy : {"reject", "last"})
+    for (const std::string policy : {"reject", "first", "last"})
     {
         if (!bind(source, options, policy, {}, bound)
             || bound.front().draft.definition.fields.at("blocks") != Value(Value::List{firstBlock, secondBlock})
@@ -194,6 +194,9 @@ bool CheckNestedNativeValues()
                 {"numbers", Value(Value::List{Value(std::int64_t{4}), Value(std::int64_t{5})})}, {"raw", Value("KEEP")}}))
             return false;
     }
+    if (!bind("first = { block = { label = One LABEL = Two } }", options, "first", {}, bound)
+        || std::get<Value::Object>(std::get<Value::List>(bound.front().draft.definition.fields.at("blocks").data).front().data)
+            .at("label") != Value("One")) return false;
     if (!bind("first = { block = { label = One LABEL = Two } }", options, "last", {}, bound)
         || std::get<Value::Object>(std::get<Value::List>(bound.front().draft.definition.fields.at("blocks").data).front().data)
             .at("label") != Value("Two")) return false;
@@ -262,7 +265,8 @@ bool CheckSelectedItems()
     kernel::StaticDefinitionSchemaRegistry schemas;
     if (!schema || schemas.Register(schema->value) != kernel::StaticDefinitionSchemaRegisterResult::Added) return false;
     schemas.Freeze();
-    const auto bind = [&](const std::string& body, const std::string& pattern, const std::string& code)
+    const auto bind = [&](const std::string& body, const std::string& pattern, const std::string& code,
+        const std::string& keySource = "key")
     {
         parser::NativeSourceDocument document;
         document.source = std::make_shared<const parser::SourceBuffer>(998, "items.txt", "items.txt", body);
@@ -275,7 +279,7 @@ bool CheckSelectedItems()
             {"item_path", "."}, {"name_prefix", "sample.items."}, {"duplicate_fields", "reject"},
             {"identity_encoding", "escaped"}};
         layout.fields = {
-            {{"target", "key"}, {"source", "key"}},
+            {{"target", "key"}, {"source", keySource}},
             {{"target", "members"}, {"source", "items"}, {"item_pattern", "[0-9]+"}},
             {{"target", "markers"}, {"source", "items"}, {"item_pattern", pattern}}
         };
@@ -298,6 +302,7 @@ bool CheckSelectedItems()
             && bound[1].draft.definition.fields.at("markers") == Value(Value::List{});
     };
     return bind("FIRST:marked = { 1 marked 1 2 priority } empty = {}", "marked|priority", {})
+        && bind("first = {}", "marked|priority", "native_definition.layout_invalid", "series_ordinal")
         && bind("first = { 1 unexpected }", "marked|priority", "native_definition.field_unknown")
         && bind("first = { bad = 1 }", "marked|priority", "native_definition.field_unknown")
         && bind("first = { { 1 } }", "marked|priority", "native_definition.field_unknown")
@@ -495,6 +500,7 @@ bool CheckNativeDefinitions()
             if (!accepted || rejected.HasErrors() || bound.size() != 1) return false;
             const auto& collected = std::get<kernel::MechanismValue::List>(bound.front().draft.definition.fields.at("adjustments").data);
             return collected.size() == 2
+                && bound.front().draft.definition.fields.at("label") == kernel::MechanismValue(policy == "last" ? "y" : "x")
                 && std::get<kernel::MechanismValue::Object>(collected[0].data).at("first") == kernel::MechanismValue(0.5)
                 && std::get<kernel::MechanismValue::Object>(collected[1].data).at("second") == kernel::MechanismValue(-0.25);
         }
@@ -503,8 +509,11 @@ bool CheckNativeDefinitions()
             [&code](const auto& diagnostic) { return diagnostic.code == code && diagnostic.span.begin.source == 991; });
     };
     const std::string repeated = "7 = { label = x adjustment = { first = 0.5 } adjustment = { second = -0.25 } }";
+    const std::string repeatedLabel = "7 = { label = x label = y adjustment = { first = 0.5 } adjustment = { second = -0.25 } }";
     return checkBinding(repeated, "reject", {})
-        && checkBinding(repeated, "last", {})
+        && checkBinding(repeatedLabel, "first", {})
+        && checkBinding(repeatedLabel, "last", {})
+        && checkBinding("7 = { label = x number = 1 number = nan }", "first", "native_definition.value_invalid")
         && checkBinding("7 = { label = x unexpected = yes }", "last", "native_definition.field_unknown")
         && checkBinding("7 = { label = x label = y }", "reject", "native_definition.field_duplicate")
         && checkBinding("7 = { label = x number = nan }", "last", "native_definition.value_invalid")
