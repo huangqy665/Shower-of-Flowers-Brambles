@@ -1,5 +1,21 @@
 # 政治／情报迁移交付状态
 
+## 2026-12-27 开局空位及同号部长
+
+- 参照 OpenHOI3 的 `CPolitics`、`CMinisterPosts`，名册补位不以是否拥有领土为前提。先保留明确任命，按日期、可任岗位、同党、同组和名册顺序补空；无适合人选保留空位。选举、玩家换人仍各走自己的政体与任职资格，不用默认人选绕过资格。
+- 选举日期按 `COrderOfBattleReader`、`CPolitics` 和 `CElections` 分层处理。`game.assembly.cabinet::initialize_election` 在开局从所选编制根记录读取 `last_election`，其次取国家静态日期，均缺时用书签日；后续保留已有锚点。只读该日期实际选中的编制，不前借未来编制。美国 1941.12.7 与 1944.6.22 因此分别用 1940.11.8 和 1940.11.5。
+- 同一编号的不同国家档案由 `dillen.modifier.inputs::minister_profiles` 提取。受任国有本国档案时，显示、特质、历史任命、事件和修正均取本国档案；确属跨国引用才用已有回退档案。一个职务重复列多种特质时沿用参考读取器的首个值。保留人物引用稳定，不为重号增造人物。
+- 在 1936.1.1，92 个活动国共 879/920 实职，54 个不活动国有 49 国至少一名部长、合计 439 个任职；10 组异名档案由 `Project-Dillen/tests/assembly_minister_identity_cases.hpp` 检查，另有两次实际任命及读档隔离。
+
+## 2026-12-26 内阁候选与任命
+
+- 开局仍由 `CMinisterPosts` 对应的资格和既有任职关系补空位；没有合格人选时保留空职，不新建伪人物。缺历史文件的政体标识为空，不能据此开放所有意识形态。
+- `government_cabinet.dasset` 的 `gov.minister_pool` 使用当前国家名册、已移除名单、游戏日期和政体准入；`government_cabinet_views.dasset` 按选中职务挑出实际候选，以人物实体而非职位或行号作为行键。颜色、特质、修正和图像由已有资源与本地化声明解析。
+- `common/government_positions.txt` 仅显式 `changeable = no` 固定职位。政体的同名 yes/no 字段用于选举，不是换人权限。当前任职者可以出现在列表里，但不能再次任命；无其他合格者时入口禁用。
+- `government.choose_minister` 先调用 `dillen.assembly.cabinet::choose`，国家为主体，`nominee` 为人物，`post` 为职位键。提交时重新校验名册、日期、移除状态、政体、职位和现任；成功才关闭弹窗。沿用 `install_ministers`，保留原政治工作区并刷新修正输入。
+- 依据：本地 OpenHOI3 的 `CGovernmentReader.ReadPositions`、`CPoliticsScreenText.Choices/MayReplace` 与 `CChangeMinisterCommand`。验收入口为 `native_interaction_panel_probe --assembly-countries`。下文为迁移时的历史基线。
+
+
 ## 范围、冻结与验证
 
 游戏内容仅修改 `Dillen-Game/assembly/government/` 的新文件及本文。按追加授权，另修改 `Project-Dillen/lib/interaction/gui_command_router.{cpp,hpp}` 和既有 `Project-Dillen/tests/gui_query_publisher_probe.cpp` 的动作测试，补通用门禁、稳定行校验及顺序动作；没有加入政府业务 C++。不修改旧 apps、原 GUI/GFX/CSV、root、package、CMake 或其他域。没有执行构建、探针、测试或提交；新增测试代码由主线程统一运行。目录内 `packages/` 由主线程管理，不属于本域编辑。
@@ -42,7 +58,7 @@
 | `ReadPolitics` 政体、任期、执政党、阵营 | `government_country_values.dasset`；`government_display_choices.dasset`；`government_z_localization.dasset`／`gov.government`、`gov.election`、`gov.party`、`gov.faction` | 读取实际政府与国家定义；vassal／国家专属 CSV 回退；终身制与正任期覆盖；继续使用 TERM_DURATION 的 YEARS token；阵营 frame 来自原 ideology_group.faction.icon，限定 1..3。 |
 | `ReadPolitics` 可见性、战略战数值 | `government_country_values.dasset`／`gov.revolt`、`gov.mobilize`、`gov.demobilize`、三类 impact raw；`government_z_localization.dasset`／`gov.convoys/allies/bombs`；`government_text.dasset`／对应 tip | 原流亡／动员标志；固定两位、红负／绿加号正／黄零、§W 结束；原 POL_SW_* CSV 提示。没有新增动员或起义提交。 |
 | `ReadCabinet/Profile/Colour` 内阁数据 | `government_cabinet.dasset`／`gov.cabinet` | 十个原职位、真实任职关系与静态部长定义；职位定义作为稳定 ID；前后列、原职位顺序、姓名空值 ???、特质、头像键、党派与颜色。色值无效不冒充有效颜色。 |
-| `ReadCabinet/Refresh` 分栏与候选 | `government_cabinet_views.dasset`／`minister_list1`、`minister_list2`、`minister_list_select_new`；`government_list_views.dasset`／`gov.ministers.first/second/candidates`；`government_z_localization.dasset`／`gov.ability`、`gov.detail` | 分栏复用已发布内阁；候选严格只有旧实现的“当前任职者”，无任职者时无候选；最终 view 按稳定 ID 合并一次本地化与资源列，按 gov.order 排序。说明按父职位逐行聚合；ability 为首条可用修正；空修正时 detail 仅为职位标题。 |
+| `ReadCabinet/Refresh` 分栏与候选 | `government_cabinet_views.dasset`／`minister_list1`、`minister_list2`、`minister_list_select_new`；`government_list_views.dasset`／`gov.ministers.first/second/candidates`；`government_z_localization.dasset`／`gov.ability`、`gov.detail` | 分栏复用已发布内阁；原先只显示在任者，现按上节实际候选处理；最终 view 按稳定 ID 合并一次本地化与资源列，按 gov.order 排序。说明按父职位逐行聚合；ability 为首条可用修正；空修正时 detail 仅为职位标题。 |
 | `ReadParties` 党派读数与图例 | `government_parties.dasset`／`gov.political_legend`；`government_z_localization.dasset`；`government_list_views.dasset`／`political_legend` | 原十党派顺序；values 整个 popularity/organization 成员不存在时才回退 history_*；区分未知与零；无效颜色仍保留名称行，图表只取有效颜色。名称与双行提示实际本地化；一般数值使用 notation=general、precision=6，不再用普通 join 的数字转换替代旧格式。 |
 | `apps/game/government_graphics.hpp::SetParties` 图表数据 | `government_parties.dasset`／`gov.popularity_chart`、`gov.organization_chart` | 饼图要求有效颜色党派全部已知非负、总量大于 1；floor 千分百分数后 ties-to-even；依源顺序截断超 100 的尾部，透明尾项保留不足 100 的留白；组织度仅 0..100，整数截断后归一化。输出通用 AABBGGRR 色值，不再依赖旧私绘公式。 |
 | `ReadParties/ReadPolitics/PresentIntelligence` 图表与执政色门禁 | `government_display_completeness.dasset`／`gov.pie`、`gov.organization`、`gov.has_ruling_colour`、`gov.ruling_color`、`gov.has_faction` | 消费实际图表／党派 Query，组织图限定 politics；沿用缺值不可见，不造图表数值。 |
@@ -80,7 +96,7 @@
 
 ## 真正旧未完成玩法（D）
 
-- 任命部长：旧候选窗只有当前任职者，Replace/Select 禁用，没有执行任命的提交链。
+- 任命部长：旧候选窗只有当前任职者，Replace/Select 禁用，没有执行任命的提交链。 此项已由 2026-12-26 接线替代。
 - 修改法律、占领政策：旧代码只打开／预览候选，提交禁用；OpenHOI3 的 Change/资格/成本不自动算作旧 Dillen 已完成功能。
 - 动员／复员／流亡起义、释放国家／建立傀儡等：旧按钮未提交权威命令。
 - 外国间谍优先级、任务优先级、政变、外国真实 spy level/covert/资源情报／生产队列／抓捕等：旧 UI 禁用、隐藏或 ???。本域不扩新玩法、不伪造外国读数。

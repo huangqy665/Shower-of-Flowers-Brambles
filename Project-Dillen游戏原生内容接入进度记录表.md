@@ -1,6 +1,313 @@
 # Project Dillen 游戏原生内容接入进度记录表
 
-本文沿用十五轮编号，第 12、13 轮合并。架构边界见[核心设计方案](Project-Dillen核心设计方案.md) §1、§2；历史故障见 [Debug 归档](Project-Dillen%20debug备忘录.md)。下文的旧目录、环境、窗口和测试结果按日期保留，不作为现行启动说明。
+本文沿用十五轮编号，第 12、13 轮合并。架构边界见[核心设计方案](Project-Dillen核心设计方案.md) §1、§2；历史故障见 [Debug 归档](Project-Dillen%20debug备忘录.md)。下文的旧目录、环境、窗口和测试结果按日期保留，不作为现行启动说明。 **2026-12-30 导航**：[最新整包验收及回归](Project-Dillen游戏原生内容接入进度记录表.md#L276)；[界面静态核查](Project-Dillen原生GUI接线核查.md)。
+
+## 2026-12-27 续接与无窗验收
+
+**12 月 27 日历史基线：** 后续见[12 月 28 日记录](Project-Dillen游戏原生内容接入进度记录表.md#L207)和[12 月 29 日原文修正](Project-Dillen游戏原生内容接入进度记录表.md#L276)。本节 以 12 月 27 日工作树和正式 [game.dsession](Dillen-Game/assembly/game.dsession) 的 61 个源层为准。六个书签均能完成初始化，不等于都能通过首日结算。下面区分正式内容、受控输入、短预热排错和仍失败的路径，不能按“注册成功”关闭第 14 轮。保留后文各日期的原始数字，不采用旧版 Godot 结果作为验收。本次没有调预算、线程数或性能策略，未启动 Laya／JeV。
+
+### 历史、编制和内阁
+
+- 国家注册表不按主要国家筛选。读到的显式值（含 0）保留。缺历史沿用已声明默认值，政体缺省为空标识，不冒填其他国家政体、关系、岗位或不存在的文件。按 OpenHOI3 的 `CGameStateLoader` 和 `COrderOfBattleReader` 区分没有初始编制、未满足装载资格、损坏来源和运行期追加；只对拥有省份的国家及 REB 选择初始 OOB。`load_oob` 不充当开局选择器。
+- 无开局编制且具备条件时，按 Dillen 约定只建空战区及其总部旅；不借用其他日期的部队。没有可部署控制地块的国家不伪造驻地。非活动国保留身份和历史，不能先刷整编部队后再由建国命令重复创建。已知缺编制与解析失败分别处理，后者不获得“空编制已核实”凭据。
+- 按 `CMinisterPosts` 从到期的本国名册补空位；同党优先，次选同组，仍无合适人选时依参考顺序取候选，名册无候选则留空。按国家区分重复部长编号，避免覆盖名称、党派、履历和职能。任免走统一权威命令；GUI 无候选或职位不可变时不允许换人。没有生成虚构部长，也没有修改本地化。
+- [原生编制](Dillen-Game/history/units/source_layout.dsource) 与 [省份历史](Dillen-Game/history/provinces/source_layout.dsource) 使用通用声明约束装载资格、根节点订单和关系先后次序。所有权变更先同步控制权，后写的明确控制者可再次覆盖。前端的 `series_ordinal` 提供跨文件源顺序，`duplicate_fields = first` 仅按声明启用；初始化缓存版本随布局结构更新。
+
+无窗 CLI 四项口径：各日均核对 146 个注册国；“有编制”按已装配的原文选择计，缺历史、缺编制两列互斥；职位只统计活动国十岗；后三列不是部队或国家总数。日志前缀为 `build/frontend-test/interfaces-book120_`，按下表顺序编号 0～5。
+
+| 日期 | 活动国 | 有编制 | 缺国家历史 | 有历史但无开局编制 | 在任／空岗 | 有空岗的国家 | 无可部署地的例外 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1933.1.1 | 94 | 27 | 31 | 36 | 581／359 | 50 | 无 |
+| 1936.1.1 | 92 | 24 | 31 | 37 | 879／41 | 16 | 无 |
+| 1941.12.7 | 80 | 18 | 29 | 33 | 773／27 | 10 | DEN |
+| 1944.6.22 | 82 | 24 | 29 | 29 | 793／27 | 10 | DEN、INO、YUG |
+| 1946.5.1 | 80 | 25 | 29 | 26 | 783／17 | 8 | 无 |
+| 1949.10.1 | 82 | 21 | 30 | 31 | 812／8 | 4 | 无 |
+
+1936 的 37 国为缺文件 34、无选择器 3（CSH、INO、MEC）。另 54 个非活动国合计有 439 个在任关系；不因存在部长就授予领土、部署或选国资格。缺源数不是解析报错数。参考实现仅作为行为依据，历史输入仍取本仓库。
+
+### 第 14 轮对应接口
+
+下表记录本轮新增或补证的部分，不删减下文 R14 原有关闭条件。入口均复用现有 `native_interaction_panel_probe`，不是另建游戏程序。
+
+| 编号 | 本轮接线与验证 | 边界 |
+| --- | --- | --- |
+| R14-01 | 开局科技按源序和预算买入；1936 的 146 国产生 2,258 次购买。2,314 个编制叶节点中保留 831 个显式经验，1,483 个按入伍规则计算。1941 远征军直接借调 293 件、仅祖先有标记 174 件，未混用两者 | 不存在的兵种定义不替换；42 个无适用科技的实例不算未付费部件 |
+| R14-02 | 1936 的 14 条历史订单全部报价并读档；生产、授权、改装共用付费模型，记录实际投入和不足整分的余量。旧编制回接、拆分、撤销、解散和师模板有命令与读档用例 | 受控临近完工样本不等于全工期自然推进；带 AI 的长测仍有下列失败 |
+| R14-03 | 补给按来源、需求、运输、拓扑、流转、船队、消费和结算执行；六书签均为 258 次预热、完成、未决省份及单位均为 0。1936 实测 9,709 个有距离、931 个无仓，不把无仓当作故障。另验本土／海外收入、返程、船只分配和换汇时序 | 运输收入含控制账本用例，实航与注入凭据分别判定 |
+| R14-04～05 | 海空出勤、空运、载员换场与返航、编队接敌和跟踪、天气、破交及七日账本。1941 德日空投补给、1944 英军载员及重载返航有正式用例 | 编队、天气切换和失效目标部分为受控设置；不等于全部组合 |
+| R14-06～07 | 人物成长、无赞助起义、独立接替、地下网络、战争倒戈、雷达／共享／保留情报，省面板与地图按观察等级查询 | 人工设置战况、政策采样和自然检定分开；未证明所有随机分支均在自然局出现 |
+| R14-08～12 | 附庸及阵营、条约和参战、吞并／流亡、自动与手动船运、双边结清、租借与取消。征服范围复核 46 入口、76 事件、77 选项、49 调用，含吞并与流亡的角色、待选和回放 | 西班牙内战触发验证使用政策采样，不是连续玩到爆发；租借余数另有夹具 |
+| R14-13～15 | 经济和科研 AI 真实命令、自动资源航线、外交策略和阵营目标、AI 贸易渠道；历史关系 0 不丢失，答复 96／97 小时和在途 168／169 小时分别验证 | 不生成无凭据渠道；自主选择和跨日结果分别核验 |
+| R14-16 | 战区划区、陆军与领土估值、航空差额、跨前线需求和入队、战区重分配、滞留召回、调舰与海运、手动战区委托／接管及撤销；玩家仅授权的层级可自动下令。地图可查找、管理计划和放置省份图标 | 计划编辑器的自由绘制、外部计划文件导入导出与多人同步未按已完成计 |
+| R14-17 | 玩家手选与 AI 选项区分；验证 0 权重、后续选项、批量与回滚。历史决议中的已知国家修正、国际事件的错误目标和原有编号冲突按源位置校正 | 缺目标、缺静态定义不能等价为成功效果；见下列未决项 |
+
+### 复现及仍需审查的范围
+
+- 在原 `build/frontend-test` 目录整体构建 Release。正式日志 `interfaces-<标识>.out/.err`：`realCountries117` 选国和国家审计、`realSettle117` 结算、`realAir118` 载员返航、`realCargo118` 空运补给、`realExile118` 流亡库存、`realExp126` 1941 编制通过。各批次是当时工作树的独立结果。带控制输入的专项并非全自动完整战局。缩为 3 次预热的临时排错结果不计入正式通过。
+- `book120_0`、`book120_1` 不启用玩家 AI 时分别结算 1、2 日；`book120_2`～`book120_5` 均在第 24 小时日结回滚，`last_network_day` 未前移。CLI 返回 0、全局时钟递增或开局网络就绪，均不能替代检查失败算法及事务提交。
+- `realIf126` 的经济 AI 开局下单、选研、授权和重载已执行，但第 24 小时日结失败（退出 70）；`realOps126` 军事长测第 120 小时失败（退出 57）；`realVict127` 关闭 AI 时 15 项目标选择、持有日期和重载通过，开启 AI 后第 24 小时失败（退出 60）。三处均触及现行 216,000,000 日结指令上限，最后记录在 `rebel_lifecycle.dsource:248`，不据此认定该行是主要耗时来源。
+- 当次原文核查：5 处可选事件目标（390096、1554、390091、517、530），7 个区域键关联 20 个成员效果，`FRA_ENG_modifier`、`fascistic_ITA` 分支和两条缺日日期未补造。后两项已在 12 月 29 日按确认直接改正原文。21 处运行时追加引用对应 20 个缺文件，34 个无定义的编制叶节点保留诊断。它们不属于国家缺历史的默认值规则。
+- 详见 [Lua 调用表](Project-Dillen原生lua桥接备忘录.md) 和 [GUI 核查](Project-Dillen原生GUI接线核查.md)。未冒充国家专用脚本，不用自造文案填空；没有执行图形窗口实机验收。
+
+### 补充验证：国家、事件与军事操作
+
+- [选举锚点](Dillen-Game/assembly/government/cabinet_layout.dsource) 改在政治初始化中为全部注册国建立。按当前书签实际加载的编制根 `last_election`、国家历史、任期与开局日期依次处理，不从未来 OOB 取值。与 `COrderOfBattleReader`、`CPolitics`、`CElections` 对照。1936 正式检查 146 国，USA 为 1932.11.8；另外 3 次预热的日期对照中，1941.12.7、1944.6.22、1946.5.1 分别为 1940.11.8、1940.11.5、1944.11.8。最后一项是任期推算，不是载入了不存在的编制。
+- `realIf144` 核对 10 处同号部长冲突、3 次任命、外籍履历、离任与补缺顺序；`realServices129` 验证追加 OOB 中的通行权授予与撤回。国家历史和关系列表区分显式值、缺项与未知，任职记录不覆盖另一国同号人物。
+- [决议](Dillen-Game/assembly/interactions/decision_layouts.dsource) 和 [事件](Dillen-Game/assembly/interactions/event_layouts.dsource) 在本次历史验收中按文件及出现位置消解 6 个歧义调用：三国开局介绍、日军编制、二二六和西安会谈后续。12 月 29 日已迁为原文数字 ID。`realCountries144` 通过 146 国、10 组命令、国别重号及受控 1946 场景中 CHC／CHI 开局介绍、应答和拒绝重复触发。
+- [军事 AI](Dillen-Game/country/mechanisms/algorithms/ai.dalgorithm) 接入远征军借调／收回、空军跨区调配、舰队改隶、指挥官指派／晋升、战区姿态和空降计划。正式 `realIf144` 中 JAP 31 支合资格舰队改隶 23 支，另 71 支受限或外军未改隶，存读重放一致；同时通过 CGX／JAP 将领与三处交战姿态检查。空降为受控测试，当前缺少实际伞兵兵种定义，不能说真实开局会自动空降。舰队划拨不等同于完整海运登陆计划。
+- `realFund144` 在德国分支实际解散 2 支部队回收人力，民兵三旅生产投入、读档、临近完工、改装和回编在手动分支 4 个日结通过。只在已证实实际投入后把累计工期置于接近完成；该用例不能证明自然完成全工期。开启 AI 的另一分支以及 `realIf144` 均在第 24 小时日结回滚，最近诊断为 `initialization/strategy_ratings.dsource:122`。不以其他分支成功代替失败用例。
+- `war140`（正式 1941.12.7 选 CHI，无窗口）通过预载和进入游戏；武汉轰炸期间记录到兵力变化、战斗结束和再次接敌，第 9 小时移动检查触及 24,000,000 指令限制。不能据此签收自然跨日战局。
+
+### 战区、召回和海运的后续核验
+
+- [召回规划](Dillen-Game/units/native/ai_recall.dsource) 按 `CStrandedRecall` 先判驻留、海峡和陆路，再将命令写入 `dillen.country.ai.recall_outbox`。[同小时消费](Dillen-Game/country/mechanisms/algorithms/recall.dalgorithm) 在原生动作前核对当事人、时刻、位置、运输、战斗和归途。解散保留独立资格检查。新增[海峡端点表](Dillen-Game/map/relations/definitions/strait_endpoints.drelationtable) 依据地图原有海峡记录关联水域和两岸，用于通行判定，不因同海域就把所有岸线相连。
+- [战区手动分配](Dillen-Game/units/native/theatre_sort.dsource) 依 `CTheatreSort`，由 OOB 和生产界面共同调用 `dillen.force.theatre::assign`，按上级、驻地、路径、基地与载运状态选择改隶对象。自动分配由 [AI 周期](Dillen-Game/country/mechanisms/algorithms/ai.dalgorithm) 在评估后、目标决策前调用 [balance](Dillen-Game/units/native/ai_theatre_balance.dsource)，不是开局重复调用。沿用 `reparent` 复核，成功才写回调出、调入双方的师数和战力。补给区常规需求、海运需求和原始单位战力分开取值。陆路连通只使用已投影区域、当前通行与友方证据，不声称覆盖未知的跨区路线。
+- [海运需求与港口](Dillen-Game/units/native/ai_sealift.dsource)、[运力集结](Dillen-Game/units/native/ai_sealift_gather.dsource)、[登船与启航](Dillen-Game/units/native/ai_sealift_board.dsource) 分别接入 `CSealift`、`CSealiftSailing` 对应行为。集结仅改隶；有目标不等于已装船，已装船不等于已抵达。封锁、相关守备、同区、无运力、预留和已有任务均单测；没有把全部登陆选址、护航或跨海战役签成完成。
+- 正式预热的既有样本 `realPlanes155`：函馆（4746）与陆奥（4798）双向通行，JAP 在 MAN 控制时留驻、在 CSD 控制时才规划召回，发出与消费分开，重载后路线一致。`realAir155` 复验空中任务返航。缩短预热的排错样本 `planes167` 另验 2 个日军战区、42 个区域、8 个候选目标、重载一致、受控调舰与 5621→5405 装运；`power169`（1936 CSD 23 小时）与 `ger169`（1944 GER 5 小时）未报告算法失败。短预热的结果不能用作跨日通过证据。
+- `calendar164` 用正式 1936 书签启用 CSD 玩家、观察 JAP，第 24 小时虽有时钟发布，日结 `0x7B32F08D00213151` 在 `strategy_ratings.dsource:122` 报 215,999,977 条后耗尽预算。短预热 `fund163` 的人工分支完成了 OOB 点击、改隶、复核驻地及存档，另一个带 AI 分支在 `rebel_lifecycle.dsource:248` 报同类错误。未调高或绕过指令限制。
+
+### 正式预热复验与失败定位
+
+使用同一份 Release 的 `native_interaction_panel_probe`，指向 `Dillen-Game/assembly/game.dsession`，保留正式 258 次预热。以下记录对应抵港即时登船接入前的批次，日志前缀是 `build/frontend-test/interfaces-`。不以程序成功装载、界面可见、时钟增加或其他分支通过替代未完成的断言。
+
+| 日志及模式 | 实际结果 |
+|---|---|
+| `realCountries169` · `--assembly-countries` | 返回 0。1936 年 146 国、92 活跃、10 个命令样本，无 AI 的两次日结；存档 175,221,902 字节，1933 重新开局共用同一 Catalog。 |
+| `realPlanes169` · `--assembly-plan-powers` | 返回 0。海峡、召回、远征、战区重分配、海空兵力、调舰、调师、装船和启航均通过，5621→5405 运量 10。 |
+| `realIf169` · `--assembly-interfaces` | 返回 70。跨国资源实际交付、隔离分支、自动航线退款及保留手动航线通过；经济 AI 第 24 小时在 `initialization/strategy_ratings.dsource:122` 耗尽指令预算（215,999,998）。 |
+| `realFund169` · `--assembly-funded-operations` | 返回 57。人工分支完成 4 日结算和部队交付；启用 AI 的另一分支在同一源码位置第 24 小时失败（215,999,950）。不可将其记为完整自动部署通过。 |
+
+没有修改日结指令上限、引擎调度、线程策略或性能开关。研究预算另有上一日领导力的通知，不据此推断指令耗尽的根因。事件引用外交授权的测试依赖已纳入 `Project-Dillen/tests/native_event_dependencies.hpp`，两项原生语义与事件回归单独复验通过。
+
+### 战区待整理与抵港动作
+
+- [战区登记](Dillen-Game/scripts/theatre_partition.entry.lua) 将获辖区的总部引用集合及待整理状态写入 [战区状态](Dillen-Game/units/contracts/components/country_theatre.dcomponent)。参照 `CAgents.MarkChanged`、`CUnitAiPass.Run`，当集合改变而辖区还缺总部时等待，补齐后由非玩家的 AI 在既有单位处理阶段消费一次 `dillen.force.theatre::reorganise`。没有换总部的重划不产生新请求。手动入口按 `CTheatreForcesCommand` 允许有效国家提交；只有占位总部时不发生改隶，不将占位总部当作有辖区的战区。
+- [移动收尾](Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm) 在通行和战术状态结清后，通知 [战区装运](Dillen-Game/units/native/ai_sealift_board.dsource) 的 `::arrival`。按 `CSealiftArrival.OnEntered` 经真实上级找到本战区，只允许装载当前抵港者并复核其承运舰。若提前执行，登船清除行军许可后会被行军收尾误记为受阻。两港已证实同补给区则不再执行旧计划；没有把抵港当作卸载完毕或完成登陆战役。
+- 3 次预热的诊断分支：`countries173` 通过 ARG、JAP 生产界面的提示、点击和面板保持检查，ARG 未写入假部队。`cover175` 只看开局、第 1／3 小时和重建后：CHI、JAP 从待执行变为已消费；玩家 CSD 未消费；GER、MAN、ENG、FRA、USA 仍缺总部；ARG、AFG、SOV 无待办。该批次 11 国均未误触发重复整理。`power175` 与 `ger175` 分别到第 23、5 小时，自动整理调用 12、7 次，无算法失败；不代表首日 AI 日结通过。
+- 旧版用例 `planes174` 在 5621→5405 人工指定配对上通过即时抵港，加入同补给区复核后旧用例 `planes175` 被拦。后续用例必须先选有不同补给区凭据的实际港口，同时验证合区时旧计划失效，不拿旧配对当跨海证明。
+
+### 本轮集成复核与资料缺口
+
+最终无窗复验（未缩短正式预热）：在仓库根目录，`DILLEN_INITIALIZATION_MODE=memory`。命令行程序在 `build/frontend-test/bin/Release`，既有验收程序在 `build/frontend-test/tests/Release`。日志位于 `build/frontend-test/interfaces-<标识>.out` 和同名 `.err`。下列测试并行执行，不作为计时或性能基线。
+
+| 标识 | 重跑参数 | 最后结果 |
+|---|---|---|
+| `book175_0` 至 `book175_5` | `project-dillen.exe --session Dillen-Game/assembly/game.dsession --date <上表日期> --no-prompt`，设置 `DILLEN_CONTENT_AUDIT=1` | 6 次返回 0，均在第 0 小时验开局。每次 258 次预热，`completed`，未决省份、单位均为 0。结果与上表一致；不用于证明跨日成功。 |
+| `realCountries176` | `native_interaction_panel_probe.exe --assembly-countries` | 返回 0。146 国、10 个命令样本；ARG、CGX、CHI、ENG、FRA、GER、JAP、SOV、USA 真实换任。生产页战区操作与师模板检查通过。存档 175,226,960 字节，重开共用 Catalog。 |
+| `realPlanes176` | `native_interaction_panel_probe.exe --assembly-plan-powers` | 返回 0。玩家未被接管，缺总部时等待，待整理状态只消费一次，重载一致。31 个合资格日军舰队中调动 23 个，另 71 个受保护。6005→9961 的即时和逐小时抵港、启航与同区拒绝均通过。 |
+| `realSettle176` | `native_interaction_panel_probe.exe --assembly-settlement` | 返回 0。征服路径 46 个入口、76 个事件、77 个选项、49 个调用；CHC 的吞并／流亡、MAN 的吞并、JAP 的确认分别验证角色、原子性和待答复重载。 |
+| `realIf176` | `native_interaction_panel_probe.exe --assembly-interfaces` | 返回 70。玩家手选、AI 选项、事件回滚、自动航线、跨国实际交付及退款通过。经济 AI 在第 24 小时日结时再次耗尽预算，`initialization/strategy_ratings.dsource:122`，215,999,979 条。OMN、BRA、TIB 另各有一条上一日领导力通知，两者因果未证。 |
+
+六书签独立复核：用 `list components` 取得注册国实体和组件类型，再逐个 `show component <实体> <类型>`，结合 `list relations` 检查岗位、控制地块及部队节点。六次的标签、实体 ID 及登记顺序逐项一致，合计 876 个“国家 × 日期”样本，非 876 个不同国家。510 个活动样本中，139 个有开局编制、179 个缺国家历史、192 个有历史但缺开局编制。后两组合计 371 个，均有空编制凭据、原编制部件数及所需军官为零；其中 367 个只有两节点空总部，4 个无受控地块、未生成节点。5,100 个活动岗位中 4,621 个在任、479 个空缺，没有一岗多任。日志中相同类别的缺源诊断未按六个书签重复累计。
+
+- `official176` 在既有 `build/frontend-test` 整体构建 Release。短预热的 `countries176` 和 `planes176` 均返回 0；实际跨区港口为 6005→9961，装载量 30，覆盖即时抵港、逐小时行军抵港、同区拒绝、重载及仅分配一次。此处“装载”指验证登船并启航，不代表卸载、登陆战役或自主选址。生产界面 ARG、JAP 的提示、点击、留在本页及 1933 重开也在此前正式预热的 `realCountries174` 通过。
+- `interfaces-ctfull176.log`：94 项中 92 项通过，含原生事件与语义绑定两项。旧断言还有两个不匹配：`authoring_diagnostic_contract_probe` 的清单没有覆盖 6 个已有诊断码，`font_package_probe` 预期 3 个字体请求而正式包声明了 4 个（含 `dillen.presentation.font.event_province_title`）。未通过删字体、删诊断或放宽测试消除差异。
+- 以 `interfaces-book175_2.err` 为例，`native_assembly.optional_file_missing` 的 21 个追加位置指向 20 个文件，在游戏内容树中逐一忽略大小写查找也没有同名文件。另有 34 个 `leaf_unavailable`，是 3 种未定义单位的引用次数：`sp_artillery_brigade` 18、`mechanized_brigade` 13、`paratrooper_brigade` 3。没有把这些追加或局部缺项解释为整个国家应再建一个总部。
+- 区域缺口在 [印巴决议](Dillen-Game/decisions/SF_india_pak_div.txt)（`ENG_9172/5998/9496/9435/9826/9259`）和 [意大利事件](Dillen-Game/events/SF_Itaily_event.txt)（`ROM_3515`）。缺成员会阻止 7 次割让、7 次移除核心和 6 次更改控制者。另见 [战争历史](Dillen-Game/history/wars/Chinesecivilwar.txt) 第 70、95 行日期、[意大利决议](Dillen-Game/decisions/SF_ITA.txt) 第 24 行分支、[同盟事件](Dillen-Game/events/SF_Allice_anti_Asix_1937.txt) 第 48 行修正；均保留诊断，未猜测替代原文。
+
+### 日志定位集成后的游戏时间复验
+
+- `official177` 为原构建目录 Release 整体编译。后续只把日志行启用条件改为正值检查并同步 GUI 和内容摘要。手工投影的行不存在单独的 `target.available`：原条件能查到目标却无法点击。中途 `realLogTarget177` 在修改 GUI 期间检测到摘要变化并按设计停止，不能当作稳定内容的结果。
+- `realOpening180` 使用仓库根目录下 `build/frontend-test/debug/Release/gui_renderer_smoke.exe --desktop-session Dillen-Game/assembly/game.dsession --opening-country`，`DILLEN_INITIALIZATION_MODE=memory`。1933 年 CHI 正式预热并进入世界；介绍决议及事件 1001118、外交开关、空海生产详情和师移动通过。第 13 小时 `0x77D3F57D2E8D1559`（AI）在本次来源编号 `972:1895` 耗尽指令预算，未到保存断言。这是相对 `cpu101` 能到第 24 小时的回归，不使用旧结果签收当前版本。没有将耗尽点当作性能根因，也未调整上限。
+- `realLogTarget180` 同上命令，另设 `DILLEN_SMOKE_NETWORK=1`、`DILLEN_SMOKE_MANUAL_RISE=1`、`DILLEN_DESKTOP_TRACE_INPUT=1`。正式 1941.12.7 CHI 在本国及流亡起义受控场景生成两条报告。按下／释放命中 `menubar/messagelogbutton`（`.err` 第 21、22 行），焦点设为仙居 5640 且世界版本不变（`.out` 第 187 行）。随后第 9 小时移动算法 `0xBA581348E95A8609` 在 `1302:444` 耗尽预算（`.err` 第 38 行）。定位通过，整条走时回归未通过。
+- `interfaces-ctfull180.log` 仍为 92/94，通过项与上述两个未通过的旧断言分开记录。静态审查见 [GUI 记录](Project-Dillen原生GUI接线核查.md#L3)：5 条事件选项列表可唯一解析，119 个 GUI 载荷摘要一致。未用静态结果代替桌面会话。
+- 审查时仍需分开处理：没有原文的事件、区域与追加编制等输入；未覆盖完整目标排序与护航的登陆规划；作战计划自由绘制、外部导入导出和多人同步；巡逻日志的实局定位及右键消息设置。上述分别属于资料、游戏接口或验证缺口，不等同于第 9／13／24 小时的指令限制。
+- 登陆边界复核：OpenHOI3 的 `CUnitAiPass.cs` 第 230–232 行对已有登陆执行 `CInvasionTick.Run`、`CInvasionPlanner.Prune`，第 260–261 行在轮到该国并完成单位轮次后执行 `Rank` 和 `Plan`。[现有 AI 入口](Dillen-Game/country/mechanisms/algorithms/ai.dalgorithm#L255) 中 `dillen.ai.sealift` 的计划与集结按跨补给区装运验收，不将其计为上述登陆规划接口，亦不以生产登陆舰的脚本存在作为接入证明。
+
+### 空岗与国家范围核对
+
+- 六书签的 192 个“有历史但无开局编制”样本中，174 个已选择文件而文件不存在（忽略大小写去重为 93 个文件），18 个无当日有效 `oob`。按时间顺序，两列分别为 34/2、34/3、31/2、27/2、24/2、24/7。另 139 个有开局编制的样本涉及 77 个不同文件。以截止日、原文先后、国家有无省份及文件实存情况，独立核对 510 条活动样本，与正式装配的三种状态一致。**开局所缺 93 个文件**和运行中 21 个追加位置所缺的 20 个文件是两种用途，不能合并算缺口。
+- 无开局选择器的国家：1933 年 CSH、INO；1936 年 CSH、INO、MEC；1941 及 1944 年 INO、MEB；1946 年 INO、UNN；1949 年 INO、ISR、JOR、KOR、PAL、PRK、UNN。没有将 `load_oob` 作为 `oob`，也未用其他剧本的现成编制顶替。
+- [国家源表](Dillen-Game/common/countries.txt) 的 149 个键中，按[已有类别声明](Dillen-Game/common/static_content/source_layout.dsource#L135)将共用 `Rebels.txt` 的 REB、FLL、RCM 归为 `rebel`，余下 146 个 `country` 与六次 CLI 输出的标签集合逐项相等。这里的 146 不是按历史是否存在或是否属于主要国家筛选。
+- 将各书签活动国的十个岗位与其本国名册独立交叉核对。静态读取同时识别 `ministers` 和 `Ministers`，剔除注释和带引号的内容后提取日期与职务键；在普通国家名册中共识别 6,553 条带开始日期的记录。按 OpenHOI3 `CMinisterPosts` 的新局日期门槛及第一职位不要求专职的条件，仅对**空岗**检查有无候选，未把这次静态对照当成所有任命顺位的证明。
+- 479 个空岗中，339 个在 1933 年开局时本国名册尚无到期人选；余下 140 个有到期名册、但无人具备该职务，六书签依次为 20、41、27、27、17、8。未发现空岗已有可用候选。1933 年有 32 个活动国十岗皆空，后五个书签没有。1936 年空岗最多的是 CJD（9）、CXM（5）；CGX、CQM、CXK、CYN 在六个书签均有空岗。不能拿 1936 年上任的人补到 1933 年。
+
+<details>
+<summary>本轮缺源清单（按开局国家、书签和运行期调用位置展开）</summary>
+
+以下是六个书签中实际活动过的国家，不是发布包全部文件的完整性承诺。只记录原文和缺口，不表示应当创建同名空文件。
+
+**国家历史缺失（37 个不同标签）**：`BEL`、`CRO`、`CUB`、`CZE`、`DEN`、`DFR`、`DOM`、`ECU`、`EST`、`GUA`、`HAI`、`HOL`、`HON`、`ICL`、`IRE`、`LAT`、`LIB`、`LIT`、`LUX`、`MEX`、`MON`、`NIC`、`NOR`、`NZL`、`PER`、`POR`、`RSI`、`SAF`、`SAL`、`SAU`、`SCH`、`SLO`、`SWE`、`TAN`、`URU`、`VEN`、`VIC`。
+
+**已选但没有对应文件的开局编制**。按国家分组，括号是选用该文件的书签年份，不是推定的部队年代。文件名相对于 `Dillen-Game/history/units/`，保留选择器原文；链接指向写下该文件名的国家历史行，而非缺文件。
+
+| 国家 | 缺失文件（书签） |
+|---|---|
+| AFG | [`AFG_1936.txt`](Dillen-Game/history/countries/AFG%20-%20Afghanistan.txt#L91)（1933、1936）；[`AFG_DayOfInfamy.txt`](Dillen-Game/history/countries/AFG%20-%20Afghanistan.txt#L187)（1941）；[`AFG_1944.txt`](Dillen-Game/history/countries/AFG%20-%20Afghanistan.txt#L200)（1944、1946、1949） |
+| ALB | [`ALB_1936.txt`](Dillen-Game/history/countries/ALB%20-%20Albania.txt#L85)（1933、1936） |
+| ARG | [`ARG_1936.txt`](Dillen-Game/history/countries/ARG%20-%20Argentina.txt#L18)（1933、1936）；[`ARG_DayOfInfamy.txt`](Dillen-Game/history/countries/ARG%20-%20Argentina.txt#L208)（1941）；[`ARG_1944.txt`](Dillen-Game/history/countries/ARG%20-%20Argentina.txt#L226)（1944、1946、1949） |
+| AST | [`AST_1936.txt`](Dillen-Game/history/countries/AST%20-%20Australia.txt#L91)（1933、1936）；[`AST_DayOfInfamy.txt`](Dillen-Game/history/countries/AST%20-%20Australia.txt#L241)（1941）；[`AST_1944.txt`](Dillen-Game/history/countries/AST%20-%20Australia.txt#L260)（1944、1946、1949） |
+| AUS | [`AUS_1936.txt`](Dillen-Game/history/countries/AUS%20-%20Austria.txt#L96)（1933、1936、1946、1949） |
+| BHU | [`BHU_1936.txt`](Dillen-Game/history/countries/BHU%20-%20Bhutan.txt#L92)（1933、1936）；[`BHU_DayOfInfamy.txt`](Dillen-Game/history/countries/BHU%20-%20Bhutan.txt#L188)（1941）；[`BHU_1944.txt`](Dillen-Game/history/countries/BHU%20-%20Bhutan.txt#L201)（1944、1946、1949） |
+| BOL | [`BOL_1936.txt`](Dillen-Game/history/countries/BOL%20-%20Bolivia.txt#L91)（1933、1936）；[`BOL_DayOfInfamy.txt`](Dillen-Game/history/countries/BOL%20-%20Bolivia.txt#L172)（1941）；[`BOL_1944.txt`](Dillen-Game/history/countries/BOL%20-%20Bolivia.txt#L194)（1944、1946、1949） |
+| BRA | [`BRA_1936.txt`](Dillen-Game/history/countries/BRA%20-%20Brazil.txt#L18)（1933、1936）；[`BRA_DayOfInfamy.txt`](Dillen-Game/history/countries/BRA%20-%20Brazil.txt#L191)（1941）；[`BRA_1944.txt`](Dillen-Game/history/countries/BRA%20-%20Brazil.txt#L213)（1944、1946、1949） |
+| BUL | [`BUL_1936.txt`](Dillen-Game/history/countries/BUL%20-%20Bulgaria.txt#L18)（1933、1936）；[`BUL_DayOfInfamy.txt`](Dillen-Game/history/countries/BUL%20-%20Bulgaria.txt#L192)（1941）；[`BUL_1944.txt`](Dillen-Game/history/countries/BUL%20-%20Bulgaria.txt#L210)（1944） |
+| CAN | [`CAN_1936.txt`](Dillen-Game/history/countries/CAN%20-%20Canada.txt#L95)（1933、1936）；[`CAN_DayOfInfamy.txt`](Dillen-Game/history/countries/CAN%20-%20Canada.txt#L210)（1941）；[`CAN_1944.txt`](Dillen-Game/history/countries/CAN%20-%20Canada.txt#L223)（1944、1946、1949） |
+| CHL | [`CHL_1936.txt`](Dillen-Game/history/countries/CHL%20-%20Chile.txt#L18)（1933、1936）；[`CHL_DayOfInfamy.txt`](Dillen-Game/history/countries/CHL%20-%20Chile.txt#L182)（1941）；[`CHL_1944.txt`](Dillen-Game/history/countries/CHL%20-%20Chile.txt#L200)（1944、1946、1949） |
+| COL | [`COL_1936.txt`](Dillen-Game/history/countries/COL%20-%20Colombia.txt#L18)（1933、1936）；[`COL_DayOfInfamy.txt`](Dillen-Game/history/countries/COL%20-%20Colombia.txt#L189)（1941）；[`COL_1944.txt`](Dillen-Game/history/countries/COL%20-%20Colombia.txt#L211)（1944、1946、1949） |
+| COS | [`COS_1936.txt`](Dillen-Game/history/countries/COS%20-%20Costa%20Rica.txt#L18)（1933、1936）；[`COS_DayOfInfamy.txt`](Dillen-Game/history/countries/COS%20-%20Costa%20Rica.txt#L188)（1941）；[`COS_1944.txt`](Dillen-Game/history/countries/COS%20-%20Costa%20Rica.txt#L210)（1944、1946、1949） |
+| ENG | [`ENG_1941.txt`](Dillen-Game/history/countries/ENG%20-%20United%20Kingdom.txt#L576)（1941） |
+| ETH | [`ETH_1936.txt`](Dillen-Game/history/countries/ETH%20-%20Ethiopia.txt#L18)（1933、1936）；[`ETH_1941.txt`](Dillen-Game/history/countries/ETH%20-%20Ethiopia.txt#L134)（1941）；[`ETH_TheTideHasTurned.txt`](Dillen-Game/history/countries/ETH%20-%20Ethiopia.txt#L140)（1944、1946、1949） |
+| FIN | [`FIN_1936.txt`](Dillen-Game/history/countries/FIN%20-%20Finland.txt#L18)（1933、1936）；[`FIN_DayOfInfamy.txt`](Dillen-Game/history/countries/FIN%20-%20Finland.txt#L207)（1941） |
+| FRA | [`FRA_DayOfInfamy.txt`](Dillen-Game/history/countries/FRA%20-%20France.txt#L415)（1941） |
+| GRE | [`GRE_1936.txt`](Dillen-Game/history/countries/GRE%20-%20Greece.txt#L18)（1933、1936） |
+| HUN | [`HUN_1936.txt`](Dillen-Game/history/countries/HUN%20-%20Hungary.txt#L18)（1933、1936）；[`HUN_DayOfInfamy.txt`](Dillen-Game/history/countries/HUN%20-%20Hungary.txt#L196)（1941）；[`HUN_1944.txt`](Dillen-Game/history/countries/HUN%20-%20Hungary.txt#L214)（1944） |
+| IRQ | [`IRQ_1936.txt`](Dillen-Game/history/countries/IRQ%20-%20Iraq.txt#L75)（1933、1936） |
+| ITA | [`ITA_1936.txt`](Dillen-Game/history/countries/ITA%20-%20Italy.txt#L18)（1933、1936） |
+| LEB | [`LEB_1944.txt`](Dillen-Game/history/countries/LEB%20-%20Lebanon.txt#L60)（1944、1946、1949） |
+| MAN | [`MAN_DayOfInfamy.txt`](Dillen-Game/history/countries/MAN%20-%20Manchukuo.txt#L183)（1941） |
+| NEP | [`NEP_1936.txt`](Dillen-Game/history/countries/NEP%20-%20Nepal.txt#L92)（1933、1936）；[`NEP_DayOfInfamy.txt`](Dillen-Game/history/countries/NEP%20-%20Nepal.txt#L190)（1941）；[`NEP_1944.txt`](Dillen-Game/history/countries/NEP%20-%20Nepal.txt#L203)（1944、1946、1949） |
+| OMN | [`OMN_1936.txt`](Dillen-Game/history/countries/OMN%20-%20Oman.txt#L68)（1933、1936）；[`OMN_DayOfInfamy.txt`](Dillen-Game/history/countries/OMN%20-%20Oman.txt#L158)（1941）；[`OMN_1944.txt`](Dillen-Game/history/countries/OMN%20-%20Oman.txt#L171)（1944、1946、1949） |
+| PAN | [`PAN_1936.txt`](Dillen-Game/history/countries/PAN%20-%20Panama.txt#L18)（1933、1936）；[`PAN_DayOfInfamy.txt`](Dillen-Game/history/countries/PAN%20-%20Panama.txt#L191)（1941）；[`PAN_1944.txt`](Dillen-Game/history/countries/PAN%20-%20Panama.txt#L210)（1944、1946、1949） |
+| PAR | [`PAR_1936.txt`](Dillen-Game/history/countries/PAR%20-%20Paraguay.txt#L18)（1933、1936）；[`PAR_DayOfInfamy.txt`](Dillen-Game/history/countries/PAR%20-%20Paraguay.txt#L187)（1941）；[`PAR_1944.txt`](Dillen-Game/history/countries/PAR%20-%20Paraguay.txt#L205)（1944、1946、1949） |
+| PHI | [`PHI_1936.txt`](Dillen-Game/history/countries/PHI%20-%20Philippines.txt#L18)（1933、1936）；[`PHI_DayOfInfamy.txt`](Dillen-Game/history/countries/PHI%20-%20Philippines.txt#L178)（1941） |
+| POL | [`POL_1936.txt`](Dillen-Game/history/countries/POL%20-%20Poland.txt#L18)（1933、1936） |
+| PRU | [`PRU_1936.txt`](Dillen-Game/history/countries/PRU%20-%20Peru.txt#L18)（1933、1936）；[`PRU_DayOfInfamy.txt`](Dillen-Game/history/countries/PRU%20-%20Peru.txt#L197)（1941）；[`PRU_1944.txt`](Dillen-Game/history/countries/PRU%20-%20Peru.txt#L219)（1944、1946、1949） |
+| ROM | [`ROM_1936.txt`](Dillen-Game/history/countries/ROM%20-%20Romania.txt#L18)（1933、1936）；[`ROM_DayOfInfamy.txt`](Dillen-Game/history/countries/ROM%20-%20Romania.txt#L214)（1941）；[`ROM_1944.txt`](Dillen-Game/history/countries/ROM%20-%20Romania.txt#L232)（1944） |
+| SIA | [`SIA_DayOfInfamy.txt`](Dillen-Game/history/countries/SIA%20-%20Siam.txt#L188)（1941）；[`SIA_1944.txt`](Dillen-Game/history/countries/SIA%20-%20Siam.txt#L205)（1944） |
+| SIK | [`SIK_1936.txt`](Dillen-Game/history/countries/SIK%20-%20Sinkiang.txt#L18)（1933、1936）；[`SIK_DayOfInfamy.txt`](Dillen-Game/history/countries/SIK%20-%20Sinkiang.txt#L198)（1941）；[`SIK_1944.txt`](Dillen-Game/history/countries/SIK%20-%20Sinkiang.txt#L202)（1944） |
+| SOV | [`SOV_1936.txt`](Dillen-Game/history/countries/SOV%20-%20Soviet%20Union.txt#L19)（1933、1936） |
+| SPA | [`SPA_DayOfInfamy.txt`](Dillen-Game/history/countries/SPA%20-%20Nationalist%20Spain.txt#L258)（1941）；[`SPA_1944.txt`](Dillen-Game/history/countries/SPA%20-%20Nationalist%20Spain.txt#L276)（1944、1946、1949） |
+| SPR | [`SPR_1936.txt`](Dillen-Game/history/countries/SPR%20-%20Republican%20Spain.txt#L118)（1933、1936） |
+| SYR | [`SYR_1944.txt`](Dillen-Game/history/countries/SYR%20-%20Syria.txt#L42)（1946、1949） |
+| TIB | [`TIB_1936.txt`](Dillen-Game/history/countries/TIB%20-%20Tibet.txt#L91)（1933、1936）；[`TIB_DayOfInfamy.txt`](Dillen-Game/history/countries/TIB%20-%20Tibet.txt#L183)（1941）；[`TIB_1944.txt`](Dillen-Game/history/countries/TIB%20-%20Tibet.txt#L196)（1944、1946、1949） |
+| TUR | [`TUR_1936.txt`](Dillen-Game/history/countries/TUR%20-%20Turkey.txt#L18)（1933、1936）；[`TUR_DayOfInfamy.txt`](Dillen-Game/history/countries/TUR%20-%20Turkey.txt#L197)（1941）；[`TUR_1944.txt`](Dillen-Game/history/countries/TUR%20-%20Turkey.txt#L215)（1944、1946、1949） |
+| USA | [`USA_1941.txt`](Dillen-Game/history/countries/USA%20-%20USA.txt#L514)（1941） |
+| YEM | [`YEM_1936.txt`](Dillen-Game/history/countries/YEM%20-%20Yemen.txt#L68)（1933、1936）；[`YEM_DayOfInfamy.txt`](Dillen-Game/history/countries/YEM%20-%20Yemen.txt#L158)（1941）；[`YEM_1944.txt`](Dillen-Game/history/countries/YEM%20-%20Yemen.txt#L171)（1944、1946、1949） |
+| YUG | [`YUG_1936.txt`](Dillen-Game/history/countries/YUG%20-%20Yugoslavia.txt#L18)（1933、1936）；[`YUG_1944`](Dillen-Game/history/countries/YUG%20-%20Yugoslavia.txt#L177)（1944、1946、1949） |
+
+**运行时追加引用**。下列源位置和文件名使用 `native_assembly.optional_file_missing` 的小写规范路径，行号对应当前装配源。此表是可选引用的静态结果，不能据此推断该事件已发生。
+
+| 缺失文件 | 原文引用位置 |
+|---|---|
+| `anschlussoob.txt` | [`events/anschlussofaustria.txt:66`](Dillen-Game/events/AnschlussOfAustria.txt#L66) |
+| `chi_mechine_army.txt` | [`decisions/sf_china_liberate_war.txt:213`](Dillen-Game/decisions/SF_China_liberate_war.txt#L213) |
+| `csy_1949(2).txt` | [`events/sf_kmt_uprise.txt:191`](Dillen-Game/events/SF_KMT_uprise.txt#L191) |
+| `ddr_amry1.txt` | [`decisions/sf_dfr_ddr.txt:30`](Dillen-Game/decisions/SF_DFR_DDR.txt#L30) |
+| `destroyers_for_bases.txt` | [`events/theundeclaredwar.txt:18`](Dillen-Game/events/TheUndeclaredWar.txt#L18) |
+| `dfr_amry.txt` | [`decisions/sf_dfr_ddr.txt:63`](Dillen-Game/decisions/SF_DFR_DDR.txt#L63) |
+| `eng_nor.txt` | [`decisions/sf_ger_nothern_eroup.txt:49`](Dillen-Game/decisions/SF_GER_nothern_eroup.txt#L49) |
+| `eng_spr.txt` | [`events/sf_spansh.txt:270`](Dillen-Game/events/SF_Spansh.txt#L270) |
+| `ger_ita_army.txt` | [`events/sf_itaily_event.txt:43`](Dillen-Game/events/SF_Itaily_event.txt#L43) |
+| `kor_amry.txt` | [`decisions/sf_korean.txt:98`](Dillen-Game/decisions/SF_Korean.txt#L98) |
+| `kor_amry1.txt` | [`decisions/sf_korea_war.txt:44`](Dillen-Game/decisions/SF_Korea_war.txt#L44) |
+| `kor_amry2.txt` | [`decisions/sf_korea_war.txt:66`](Dillen-Game/decisions/SF_Korea_war.txt#L66) |
+| `ouslok_army.txt` | [`events/sf_itaily_event.txt:74`](Dillen-Game/events/SF_Itaily_event.txt#L74) |
+| `pol_nave.txt` | [`decisions/sf_poland.txt:140`](Dillen-Game/decisions/SF_Poland.txt#L140) |
+| `pol_save.txt` | [`decisions/sf_poland.txt:33`](Dillen-Game/decisions/SF_Poland.txt#L33) |
+| `pol_was.txt` | [`decisions/sf_poland.txt:111`](Dillen-Game/decisions/SF_Poland.txt#L111) |
+| `pol_west.txt` | [`decisions/sf_poland.txt:71`](Dillen-Game/decisions/SF_Poland.txt#L71) |
+| `prk_amry.txt` | [`decisions/sf_korea_war.txt:20`](Dillen-Game/decisions/SF_Korea_war.txt#L20)、[`decisions/sf_korean.txt:67`](Dillen-Game/decisions/SF_Korean.txt#L67) |
+| `sov_first_join_army.txt` | [`decisions/sf_sov_invassion_poland.txt:132`](Dillen-Game/decisions/SF_Sov_invassion_Poland.txt#L132) |
+| `taiwan_1950.txt` | [`decisions/sf_china_liberate_war.txt:347`](Dillen-Game/decisions/SF_China_liberate_war.txt#L347) |
+
+</details>
+
+## 2026-12-28 玩家开局、军事接线和连续结算
+
+本节覆盖 12 月 27 日记录中的失败样本，不抹去旧版本的失败证据。以 `build/frontend-test` 下的 Release 为准；日志名统一带 `interfaces-` 前缀。正式样本使用 258 轮补给预热；缩短至 3 轮的排错结果只用来解释因果。本次调整的部署、补给、事件和 AI 规则由内容声明或已注册脚本提供，没有把国家、兵种或日期条件写入通用引擎。未接 Laya／JeV，没有修改本地化或更改调度策略。
+
+| 范围 | 接线和结果 | 限制 |
+|---|---|---|
+| 选剧本和选玩家 | [会话](Dillen-Game/assembly/game.dsession)声明书签来源。[初始化层](Project-Dillen/src/Initialization_Layer/session_builder.cpp#L686)按唯一日期准备完整世界；正式桌面在缓存缺失时直接报错，不在选剧本时重建。选玩家时只绑定控制权、预抽取的首次复核时刻、收件池和外交窗口，不重跑国家或省份初始化。 | 选玩家后允许首次展示查询和玩家相关投影。真正的建军、建单、改隶仍应在发生时提交。见[准备、重复记账及指令上限](Project-Dillen性能重构备忘录.md#L50)。 |
+| R14-01～03：现役、生产和补给 | [名册](Dillen-Game/units/native/officers.dsource)随合编、拆并、伤亡、空降及事件移除而更新；组织度国别输入不再按部件重复生产。`realOps219` 通过拆分、调隶、付费改装、撤销、手动与按令部署，返回原开局。`realFund185` 的已付费制造分支也能交付。 | 制造用例在验证投入后推进到临近完工，不是自然跑过整个长工期。名册有 952 个不同的引用并不表示父级都正确，旧样本中有 42 条父级过时。 |
+| R14-03：补给边界 | [追加编制](Dillen-Game/events/source_layout.dsource)只对新装载的叶节点刷新科技、勤务与运输属性。[需求](Dillen-Game/country/native/initialization/supply_demands.dsource)分开远征军的属性来源与实领国家；[分配](Dillen-Game/country/native/initialization/supply_network.dsource)区分流亡国库存、实际首都省池、归还别名和无本土分配。叛军不凭空取得国家补给或友军关系。 | `occupied_no_local_distribution` 是全境有已核实外方控制、无可用本土分配时的省份凭据，不将未知国家库存标记为零。已结算不等于已足额送到。 |
+| R14-04～07：战斗、运输和角色 | `realIf221` 验证空战、海战、旁观方不可见、航空返航、破交与账本、战区重建；`realService221` 通过海空移动条件与外交行为回归。[海运](Dillen-Game/units/native/ai_sealift_board.dsource)区分到港登船与同一补给区内候船；编队等待时仍检查敌对情况。 | 空投计划使用受控兵种，未发现可供自然开局直接调用的 `paratrooper_brigade` 定义。不会把存在同名兵牌当成兵种已定义。 |
+| R14-08～15：外交与经济 | `realService221` 通过历史关系、通行、互不侵犯、同盟、阵营、贸易、参战、宣战、来信、解除和恢复。`realIf221` 验证带 AI 的日结、补给航线恢复、科研入队、重复授权被拒、读档、实际跨国收入和手动航线保留。`realVict185` 验证 15 项目标选择、持有日期和重载，AI 开关两分支均通过。 | 1936 SOV 玩家样本 `scope36CHC221` 核对 CHC 的实际资金及余数，五次日结不再出现负库存。按参考日末顺序处理有省池映射的实存资金，不将缺失历史当零，不免除借款本金。 |
+| R14-16：登陆规划 | [算法调度](Dillen-Game/country/mechanisms/algorithms/ai.dalgorithm)接入[基地、滩头与排名](Dillen-Game/units/native/ai_invasion.dsource)、[选兵和护航](Dillen-Game/units/native/ai_invasion_units.dsource)、[进行中的命令与释放](Dillen-Game/units/native/ai_invasion_orders.dsource)。战略规划和普通调兵共同尊重占用标识。海运请求按出发地组织，不把同一海图按船复制。 | 策略夹具与实局分别记录；一次派单不能证明所有计划都能登陆获胜。地图作战计划自由绘制、外部文件交换及多人同步是独立界面范围。 |
+| R14-17：事件 | 选玩家前分别预备两种接收对象表；资格在执行时重验。`realIf221` 仍验证玩家手选、批量与回滚。 | [资料清单](Project-Dillen游戏原生内容接入进度记录表.md#L90)中的缺目标、区域、追加编制等没有原文，不按成功记账。 |
+| 图形与操作 | 指挥线按地表弯曲分段、处理接缝和不足像素的投影；OOB 状态文字统一锚点和裁剪，所有文字走无插值采样；空军任务日期、姿态、优先权、轨道与按钮按原控件关系排版。见[GUI 核验](Project-Dillen原生GUI接线核查.md#L37)。 | 战斗单位和窗口名称均复用原内容。原文件缺独立的 `MessageSettingWindow`；主菜单的消息分类页不能当作单条消息的右键设置窗。 |
+
+### 2026-12-28：正式连续走时与消耗下限
+
+[六书签账目](Project-Dillen性能重构备忘录.md#L118)和 [Lua 调用](Project-Dillen原生lua桥接备忘录.md#L926)使用正式游戏内容。每局从未推进的预制书签独立激活一名玩家，所有国家照常执行；不把不同玩家的时数连成一盘。下表文件名省略 `build/frontend-test/interfaces-` 和 `.out/.err`。
+
+| 开局／玩家 | 日志名 | 连续小时／日界 | 核验结果 |
+|---|---|---:|---|
+| 1933.1.1 CHI | `march33_235` | 768／32 | 第 13 小时 AI 35,252,618 条，跨月后仍可继续。 |
+| 1936.1.1 SOV | `march36_235` | 144／6 | 第 24 小时日结 223,371,120 条，超过原 216,000,000，已提交。 |
+| 1941.12.7 CHI | `march41_235` | 624／26 | 第 9 小时移动 25,688,076 条；跨过第 341 小时舰队经验、第 454 小时登陆发令和年界。 |
+| 1944.6.22 FRA | `march44_235` | 240／10 | 第 120 小时日结 586,962,173 条；第 126、129 小时海运凭据已结算。 |
+| 1946.5.1 ENG、1949.10.1 USA | `march46_235`、`march49_235` | 各 168／7 | 逐日核对首都省池、资源、流亡身份、政治池和军官来源。 |
+| 1933 CHC／JAP／TIB，1936 CSD／ARG／GER | `march33〈tag〉_235`、`march36〈tag〉_235` | 各 24／1 | 六个额外玩家逐个重开；核对 8、9、12、13、23、24 小时及开局。 |
+
+- 合计 6 个开局、11 个不同玩家国、12 局、2,256 小时、94 次日界。18,048 条小时算法记录，每局每小时 8 个不同标识，无缺项或重复，无预算回滚。172 个快照点共 25,112 条国家记录；未见供给预热重启、重复首都池、重复登陆占用或已登记供给缺口。不是所有部队都满补给，也不是性能达标报告。
+- 已知部件的最小补给消耗由[内容声明](Dillen-Game/common/static/definitions/supply.dstatic#L15)控制，当前 0.05。六个开局按日期顺序分别检查了 3,345、3,443、8,962、13,432、5,765、5,740 个供给组件，含编队汇总。用 [clock_audit.py](Project-Dillen/debug/clock_audit.py#L117) 逐点重新枚举，不把缺字段、未结算、无油耗或实际空仓改成 0.05。1944 第 24 小时新增 417 个只有基数的部件，第 48 小时全部获得需求；同期新增的 16 个第 72 小时全部结算。
+- 实际业务在通用命令执行器之外的[登陆派单](Dillen-Game/units/native/ai_invasion_orders.dsource#L522)、[部件属性](Dillen-Game/technology/native/algorithms/unit_attributes.dsource#L966)、[发放交卸](Dillen-Game/country/native/initialization/supply_network.dsource#L4338)等声明中。现有历史资料缺口、未命中脚本、自由计划编辑与多人同步不据本表关闭。
+
+#### 2026-12-28：补给和命令的实际交互复验
+
+以下为同一 Release 中的 `gui_renderer_smoke.exe --desktop-session Dillen-Game/assembly/game.dsession --opening-country`，真实书签要求 `DILLEN_INITIALIZATION_MODE=required`。表中缩写指 `DILLEN_SMOKE_〈名称〉=1`，日志同前。属于验收用例，受控布置不当作自然战役。启动时 [CheckUnknownWindow](Project-Dillen/tests/desktop_session_scenario.hpp#L788) 先用独立的窗口拼写错误夹具检查错误处理；这段无原生文档、无语义程序构建、无历史命令的测试记录不属于正式选剧本。由实际输入指纹开始计数。游戏执行文件没有该测试前置。
+
+| 标识 | 条件 | 复核 |
+|---|---|---|
+| `realOpening235` | `BOOKMARK_SWEEP ORDERS AIR_COMMIT OFFICER_SOURCES` | 先封存 6 个开局，按顺序切到其余五个再回 1933；全部显示 `without deferred work`。核对军官来源、事件、待命、同步抵达、空军时间和区域。[多分辨率与逐像素检查](Project-Dillen原生GUI接线核查.md#L45)单列。 |
+| `naval237`、`discharge236` | `NAVAL WEATHER_FLEET`；`CARRIER EMBARK` | 德国潜艇直接向 10518；波罗的海任务中心 10514，首轮目标 10513。日本舰队直航 11773，巡逻时保留该中心，首轮先驶向 11728。东京编组手动装卸后下属关系保持。对照 `CPatrol.Move` 的近区选择，[断言](Project-Dillen/tests/desktop_session_scenario.hpp#L5214)分别验证任务中心、实际目的地、邻接、路线、发布者、姿态及优先权，未把巡逻算法改成直航。基尔悬停至 10515 显示 341 km，舰队航程 2200 km。 |
+| `reserve236`、`patrol235`、`deck236` | `CARRIER RESERVE`；`NAVAL_BATTLE PATROL_LOG`；`NAVAL_BATTLE DECK_BATTLE` | 6 艘预备舰和 8 艘巡逻舰实际交换两对；第 5 小时同一区域防御姿态放弃、进攻姿态可接敌；另一场真实战斗有 26 艘舰，2 个舰载飞行单位在海上保护值勤。 |
+| `airborne235`、`opposed236` | `AIRBORNE`，后一局另设 `OPPOSED_DROP` | 两个受控投放目的地分别为 9441、9525，第 25 小时完成 `settled_paradrop`。后者额外命中空降惩罚 -500、效率 500。这是战斗修正，不是负补给消耗。两次都推进至第 48 小时并保存。未补造缺失兵种定义。 |
+| `landing236` | `CARRIER LANDING SUPPLY_RECEIPTS` | 1936.1.1 东京装载两支编队，占用 40；正常逐小时推进，[第 324 小时在名古屋完成登陆](Project-Dillen/tests/desktop_session_scenario.hpp#L5441)，占用降为 0。至第 336 小时保存 184,415,557 字节。不是只验证开局可发单。 |
+| `resist237` | `NETWORK NETWORK_AI MANUAL_RISE SUPPLY_RECEIPTS OFFICER_SOURCES` | 1941 中国，两次调用 `resistance_orders` 完成受控资格与命令检查。日界后逐单位查验 2,260 条携行记录，含 107 条借用和 22 条占领，军官来源由 6,617 变为 6,616。 |
+| `deploy238` | `1936 DEPLOY REPEAT_BRIGADE SUPPLY_RECEIPTS OFFICER_SOURCES` | 1936 中国，添加重复旅后移除一旅，两旅师订单 6 经实际 `max_prio` 置顶。GUI 设计时显示 150 日，测试还会更改法律；第 24 小时真实拨款使进度达到 1，权威工期此时为 153 日。旧 `deploy237` 按原报价跳进度，少了 3 日，误报未完工。[现测试](Project-Dillen/tests/desktop_session_scenario.hpp#L2465)只在确认真实投入后跳过中间工期，第二次日结后按来源项目与新完工 ID 核实，89 个可选地点，手动部署后名册 132→133、待部署项清零。未改玩法工期。 |
+
+- `script239`：在 `realOpening235` 的条件上增加 `SCRIPT SUPPLY_RECEIPTS`，书签往返、事件选择、空军时间和区域操作通过，24 小时存档 182,174,875 字节。接口自检段 348 次成功，另一次未注册模型版本被按预期拒绝。[逐入口计数](Project-Dillen原生lua桥接备忘录.md#L926)分别列出连续推进、专项、接口自检，不把测试调用当作实局触发。
+- `paidStages237`：同一构建的 `native_interaction_panel_probe.exe --assembly-funded-operations`，从[装配测试专用断点](Project-Dillen/tests/assembly_acceptance.hpp#L231)核对网络阶段再继续。该用例使用 `DILLEN_INITIALIZATION_MODE=auto`；`required` 不提供测试用中间开局，正式游戏不走此断点。GER 解编两师后人力 16.98，需求 12.67，完成征募、调拨、付费改编和取消。两条分支分别推进到第 96 小时，手动和按原上级自动部署均通过，返回原开局。另 `realFull235` 的 `--assembly` 覆盖 146 个国家、其中 92 个活跃，抽验 10 条命令，存档 180,236,461 字节。
+- `official239` 原目录 Release 整体构建成功。`ctest --test-dir build/frontend-test -C Release --output-on-failure`（`interfaces-ctfull239.log`）66.71 秒，93/94。唯一失败 #54 `authoring_diagnostic_contract_probe`：基线已有的 `dillen.authoring.` 诊断 `context_condition_input_duplicate`、`context_namespace`、`invocation_input_invalid`、`invocation_mode_invalid`、`lua_duplicate`、`script_result` 尚未列入冻结清单。未改动该清单或放宽验收。
+
+## 2026-12-29 决议、生产与军事显示
+
+- **决议只走一套声明**。[正式布局](Dillen-Game/assembly/interactions/decision_layouts.dsource#L50)把 `potential` 作为目录可见性、`allow` 作为执行条件，提交时重验两者。省略 `allow` 视为通过。外交页不再保留只能变灰的旧目录；同一开窗期间状态改变后允许条目出现、消失、锁定和解锁。名称与问号仍可用于查看灰色条目，勾选必须满足执行资格。见[绑定](Dillen-Game/assembly/interactions/decisions.dasset#L9)和[状态转换测试](Project-Dillen/tests/assembly_event_options_cases.hpp#L354)。
+- **来源核查**。删除了仅由旧探针装配的 `decisions/source_layout.dsource`、`decisions/history_effects.dsource`；[来源探针](Project-Dillen/tests/native_source_layout_probe.cpp#L905)也改用正式事件和决议布局。[历史已采纳记录](Dillen-Game/history/countries/source_layout.dsource#L22)仍按书签日期重放同一份 `effect`，不是再让玩家执行一次。该次使用的定点修复表已撤销，原文复验与编号对照见下一节。正式解析得到 284 项外交决议，36 项省略 `allow`。
+- **生产**。[需求查询](Dillen-Game/assembly/production/production_ic_queries.dasset#L70)读同日账本，区分缺来源、已知零、需求、分配与实支。开局报价不预扣，落后且允许升级的非装备学说免费进一级，装备不免费升级。增援不再因静态表中定义了没有生效读取方的 `disrupt_production` 而一律判为缺修理修正。工业援助的“分发”调整有效协议权重和锁定状态，不是额外的国内 IC 需求。[调用表](Project-Dillen原生lua桥接备忘录.md#L1009)。
+- **行军、换港**。指挥线和兵牌共享[实际显示尺度](Project-Dillen/lib/map/native/dillen_map_bridge.cpp#L1668)，相机预览不复用错误尺度的旧线。[路线](Dillen-Game/assembly/statistics/military_counters.dasset#L180)按敌对控制、进攻段与命令选择原有纹理，撤退优先。海军对港口图标的右键命令使用图标所属省份，而非图标下方海面；[普通右键](Dillen-Game/assembly/statistics/military_actions.dasset#L358)按空载换港、载兵运输、海区移动分派，Ctrl＋右键仍打开[战术面板](Dillen-Game/assembly/statistics/military_panel.gui#L205)。下单、首小时更换母港、航程结束入港是不同状态。
+- **图形**。[原生进度图标](Project-Dillen/lib/presentation/gui/gui_interpreter.cpp#L6365)没有显式旋转中心或动态角度时用原生弧度和左下像素中心；兵力与组织度的布局、绘制和命中共用变换。[Arial16chi 字形](Dillen-Game/presentation/fonts/assets/arial16chi.dasset#L10)仅调整指定字页的墨迹阈值与两个采样起点，保留原始字号、颜色、字库和最近邻采样，不改语言表。
+
+### 核对口径
+
+- **决议。** 62 份原文共 284 项，248 项显式写出 `allow`，36 项省略。以 1933、1936、1941、1944、1946、1949 六个开局的活跃国家（分别 94、92、80、82、80、82）逐项查询 `potential`、`allow` 和提交预检，144,840 组均有结果，预检与两个条件的合取一致。该统计不是 144,840 次实际执行。另在同一目录做隐藏→锁定→可执行→锁定→隐藏，4 次不可提交状态下的真实提交都被拒绝。1933 年 CHI 的 [NanChang_war_JiangXi_Commist](Dillen-Game/decisions/SF_Anti_koumingtang.txt#L5) 与 [China_CivilWar3](Dillen-Game/decisions/SF_China_liberate_war.txt#L61) 都是可见而不可执行，后者的 `China_CivilWar` 全局旗帜在 `allow` 内，不能据此隐藏。
+- **地图和战斗。** 正式 OpenGL 隐窗在相机连续远离和拉近时检查兵牌与指挥线：106→0→106；普通右键连云港图标直接从宁波发出换港命令，Ctrl＋右键同一图标打开海军面板。另验普通移动与咸宁进攻分别选中原绿色和红色路线。陆、海左右和空军四套参战行均用原生 `combat.gui`、`combat.gfx` 检查两条独立竖条及命中位置。
+- **军港数据边界。** 原始历史中有军港的 476 处省份里，南通 5474 的港口点落在陆地 14183，宝山 14185 缺港口点。依照 OpenHOI3 的 `CMapPorts` 和 `CGameStateLoader`，在[历史投影](Dillen-Game/country/native/initialization/history_projection.dsource#L13)中不激活没有出海关系的军港，未改原文或坐标、未就近猜测海域。六个开局分别有 470、470、472、473、474、474 个生效军港，均有唯一出海关系。
+
+- **决议来源边界。** 目录与提交资格通过不等于每项后果的外部素材齐全。正式绑定仍报告 15 处可选编制引用（14 个不同文件）未挂载；[两处日本决议](Dillen-Game/decisions/SF_jap_EasternAsianWar.txt#L96)引用的后续事件 `390091`、`390096` 缺失；印度分治中有 6 个 `ENG_*` 区域键无定义。[意大利决议](Dillen-Game/decisions/SF_ITA.txt#L24)的组织度条件在该次验收中未解析，后续已改正，见下一节。以上未补造原文、编制或事件。
+- **独立核账。** 逐书签从首日部队需求、补给出口和进口、国家与科技修正重算 Q15 补给 IC，94、92、78、80、80、84 份同日记录与账本的定点值和千分位读数逐项一致，合计 508 份，其中 94 份涉及进出口。1949 首日结算后才启用的三个国家没有同日扣款，未用开局值凑数。跨日样本与援助实测见[原生 Lua 桥接记录](Project-Dillen原生lua桥接备忘录.md#L1028)。
+
+- **最终复验。** Release 的 `native_interaction_panel_probe --assembly` 完成（146 国、92 个活跃国家、3,633.34 秒）。`ASSEMBLY_IC_SPENDING` 开局和日结各 92 份，`ASSEMBLY_SERVICE_NAVAL_REBASE` 检查 470 处军港、5425→5478 航行 3 小时，`ASSEMBLY_DECISION_LIVE` 拒绝 4 次无资格提交，最终 `ASSEMBLY_PASSED`。独立 CTest 93/94；唯一失败为 `authoring_diagnostic_contract_probe`，本轮之前已有 6 个解析诊断码未登记，没有更改该契约或跳过测试。
+
+## 2026-12-29 原文修正、滑块、部队详情和占领显示
+
+- **显示与执行分开。** [华北决议](Dillen-Game/decisions/SF_China_liberate_war.txt#L61)仅把 `China_CivilWar` 前移到 `potential`。国家、交战、北平控制等原条件继续生效；未采纳和早于 1947 年仍在 `allow`。阶段未到时目录无行；阶段已到、其余显示条件都满足但已采纳或年份不符时保留灰行。执行再核验两项。 [预览](Dillen-Game/assembly/interactions/decisions.dasset#L11)按同一目录条目 ID 复核；当该条目不再可见时关闭并清除选择，不能以同标题、同位置的其他条目替代。只失去执行资格时仍可查看说明。
+- **不再覆写解析输入。** 73 条行号修补涉及 49 份原文、202 处改写，已撤掉修补表及前端替换、自动补块路径。直接按层级修复 66 份正式编制文件及 52 份独立剧本文本，其他决议、事件、国家、将领和战争史也直接修订。德国分支仅删无值的 `controls =`；[意大利](Dillen-Game/decisions/SF_ITA.txt#L25)保留对法、英交战两个备选项，第三项须法西斯党执政且组织度至少 75。[内战史](Dillen-Game/history/wars/Chinesecivilwar.txt#L70)两条退出日期按确认分别为 1949.9.1 和 1950.5.1。
+- **核验范围。** 排除注释与字符串中的括号，14,965 份结构化文本未见括号失配或引号未闭合。[正式语法前端验收](Project-Dillen/tests/native_source_layout_probe.cpp#L578)另对历史目录 12,873 份文本逐份解析，含 265 份主编制与 1,825 份独立剧本文本；后者没有因此自动装入正式书签。62 份决议共 284 项，248 项显式写出 `allow`，36 项省略；105 份事件共 1,321 个唯一数字 ID。
+- **编号迁移。** 原来 12 组重号各保留第一条的数字，另 13 条独立编号，8 处调用直接改原文。华沙、加来等省份调用仍指向原数字。旧保存文件若持有旧临时身份或旧内容摘要，不承诺兼容。
+
+| 旧临时身份 | 现行原文数字 |
+| --- | ---: |
+| `6501.occurrence.2` | `65012` |
+| `6502.occurrence.2` | `65022` |
+| `19319.occurrence.2` | `193192` |
+| `190031.occurrence.2` | `1900312` |
+| `203121.occurrence.2` | `2031212` |
+| `203121.occurrence.3` | `2031213` |
+| `300111.occurrence.2` | `3001112` |
+| `390030.occurrence.2` | `3900302` |
+| `1000004.occurrence.2` | `10000042` |
+| `1000005.occurrence.2` | `10000052` |
+| `1000006.occurrence.2` | `10000062` |
+| `1000039.occurrence.2` | `10000392` |
+| `2020216.occurrence.2` | `20202162` |
+
+- **生产。** [原滑块和轨道](Dillen-Game/assembly/production/production_slider_bindings.gui#L21)允许锁定行响应右键。解锁命令校验原掩码与单一位变更，不重分配已有份额；过期拖动不筛掉其余行。全锁时需释放至少两行才能在保持总额的前提下互调。 [分配预览](Dillen-Game/assembly/production/production_ic_queries.dasset#L532)只在有效拖动或调整时重算。仅切换锁位时直接显示当前 Q15 分配，避免余数换行使屏幕金额变化 0.01。
+- **部队。** [分队条目](Dillen-Game/assembly/statistics/military_panel.gui#L918)沿用 `counter_size`、`subunit_level` 和原生 [brigade_view](Dillen-Game/presentation/interface/brigadeview.gui#L4)。层级帧与历史型号的罗马数字分开；装备、兵力、组织度、经验和详情读所点单位，不从其他行借用。 [根窗口和子控件](Project-Dillen/lib/presentation/gui/gui_interpreter.cpp#L5985)都在各自锚点上应用一遍动态偏移，详情与部队列表共用 20 像素左侧缩进；表内文字接收滚轮，新选分队从首行开始。
+- **地图。** [海军路线](Dillen-Game/assembly/statistics/military_counters.dasset#L209)共用军港图标锚点，海区不改。局内按[实际控制](Dillen-Game/assembly/map/desktop_map.dasset#L293)分组，无国家控制再查叛军；占领方铺底，法理所有方沿用原生斜纹。选国仍以所有者为底色。边界与交汇点随控制权更新，不改写所有权。地图中间产物改为 `DILGL005`，需用同版整包构建。
+- **原文之外的缺项。** 正式内容审计仍报告 21 处引用的 20 份编制缺失，34 个团引用的 3 种兵种无定义，7 个区域键、`FRA_ENG_modifier` 及下游事件 390096、390091、1554、517、530 无定义。未代入其他型号、地块或事件。这些诊断与原文能够解析是两个问题。
+
+### 复验依据（原目录 Release）
+
+- `build/frontend-test/interfaces-assemble308.out`：规则装配 146 国、92 个活动国家、10 个命令样本，开局和日结 IC 各核对 92 国。第 35、1060、1062 行分别复验事件分流、华北决议 5 个阶段和意大利执政党及 74／75 边界。后续只调整展示、输入与验收，不将此结果说成每国逐条执行过全部决议。
+- 末版 `interfaces-official316.log`：整包构建，6 个开局已备妥。独立 `--assembly-bind` 探针在补给初始化中途暂停，用 `auto` 准备专用检查点（`interfaces-bindfinal316.out`：562 项展示资产、65 份本地化、3 组交互）。正常会话使用 `DILLEN_INITIALIZATION_MODE=required`，不缺包回退。
+- `interfaces-desktop316.out`、`interfaces-orders316.out`、`interfaces-navy316.out`：1933、1936 的决议预览和触发、IC 需求锁定与右键恢复、陆军/航空队/舰船切行、装备提示和详情滚动关闭。无窗 GL 截图 `interfaces-brigade316.png`、`interfaces-equipment316.png`、`interfaces-layers316.png`；`interfaces-ports316.err` 中 5621 与 5405 的路径端点和图标中心相差 0 像素。
+- `ctest --test-dir build/frontend-test -C Release --output-on-failure`（`interfaces-full316.log`）：93/94。源文、交互、动态偏移、地图模式均通过。唯一失败为已存在的 `authoring_diagnostic_contract_probe`，6 个旧诊断未入冻结清单，未改动清单。
+- 2026-12-30 用同一 Release 目录复跑全部 94 项（增加 `--no-tests=error`）：93 通过，1 失败，132.54 秒。仍为上述契约检查，`dillen.authoring.` 下缺 `context_condition_input_duplicate`、`context_namespace`、`invocation_input_invalid`、`invocation_mode_invalid`、`lua_duplicate`、`script_result`。这是现有诊断清单与源码的差异，不计作通过；未修改冻结清单。
 
 ## 2026-12-25 维护核查
 
@@ -44,8 +351,8 @@
 | 9 | 人物、部队操作、任务、占领与情报 | 按2026-11-19授权收拢已验证增量，剩余阻塞移交第十四轮；85/85回归不等于完整玩法通过，窗口失败记录保留 |
 | 10 | 外交历史／通行／直属附庸离战与交互基线（调整后） | 已按授权范围封存；本批85/85与最终真实窗口通过，完整外交／conquer余项登记R14-08～12，不冒充完整外交已实现 |
 | 11 | 控制归属、同步政策调用与每日Decision基线（调整后） | 已按授权范围封存；本批85/85及最终真实窗口通过，经济／科研／外交提议／完整军事规划／AI事件选项移交R14-13～17，不冒充完整自主AI |
-| 12–13 | 完整玩家操作界面与游戏渲染（合并轮） | 原生桌面、正式世界、操作与存读已有分项验收；补给网络未默认启用，历史输入、事件后果和部分交互仍有缺口。见[12 月 21 日复核](#2026-12-21-合并轮剩余缺口复核)，未封存 |
-| 14 | 自主AI、剩余机制与覆盖审计 | 已有自主调度和业务调用；跨年样本中 AI 实例失败后停止，不能以世界时钟继续判通过。保留 R14-01～17 的原验收条件，不把已前移的功能重复列为未实现 |
+| 12–13 | 完整玩家操作界面与游戏渲染（合并轮） | 六书签已走开局补给预热；玩家操作、命令、读档和展示有分项证据，资源、事件分支、实际战局及窗口复验仍未封存。见[本轮复核](#2026-12-27-续接与无窗验收) |
+| 14 | 自主 AI、剩余机制与覆盖审计 | 已接战区评估、军力划拨、指挥与远征等接口。旧日志中的首日回滚已分项复查，见[跨日验收](Project-Dillen游戏原生内容接入进度记录表.md#L207)；不以时钟递增代替事务成功；保留 R14-01～17 的原验收条件 |
 | 15 | 完整游戏验收与稳定版本 | 未开始 |
 
 ## 第12–13轮：完整玩家端（2026-11-19起，实施与集中验收中）

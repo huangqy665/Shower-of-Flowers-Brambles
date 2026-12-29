@@ -1,6 +1,6 @@
 # Dillen-Game 文件树
 
-`Dillen-Game` 是正式游戏内容根。**2026-12-25 核对**：[正式会话](assembly/game.dsession) 选择根规则集 `dillen.native_world_root` v1 和扩展 `dillen.assembly.commands` v1，共声明 59 个 `source` 块。这里统计的是来源声明，不是不同的物理目录数，也不是实局中生效的规则数。
+`Dillen-Game` 是正式游戏内容根。**2026-12-30 核对**：[正式会话](assembly/game.dsession) 选择根规则集 `dillen.native_world_root` v1 和扩展 `dillen.assembly.commands` v1，共声明 61 个 `source` 块。这里统计的是来源声明，不是不同的物理目录数，也不是实局中生效的规则数。
 
 - [装配与启动](assembly/README.md) · [桌面构建与图形包](../Project-Dillen/MAP_PORT_README.md)
 - [游戏专语规则](../Project-Dillen游戏专语接线规则.md) · [接入进度与未通过项](../Project-Dillen游戏原生内容接入进度记录表.md)
@@ -22,6 +22,7 @@
 | `common/`、`common/contracts/`、`common/static_contracts/` | 公共定义、契约与显式选入的 `defines.lua`；不等于扫描整个 common 目录 |
 | `country/contracts/`、`country/native/`、`country/mechanisms/` | 国家契约、原生定义、初始化和运行算法 |
 | `units/`、`diplomacy/native/`、`technology/`、`production/map_world/` | 编制、外交、科研内容和生产机制；源层的依赖与选择以实际包为准 |
+| [theater/](theater/) | [战区计划契约与内容](assembly/game.dsession#L521)：计划工具定义、设置和绑定；不从目录名推测加载范围 |
 | `map/contracts/`、`map/area_contracts/`、`map/world/` | 省份、区域、关系契约与地图世界内容 |
 | [map/source/](map/source/README.md) | 地理源数据；初始化和离线图形准备均有消费者，不能作为普通构建缓存清理 |
 | `history/` | 按书签投影国家、省份、编制、将领、战争、外交等；外交文件用会话白名单 |

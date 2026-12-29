@@ -1,23 +1,53 @@
 # Project-Dillen 原生 GUI 接线核查
 
-## 2026-12-25 当前静态清单
+## 2026-12-30 界面核验与静态清单
 
-从仓库根复跑下列只读命令。以下数字替代旧批次的**静态分母**，不覆盖当时的运行证据。
+正式验证：`realLogTarget180` 在 1941 书签重现下述日志左键行为，按下／释放的控件及焦点、后续时钟失败记录在 [集成复验](Project-Dillen游戏原生内容接入进度记录表.md#L109)。右键在参考端走 `CSession` → `CMessagePopups.OpenSettings` → `CMessageSettingWindow`。现有 [消息类型](Dillen-Game/presentation/interface/messagetypes.txt) 包含 `PARTISANS`、`PATROLTRACK` 等，但逐类型的 `MessageSettingWindow` 及其 `log_button`、`popup_button`、`onmap_button`、`pause_button` 组合未在现有布局中找到。[菜单总设置](Dillen-Game/presentation/interface/menubar.gui#L331) 为另一窗口，当前由 [HUD 绑定](Dillen-Game/assembly/bindings/hud/assets/bindings.gui#L76) 隐藏。没有把分类过滤或菜单总设置冒充逐条设置。
+
+[报告定位](Dillen-Game/assembly/session/desktop_view.dasset#L38)：对照 OpenHOI3 的 `CMessageGotos.Of` 与 `CSession.GoToMessage`，游击报告、巡逻跟踪两类日志从原行的 `province` 取目标。[宿主](Project-Dillen/lib/desktop/desktop_model.cpp#L404) 在记录时复制声明指定的值，不保留查询行指针，也不根据汉字地名反查。[按钮](Dillen-Game/assembly/map/map_menubar.gui#L266) 仅在目标为正时启用，[点击](Dillen-Game/assembly/map/map_menubar_actions.dasset#L7) 只设置原有地图焦点，不提交世界命令。短预热 `logTarget180` 的按下、释放命中同一控件，第一个仙居报告定位至 5640，世界版本不变，第二条同名报告未覆盖第一条。未用游击样本代替巡逻实局点击、日志右键消息设置或无目标消息的验证。
+
+[核查脚本](Project-Dillen/debug/native_gui_coverage.py) 从 [repeatBinding](Dillen-Game/presentation/events/assets/event_binding.gui#L27) 跟到 [旧列表改名、隐藏和新列表挂载](Dillen-Game/assembly/interactions/display/event_windows.dsource#L158)。现在 `--list choices` 末列给出实际使用列表的路径与声明位置。四个国家模板都走 `EventWindow/EventChoiceViewport/event_options`（第 23、52、81、110 行），省份独立走 `Event_Province_Window/event_province_options`（第 175 行）。在内存中分别模拟旧列表仍显示、两个列表均隐藏、上层容器隐藏、数据源不匹配，16 次均报告 `choice-route?`，恢复后回到 5 条唯一匹配。这是静态可达性，不是点击验收；正式事件手选与回滚证据见 [本轮记录](Project-Dillen游戏原生内容接入进度记录表.md#L90)。
+
+从仓库根复跑下列只读命令。以下数字替代旧批次的**静态分母**，不覆盖当时的运行证据。 最新决议预览、IC 解锁、部队详情和海军路线的交互验证见[整包记录](Project-Dillen游戏原生内容接入进度记录表.md#L276)。
 
 ```powershell
 python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py
 python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py --list issues
+python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py --list choices
 ```
 
 | 检查 | 当前读数 | 如何判断 |
 | --- | --- | --- |
-| GUI／GFX 选源 | 100 份 `.gui` 选 83，52 份 `.gfx` 选 32；另有 `.sgui`、`.sgfx` 各 2，均未选 | 共 156 份中选 115 份；再计 1 份布局 `.dsource`，摘要匹配 116/116 |
-| 展示声明及结构路径 | `.dasset` 选 531/533；48 个桌面入口、171 处查询组引用。所选节点 2,804 个，追到 2,338 个，未追到 466 个 | 未追到的 440 个在原生界面，26 个在装配目录。按节点计，不与 2,393 个到达上下文混算 |
-| 按钮和复选框 | 有直接事件 543、禁用 61、隐藏 59、待查 26 | 另有 4 条 `binding-target?` 都指向 [event_windows.dsource:158](Dillen-Game/assembly/interactions/display/event_windows.dsource#L158)。四个事件模板的 `EventOptionButton` 需结合动态选择验证 |
-| 纹理路径 | 6 个风险点：`GFX_button_war_overview`、`GFX_event_bg`、`GFX_unittype_icons` 和陆战、海战、殖民三个 Floater 背景 | 指声明原路径缺失，尚不等于所选界面实际缺图；需要继续核对替代资源和使用条件 |
-| 省份、天气与命令 | 建筑布局、Sprite、36×24 DDS 各 10 项；天气 6 个控件为条件显示，14 个天气图标声明入选；82 条命令声明匹配 | 仅证明声明关系，不证明天气模拟结果、实际像素和点击后结算 |
+| GUI／GFX 选源 | 100 份 `.gui` 选 86，52 份 `.gfx` 选 34；另有 `.sgui`、`.sgfx` 各 2，均未选 | 共 156 份中选 120 份；再计 1 份布局 `.dsource`，摘要匹配 121/121 |
+| 展示声明及结构路径 | `.dasset` 选 562/564；56 个桌面入口、186 处查询组引用。所选节点 2,980 个，追到 2,526 个，未追到 454 个 | 未追到的 428 个在原生界面，26 个在装配目录。按节点计，不与 2,591 个到达上下文混算 |
+| 按钮和复选框 | 有直接事件 625、禁用 36、隐藏 61、待查 32 | 待查指静态路径不足以判定交互，并非已证实失效；列表路由另计 |
+| 事件选项列表 | 国家 4 个变体、省份 1 个窗口的路由均唯一 | 脚本 2.3 保留同一窗口跨绑定块生成的列表。此前 4 条 `binding-target?` 是脚本丢弃列表导致的误报，不是游戏少了 4 个事件 |
+| 纹理路径 | 7 个原路径风险：`GFX_button_war_overview`、`GFX_event_bg`、`GFX_unittype_icons`、`GFX_vc_strip` 和陆战、海战、殖民三个 Floater 背景 | 需结合使用条件核对。[地图菜单](Dillen-Game/assembly/map/map_menubar.gui#L55) 的 `modifier_progress` 在 `spriteTypes` 中，是已选进度条资源，不是未追到的控件。脚本 2.3 已按所属块区分，两张 DDS 和覆盖图均在 `gfx/interface/SemperFi` |
+| 纹理引用复核 | 上列 7 个名字在 2,591 个可达上下文中均没有直接 Sprite 引用 | 在装配、展示和脚本文件中逐词检索，仅命中各自的 GFX 声明。保留缺路径提示，不认定为 7 处在用界面缺图；动态拼名不在静态结论内 |
+| 省份、天气与命令 | 建筑布局、Sprite、36×24 DDS 各 10 项；天气 6 个控件为条件显示，14 个天气图标声明入选；82 条命令路径可追（70 条同路径、12 条别名） | 类型、位置、尺寸及 Sprite 对照有 59 条一致、23 条不同。仅证明声明关系，不证明天气模拟结果、实际像素和点击后结算 |
 
-事件扫描中的 `country_event=695`、`province_event=574`、决议 `entries=255` 是静态识别结果；不能与正式加载器的实例声明数直接相减。完整接入判定见[进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。
+12 月 28 日无窗检查包括原生内阁候选的点击、部队拆分／升级／自动命令、师模板编辑、战区多前线需求与实际入队、地图查找／修正／胜利条件、作战计划管理和省份图标落点。入口为现有 `native_interaction_panel_probe` 的 `--assembly-countries`、`--assembly-interfaces` 和 `--assembly-operations`；三者不是三个构建。已选模板、按钮命中与权威命令分别断言，不能推论所有原生控件均可用。作战计划的手绘路径、原计划文件导入导出和跨会话共享不在该证据内。
+
+[OOB](Dillen-Game/assembly/statistics/military_panel.gui#L949) 的 `theatre_forces_button` 和[生产页](Dillen-Game/presentation/interface/economy_panels.gui#L47) 的 `theatres_assign_button` 均引用既有 `THEATRE_ASSIGN_TROOPS_DESC` 并路由到 `dillen.force.theatre::assign`。参照 `CProductionView` 隐藏独立的 `theatres_calc_button`。OOB 点击、驻地及隶属关系见 `--assembly-funded-operations` 的人工分支；`countries173` 和正式预热的 `realCountries174` 另从生产页对 ARG 和 JAP 执行按钮点击、提示、保持原面板检查；ARG 仅有占位总部，接收命令但不改编制。前者 3 次、后者 258 次预热，均为无窗真实绑定分派，不是窗口截图验收。历史表中旧的隐藏标记只反映旧批次。
+
+补充证据：`realIf144` 通过战斗详情查询（4 个空军编队、5 个联队、海军参战双方可见、无关观察者不可见），也通过跨国同号部长身份和任职校验。`realCountries144` 通过介绍事件分流及手选应答。`war140` 由正式桌面命令在无窗模式选 1941.12.7 和 CHI，进入世界并观测战斗开始／结束；9 小时处的移动事务失败另记在进度表。以上均不是窗口像素对比，且不代表 `--assembly-interfaces` 整体通过。
+
+2026-12-29 直接修正原始文件后重跑上述脚本：`country_event=747`、`province_event=574`、决议 `entries=284`；`parse-review` 和 `other-top` 均为空。数字是定义数，不是可执行数。运行时证据见[进度记录表](Project-Dillen游戏原生内容接入进度记录表.md#L276)。
+
+### 2026-12-28：指挥线、字形及空军命令
+
+- [指挥线几何](Project-Dillen/lib/map/gl/surface_overlays.cpp#L60) 的原始端点存在，不代表曲面中段能画出来。原先用一个长四边形连接地表两点，弯曲后中间可能落进球内；缩远还会出现投影宽度不足一像素。现在按地图长度细分，宽度与纹理进度沿路径连续，在接缝取短边并按可见范围补副本。[着色器适配](Project-Dillen/lib/map/prepare/Dillen/Rendering/DillenMapShaderAdapter.cs#L183) 用同一投影在屏幕空间补足半宽 0.75 像素；[图层](Project-Dillen/lib/map/prepare/OpenHOI3/Map/CMapSurfaceEffects.cs) 不再让地形深度把线段切断。保留边界和背面的裁剪；兵牌遮住的线、离开视口的线和地平线后的线不算缺失。
+- [即时文字布局](Project-Dillen/lib/presentation/gui/gui_text_layout.cpp#L43) 原先依据右锚计算笔尖，却按另一块区域的右边界裁字。两者相差一个文字边距，足以让“没有命令”的最后一个字被整字丢弃。居中和右对齐现在共用各自的排版与截断边界，保留父级裁剪。未加宽 OOB 控件，未改中文文本。嵌套窗口列表按实际父窗口顺序、位置和行裁框布局，不再统一拿第一扇窗口的范围截取。
+- [字形来源](Project-Dillen/lib/presentation/text_atlas.cpp) 保留原字体和字号；位图字库覆盖度以 102/255 为界输出 0 或 255，FreeType 使用单色目标，Windows 备用字形取 `GGO_BITMAP`。GUI、地图文字和测量后的文本四边形使用 `PointClamp`，在 [OpenGL](Project-Dillen/lib/presentation/gl/gui_renderer.cpp#L118) 直接读取第 0 层单个纹素。字体颜色、控件透明度和地名淡入淡出独立处理，没有把地形、头像、普通背景纹理改成二值图。非整数缩小时不做平滑插值，可能出现像素台阶。
+- [空军命令](Dillen-Game/assembly/statistics/air_orders_panel.gui#L23) 对照 [原始 orders.gui](Dillen-Game/presentation/interface/orders.gui) 和背景边界调整：不把背景的负偏移重复算入内容；姿态、优先权分别落在左右值框，时间栏在标题下方，脚部控件在窗口内。横向轨道按同一滚动条实际滑块宽度折算，点击轨道取滑块中心，拖动滑块保留抓点。测试同时检查普通比例及二倍比例的点击、拖动、末端限位和命令提交。
+- 复现使用既有 Release：在测试配置下给 `project-dillen.exe --window --headless --smoke --session Dillen-Game/assembly/game.dsession` 设置 `DILLEN_SMOKE_OOB=root`、`DILLEN_SMOKE_CHAIN_STEPS=32`、`DILLEN_SMOKE_CHAIN_CAPTURE=build/frontend-test/interfaces-root-zoom-`，另一次仅设置 `DILLEN_SMOKE_ICONS=1`、`DILLEN_SMOKE_AIR_ORDERS=1`。单独用 `gui_renderer_smoke.exe --desktop-session Dillen-Game/assembly/game.dsession --opening-country` 配合 `DILLEN_SMOKE_ORDERS=1` 和 `DILLEN_SMOKE_AIR_COMMIT=1` 验证下令。图像、输入命中和世界提交分开检查。
+
+#### 2026-12-28：正式开局与多分辨率实测
+
+- 同一套 Release、同一套完整的六日期产物。使用 `DILLEN_INITIALIZATION_MODE=required`、`DILLEN_INITIALIZATION_TRACE=1`。日志和截图在 `build/frontend-test/interfaces-〈标识〉.err/.out/.png`。四档标识分别为 `root237`／`air237`（1280×800）、中插 `Small`（1024×768）、`Wide`（1600×900）、`Fhd`（1920×1080），例如 `airSmall237`。用 `DILLEN_SMOKE_VIEWPORT=宽x高` 切换，未让可见窗口跳过选国。
+- 指挥线：叠加 `DILLEN_SMOKE_CHAIN_PIXELS=1`。每档缩放 32 步，距离 0.077778～2.0，弯曲度 0.031428～1。每帧比对选中的 106 条真实链接的顺序与内容；另用[像素检查](Project-Dillen/debug/map_host_smoke.hpp#L41)，按实际最窄线宽 0.2，在同一帧地表中心的 96×64 窗口比较关闭与启用水平、斜向、竖向、反斜向测试线的像素差。共 128 帧、512 个方向检查，最大连续漏绘为 0 像素。这个值不是对被军牌、国名遮挡处或所有相机经纬度的承诺。
+- OOB：标准尺寸另存 32 张 `root237-zoom-*.png`。取父级状态行和五条子级状态行各自的纯黄色像素，将最小横纵坐标平移至原点；160 个“没有命令”样本均与父行一致，每个 166 个前景像素，状态字无中间色。非整数倍率只要求保留四字和无插值，不将不同像素网格下的笔画数作相等断言。小分辨率有单色字形缩小时的锯齿与细笔画损失。
+- 空军：四档实际选中基地中的联队、以 Ctrl＋右键打开面板。原来的冒烟测试写死了图标避让区域，1024×768 时把仍能点击的机场排除；[改为悬停查验真实 GUI 遮挡](Project-Dillen/debug/map_host_smoke.hpp#L344)后，小窗实际命中港口 5621（957,583）与机场 5681（123,732）。不移动游戏内图标。另用 `realOpening235` 复查轨道、两端按钮、拖动上下限、区域禁用、姿态、优先权、日期、取消和正式下令。制空命令有 22 个目标，指定时刻前是 `before_start`，不是提前执行。
 
 ## 2026-12-21 集成复核
 
@@ -25,7 +55,7 @@ python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py --list issues
 
 - 重跑 `python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py` 和 `--list issues`。153 份 GUI/GFX 中 112 份入选，另有事件布局绑定；113/113 个摘要匹配。2,804 个所选物理节点中 2,332 个有结构路径，472 个未追到，选源外另有 1,056 个。军事命令 82 个声明全部匹配（70 个直接路径、12 个别名）。10 组建筑的布局、精灵及 36×24 资源相符，天气图层 14 项。以上不是逐项可用性结论。
 - 26 条“没有直接事件”中包括 19 个背景、两个盾徽、一个日志文字控件，以及四个按模板选取的 `EventOptionButton`。四个 `binding-target?` 指向 `assembly/interactions/display/event_windows.dsource:158`，这里先将原列表改槽名并隐藏，再通过挂载的 `EventChoiceViewport` 绑定选择列表。选项按列表项身份分发（`lib/interaction/native_interaction_panel.cpp::ResolveWidgets` 和 `lib/desktop/desktop_model.cpp`），不应给四张背景或选项增加重复点击。仍有六个旧 GFX 路径查无同名文件，见下方原清单。未追到的模板与不在选源内的内容仍待逐用途判断。
-- 桌面集成日志位于 `build/frontend-test/native-graphics-<用例>.out`，用例非发布资产。`districtcheck` 中事件 105/105 文件、1,321 个实例声明；决议 62/62 文件、284 个声明，无漏注册。1933 CHI 的 `introduction_chif` 产生 1001118；600、700、6501.occurrence.2 走实际选项回执。通过重复、接收者、一次性、FROM 和资格检查。脚本扫描器的 255 等数字是语法启发式计数，不是冻结目录计数，更不能推出所有分支都能执行。
+- 桌面集成日志位于 `build/frontend-test/native-graphics-<用例>.out`，用例非发布资产。`districtcheck` 中事件 105/105 文件、1,321 个实例声明；决议 62/62 文件、284 个声明，无漏注册。1933 CHI 的 `introduction_chif` 产生 1001118；600、700、6501.occurrence.2 走实际选项回执。通过重复、接收者、一次性、FROM 和资格检查。此处为旧工作树回执；当前以唯一数字 ID 和正式来源复验为准。
 - B02：`annex-cases7` 陆战攻击/防守战术、将领、2 小时损耗、行军接战和开局回读通过。B04：`coast41c` 海区 11184 有 31 舰实际接战。B05：`encounter41e` 目标 14172，CHI/JAP 接战后第 2 小时 CHI 撤退。B06：`shatter7` 对武汉的轰炸、详情轮次、旧战斗退出及保存。B08：`districtcheck` 实际拖动航程、角度、宽度，拒绝禁用形状，空优中心 5494、22 目标，核对开战前等待与取消。另有 `seaLanding5` 第 324 小时卸载、`tokyoload9` 载机转场、`weather4` 天气提示命中。这里区分预置交战、桌面自动下令和 CLI 推时；没有用日志计数代替逐像素或全部空白状态的核查。
 
 ### 原生文字与真实交互复验（2026-12-21）
@@ -303,14 +333,14 @@ rg --no-ignore -n 'CMapBuildings.Next|Snowed|Temperature.Raw' OpenHOI3-main/src/
 - **国家**：`P/events/assets/event_binding.gui:27` 的 EventOptionButton / event_option_offset → event_options / event.options，item.fields.name 本地化，后加 item.effect_tip。`A/interactions/events.dasset:5–13` 主体 dillen.country。**省份**：`I/event_province_window.gui:2、71、86` 的 Event_Province_Window / EventPOptionButton / event_province_option_offset，标题等三项、图片、背景及选项的 7 个物理节点均追到；覆盖文件第 9 行起以 event_province_options / event.province_options、item.label、item.effect_tip 重复选项。`A/interactions/province_events.dasset:5–16` 用 dillen.map.region、action_province、action_recipient 和 incoming owns_region；不能把不同主体合并。
 - 两条链共用 event.interactive 和 event.choose。`--list choices` 按 **窗口＋重复列表名＋数据源＋动作名** 查候选，各变体各一条。`Project-Dillen/lib/interaction/native_interaction_panel.cpp:551、723、775、790–791` 有窗口发布、交互门、点击窗口/列表校验与主体类型筛选；仍需验证真实收件者、当前选项、队列及状态变化。`OpenHOI3-main/lib/OpenHOI3.Interface/Events/CEventWindowLayout.cs:33–50` 以运行时 scope.Province 是否为正切窗，而不是按事件文件标签；**国家主体附省份上下文**不能仅由静态类型断言等价。
 - **位置差异**：参考 `CEventWindowLayout.cs:58`、`OpenHOI3-main/src/Screens/CEventWindowView.cs:142`，零起算第 i 项 y = H − (n + 1 − i) × dy。省份 H=700、原生锚 (378,45)，`native_interaction_panel.cpp:752–755` 的末偏移 565、步长 45 结合 `Project-Dillen/lib/presentation/gui/gui_interpreter.cpp:6611`、`Project-Dillen/lib/presentation/gui/gui_runtime.cpp:1051–1056` 得末项 y=610，与参考吻合。国家窗仅 stepPosition，按 `gui_interpreter.cpp:5744–5760、6637、6879` 从模板 y 向下步进；四变体首项 y=609/602/602/286，H=680/680/680/368、dy=30，非条数自适应。这是布局路径推算，不证明具体变体已打开。单项参考 y=620/620/620/308；四项时应先验最后一项是否被裁切或需滚动。国家 0/1/2/3/4 选项声明数分别为 1/599/90/4/1；省份 1/2 项 35/539。取 `events/Soviet.txt:126`（2104，4 项）、`events/AnschlussOfAustria.txt:5`（1101，3 项）、`events/SF_Itaily_event.txt:51`（203117，0 项）作边界，不能由原始数量推断最终可见行数。
-- **旧绑定未选不等于无决议**：`P/decisions/assets/decision_binding.gui` 的 dasset 指向正确但不在会话选源。本次实际追到 `A/bindings/diplomacy/assets/decision_panel.gui`（420）、`A/interactions/decision_entry_visibility.gui:6`（421）从 decisions_listbox 到 diplomatic_decision_entry。名称和信息图标走 inspect；select_button 受 item.eligible 控制，经 `A/interactions/interaction_actions.dasset:5、13、32` 分派到 commit/interaction_submit。`A/interactions/decisions.dasset:5` 指定 player、potential、eligible_reverse_then_disabled 与 disable_only。按钮禁用时不可只凭 dispatch 的备用分支断言可点；检查名称及信息图标能否查看不可执行项。
+- **决议显示与执行（2026-12-29）**：正式选源从 `A/bindings/diplomacy/assets/decision_panel.gui`、`A/interactions/decision_entry_visibility.gui:6` 到 `diplomatic_decision_entry`。`A/interactions/decisions.dasset` 以 `potential` 决定行是否存在；同一外交页随权威快照重新筛选、重算 `allow`，保持可执行项逆序在前，不再使用 `disable_only`。名称和信息图标可查看已显示的不可执行项，`select_button` 只接受 `item.eligible`。`A/interactions/interaction_actions.dasset` 分发提交，`A/interactions/decision_layouts.dsource` 的 `commit_predicate` 同时复核两式；历史上已采用的决议按日期复用原 `effect`，不走按钮。旧 `P/decisions/assets/decision_binding.gui` 不在正式会话选源中。
 - 预览明确隐藏 Subtitle、event_images，合计 8 个恒关变体上下文；重复按钮取 decisions.preview.controls 并走 player.decisions.dismiss，不应把它算作事件选择。需要实测列表刷新、新出现决议、已提交条目、重复点击及关闭后焦点回落。
 
 ### 选项与决议提示：有入口，不等于描述完整
 
 `OpenHOI3-main/src/Screens/CDiplomacyView.cs:100、816`、`CDecisionEntry.cs:40、52–60、80–88` 区分列表刷新、资格、条件与效果；`CEventWindowView.cs:105–113、154、175` 另有即时效果与作用域。当前 `A/interactions/display/event_windows.dsource:25–26` 为 info_icon、select_button 取 item.allow_tip、item.effect_tip。`A/interactions/decisions.dasset:15、56` 的 outline 按 allow、effect 分根；`decision_text.dasset:4–18` 消费 projected.allow/effects。事件 `events.dasset:33`、`province_events.dasset:67` 的 effects 由 `event_text.dasset:48、60` 用 template_source 消费。轻量解析成功的事件未见顶层 immediate 块。
 
-**脚本版本局限**：脚本 v2.2 的 `--list tips` 只识别旧 row_field/row_number/row_flag，因此国家/省份/决议 allow/effect 的非空首键组各 707/1,094/193/255 全报 none，**不能解释成提示全部缺失**。下表是本次独立内存复核，不是脚本原输出：
+**下表为原文修正前的历史结果，不作为当前计数。脚本版本局限**：脚本 v2.2 的 `--list tips` 只识别旧 row_field/row_number/row_flag，因此国家/省份/决议 allow/effect 的非空首键组各 707/1,094/193/255 全报 none，**不能解释成提示全部缺失**。下表是本次独立内存复核，不是脚本原输出：
 
 |可解析块|outline 键数|全部直接首键有候选|部分|无直接匹配|空|未直接匹配举例（块数）|
 |---|---:|---:|---:|---:|---:|---|
@@ -327,51 +357,30 @@ rg --no-ignore -n 'CMapBuildings.Next|Snowed|Temperature.Raw' OpenHOI3-main/src/
 
 |分组|扫描结果|解释|
 |---|---|---|
-|事件|105 文件；4 文件轻量解析失败。成功部分识别 695 个 country_event、574 个 province_event。|按顶层声明计，不去重 ID、不做资格判断。另 3 个非常规顶层块。|
-|事件图|1,269 条中 571 次 picture 精确匹配选源精灵且路径可定位；373 次没有非空 picture；325 次未命中，涉及 132 种不同键。|325 次中 12 次有同名散图候选，313 次在所查目录也未命中。不是 325 个损坏资源。|
-|决议|62 文件；3 文件轻量解析失败。成功部分在 diplomatic_decisions 下识别 255 个子块，另有 8 个非常规顶层块。|不等于当前国家可见条目数，也不等于正式导入条目数。|
+|事件|105 文件；747 个 country_event、574 个 province_event。|按顶层声明计，不去重 ID、不做资格判断。|
+|事件图|1,321 条中 571 次 picture 精确匹配选源精灵且路径可定位；373 次没有非空 picture；377 次未命中，涉及 162 种不同键。|377 次中 28 次有同名散图候选，349 次在所查目录也未命中。不是 377 个损坏资源。|
+|决议|62 文件；在 diplomatic_decisions 下识别 284 个子块。|不等于当前国家可见条目数。|
 
 **按实际候选顺序再查**：`A/interactions/event_resources.dasset:4–7` 先同叶名 TGA、再 DDS、再 sprite；`Project-Dillen/lib/interaction/gui_resource_publisher.cpp:133` 校验叶名并取第一个可解析元数据。`--list event_images` 在本机按上述顺序查文件与已选精灵，不能证明正式目录、资源元数据、解码和跨平台大小写。与前表按精灵直接比对是两个角度，不可相加。
 
 |主体标签|TGA 候选|DDS 候选|仅精灵候选|未给图|有键无候选|
 |---|---:|---:|---:|---:|---:|
-|国家|6|169|0|208|312|
+|国家|6|185|0|208|348|
 |省份|388|20|0|165|1|
-|合计|394|189|0|373|313|
+|合计|394|205|0|373|349|
 
-313 次共 124 种键，省份仅 `events/SF_super_event.txt:182` 的 conque_China_superevent。下方 132 键仍按原始精灵口径保留。参考 `CEventWindowLayout.cs:48–56`、`CEventWindowView.cs:112–124` 无图回退不同。原 GUI 基础精灵为 `I/eventwindow.gui:24` GFX_event_no_image 与 `I/event_province_window.gui:24` GFX_prov_event_no_image，`I/eu3dialog.gfx:127、135` 均有 DDS。`gui_interpreter.cpp:6127` 仅在动态值非空时覆盖；仍需交叉验证上一张图清除与回退，而不是给每个键造默认映射。
+349 次共 140 种键，省份仅 `events/SF_super_event.txt:182` 的 conque_China_superevent。下方 162 键仍按原始精灵口径保留。参考 `CEventWindowLayout.cs:48–56`、`CEventWindowView.cs:112–124` 无图回退不同。原 GUI 基础精灵为 `I/eventwindow.gui:24` GFX_event_no_image 与 `I/event_province_window.gui:24` GFX_prov_event_no_image，`I/eu3dialog.gfx:127、135` 均有 DDS。`gui_interpreter.cpp:6127` 仅在动态值非空时覆盖；仍需交叉验证上一张图清除与回退，而不是给每个键造默认映射。
 
 `P/events/assets/event_pictures.gfx` 有 248 个精灵，含 dillen_event_no_image，不能仅凭其存在就推定未匹配图自动回退。例如 `events/BattleLost.txt:611` 的 rotterdam 找到 Rotterdam.tga，`:1327` 的 Elalamein2 找到 ElAlamein2.tga；`events/SF_Allice_anti_Asix_1937.txt:1` 的 EFU 未找到同目录候选。散图只按 `P/gfx/pictures/events` 直下文件 stem 忽略大小写比对，后缀限 DDS/TGA/PNG/BMP/JPG，未验证内容、目录外资源和动态回退。应优先核实原生读取/别名及真实回退，不造图，不自动重命名。
 
 <details>
-<summary>132 个未命中精灵键（按声明出现次数，保留大小写）</summary>
+<summary>162 个未命中精灵键（按声明出现次数，保留大小写）</summary>
 
-`china_surrendered`×50、`CHI_Flag`×28、`CHI_flag`×24、`CHC_flag`×15、`JAP_Flag`×7、`JAP_flag`×6、`Event3000083`×6、`Event1100101`×6、`EFU`×5、`CHC_Flag`×5、`SLHJ`×5、`Event3000`×5、`SIK_flag`×5、`ZZFA`×4、`DFZX`×4、`SPA`×4、`vcty`×4、`CXB_Flag`×4、`Event3000089`×3、`Event1000149`×3、`Event1000152`×3、`rotterdam`×2、`Elalamein2`×2、`chongqing_n`×2、`civil_china_war`×2、`SF_HundredRegiments1`×2、`international_help1`×2、`news_paper`×2、`zhongtiaoshan`×2、`Komingtang_uprise_picture1`×2、`Korean_Conflict1picture`×2、`CHI_Event_1000065`×2、`japnorth_China6`×2、`Kanglian_4`×2、`VCTO`×2、`CCCPD`×2、`PRC_Flag`×2、`ROC_Flag`×2、`Event1000024`×2、`MIC`×1、`CH_flag`×1、`dianjun`×1、`chuanjun`×1、`Clique_army_arrange_option1`×1、`SF_HundredRegiments2`×1、`Event110010`×1、`international_help2`×1、`international_help3`×1、`international_help4`×1、`international_help5`×1、`ICP`×1、`EF`×1、`_flag`×1、`Japan_Preparing_1`×1、`Japan_Preparing_3`×1、`Japan_Preparing_4`×1、`komingtang_destory_anti1`×1、`komingtang_destory_anti2`×1、`komingtang_destory_anti3`×1、`komingtang_destory_anti4`×1、`komingtang_destory_anti5`×1、`komingtang_destory_anti6`×1、`komingtang_destory_anti7`×1、`komingtang_destory_anti8`×1、`komingtang_destory_anti9`×1、`jiangyin`×1、`songhu`×1、`taierzhuang`×1、`pinghan`×1、`songhukuibai`×1、`chi_gov_revolution10picture`×1、`Korean_Conflict2picture`×1、`Korean_Conflict3picture`×1、`Korean_Conflict4picture`×1、`Korean_Conflict5picture`×1、`Korean_Conflict6picture`×1、`China_Event_1000020`×1、`news_picture0`×1、`news_picture1`×1、`news_picture2`×1、`news_picture3`×1、`news_picture4`×1、`news_picture5`×1、`news_picture6`×1、`news_picture7`×1、`news_picture8`×1、`news_picture10`×1、`Event1100081`×1、`Event129`×1、`Event19361`×1、`Event19363`×1、`Event19364`×1、`Event19365`×1、`Event19367`×1、`Event19368`×1、`Event19369`×1、`Event193610`×1、`Event193611`×1、`japnorth_China1`×1、`japnorth_China2`×1、`japnorth_China3`×1、`japnorth_China4`×1、`japnorth_China5`×1、`japnorth_China8`×1、`japnorth_China9`×1、`japnorth_China10`×1、`japnorth_China11`×1、`japnorth_China12`×1、`japnorth_China13`×1、`japnorth_China14`×1、`Kanglian_1`×1、`Kanglian_2`×1、`Event193614`×1、`Event1000082`×1、`Event10000842`×1、`Event1000087`×1、`Event1000084`×1、`Event19362`×1、`conque_China_superevent`×1、`Event1000140`×1、`Event1000141`×1、`CH_Flag`×1、`Event1000026`×1、`Event1000027`×1、`Event1000155`×1、`NRA_Flag`×1、`Event1000164`×1、`CXM_flag`×1、`SOV_flag`×1、`YJ`×1、`JH`×1、`YB`×1
+`china_surrendered`×50、`CHI_flag`×30、`CHI_Flag`×28、`CHC_flag`×15、`JAP_Flag`×11、`JAP_flag`×8、`Event1100101`×6、`Event3000083`×6、`CHC_Flag`×5、`EFU`×5、`Event3000`×5、`jirecha_army`×5、`SIK_flag`×5、`SLHJ`×5、`CXB_Flag`×4、`DFZX`×4、`SPA`×4、`vcty`×4、`ZZFA`×4、`Event1000149`×3、`Event1000152`×3、`Event3000089`×3、`CCCPD`×2、`CHI_Event_1000065`×2、`China_Event_1000020`×2、`chongqing_n`×2、`civil_china_war`×2、`Elalamein2`×2、`Event1000024`×2、`Event19362`×2、`international_help1`×2、`japnorth_China6`×2、`Kanglian_4`×2、`Komingtang_uprise_picture1`×2、`Korean_Conflict1picture`×2、`ManChu_developP9`×2、`news_paper`×2、`news_picture9`×2、`PRC_Flag`×2、`ROC_Flag`×2、`rotterdam`×2、`SF_CommunistChina_Army2`×2、`SF_CommunistChina_Army4`×2、`SF_HundredRegiments1`×2、`VCTO`×2、`zhongtiaoshan`×2、`_flag`×1、`CH_flag`×1、`CH_Flag`×1、`CHC_Event_2000075`×1、`chi_gov_revolution10picture`×1、`chuanjun`×1、`Clique_army_arrange_option1`×1、`conque_China_superevent`×1、`CXM_flag`×1、`dianjun`×1、`EF`×1、`Event1000026`×1、`Event1000027`×1、`Event1000082`×1、`Event1000084`×1、`Event10000842`×1、`Event1000087`×1、`Event1000140`×1、`Event1000141`×1、`Event1000155`×1、`Event1000164`×1、`Event1100081`×1、`Event110010`×1、`Event129`×1、`Event19361`×1、`Event193610`×1、`Event193611`×1、`Event193614`×1、`Event19363`×1、`Event19364`×1、`Event19365`×1、`Event19367`×1、`Event19368`×1、`Event19369`×1、`ICP`×1、`international_help2`×1、`international_help3`×1、`international_help4`×1、`international_help5`×1、`Japan_Preparing_1`×1、`Japan_Preparing_3`×1、`Japan_Preparing_4`×1、`japnorth_China1`×1、`japnorth_China10`×1、`japnorth_China11`×1、`japnorth_China12`×1、`japnorth_China13`×1、`japnorth_China14`×1、`japnorth_China2`×1、`japnorth_China3`×1、`japnorth_China4`×1、`japnorth_China5`×1、`japnorth_China8`×1、`japnorth_China9`×1、`JH`×1、`jiangyin`×1、`jizhong_army`×1、`Kanglian_1`×1、`Kanglian_2`×1、`komingtang_destory_anti1`×1、`komingtang_destory_anti2`×1、`komingtang_destory_anti3`×1、`komingtang_destory_anti4`×1、`komingtang_destory_anti5`×1、`komingtang_destory_anti6`×1、`komingtang_destory_anti7`×1、`komingtang_destory_anti8`×1、`komingtang_destory_anti9`×1、`Korean_Conflict2picture`×1、`Korean_Conflict3picture`×1、`Korean_Conflict4picture`×1、`Korean_Conflict5picture`×1、`Korean_Conflict6picture`×1、`ManChu_developP10`×1、`ManChu_developP11`×1、`ManChu_developP12`×1、`ManChu_developP3`×1、`ManChu_developP4`×1、`ManChu_developP5`×1、`ManChu_developP6`×1、`ManChu_developP8`×1、`ManZhou_developP1`×1、`ManZhou_developP2`×1、`ManZhou_developP7`×1、`MIC`×1、`news_picture0`×1、`news_picture1`×1、`news_picture10`×1、`news_picture2`×1、`news_picture3`×1、`news_picture4`×1、`news_picture5`×1、`news_picture6`×1、`news_picture7`×1、`news_picture8`×1、`NRA_Flag`×1、`pinghan`×1、`SF_CommunistChina_Army1`×1、`SF_CommunistChina_Army10`×1、`SF_CommunistChina_Army11`×1、`SF_CommunistChina_Army12`×1、`SF_CommunistChina_Army13`×1、`SF_CommunistChina_Army14`×1、`SF_CommunistChina_Army3`×1、`SF_CommunistChina_Army5`×1、`SF_CommunistChina_Army6`×1、`SF_CommunistChina_Army7`×1、`SF_CommunistChina_Army8`×1、`SF_CommunistChina_Army9`×1、`SF_HundredRegiments2`×1、`songhu`×1、`songhukuibai`×1、`SOV_flag`×1、`taierzhuang`×1、`YB`×1、`YJ`×1
 
 </details>
 
-以下是脚本不能完整纳入分母的文件或非常规顶层块。**不是正式解析错误列表**，尤其是非 UTF-8 文件、注释和非标准块；失败文件整体跳过。可用 `--list pictures` 查看每条可解析事件的来源。
-
-| 性质 | 标签或待复查原因 | 位置 |
-| --- | --- | --- |
-| 轻量解析失败 | unclosed block | `events/SF_CHI_Anti_Jap_1939#.txt:34` |
-| 轻量解析失败 | unclosed block | `events/SF_CommunistChina_Army.txt:368` |
-| 非常规顶层 | `mean_time_to_happen` | `events/SF_Itaily_event.txt:68` |
-| 非常规顶层 | `option` | `events/SF_Itaily_event.txt:71` |
-| 轻量解析失败 | unclosed block | `events/SF_japan_southing_strategy.txt:76` |
-| 非常规顶层 | `country_enent` | `events/SF_KuomintangArmy.txt:92` |
-| 轻量解析失败 | unclosed block | `events/SF_ManChuIC.txt:304` |
-| 轻量解析失败 | unexpected closing brace | `decisions/SF_China_liberate_war.txt:350` |
-| 非常规顶层 | `dasadanapolice` | `decisions/SF_Hundred_regiments.txt:57` |
-| 非常规顶层 | `africa_first` | `decisions/SF_ITA.txt:1` |
-| 轻量解析失败 | unclosed block | `decisions/SF_Korea_war.txt:5` |
-| 非常规顶层 | `sovwchi_chi` | `decisions/SF_Kuomintang_Army.txt:5` |
-| 非常规顶层 | `sovsupporta_chi` | `decisions/SF_Kuomintang_Army.txt:28` |
-| 非常规顶层 | `usasupporta_chi` | `decisions/SF_Kuomintang_Army.txt:50` |
-| 非常规顶层 | `tksupporta_chi` | `decisions/SF_Kuomintang_Army.txt:75` |
-| 非常规顶层 | `usasupporty_chi` | `decisions/SF_Kuomintang_Army.txt:95` |
-| 非常规顶层 | `china_qingnianjun` | `decisions/SF_Kuomintang_Army.txt:120` |
-| 轻量解析失败 | unclosed block | `decisions/SF_Poland.txt:5` |
+2026-12-29 复跑 `python -B -X utf8 Project-Dillen/debug/native_gui_coverage.py --list pictures --match '^parse-review|^other-top'`：原来 7 处解析失败和 11 处非常规顶层已消除。此命令只检查结构，不代替资源加载和决议条件查询。
 
 ## P0 · 省份、建筑与天气
 

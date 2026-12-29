@@ -1,8 +1,12 @@
 # 声明式会话、输入与展示接线
 
-最初记录于 2026-12-03，对应[专语职责盘点](DSL_ASSEMBLY_GAP_AUDIT.md)的 C1～C4、B1～B3。2026-12-25 核对正式入口：[会话](../../Dillen-Game/assembly/game.dsession) · [桌面声明](../../Dillen-Game/assembly/session/desktop_view.dasset) · [接入与验收](../../Project-Dillen游戏原生内容接入进度记录表.md)。
+最初记录于 2026-12-03，对应[专语职责盘点](DSL_ASSEMBLY_GAP_AUDIT.md)的 C1～C4、B1～B3。2026-12-30 核对正式入口：[会话](../../Dillen-Game/assembly/game.dsession) · [桌面声明](../../Dillen-Game/assembly/session/desktop_view.dasset) · [接入与验收](../../Project-Dillen游戏原生内容接入进度记录表.md)。
 
 本文件说明实际已实现的语法与接口；不是完整游戏装配完成报告。下面的 `tools`、`sample` 是用法示例，不是引擎认识的游戏身份。业务计算仍由 Query／Trigger／Effect 承担。
+
+正式入口的 [`openings`](../../Dillen-Game/assembly/game.dsession#L7) 从定义表的日期字段枚举开局。初始化层准备各日期的世界；桌面在 `required` 模式下只选择已准备的开局。独立探针使用 `auto` 构造检查点，不代表正式会话在选国时编译内容。
+
+[决议目录](../../Dillen-Game/assembly/interactions/decisions.dasset#L11) 成对声明 `inspection_list` 和 `inspection_open`。预览绑定当前目录中的条目身份，不按标题重找；失去可见性时关闭。能预览不等于能执行，提交时还要重新检查资格。
 
 ## 1. 会话声明
 

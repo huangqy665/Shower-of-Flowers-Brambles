@@ -1,6 +1,6 @@
 # 正式游戏会话与专语装配
 
-2026-12-25 核对：[game.dsession](game.dsession) 是当前入口。这里是游戏内容，不是引擎的游戏装配层。下方迁移清单和验收日志保留 2026-12-06 的批次范围。
+2026-12-30 核对：[game.dsession](game.dsession) 是当前入口。这里是游戏内容，不是引擎的游戏装配层。下方迁移清单和验收日志保留 2026-12-06 的批次范围。 当前会话声明 61 个来源；`openings` 按书签定义收集日期。六个开局、决议预览和桌面回归的验证范围见[接入记录](../../Project-Dillen游戏原生内容接入进度记录表.md#L276)。
 
 ## 范围
 
@@ -10,26 +10,27 @@
 
 ## 运行桌面会话
 
-按[原生地图构建说明](../../Project-Dillen/MAP_PORT_README.md)构建 `project_dillen_graphics` 后，从仓库根执行下列命令。脚本固定查找 `Project-Dillen/build/frontend-test/bin/Release/project-dillen.exe`；若使用地图预设，则直接运行 `Project-Dillen/build-render/bin/Release/project-dillen.exe`，不必再建一套。
+按[原生地图构建说明](../../Project-Dillen/MAP_PORT_README.md)构建 `project_dillen_graphics` 后，从仓库根执行下列命令。脚本优先查找 `build/frontend-test/bin/Release/project-dillen.exe`，其次查找 `Project-Dillen/build/frontend-test/bin/Release/project-dillen.exe`。若使用地图预设，则直接运行 `Project-Dillen/build-render/bin/Release/project-dillen.exe`，不必再建一套。
 
 ```powershell
 & .\Dillen-Game\play.cmd
 ```
 
-只验证选定日期的初始化、不打开窗口时，在仓库根用实际构建路径执行：
+要在命令行单独准备全部剧本，或只验证选定日期，在仓库根用实际构建路径执行以下两种命令之一：
 
 ```powershell
-$exe = 'Project-Dillen/build/frontend-test/bin/Release/project-dillen.exe'
+$exe = 'build/frontend-test/bin/Release/project-dillen.exe'
+& $exe --session Dillen-Game/assembly/game.dsession --initialize-only
 & $exe --session Dillen-Game/assembly/game.dsession --date 1936.1.1 --initialize-only
 ```
 
-`--initialize-only` 在 `Select` 后检查世界是否完整；有延迟初始化的预览将返回失败。它不调用 `Begin`，不验证桌面交互、跨日、AI 连续执行或读档。
+不带 `--date` 的 `--initialize-only` 按 `game.dsession` 的 `openings` 声明收集书签，离线生成或读取并验证每个日期的开局。带 `--date` 只检查指定世界，不代替全套产品。两者都不调用 `Begin`，不验证桌面交互、跨日、AI 连续执行或读档。
 
-`play.cmd` 调用同一 `project-dillen.exe --window --session Dillen-Game/assembly/game.dsession`，停在开始界面；不传入默认玩家。选书签时复用冻结内容，准备或恢复对应日期的世界。正式会话未设 `preview_until`，开始游戏不应再执行一次完整初始化。场景顺序、按键、点击目标、更新间隔和存档目录见 `session/desktop_view.dasset`；资产、显示规则和操作由本目录的各域声明提供。普通 CLI 仍可不带 `--window` 运行。
+`play.cmd` 调用同一 `project-dillen.exe --window --session Dillen-Game/assembly/game.dsession`，停在开始界面；不传入默认玩家。主菜单显示前核对冻结内容和所有开局世界。若产品缺失、过期或无效，先在相同缓存目录中重新构建，不在窗口内编译或补建。选书签只从已封存的起始快照接管可写副本，不重放开局程序。场景顺序、按键、点击目标、更新间隔和存档目录见 `session/desktop_view.dasset`；资产、显示规则和操作由本目录的各域声明提供。普通 CLI 仍可不带 `--window` 运行。
 
 进入世界后，从顶栏菜单保存；默认槽位为 `player.dsave`，保存在 `Dillen-Game/saves/`。要在本局恢复该存档，按 `~` 打开原生控制台，输入 `load player.dsave` 并回车。保存／读取不接受越出存档根的路径。实窗验收使用单独的临时目录，不碰玩家存档。
 
-静态 GUI 纹理在显示菜单前准备；开始操作完成权威初始化后，通过 `host = preload` 预热 `desktop_view` 中声明 `preload_when` 的查询组。预热只在当前已发布快照上读取，不执行面板命令，不改变正式导航、选择或输入。之后复用同快照、同主体、角色和类型化输入的结果；写入、走时和读档仍使旧结果失效。
+静态 GUI 纹理在显示菜单前准备；确定本局玩家后，通过 `host = preload` 预热 `desktop_view` 中声明 `preload_when` 的查询组。预热只在当前已发布快照上读取，不执行面板命令，不改变正式导航、选择或输入。之后复用同快照、同主体、角色和类型化输入的结果；写入、走时和读档仍使旧结果失效。
 
 `refresh_recovery_action` 声明发布失败后的安全导航，`refresh_retry_action` 对应原生确认键。失败时保留最后完整画面但禁止用旧读数下令；恢复不会重放先前操作。`DILLEN_DESKTOP_PROFILE=1` 可在日志查看查询缓存命中、阶段耗时和失败原因，不把诊断加入本地化或 GUI。
 

@@ -1,6 +1,6 @@
 # Project Dillen 游戏专语接线规则
 
-**2026-12-25 核对。** 正式内容从 [game.dsession](Dillen-Game/assembly/game.dsession) 开始。下文的 `sample` 用例说明写法，不是必须加入正式会话的包。通用语法、加载选择和运行时可执行性需分别验证。
+**2026-12-30 核对。** 正式内容从 [game.dsession](Dillen-Game/assembly/game.dsession) 开始。下文的 `sample` 用例说明写法，不是必须加入正式会话的包。通用语法、加载选择和运行时可执行性需分别验证。
 
 | 阶段 | 入口与边界 |
 | --- | --- |
@@ -9,6 +9,10 @@
 | 连接与准备 | `src/parser/connector` 处理绑定、语义下降和注册，`src/Initialization_Layer` 编排来源核验、构建或恢复冻结目录、历史投影和世界初始化。下文 Runtime Compiler 指准备阶段的编译器，不是逐 tick 编译 |
 | 正式执行 | 主体、角色、类型化输入进入已冻结的查询或命令。展示层读快照，效果通过权威事务提交。不得在 GUI、宿主或引擎按国家和游戏对象名另写规则 |
 | Lua | `.lua` 由同一前端生成模块，初始化时 `PrepareScripts`；`script_call` 只传值和接收声明类型的结果，不等同于受控 Script VM。接口、限制和实际调用见 [Lua 备忘录](Project-Dillen原生lua桥接备忘录.md) §23.4 |
+
+**原生文件修正边界。** [事件](Dillen-Game/assembly/interactions/event_layouts.dsource#L7)和[决议](Dillen-Game/assembly/interactions/decision_layouts.dsource#L7) 用 `mode = document`。语法错误回原文件修正，保持编码及换行；重号事件须在原文分配唯一数字 ID，并同步对应调用。`.dsource` 声明布局、语义和绑定，不做补括号、替换行或按加载顺序改号。修订后复核受影响的包摘要和初始化产物。
+
+决议 `potential` 决定是否列入，`allow` 决定可见时能否执行；预览不得绕过任一条件提交。验证需区分隐藏、显示但禁用和可执行，并在状态变化后复查。见[原文修正与回归记录](Project-Dillen游戏原生内容接入进度记录表.md#L276)。
 
 ## 1. 目录与扩展名
 

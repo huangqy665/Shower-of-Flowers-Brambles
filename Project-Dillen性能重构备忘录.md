@@ -1,5 +1,141 @@
 # Project-Dillen 性能重构备忘录
 
+## 2026-12-27 选国不再补建世界，定位分开局、算法与脚本
+
+**复现场景。** 旧桌面记录 `DESKTOP_WORLD select initialize_program`、`initialization_complete`、`bookmark_stored`，说明第一次切入未命中日期时，确实在选国阶段装配历史、执行初始化程序并写日期产品。它不是 FX 或 Lua 源码重新编译的证据，但也不符合“选国只切换”的约束。`DESKTOP_QUERY_PRELOADED` 是读模型查询预热，不能与创建国家或执行天气预热混为一谈。
+
+| 位置（引擎相对 Project-Dillen） | 代码与原因 | 预期及失败边界 |
+| --- | --- | --- |
+| `src/parser/connector/session_declaration.{hpp,cpp}`、[游戏入口](Dillen-Game/assembly/game.dsession) | `openings` 声明静态定义类型与日期字段，按编译后的书签枚举；不用国家白名单或硬编码年份。 | 同日多个别名只准备一次；空集、非法日期、预览暂停与保留策略不兼容时显式拒绝。 |
+| `src/Initialization_Layer/standalone_session.hpp`、`prepared_content.hpp`、`session_builder.cpp`、`product_store.cpp` | `PrepareContent` 只准备一次目录。离线 `ExportOpenings` 逐日期验证已有产品，缺失时共用一次基础装配再按日期保存；桌面 `Frozen` 进入主菜单前读完日期世界、校验时钟与完成状态、释放暂存历史。 | `StartPrepared` 按日期、时钟及保留策略的键取封存世界；失配拒绝，不走旧的冷构建分支。以启动读入与内存换取切换时不跑历史、预热与初始化，未声称冷构建更快。 |
+| `src/runtime/kernel_runtime.{hpp,cpp}` | `CaptureOpening`、`FromOpening` 在既有世界的写时复制边界上保存起始状态、队列及序号，限于适配的事件保留模式和同一冻结目录；不是给桌面建立第二套运行时。 | 选中后修改或推进，只影响活动世界，切回原日期仍从第 0 小时开始；不共享活动事件订阅。 |
+| `src/host/declared_session.{hpp,cpp}`、`standalone_main.cpp`、`lib/map/native/{CMakeLists.txt,dillen_map_bridge.cpp}`、`lib/map/contracts/dillen_map_bridge.h`、`lib/map/desktop/map_host_launcher.cpp`、[启动脚本](Dillen-Game/play.cmd) | 将地图导出、离线全书签准备和正式桌面入口分开。图形构建依赖 `project_dillen_openings`，执行 `--session … --initialize-only`；`dillen_map_prepare_at` 强制只读，`dillen_map_prepare` 兼容初始日期，`dillen_map_export_session` 仅用于离线导出。 | [构建与启动](Project-Dillen/MAP_PORT_README.md) 说明缓存目录与参数。正式桌面不回退到源码编译；CLI 的显式单日工具和有暂停点的测试程序仍可独立准备。 |
+| `tests/native_state_session_probe.cpp`、`tests/native_assembly_session_probe.cpp`、`debug/map_host_smoke.hpp`、`tests/desktop_session_scenario.hpp` | 分别核对同日别名、未知日期、反复切换后的世界与进度回调；区分 Lua 调用限额与上级拒绝；在正式 GL 路径选总部、缩放、打开空军命令，并可对六书签执行往返。 | 不能用画面看似没停顿、进程退出码或全局时钟代替具体断言。 |
+
+### 重复计数核查与有限上限
+
+- 核对单例机制实例、每小时算法标识和上下文调用层级。开局温度、补给循环的轮数是声明的迭代，不是重复创建同一组实体。AI 在确定玩家后的 `dillen.ai.session::initialize` 与开局国家历史是两个步骤。并行预测的工作在验证通过后汇入上级；计时树父项含子项，不能逐行相加。标量缓存命中按逻辑成本收费，不等同于再次执行脚本。
+- 游戏内容下 `units/native/defection.dsource` 用每个包围区内临时的成员、陆界、海界键去重，仍以原列表遍历和提交；原 1941 缩短预热排错在第 24 小时成员检查 20,778 次、遍历 14,740,594 项。`country/native/occupation_intelligence_province.dsource` 复用本次观测的变更键。`diplomacy/native/settlement_trade.dsource` 将同一报价的参考港提到候选循环外；1949 年同一排错样本信箱上下文 202,798,321 → 8,825,409 条，两次均 66 个命令。仅对照 `diag49_183` 和 `diag49_184`，不是全局性能指标。
+- `units/native/ai_recall.dsource` 和 `scripts/dillen_plan_powers.lua` 补通行分区可达性，避免 1941 第 21 小时向不可达地点提交召回。保留移动执行端前置条件。`OpenHOI3.Sim/Wars/CWarSides.cs` 的参战处理要求逐对更新双方策略；未将战区重建次数高直接当作重复计费并删去。
+- `src/runtime/prepared_lua.cpp` 将单调用工作上限从 100 万调至 200 万，分开诊断内存、脚本指令和外层拒绝。仅此仍不能解决第 29 小时空军问题；`units/native/plan_aircraft.dsource`、`scripts/dillen_plan_aircraft.lua`、`scripts/dillen_marine.lua` 按不同舰队起点算海路，再供同批舰队估值。参见 [Lua 记录](Project-Dillen原生lua桥接备忘录.md) §23.11。
+- `Dillen-Game/country/mechanisms/algorithms` 的 AI、移动、召回、日结分别从 32 / 24 / 24 / 216 百万调整为 256 / 64 / 64 / 704 百万。保留有限上限、原子提交、回滚及原调度；未改变线程数，未把耗时留待后续优化的部分称为已经提速。
+
+### 开局准备与名册复核
+
+- 旧过程在玩家点剧本后才进入 `StartPrepared` 的缓存未命中分支。现在没有声明日期的单日检查器与有完整日期集合的游戏入口分开。离线导出时每个唯一日期均检查起始时钟、初始化完成标志和队列可封存性；已有任一日期缺失时，复用同一静态目录和基础世界来制作各日期产品。已齐全的二次导出不需要再建基础世界。正式桌面启动先取齐并封存，切换时不访问历史和初始化程序。缓存缺失、失配或起始状态有误时应拒绝开窗，而不是切到后台重编。
+- 游戏侧 [AI 开局](Dillen-Game/country/native/initialization/ai.dsource#L62)、`ai.txt`、`ai_session.dcomponent` 和 `native_world.druleset` 把不依赖玩家的随机流、时段偏移、省份引用和决议候选移到 `dillen.ai.session::prepare`。开局产品未准备、或控制已绑定时，不允许再次执行 `::initialize`。Play 只把选定国家与已准备的开局数据绑定，再按该选择重算外交评分与月度资格；不是第二次开局。区分玩家输入产生的业务状态和加载期的实体创建。
+- `lib/interaction/gui_console_binding.{hpp,cpp}`、[入口命令](Dillen-Game/assembly/session/session_console.dasset) 统一按声明解析日期，并检查 `disabled_by`。不得在已开始的世界上通过 `start` 改写开局。桌面启动阶段的 `PrepareGui` 和 `BindMap` 仍会绑定表现资源、查询及只读目录槽位；这不是在选择剧本或进入世界时重新生成游戏语义 IR、Lua 字节码或图形程序。
+- 军官名册：1941 的排错发现 952 个引用互不重复，但有 42 条来源记录指向旧父节点。修正 `units/native/officers.dsource`、`sea_air_lifecycle.dsource`、`sea_air_combat.dsource`、`retreat_automatic.dsource`、`country/mechanisms/algorithms/combat.dalgorithm`、`country/native/initialization/{ai_fleets,ai_maintenance,event_cleanup}.dsource` 及重编、事件和临时生产实体的清理路径。删除前或改隶前记下受影响所有者，按当前名册刷新，批内不为每个部件单独重算，损失与主动解散不混为一笔。缩短预热的 `roster189` 中同批 952 条旧父节点为 0。仅核对总数查不出这个错误。
+- 其他重复工作：[生产属性](Dillen-Game/units/native/production_inputs.dsource) 把同一国不随部件变化的组织度输入与每部件读取拆开；[舰队调查](Dillen-Game/country/native/initialization/ai_fleets.dsource#L89) 改为分组共享相同出发点的海程。新增的登陆候选不为每个内陆地块复制一份邻接表，详见 [Lua 调用表](Project-Dillen原生lua桥接备忘录.md) §23.12。没有调整线程数、执行顺序策略或改用不限额脚本。
+
+### 复验方法
+
+在仓库根执行 [地图构建命令](Project-Dillen/MAP_PORT_README.md) 或在原构建树整体构建 Release。设置 `DILLEN_INITIALIZATION_TRACE=1`、`DILLEN_INITIALIZATION_MODE=required`、`DILLEN_CLOCK_PROFILE=1`。以 `--session Dillen-Game/assembly/game.dsession --date 1933.1.1 --no-prompt` 进入同一 CLI，`list components` 查国家及世界实体，`context invoke dillen.ai.session::initialize <世界> - player=<国家> --budget=16000000` 后 `tick 48`。比较 `show component` 的时钟与补给 `last_network_day`，同时检查 stderr 中是否有 `algorithm=` 失败；不能只看终端的 tick。使用 `--window --headless --smoke` 则检验冻结桌面，按 `prepare_opening`、`bookmark_hit`、`openings_sealed`、`opening_activated` 分阶段核对，不应有选择时的 `initialize_program`。
+
+### 2026-12-28：按小时对账，不把并行执行次数当作已提交次数
+
+在同一份 1933.1.1 正式开局上选 TIB，加载方式为 `required`。打开时钟和 Lua 跟踪，执行玩家设定、`tick 24`、时钟和世界供给查询，最后 `save`。下表前两行还开 `DILLEN_CONTEXT_PROFILE=1`；串行只对该测试进程设置 `DILLEN_WORKER_THREADS=1`。对照文件位于构建目录，标识前加 `interfaces-`。不修改默认线程或性能设置。
+
+| 标识 | Lua 调用记录（含预测） | 其中 `air_route_step` | 父预算拒绝或取消记录 | 第 24 小时日结指令 |
+|---|---:|---:|---:|---:|
+| `verifyTIBs199` 串行 | 25,822 | 10,834 | 0 | 215,783,282 |
+| `verifyTIBp199` 默认 | 27,430 | 12,133 | 0 | 215,783,282 |
+| `verifyTIBrepeat199` 默认复跑 | 27,425 | 12,133 | 2 | 215,783,282 |
+
+- 三次均为 `bookmark_hit`，0 次重新编译、0 条开局程序。按完整 `(tick,id)` 配对，24×8 条 `DILLEN_ALGORITHM` 各出现一次，三次的指令数逐条相同，`last_network_day=705181`。串行产物与两份默认线程产物分别逐字节比对，均相同（每份 178,362,860 字节）。证据支持“有重复工作”，不支持“同一命令被重复结算”。
+- [并行迭代](Project-Dillen/src/runtime/semantic_algorithm_executor.cpp#L6489) 发现过期输入时放弃预测；只有重放成功后才向父级计入该块的工作量。`replays` 是成功并入暂存的块数，不是失败次数；`conflicts` 是冲突数。默认线程采样中，已输出的第一层阶段合计 1,382 个成功块、18 次冲突，串行均为 0。[阶段日志](Project-Dillen/src/host/cli_inspector.cpp#L619) 有耗时门槛，父子层相加或直接按 Lua 行数统计指令都不可靠。
+- [消费检查](Project-Dillen/src/runtime/semantic_algorithm_executor.cpp#L1853) 共用一个失败返回值：额度不足、协作取消、检测到过期均可使 Lua 输出 `parent work budget or execution cancelled`。不把这类记录静默过滤，也不能据这一行就判为整笔失败；需核对同小时的 `algorithm=`、日结凭据和持久化结果。复跑未增加调用上限，未改冲突重试策略。
+- 旧跨年反例的单日复核见 [Lua 记录 §23.11](Project-Dillen原生lua桥接备忘录.md#L886)。1941.12.31 SOV 第 9 小时 AI 和第 24 小时日结均通过，但仅第 24 小时日结就约 43.2 秒（并行测试期间的墙钟样本）。这解决的是预算造成的回滚，不是日结速度问题。
+
+### 2026-12-28：玩家绑定与预计算的边界
+
+| 路径 | 原问题与改动 | 核验要求 |
+|---|---|---|
+| [交互绑定](Project-Dillen/lib/interaction/native_interaction_panel.cpp#L1022)、同名头文件、[桌面模型](Project-Dillen/lib/desktop/desktop_model.cpp#L326) | 上下文面板打开时还会对查询调用 `Bind`。改在准备展示目录时用当前 Catalog 绑定；`PublishContext` 从只读计划派生各自的发布状态。缺计划直接报错，不允许临时编译。 | 交互面板和决议查询探针应读到预制计划；不能跨面板复用可变查询结果。`DESKTOP_QUERY_PRELOADED` 是按玩家投影数据，不是编译内容。 |
+| [日期同步](Project-Dillen/lib/map/native/dillen_gui_bridge.cpp#L366)、`dillen_gui_session.hpp`、[原生地图接口](Project-Dillen/lib/map/native/dillen_map_bridge.cpp#L3011) | 直接更换已开 GUI 的书签时，日期目标不能仍显示上一个世界。成功选取后先同步声明的日期，再按同一快照刷新地图、界面；失败不写入日期。 | `DILLEN_SMOKE_BOOKMARK_SWEEP=1` 通过入口逐一切换并回到原日期，对账不重建、零时刻、同一 Catalog、没有累积待处理任务。 |
+| [开局准备](Dillen-Game/country/native/initialization/ai.dsource#L62)、[事件接收表](Dillen-Game/country/native/initialization/event_policy.dsource#L11)、`country/contracts/components/ai_{session,state}.dcomponent` | 在封存前依[内容注册顺序](Dillen-Game/country/native/initialization/ai.dsource#L87)抽取 N−1 组首次复核时间，分别准备 AI 和玩家的候选表。旧逻辑在选择玩家后跳过玩家再抽取；新逻辑令玩家之前的国家取下一条、之后的国家取本条，首个国家不存抽签结果，玩家不占名额。 | 搬迁不增加随机抽取。注册顺序修正与先前按实体 ID 排序不是同一项改动，不能假定各国的首次时间仍相同。玩家绑定后清除临时签、游标和未用的人类候选表；每月允许性仍用当前世界重验。 |
+| [外交预留和激活](Dillen-Game/country/native/initialization/ai.dsource#L144)、[验收](Project-Dillen/tests/assembly_trade_channel_cases.hpp#L122)、`assembly_diplomacy_acceptance.hpp` | 历史只准备方向及反向空记录，不能提前签发核验时间；每个活跃国家另备正反两个空槽，不建立全连接关系。槽无双方字段，未核验、无在途权。[绑定](Dillen-Game/country/native/initialization/ai.dsource#L211) 按实际双方查重，不按是否已核验查重。每个方向只允许一条记录，沿用 `channels::open.trigger`，保留原始在途截止时间，清除未用槽。 | 保证普通玩家绑定不增长实体序号，选定玩家与每个其他活跃国家之间双向唯一，冷门 AI 之间不自动生效。后续因真实提议等玩法造成的建单另计。 |
+
+隔离对照（改为按注册顺序发签以前，补给预热缩为 3 轮，只验证搬迁等价）：1949.10.1 依次取 USA、SAF、FRA、ENG、JAP、CHI、SOV、TIB 为玩家，分别在移动抽签和事件表前后读取 146 个国家 AI 组件及会话状态。排除新增且已经清空的临时字段，8×147 组内容一致。取 USA 时开局准备阶段处理事件和决议各两次，选择玩家不再调用 `interaction_recipients`；未选玩家时的模拟诊断另跑 24 小时。不要把此对照当成六个书签的正式吞吐量。
+
+选国前已发单的反例（1936.1.1，隔离配置）：先由 NEP 向 CHI 发送通行权申请，再绑定任一方。`preSend221` 原先因同一方向有两条记录而触发 `monthly_relations:137 ambiguous diplomatic direction`。`bindPeers221` 与 `bindSender221` 保留同一实体、未答复的提议和 `enroute_until=16950768`，只在绑定时把 `verified_units` 从 −1 更新为 16950600。重发被拒，反向仍独立。历史 GER→ITA 在选国前同样为 −1，选国后才通过核验。这是直接调用专语的回归，不表示开始菜单提供发单入口。
+
+### 2026-12-28：重复工作和重复入账分开核对
+
+| 路径 | 发现和改动 | 复核口径 |
+|---|---|---|
+| [舰队调查](Dillen-Game/scripts/dillen_sea_agents.lua#L66)、[海图](Dillen-Game/scripts/dillen_marine.lua#L50) | 多艘船到少数目标不应为每艘船展开一样的海路。先检查所有反向边及长度，仅在完全对称时从数量更少的一端求距离。恢复原方向后再检查各任务各自的半径。 | 同一缩短预热的 1941 第 56 小时，`agents_sea_links` 从 1,844 次／147,531,118 工作量降至 43 次／2,996,652，包含预测。原 256,000,000 AI 上限保留。扩大上限的隔离诊断不进入正式内容。 |
+| [军官需求](Dillen-Game/units/native/officers.dsource#L257)、[部署](Dillen-Game/units/native/production.dsource)、[自动生产](Dillen-Game/country/native/initialization/lua_production.dsource)、[日结](Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm#L2234) | 除现役名册外，计入已完工待部署的各部件需求。手动部署时排除正在转现役的同一项目；自动部署在完工表换新后刷新。批量完工仍有待部署项时在本批结束时刷新。 | [验收](Project-Dillen/tests/assembly_military_operations_cases.hpp#L303)从静态单位定义独立累计，逐项检查引用唯一性及现役与待部署之和。`offdeploy225` 两个分支待部署需求均为 30→0，手动和按令改装均返回原上级，恢复原存档。 |
+| [共同接收](Dillen-Game/diplomacy/native/annexation.dsource#L533)、[战后整理](Dillen-Game/diplomacy/native/settlement_commands.dsource) | 先归还借调部队，登记剩余可移交部件，再处理接收、解散，最后只刷新真正得到部件的接收者。 | [验收](Project-Dillen/tests/assembly_annex_cleanup_cases.hpp#L151)逐项核对原 65 个下属部件及两个接收国名册。`axsettle226` 在两个受控分支分别移交 16/35、0/35 个编队；没有把整支军队的需求重复加到多个接收国。 |
+| [追加编制](Project-Dillen/src/parser/connector/native_assembly_binding.cpp#L541)、[夹具](Project-Dillen/tests/native_assembly_session_probe.cpp) | 可选引用原来也被强制匹配一次。1941 年推进时，追加编制缺失的将领足以使整次事务回滚。按声明拆分必选与可报告引用；必选仍须唯一命中，可选缺失留有未解析来源，不丢失已创建部件。 | 保留缺人、命中、必选失败、重复装载和重载用例；不按事件、国家或将领编号设例外。 |
+
+缩短预热的海路对照只定位原因；`offdeploy225` 与 `axsettle226` 也使用 3 轮诊断预热。正式构建仍以 258 轮为准。这里不改线程默认值、世界时钟、调度顺序或并行冲突策略。
+
+**正式入口的反例**：以 `--window --headless --smoke` 且环境策略为 `auto` 启动，`coldDenied226` 指向不存在的缓存目录，`absentOpening226` 在内容包已有而开局尚未生成时读取。两者分别报 `Prepared content is required but missing`、`1933.1.1: Prepared bookmark is required but missing`，都没有编译、建世界、跑初始化程序或写入开局。不要把 `native_interaction_panel_probe --assembly` 主动指定的 `pauseAfterInitialProgram` 中间检查点当成正式桌面选剧本。
+
+**串并行对照**：这一组用构建 `official226` 的六份正式开局（内容键 `45d1251e…`），每份，分别使用默认线程和只对测试进程指定 `DILLEN_WORKER_THREADS=1`。打开时钟和 Lua 跟踪，绑定同一玩家；按表列小时分段推进。每个断点按同一顺序读取 146 国的 `lifecycle, stockpiles, daily, startup_production, political_pools, political_leadership, resource_initialization, startup_supplies, projects, officers, ai` 和世界时钟、补给两个组件。对每个组件字段的原始输出计算摘要，按断点、实体与组件类型比较；逐小时对比算法标识和指令数；只在表中所列时刻检查军官名册部件及首都仓别名是否重复。
+
+| 样本（默认／单线程） | 检查时刻 | Lua 调用数 | 算法记录 | 组件记录 |
+|---|---|---:|---|---|
+| 1933 CHI，`sh33_226`／`solo33_226` | 0、8、9、12、13、23、24 | 24,865／23,378 | 192 条逐项相同 | 11,256 对摘要完全相同 |
+| 1933 CHC，`z33_227`／`soloCHC227` | 0、9、13、24、48 | 55,555／53,672 | 384 条逐项相同 | 8,040 对摘要完全相同 |
+| 1936 SOV，`z36_227`／`solo36_227` | 0、9、13、24、48、72、96、120 | 100,884／100,361 | 960 条逐项相同 | 12,864 对摘要完全相同 |
+| 1941 CHI，`z41_227`／`solo41_227` | 0、8、9、12、13、23、24、48 | 378,156／352,605 | 384 条逐项相同 | 12,864 对摘要完全相同 |
+| 1941 GER，`auditAxis228` | 0、8、9、12、13、23、24 | 76,914／76,277 | 192 条逐项相同 | 11,256 对摘要完全相同 |
+| 1944 FRA，`z44_227`／`solo44_228` | 0、8、9、12、13、23、24、48 | 225,277／223,905 | 384 条逐项相同 | 12,864 对摘要完全相同 |
+| 1946 ENG，`z46_227`／`solo46_228` | 0、8、9、12、13、23、24、48 | 159,662／157,945 | 384 条逐项相同 | 12,864 对摘要完全相同 |
+| 1949 USA，`z49_227`／`solo49_228` | 0、8、9、12、13、23、24、48 | 162,393／162,103 | 384 条逐项相同 | 12,864 对摘要完全相同 |
+
+共 408 个游戏小时，3,264 对算法记录和 94,872 对组件摘要。各样本的检查点均无同一部件重复计入、无多个国家同时占用同一首都仓。默认线程确有额外工作，例如 1933 CHI 多 1,291 次 `air_route_step`；CHC 默认线程另有 3 条 `parent work budget or execution cancelled`，SOV 另有 1 条，1941 CHI 另有 4 条、GER 有 1 条，1946 ENG 有 10 条，1949 USA 有 1 条；单线程都为 0。两种线程配置都提交到了各自最后的检查时刻。这不能证明没有冗余，也不能把取消记录算作三次扣账或三次日结回滚。组件对照只覆盖所列公开字段，并非完整存档比对。两种配置可以重复同一缺陷，见下文的更长时间复验。
+
+复现：先在原构建目录完成 Release 的正式开局产品。再运行 [clock_audit.py](Project-Dillen/debug/clock_audit.py)，例如：
+
+```powershell
+python -B -X utf8 Project-Dillen/debug/clock_audit.py --date 1941.12.7 --player CHI --hours 8 9 12 13 23 24 48 --compare-serial
+```
+
+脚本只驱动已构建的正式 CLI，不另编程序、不写游戏目录。它要求内容和日期均命中缓存，由当次 CLI 的组件列表取得所有国家及世界实体，用开局的机制数校验每小时调用集合。小时参数是从开局算起的递增时刻，另固定检查第 0 小时。出现算法失败、时刻空洞、重复部件、重复首都仓、流亡后仍占省池、同一天多次更新、跨日未结外交点或间谍、登陆部队和舰队重复占用、补给未结清或两份结果不一致即返回非零。默认不重跑串行；加 `--compare-serial` 时按顺序启动两次，每次使用同一日期、同一玩家。并行调度会改变试算次数；例如 `auditDay228` 重跑 1933 CHI 时 Lua 变为 24,879／23,378，算法和 11,256 对组件摘要仍相同。
+
+**1941 年区分重复求值与重复落账**：`z41_227` 与 `solo41_227` 的 25,551 次差异中有 23,661 次是 [agents_weather_keys](Dillen-Game/scripts/dillen_agents.lua#L826)。这是按省号求页号、格键的只读函数，不是新建天气实体。该样本额外次数中，第 19 小时占 17,397 次，第 25 小时占 5,604 次；两边均未报告缺口。[执行器](Project-Dillen/src/runtime/semantic_algorithm_executor.cpp#L6490)先查试算是否过期、是否可回放，然后将可用分块按序写回；接收时只消费一次该分块的工作量。试算不适用时原地执行，后续分块还可能退回顺序处理。诊断的 `replays` 表示**接收的写日志**，不是额外执行的国家数；`conflicts` 也不包含所有未采纳试算。外层和内层阶段记录互相包含，不求和。
+
+另做一组独立实验 `ctx41_228`／`ctxone41_228`：保留时钟跟踪，只开 `DILLEN_CONTEXT_PROFILE=1`，关闭逐次 Lua 输出，避免标准错误上的并发混行。1941 CHI 的 0、9、19、25 小时共 6,432 对组件摘要及 200 条算法记录相同。只看 `depth=1`，默认线程记录的冲突分块共 22 个：[移动](Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm#L60) 13、[海空推进](Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm#L1094) 3、[日结](Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm#L8) 6，单线程为 0。该探针只打印冲突阶段或耗时至少 50 毫秒的普通阶段；不能将这些分块与另一轮的额外 Lua 调用逐一等同。
+
+两个进程的第 19 小时都记录到 180 次 `settle_joined_pair`、324 次 `dillen.force.theatre::build`，第 25 小时均记录到 72 次 `build`。这是 [CLI](Project-Dillen/src/host/cli_inspector.cpp#L612) 耗时达到 100 微秒的调用记录，不代表 324 个不同战区。说明重算不只来自并行；参战关系逐对生效也会触发多次战区更新。不能据此将所有更新只做一次，更不能把它们解释为重载整套开局。保留现有战争、战区和调度顺序。
+
+### 2026-12-28：按单位核对消耗、调拨与日末余额
+
+| 观察到的情况 | 修改位置、原因与约束 |
+|---|---|
+| 英军第 21 集团军群的总部旅基础消耗 -0.14，编制需求 -0.22。将负消耗直接当作调拨数会得到 -3.30 的 15 天随行物资；把它改成 0 则会成为免费补给。 | 按本轮确认，增加 [minimum_unit_supplies](Dillen-Game/common/static/definitions/supply.dstatic#L15) 和[必填十进制契约](Dillen-Game/common/static_contracts/static/schemas/supply.ddefschema#L15)，默认 0.05，必须大于 0。[基础属性](Dillen-Game/technology/native/algorithms/unit_attributes.dsource#L966)把初始化、重算和日结三处相同的供给基数计算抽成同一算子；先计入技术再取下限。付费部件在属性已知时也执行同一规则。保留总部旅原始零值、两种学说的合法减免及缺失标志。 |
+| 仅在写入后截断负数会让回国时应转民兵的总部旅失去原判据；把等于下限的旅一律转编，又会误伤原本只有 0.02 的兵种。 | 参考 `OpenHOI3.Sim/Wars/CExile.cs` 的部队自身消耗判据。[付费小计](Dillen-Game/technology/native/algorithms/unit_attributes.dsource#L154)只算一次，写属性前取下限。另存[非正标记](Dillen-Game/country/contracts/components/force_military.dcomponent#L31)，每次刷新先清除；[回国](Dillen-Game/events/exile.dsource#L317)只读已就绪的判据，不从 0.05 倒推。`realFull233` 暴露旧版误判；`exilePositive234` 经 [SIA 受控算例](Project-Dillen/tests/assembly_exile_cases.hpp#L120)确认：修正前为负的总部旅转编且清除旧标记；原值 0.02 的旅保持原类型，付费属性与补给输入均为 0.05；普通步兵和他国部队不误转。 |
+| 只改初始值还会在损耗、转运或部署时产生过小的消耗。 | [需求](Dillen-Game/country/native/initialization/supply_demands.dsource#L285)在普通消耗和战略转移各自完成倍率、实力与舍入后，按实际有数据的单个部件再取下限，合计编制不二次增收。规则在单位遍历外取得。[部署](Dillen-Game/units/native/production.dsource#L1267)按千分原值计算；[生产预览](Dillen-Game/assembly/production/production_figures.dasset#L80)按万分原值显示，仅对已知栏应用；登陆和将领 AI 读同源数据。无燃料需求仍耗油 0。 |
+| 1944.6.22 第 144 小时：所有 10,156 个有类型部件实际都已结算，却有三个未清标志。 | 3 个是运输状态，不是重复编制。原路径把手动卸载与自动抵港混在一起，且延到日界再次要求乘员仍在本国所有且控制的终点。参照 `CTransport.Follow/GetOff`、`CMovement` 和 `CSupplyCarry`：[手动卸载](Dillen-Game/units/native/transport.dsource)及[计划撤销](Dillen-Game/units/native/ai_invasion_orders.dsource)不登记额外调拨。[舰队行进](Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm)与[登陆及空降](Dillen-Game/units/native/sea_air_lifecycle.dsource)调用[共用领取算子](Dillen-Game/country/native/initialization/supply_network.dsource#L4338)。自动抵港在抵达时结海上释放和到港两笔，第一笔凭据留在 `carried.discharged`，重试不重复领取。每次最多转出来源池的可用余额；同池、无本地仓与未知输入分开处理。 |
+| 日末仍有 SLO、GRE、FRA、BUL 等首都省库存为 -0.01，次日贸易会误判缺值。 | [日界库存](Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm#L4051)在叛军处理后按 `CTick` 和 `CStockpile.HoldWithinBounds` 对真实首都省池已存在的 6 种物资及原有资金限制在 0～99,999；只清越界方向已存在的毫位余数，不生成库存、不抵销债务、不处理流亡私仓。**可用库存不是消耗率**：允许实际耗尽，绝不因消耗下限赠送 0.05。 |
+| 1941.12.7 第 341 小时已任命但还未到首次授级日期的日本舰队指挥官导致回滚；1949 年后建国家缺有向关系行。 | [Lua 记录 §23.15](Project-Dillen原生lua桥接备忘录.md#L919)列出容量判据、经验入账和关系矩阵的区别。均在内容侧修复，未为此再次扩大工作量上限。 |
+
+可选的全军检查：`python -B -X utf8 Project-Dillen/debug/clock_audit.py --date 1944.6.22 --player FRA --hours 120 126 129 144 168 --unit-supply-floor 0.05`。仅该选项会在每个检查点重取实际组件清单（编制会增减），逐个检查基数、已知需求、付费与有效属性、转编标记、燃料及携带／卸下的补给。无基数的编制汇总不强加下限。`paid_rates=0` 表示当次没有已生成的付费消耗值，不能代替改装或转编验证。检查完整性用，不用于计时。单次少量余粮、零油耗和事件 OOB 分别见[海运测试](Project-Dillen/tests/assembly_ai_sealift_board_cases.hpp#L372)、[抵达断言](Project-Dillen/tests/desktop_session_scenario.hpp#L1215)及[事件增援](Project-Dillen/tests/assembly_diplomacy_acceptance.hpp#L233)。
+
+### 2026-12-28：六个正式书签、逐时账目与跨系统验收
+
+**复现范围。** 使用同一份 Release 的 `project-dillen.exe`、`Dillen-Game/assembly/game.dsession` 和正式 258 次供给预热。构建目录 `build/frontend-test`，下述本机日志前缀为 `interfaces-`，不提交缓存和存档。内容标识 `aa8350f86e71edc655bca943315400ac3c6b64f77ce82141c99173dfb9231644`。打开 `DILLEN_INITIALIZATION_TRACE=1`。构建阶段用 `--initialize-only`，实局复用 `required`；`--window --headless --smoke` 是隐藏窗口的真实原生渲染，不是纯 CPU 模拟。
+
+| 阶段 | 观察值 | 结论 |
+|---|---|---|
+| 冷生成 `first235.log` | 编译 1 次，共用世界基底 1 次，复用历史不变量 6 次，按日期绑定 6 次，保存并核验 6 份开局；六个日期各运行 67 个不同的初始化入口，同一日期无重复入口。 | [准备](Project-Dillen/src/Initialization_Layer/session_builder.cpp#L686)结束于 `openings_sealed: 6`。并行验收期间共 5,194,132 ms，包含全部日期的真实计算；不是单次玩家入局耗时，不据此宣称性能改善。 |
+| 预热次数 | 按 1933、1936、1941、1944、1946、1949 的顺序，逐程序累计 subjects 为 23,395、23,599、34,653、43,601、28,253、28,193；executions 各多 352。 | 区别来自天气预热 1→96、供给初始两次 1→2、[迭代至收尾](Dillen-Game/country/native/initialization/supply_warmup.dsource#L61) 1→257（256 次推进及 1 次收尾）。subjects 是分阶段合计，不是不同实体的基数；不能把 96 或 257 当作整批对象被重建相同次数。 |
+| 热复验 `official235.log` | 图形输入导出和准备命令分别命中内容，6 次开局命中；后者 30,454 ms 完成。0 次编译、构造世界或运行开局程序。 | 恢复、校验、上传仍有实际成本。缺全部内容的 `noPack235` 和仅缺开局的 `pending235` 均在开窗前失败，即使环境给 `auto` 也不回退编译。 |
+| 正式选国路径 `realOpening235.out` | [切换测试](Project-Dillen/tests/desktop_session_scenario.hpp#L7257)依次选择 1936、1941、1944、1946、1949 和 1933；6 次 `DESKTOP_WORLD select opening_activated`，0 次初始化或保存开局。继续点选部队、设置空军任务、跨过 24 小时并保存。 | [选取](Project-Dillen/src/Initialization_Layer/session_builder.cpp#L797)只接受已准备的书签。区分 `DESKTOP_QUERY_PRELOADED` 的玩家读数，以及测试程序起始时单独执行的错误窗口名、配置验证；后两种不是切剧本编译。 |
+
+**正式局还暴露了冻结清单缺口。** 1941.12.7 第 454 小时，旧 `march41_233.err` 在[登陆发令](Dillen-Game/units/native/ai_invasion_orders.dsource#L522)报告 `invoke_context program is not frozen`，并非预算耗尽。将[已有的三个命令](Dillen-Game/units/native/missions.txt#L16) `ai_invasion_clearance`、`ai_invasion_approach`、`ai_invasion_order` 纳入[根规则集](Dillen-Game/country/native/rulesets/native_world.druleset#L443)，同步包摘要，不在运行中查找或补编。核对静态 `invoke_context`／`context_condition` 2,040 处、430 个不同的字面目标，无漏选；另 81 处动态位置不能仅凭静态核对判定可达。
+
+- [海运回归](Project-Dillen/tests/assembly_ai_sealift_board_cases.hpp#L285)要求实际登船、有计划和当前派单、目标匹配及 AI 控制，拒绝无效派单；再验证[仅 0.01 的余粮](Project-Dillen/tests/assembly_ai_sealift_board_cases.hpp#L372)不会凭消耗下限变成 0.05 的库存。`realFull235.out` 正式装配通过，146 个国家、92 个活动国家、10 个命令样本，包含事件编制、流亡回国和登陆回归。测试用[静态定义](Project-Dillen/tests/fixtures/native_event_session/static/definitions/territory.dstatic#L15)及包摘要补上同一个正值约束；[事件依赖清单](Project-Dillen/tests/native_event_dependencies.hpp)引入真实流亡、服役和释放首都池的算子，不删断言。
+- `march41_235.ship`：JAP 舰队 `0xD1B80F4629DBFD2` 的运输占用在第 453～456 小时保持 194。第 453 小时是到港，第 454 小时已进入 `moving / invasion / approaching`，第 455 小时进度 9，第 456 小时走完一段、下一段进度 4.67。命令已转成有效任务，不要求一次性派单列表继续持有该命令。这个证据不等于登陆成功。
+- `march44_235.ship`：1944.6.22 第 126 小时，ENG 编制 `0x6EDFEA0E7EF96164` 实际交卸和随行物资各 1.20、燃料 0；第 129 小时另两支美军完成交卸，三支均为 `settled_port_delivery` 且无待处理标志。补给基数 0.05，经倍率与舍入后的日消耗 0.08，15 天携行量 1.20，不能把三者当成同一个值。
+- `batches41_235.log`：`clock_audit.py --date 1941.12.7 --player CHI --hours 8 9 23 24 48 --unit-supply-floor 0.05 --compare-serial`。第 9 小时新增 1 个只有基数的部件，到第 23 小时累计 42 个，第 24 小时这 42 个均已结算；第 24 小时新建的 22 个在第 48 小时全部结算。没有以前已知的需求退回未知。含逐部件读数的 118,550 组组件快照及 384 组算法工作量，串行与默认完全相同。
+- 追加三次独立审计（`--hours 24 48 72 --unit-supply-floor 0.05`）：`batches44_235`（FRA）、`batches46_236`（ENG）、`batches49_236`（USA）在第 24／48 小时新出现且只有基数的部件分别为 417／16、16／72、72／16。按实体 ID 追到下一检查点，609 个样本均已获得实际消耗，未删除、未跨两次日界仍待结算、未从已知退回未知。第 72 小时另有 0／14／32 个部件带付费基数；逐项核对基数、有效值和转编标记。三次各记录 576 项算法，最大单次 Lua 工作量分别为 1,032,896、1,092,943、1,038,067；父级拒绝或取消分别 3／4／0 条。复核局与下文串行对照、正式走时统计分开，不重复累计。
+
+**默认线程对照。** 同一书签与玩家，默认进程对照仅设置 `DILLEN_WORKER_THREADS=1` 的进程。六组各取 0/8/9/12/13/23/24/48 小时，另六组取至 24 小时；每个点核对 146×11 个国家组件及世界时钟、供给状态。432 小时的 3,456 个 `(局、tick、算法)` 工作量、144,720 份对应组件输出摘要均相同。默认线程跟踪 1,161,951 条 Lua 调用，串行 1,128,359 条，相差 33,592 条；其中默认有 13 条父预算拒绝或取消，串行为 0。1941 组前 48 小时默认多 22,068 条，其中 `agents_weather_keys` 多 20,228 条。以父算法最终提交、账本和快照为准：有额外求值，不是同数额重复入账；抽样不是全世界逐字节或长期无误证明。没有调整线程、冲突重试及调度策略。
+
 ## 2026-12-25 复现入口与版本核对
 
 本次核对代码及构建配置，**未重新计时或测内存**。下方各节是独立的历史对照，不把更换宿主前的版本、启动耗时、日结耗时和静态画面帧时混为一个基线。
@@ -9,7 +145,7 @@
 | 解析、冻结目录和历史准备 | [会话加载](Project-Dillen/src/Initialization_Layer/session_declaration_loader.cpp#L53) → [准备逻辑](Project-Dillen/src/Initialization_Layer/session_builder.cpp) → [产物存储](Project-Dillen/src/Initialization_Layer/product_store.cpp#L45) | 同一构建、会话和输入；记录 `DILLEN_INITIALIZATION_CACHE` 与 `DILLEN_INITIALIZATION_MODE`。可持久化时 `refresh` 强制重建、`required` 缺产物则失败、`auto` 允许回退、`memory` 不使用持久化缓存。模式不等于实测命中 |
 | 日期世界 | `content.pack`、`history.pack` 与 `world-<摘要>` 为不同产物；[日期世界键](Project-Dillen/src/Initialization_Layer/product_store.cpp#L79) 包括日期、时钟及事件保留策略 | 正式声明未指定 `preview_until`，且 `require_native_binding`、`retain_all_sources`、`retain_events` 都为 `no`。有暂停点或保留策略不同的工具会话不能按正式会话推断缓存行为 |
 | 无窗初始化与运行 | 同一 [正式会话](Dillen-Game/assembly/game.dsession) 和日期，`--initialize-only` 要求无延迟任务，`--no-prompt` 结合命令输入才可验证后续推进 | 分开记录准备、日期装配、开始、小时与日界；除完成 tick 数，还需检查机制 Fault 和业务状态。12 月 21 日的 AI 反例见下文，不能靠时钟仍走判断正常 |
-| 图形准备与桌面 | [构建与启动](Project-Dillen/MAP_PORT_README.md)；当前离线写入和原生读入均为 `DILGL004`，包含图标锚点。下文 `DILGL003` 是当时版本 | 离线打包、首帧前 GL 编译与上传、交互帧耗时分开统计。历史 `build/frontend-test` 为本地构建路径，不是仓库随附的可执行文件或日志 |
+| 图形准备与桌面 | [构建与启动](Project-Dillen/MAP_PORT_README.md)；当前离线写入和原生读入均为 `DILGL005`，包含图标锚点、边界交汇点和占领纹理参数；控制分组变化时可更新边界，不重建地表拓扑。下文 `DILGL003` 是当时版本 | 离线打包、首帧前 GL 编译与上传、交互帧耗时分开统计。历史 `build/frontend-test` 为本地构建路径，不是仓库随附的可执行文件或日志 |
 
 运行时存档格式为 v8；存档、初始化产物和地图包不可互相替代。性能指标与内容缺口分开维护，见[接入进度记录表](Project-Dillen游戏原生内容接入进度记录表.md)。
 

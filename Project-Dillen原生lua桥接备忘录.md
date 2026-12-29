@@ -1,11 +1,11 @@
 # Project-Dillen 原生 Lua 桥接备忘录
 
-2026-12-17 起，2026-12-21 实测，2026-12-25 静态复核 · 路径以仓库根为准。这里的桥接指现有解析、初始化、冻结目录和语义执行器之间的调用契约，不是第二套游戏宿主。文中的“挂载”“入口存在”“规则调用”“实局命中”是四件不同的事。
+2026-12-17 起，2026-12-21 实测，2026-12-30 声明复核 · 路径以仓库根为准。这里的桥接指现有解析、初始化、冻结目录和语义执行器之间的调用契约，不是第二套游戏宿主。文中的“挂载”“入口存在”“规则调用”“实局命中”是四件不同的事。
 
-**当前查法**：接口与调用约束见 §1～5，当前源码行号用 §23.4，历次运行命中用 §23.5，装配与后续修正分看 §23.6～23.8。§6 是早期调用快照，不能拿其分母和最新索引混算。
+**当前查法**：接口与调用约束见 §1～5，当前源码行号用 §23.4，历次运行命中用 §23.5，装配与后续修正分看 §23.6～23.8，本轮新增契约见 §23.9～23.14。§6 是早期调用快照，不能拿其分母和最新索引混算。
 
-- [正式会话](Dillen-Game/assembly/game.dsession) 的 `native_lua` 选取 `scripts/**/*.lua`（74 份），`common/defines.lua` 由另一源层显式选取。不能把 75 份 Lua 源文件都计作国家策略。
-- 对 `Dillen-Game` 下 `.d*` 文件扫描 `script_call = { entry = … }`，按「相对路径、入口名、行号」逐处对照 §23.4：42 个文件、275 处调用、143 个不同入口，未发现缺行或多余位置。复核的是声明，不是 275 次运行成功；没有启用 JEV 或加载模型。
+- [正式会话](Dillen-Game/assembly/game.dsession) 的 `native_lua` 选取 `scripts/**/*.lua`（103 份），`common/defines.lua` 由另一源层显式选取。不能把 104 份 Lua 源文件都计作国家策略。
+- 2026-12-30 对 `Dillen-Game` 的 `.dsource`、`.dalgorithm` 和 `.dasset` 重扫 `script_call = { entry = … }`，按路径、行号和入口逐处核对 §23.4：83 份文件、378 处、216 个不同入口。比 §23.16 当时的范围多 7 处调用、6 个入口，主要涉及生产日账与工业援助分发。运行覆盖与注册数仍按各批日志分别记录，不用声明数推断执行情况；未启用 JEV。
 
 ## 一、架构和决策
 
@@ -48,7 +48,7 @@ script_call = {
 
 ### 执行限额
 
-初始化使用有界内存区（32 MiB）和指令上限；每次执行有额外 8 MiB 的分配上限、100 万工作量上限、48 层传值深度、65536 个输入输出元素和 2 MiB 文本额度。每 64 条 Lua 指令计费，输入/输出也计费，叠加父级算法预算，不是每个调用重新领取一份世界预算。Lua 沙箱只开放受限 base、math、string、table 及上表接口；不开放 os、io、debug、动态加载、转储、可执行文件路径、宿主探针或外部网络。避免把文件“已编译”理解为自动执行其中的任意旧宿主逻辑。
+初始化使用有界内存区（32 MiB）和指令上限；每次执行有额外 8 MiB 的分配上限、200 万工作量上限、48 层传值深度、65536 个输入输出元素和 2 MiB 文本额度。每 64 条 Lua 指令计费，输入/输出也计费，叠加父级算法预算，不是每个调用重新领取一份世界预算。Lua 沙箱只开放受限 base、math、string、table 及上表接口；不开放 os、io、debug、动态加载、转储、可执行文件路径、宿主探针或外部网络。避免把文件“已编译”理解为自动执行其中的任意旧宿主逻辑。
 
 ## 三、JEV 预留的可调用接口
 
@@ -75,11 +75,11 @@ script_call = {
 
 ### 5.2 专语映射和调用时序
 
-- `source_repair = { file = ... line = ... match = "..." replace = "..." }` 是内容按文件和原文行声明的投影修正。只替换唯一匹配并保留原始跨度，缺失或歧义报告，不对全库设拼写别名。保留原始 GBK 文件及本地化；同号事件的后续声明保留独立身份，跨种类歧义在具体调用位置消解。对无证据的条件按缺口处理，不把未解析条件设为真。
+- 2026-12-29 起，原文是唯一的解析输入。删除 `source_repair`、块边界补写和基于加载顺序的重号消解。按原编码修正事件、决议和历史文件，重号事件及其调用使用显式数字 ID，见[编号对照](Project-Dillen游戏原生内容接入进度记录表.md#L276)。旧批次日志中的 `.occurrence.N` 不再是现行调用地址。缺失依赖仍诊断，不把未解析条件设为真。
 - `interaction_metadata` 把 `is_triggered_only`、`fire_only_once`、MTTH、选项、修正谓词及可安全选择的作用域信息写入定义。比如 `flag = { name = province default = yes subject_type = dillen.map.region }` 区分省份事件。选择索引只缩小候选集合，触发、实际选项、提交资格仍在当前世界验证。脚本历史导入和菜单预览都不能替代这层验证。
 - `aggregate = { scope = { ... } reduce = index value = { object = { field = { name = key value = ... } field = { name = value value = ... } } } }` 在同一遍收集映射；非字符串、空键、重复键拒绝，失败不提交。天气按此方法生成分页索引，而非逐个拷贝整张表。初始化程序可声明 `while_eligible_limit = 1024`：对资格为真的程序在初始化世界按次提交，再检查资格；上界到达仍能执行则整体失败。天气的开局预热是 96 次，不是正式游戏每小时重建。
 - `history/provinces/source_layout.dsource` 在 `controller` 的 set 关系声明 `transition_component = dillen.supply.outage transition_field = days`。以当前日期内解析出的实体关系计算从基线起的真实切换，连续相同身份不增加计数，新书签从其自身基线出发。目标必须是已挂组件的整数字段，不允许覆盖另一个来源的写入。`native_state_binding_probe` 覆盖连续大小写异写、越年切换、倒序选择和错误字段。
-- `country/native/initialization/ai.dsource` 在选定玩家后初始化在册主体、初次评审计时和候选。`country/mechanisms/algorithms/ai.dalgorithm` 按本国注册序号错峰分派，先贸易与来信，再依次检查政治、情报、外交、生产、科技和在役部队代理；小时末处理事件选项、清理和易手。玩家国不被自动代理越权接管。日结、移动和作战分别在 `daily.dalgorithm`、`movement.dalgorithm` 和 `combat.dalgorithm` 中消费各自的结果。
+- `country/native/initialization/ai.dsource` 在封存书签前按注册顺序准备 AI 主体和首次评审时间，`event_policy.dsource` 分别准备玩家、AI 的事件及决议候选。选国只消费对应结果，复用同方向外交窗口；资格与评分仍按当前角色和时点计算。`country/mechanisms/algorithms/ai.dalgorithm` 按本国注册序号错峰分派，先贸易与来信，再依次检查政治、情报、外交、生产、科技和在役部队代理；小时末处理事件选项、清理和易手。玩家国不被自动代理越权接管。日结、移动和作战分别在 `daily.dalgorithm`、`movement.dalgorithm` 和 `combat.dalgorithm` 中消费各自的结果。
 - 旧脚本的 `ForeignMinister_EvaluateDecision`、`ForeignMinister_Tick`、`ForeignMinister_Alignment`、`ForeignMinister_CallAlly`、`DiploScore_*`、`PoliticsMinister_Tick`、`IntelligenceMinister_Tick`、`TechMinister_Tick`、`ProductionMinister_Tick` 使用游戏内容内的适配对象。脚本侧暂存的命令是建议，专语按返回结果验证并提交。参考样例中由 C# Sim 计算的部分则由专语、游戏脚本共同实现；不能把它们算作旧 Lua 自带的宿主 API。
 - `common/on_actions.txt` → `common/static_content/on_actions.dsource` → `dillen.events.actions::initialize` 建立索引。实际调用例：`invoke_context = { namespace = dillen.events.actions identity = province target = site roles = { world = { scope_value = world } recipient = { scope_value = winner } source = { scope_value = loser } } inputs = { channel = on_battle_won } }`。国家通道改用 `identity = country`，如政变通道由实际目标国作为主体。按参考 `COnActions.cs` 取声明顺序首个满足条件者，不按表面数字当权重乱抽；缺 ID 明确跳过，绝不造事件。
 
@@ -648,56 +648,97 @@ script_call = {
 - `native-graphics-insurgent41d`：`gui_renderer_smoke --desktop-session Dillen-Game/assembly/game.dsession --opening-country`，启用 `DILLEN_SMOKE_NETWORK`、`DILLEN_SMOKE_NETWORK_AI`、`DILLEN_SMOKE_NETWORK_HOURS` 及 `DILLEN_SMOKE_SCRIPT`（均设为 1，DILLEN_WORKER_THREADS=8，DILLEN_INITIALIZATION_MODE=memory，DILLEN_LUA_TRACE、DILLEN_CLOCK_PROFILE、DILLEN_CONTENT_AUDIT 均为 1）。脚本契约核对未满/恰好门槛、敌对前线与远征派出者、无变更不重发、一个组织在 25 个有效省时积累、第 26 个有效省加入时扩散。随后将两处任务都设为 revolt，临时交给 AI，逐小时检查两个网络的任务与日序。1–23 时均为 build_up（708440），24 时均为 revolt（708441）。不能用首次命令替代日结后的命令，也不能由此断言已实际生成部队。初版 41b 把首次决定当作 24 小时恒值；41c 在结算事件后才还原玩家，触发额外事件阻挡菜单。最终版在完成第 24 小时后、处理计划事件前恢复玩家，实际选择 193904，未自动关窗或跳过门禁；保存 187548990 字节、读回文件哈希，退出码 0。世界重新载入另见 §22。
 - 在 §19.3 的取样上增加 `objectives41b / rising41g / volunteer41j / district41h / insurgent41a`，当前三个声明后缀中共有 275 处直接调用、143 个不同入口。剔除契约区后，日志并集命中 143/143 个名称。新增的六个名称为 `agents_objectives` 和本节、§22 的五个 `resistance_*`。这是**跨版本、含构造初值和显式调用的入口名统计**，不是 275 个位置、151 个已注册导出、全部历史分支或运行性能的验收。
 
-### 23.4 当前调用位置索引（2026-12-25 逐处复核）
+### 23.4 当前调用位置索引（2026-12-30 逐处复核）
 
 §6 为较早快照，参数与规则变化见 §§15–23。以下从当前 Dillen-Game 的 dsource、dalgorithm、dasset 重扫，按位置排序，冒号前为文件内行号。没有在下表重复计算多处使用的同名入口。
 
 | 声明（相对 Dillen-Game） | 行号:入口 |
 | --- | --- |
 | assembly/bindings/province/assets/weather.dasset | 44:weather_view |
+| assembly/government/government_cabinet.dasset | 19:government_cabinet_index |
+| assembly/map/map_effects.dasset | 12:map_strategic_effects |
+| assembly/map/map_goto.dasset | 10:map_goto_search |
+| assembly/map/map_plans.dasset | 26:map_plan_book |
+| assembly/map/map_victory.dasset | 9:map_victory_window |
+| assembly/map/map_victory_alert.dasset | 8:map_victory_window |
 | assembly/map/weather_hover.dasset | 40:weather_view、78:weather_unit_tail |
-| assembly/statistics/air_orders_queries.dasset | 93:airsea_drop_rules |
+| assembly/production/production_ic_queries.dasset | 601:production_aid_distribution |
+| assembly/session/lobby_victory.dasset | 167:map_victory_window |
+| assembly/statistics/air_orders_queries.dasset | 91:airsea_drop_rules |
 | assembly/statistics/battle_retreat.dsource | 596:airsea_worth、596:airsea_worth |
 | assembly/statistics/battle_scores.dasset | 318:airsea_worth |
+| assembly/statistics/military_automation.dsource | 289:land_enemy_entry、399:military_plan_axis、512:military_plan_axis |
+| assembly/statistics/military_orders.dsource | 265:agents_detachment_key |
 | assembly/statistics/military_panel_layout.dasset | 172:airsea_drop_ready |
-| country/mechanisms/algorithms/ai.dalgorithm | 303:ai_dispatch_decisions |
-| country/mechanisms/algorithms/combat.dalgorithm | 1385:land_volley |
-| country/native/initialization/ai.dsource | 43:ai_store_preparation、170:agents_weather_keys、205:ai_evaluate_decisions |
-| country/native/initialization/ai_fleets.dsource | 23:agents_sea_contacts、26:agents_weather_keys、27:agents_weather_keys、37:agents_air_harbours、49:agents_fleets、93:agents_sea_chart、97:agents_sea_blocker、97:agents_weather_keys、97:agents_weather_keys、97:agents_weather_keys、98:agents_weather_keys、106:agents_sea_chart、130:agents_air_harbours、136:agents_sea_chart、153:agents_weather_keys、153:agents_weather_keys、217:agents_weather_keys、252:agents_fleet_service、303:agents_weather_keys、303:agents_weather_keys、367:agents_weather_keys |
-| country/native/initialization/ai_maintenance.dsource | 25:agents_air_briefing、64:agents_air_harbours、85:agents_air、260:agents_air_orders、265:agents_weather_keys、265:agents_weather_keys、269:agents_weather_keys、269:agents_weather_keys、280:agents_weather_keys、280:agents_weather_keys、309:agents_intercept_area、320:agents_air_orders、326:agents_weather_keys、326:agents_weather_keys、359:agents_air_orders、362:agents_weather_keys、362:agents_weather_keys、362:agents_weather_keys、362:agents_weather_keys、364:agents_weather_keys、364:agents_weather_keys、366:agents_weather_keys、366:agents_weather_keys、366:agents_weather_keys、366:agents_weather_keys、368:agents_weather_keys、368:agents_weather_keys、377:agents_weather_keys、377:agents_weather_keys、406:agents_air_orders、411:agents_weather_keys、411:agents_weather_keys、421:agents_weather_keys、421:agents_weather_keys |
+| assembly/statistics/military_reorganization.dsource | 348:agents_detachment_key |
+| country/mechanisms/algorithms/ai.dalgorithm | 380:ai_dispatch_decisions |
+| country/mechanisms/algorithms/combat.dalgorithm | 1387:land_volley |
+| country/native/initialization/ai.dsource | 47:ai_store_preparation、71:agents_weather_keys、87:rebels_country_order、400:ai_evaluate_decisions |
+| country/native/initialization/ai_fleets.dsource | 69:agents_weather_keys、70:agents_weather_keys、86:agents_sea_contacts、89:agents_sea_batches、92:agents_sea_links、93:agents_sea_requests、154:agents_sea_blocker、154:agents_weather_keys、154:agents_weather_keys、154:agents_weather_keys、155:agents_weather_keys、197:agents_fleets、200:agents_sea_batches、203:agents_sea_links、204:agents_sea_requests、222:agents_weather_keys、222:agents_weather_keys、287:agents_weather_keys、326:agents_fleet_service、377:agents_weather_keys、377:agents_weather_keys、442:agents_weather_keys |
+| country/native/initialization/ai_maintenance.dsource | 69:agents_air_briefing、108:agents_air_harbours、129:agents_air、310:agents_air_orders、315:agents_weather_keys、315:agents_weather_keys、319:agents_weather_keys、319:agents_weather_keys、330:agents_weather_keys、330:agents_weather_keys、359:agents_intercept_area、370:agents_air_orders、376:agents_weather_keys、376:agents_weather_keys、409:agents_air_orders、412:agents_weather_keys、412:agents_weather_keys、412:agents_weather_keys、412:agents_weather_keys、414:agents_weather_keys、414:agents_weather_keys、416:agents_weather_keys、416:agents_weather_keys、416:agents_weather_keys、416:agents_weather_keys、418:agents_weather_keys、418:agents_weather_keys、427:agents_weather_keys、427:agents_weather_keys、456:agents_air_orders、461:agents_weather_keys、461:agents_weather_keys、471:agents_weather_keys、471:agents_weather_keys |
 | country/native/initialization/capital_seats.dsource | 36:country_declaration、184:country_relocation |
+| country/native/initialization/convoy_income.dsource | 23:convoy_resource_income |
+| country/native/initialization/economy_details.dsource | 770:production_fund_line、806:production_open_spending、877:production_upkeep_terms、925:production_upkeep_batches、930:production_upkeep_batch、1103:production_close_spending |
 | country/native/initialization/event_actions.dsource | 15:event_action_index |
-| country/native/initialization/event_policy.dsource | 18:interaction_recipients、49:interaction_recipients、139:event_threshold、212:event_expired、223:event_default、255:event_has_weight、267:event_choose、278:event_choose、341:event_expired、352:event_default、385:event_has_weight、397:event_choose、408:event_choose |
-| country/native/initialization/lua_government.dsource | 78:government_start_laws、209:government_laws、230:government_cabinet_window、259:government_cabinet、449:government_politics_task、529:government_mobilization_probe、545:government_border_tags、557:government_border_tags、571:government_mobilization_probe、613:government_mobilization_probe、624:government_mobilization、631:government_mobilization_advance、631:government_mobilization_estimate、836:government_laws、845:government_laws、897:government_sovereignty、942:government_sovereignty、1028:government_intelligence_draw、1041:government_intelligence |
-| country/native/initialization/lua_production.dsource | 334:production_deploy、1039:production_licence、1080:production_licence、1414:production_balance、1764:production_tick、1892:production_underground |
+| country/native/initialization/event_policy.dsource | 17:interaction_recipients、54:interaction_recipients、169:event_threshold、267:event_expired、278:event_default、294:event_has_weight、306:event_choose、317:event_choose、380:event_expired、391:event_default、424:event_has_weight、436:event_choose、447:event_choose |
+| country/native/initialization/lua_government.dsource | 78:government_start_laws、209:government_laws、230:government_cabinet_window、259:government_cabinet、449:government_politics_task、529:government_mobilization_probe、545:government_border_tags、557:government_border_tags、571:government_mobilization_probe、613:government_mobilization_probe、624:government_mobilization、631:government_mobilization_estimate、631:government_mobilization_advance、836:government_laws、845:government_laws、897:government_sovereignty、942:government_sovereignty、1028:government_intelligence_draw、1041:government_intelligence |
+| country/native/initialization/lua_production.dsource | 340:production_deploy、1047:production_licence、1088:production_licence、1422:production_balance、1829:production_tick、1957:production_underground |
 | country/native/initialization/lua_research.dsource | 59:ai_research_budget、131:ai_research_plan |
-| country/native/initialization/lua_strategy.dsource | 22:strategy_declaration、143:strategy_recheck、199:strategy_prune、222:strategy_walk |
+| country/native/initialization/lua_strategy.dsource | 22:strategy_declaration、143:strategy_recheck、239:strategy_prune、262:strategy_walk |
 | country/native/initialization/political_pools.dsource | 343:government_unity_day、830:threat_mission |
-| country/native/initialization/strategy_ratings.dsource | 16:strategy_revisions、41:strategy_prepare、105:strategy_atlas、105:strategy_frontier、120:strategy_rank |
-| country/native/initialization/supply_sources.dsource | 31:economy_oil_ledger、548:province_garrisons、873:strategic_resources |
+| country/native/initialization/start_technology.dsource | 117:start_technology_buy |
+| country/native/initialization/strategy_ratings.dsource | 19:strategy_revisions、48:strategy_prepare、132:strategy_frontier、132:strategy_atlas、147:strategy_rank |
+| country/native/initialization/supply_convoys.dsource | 192:agents_weather_keys |
+| country/native/initialization/supply_sources.dsource | 31:economy_oil_ledger、1076:province_garrisons、1414:strategic_resources |
 | country/native/initialization/tribute.dsource | 75:tribute_route |
+| country/native/initialization/victory.dsource | 26:victory_opening、63:victory_selection_valid、87:victory_select、112:victory_daily |
 | country/native/initialization/weather.dsource | 197:weather_addresses、237:weather_start、259:weather_load、273:weather_inputs、320:weather_batches、326:weather_step、347:weather_tile、433:weather_tile |
-| country/native/occupation_intelligence_rebels.dsource | 51:resistance_target、75:resistance_rising、340:resistance_level |
+| country/native/occupation_intelligence_province.dsource | 393:province_intel_pass、423:agents_weather_keys、445:province_intel_pass |
+| country/native/occupation_intelligence_rebels.dsource | 67:resistance_target、91:resistance_rising、351:resistance_level |
 | country/native/occupation_intelligence_runtime.dsource | 446:resistance_growth、468:resistance_growth、490:resistance_level、861:resistance_level |
-| country/native/occupation_intelligence_underground.dsource | 612:resistance_level |
-| diplomacy/native/economic_actions.dsource | 1288:diplomacy_optional_score、1678:diplomacy_optional_score、1978:diplomacy_automated_trades |
-| diplomacy/native/faction_actions.dsource | 1414:diplomacy_optional_score |
-| diplomacy/native/lua_foreign.dsource | 47:foreign_minister_turn、67:foreign_war_sources、178:foreign_desperation、184:foreign_pressure_front、252:foreign_desperation、258:foreign_pressure_front、307:foreign_call_ally、407:foreign_proposal_sources、530:foreign_opinion_plan、577:foreign_proposal、1308:foreign_alignment、1644:foreign_trade_needed、1651:foreign_trade_orders、1671:foreign_trade_balances、1997:foreign_trade_orders |
+| country/native/occupation_intelligence_underground.dsource | 83:rebels_faction_order、712:resistance_level |
+| country/native/rebel_lifecycle.dsource | 224:rebels_country_order、249:rebels_held_order、348:rebels_choose、551:rebels_faction_order、619:rebels_month_due |
+| country/native/rebel_succession.dsource | 98:rebels_choose、176:rebels_choose |
+| diplomacy/native/annexation.dsource | 138:rebels_faction_order、205:resistance_target、281:airsea_area_order、484:diplomacy_capital_distance、626:rebels_country_order |
+| diplomacy/native/economic_actions.dsource | 1320:diplomacy_optional_score、1711:diplomacy_optional_score、2012:diplomacy_automated_trades |
+| diplomacy/native/faction_actions.dsource | 1453:diplomacy_optional_score |
+| diplomacy/native/lend_lease.dsource | 27:production_aid_distribution |
+| diplomacy/native/lua_foreign.dsource | 58:foreign_minister_turn、78:foreign_war_sources、194:foreign_desperation、200:foreign_pressure_front、268:foreign_desperation、274:foreign_pressure_front、323:foreign_call_ally、423:foreign_proposal_sources、546:foreign_opinion_plan、593:foreign_proposal、1332:foreign_alignment、1796:foreign_trade_needed、1803:foreign_trade_orders、1823:foreign_trade_balances、2110:foreign_trade_orders |
 | diplomacy/native/monthly_relations.dsource | 18:opening_relations、91:opening_presence、136:monthly_relations |
-| diplomacy/native/offer_ai.dsource | 1570:diplomacy_offer_score、1887:diplomacy_optional_score、2175:diplomacy_offer_score、3021:diplomacy_offer_score、3289:diplomacy_offer_score、3372:diplomacy_optional_score、3765:diplomacy_offer_score、3785:diplomacy_offer_score、3940:diplomacy_offer_score、4050:diplomacy_optional_score、4489:diplomacy_capital_distance、4918:diplomacy_offer_score、5069:diplomacy_optional_score |
+| diplomacy/native/offer_ai.dsource | 1583:diplomacy_offer_score、1900:diplomacy_optional_score、2189:diplomacy_offer_score、2959:diplomacy_capital_distance、3046:diplomacy_offer_score、3314:diplomacy_offer_score、3397:diplomacy_optional_score、3791:diplomacy_offer_score、3811:diplomacy_offer_score、3966:diplomacy_offer_score、4076:diplomacy_optional_score、4515:diplomacy_capital_distance、4944:diplomacy_offer_score、5095:diplomacy_optional_score |
 | diplomacy/native/threat_projection.dsource | 4595:threat_to_all |
-| diplomacy/native/war_actions.dsource | 1469:diplomacy_offer_score、1495:diplomacy_offer_score |
-| units/native/agent_orders.dsource | 39:resistance_orders、155:agents_objectives、295:agents_service_districts、359:agents_orphans、449:agents_organise、604:agents_march、991:agents_line、1047:agents_contact、1198:agents_weather_keys、1831:agents_assault、1957:agents_front、2125:agents_weather_keys、2146:agents_loss、2240:agents_response |
+| diplomacy/native/war_actions.dsource | 1477:diplomacy_offer_score、1503:diplomacy_offer_score |
+| events/exile.dsource | 128:rebels_country_order |
+| units/native/agent_orders.dsource | 39:resistance_orders、155:agents_objectives、187:theatre_supply、326:agents_orphans、417:agents_organise、588:agents_march、1007:agents_line、1077:agents_contact、1232:agents_weather_keys、1861:agents_assault、1984:agents_front、2150:agents_weather_keys、2170:agents_loss、2264:agents_response |
+| units/native/ai_commander_pass.dsource | 116:land_weather_keys、174:ai_commander_pass |
+| units/native/ai_expeditions.dsource | 27:plan_expeditions |
+| units/native/ai_invasion.dsource | 30:invasion_participants、86:invasion_sector、139:invasion_orders、141:invasion_batches、143:invasion_route_row、143:agents_sea_requests、161:invasion_departures |
+| units/native/ai_invasion_units.dsource | 129:ai_invasion_prepare、238:ai_invasion_roster、243:ai_invasion_units |
+| units/native/ai_paradrops.dsource | 58:agents_airborne、171:agents_paradrops |
+| units/native/ai_plan_stance.dsource | 30:ai_plan_stance_review、89:ai_plan_stance_update、115:ai_plan_stance_sides、244:ai_plan_stance_batches、251:ai_plan_stance_value |
+| units/native/ai_recall.dsource | 61:plan_recall_review、255:recall_routes、345:plan_recall |
+| units/native/ai_sealift.dsource | 30:sealift_orders、120:sealift_pair、125:sealift_harbor |
+| units/native/ai_sealift_board.dsource | 311:ai_sealift_board |
+| units/native/ai_sealift_gather.dsource | 161:ai_sealift_gather、209:ai_sealift_gather_head |
+| units/native/ai_theatre_balance.dsource | 42:ai_theatre_balance |
 | units/native/combat.dsource | 105:land_command_effects、854:land_casualties、1123:land_stacking、1192:land_weather_keys、1207:land_combat_weather、1861:land_tactics_pick、1914:land_tactics_pick |
-| units/native/commander_growth.dsource | 132:land_weather_keys、177:commander_trait_count、228:commander_trait_count、384:land_command_reach、658:land_leader_gain、710:land_experience_enemy、751:land_experience_gain |
-| units/native/missions.dsource | 52:agents_weather_keys、58:airsea_flight_allowed、138:air_route_step、224:air_route_step、314:air_route_step、540:air_route_step、783:air_route_step、939:air_route_step、1221:airsea_target_ids、1244:airsea_drop_rules、1247:airsea_drop_rules、1252:airsea_drop_ready、1385:air_route_step、1520:airsea_drop_rules、1576:airsea_area_contains、1615:airsea_pick_corridor、1758:airsea_area_order、1906:airsea_arrival_allowed、2138:airsea_fit、2163:agents_weather_keys、2292:airsea_bomb_target、2320:airsea_bomb_target、2363:airsea_bomb_target、2393:airsea_bomb_target、2471:airsea_bomb_target、2503:airsea_bomb_target、2530:airsea_bomb_target、2558:airsea_bomb_target、2626:airsea_drop_ready、2877:air_route_step、2949:air_route_step、3255:airsea_target_ids、3348:airsea_can_land、3919:airsea_drop_ready |
-| units/native/movement.dsource | 683:land_enemy_entry |
-| units/native/production.dsource | 1106:production_commander |
+| units/native/commander_growth.dsource | 72:land_leader_gain、144:land_weather_keys、189:commander_trait_count、240:commander_trait_count、396:land_command_reach、670:land_leader_gain、722:land_experience_enemy、763:land_experience_gain |
+| units/native/delegated_area.dsource | 85:delegated_area |
+| units/native/missions.dsource | 58:agents_weather_keys、64:airsea_flight_allowed、213:air_route_step、317:air_route_step、408:air_route_step、659:air_route_step、927:air_route_step、1095:air_route_step、1378:airsea_target_ids、1401:airsea_drop_rules、1404:airsea_drop_rules、1409:airsea_drop_ready、1542:air_route_step、1677:airsea_drop_rules、1733:airsea_area_contains、1772:airsea_pick_corridor、1915:airsea_area_order、2063:airsea_arrival_allowed、2295:airsea_fit、2320:agents_weather_keys、2449:airsea_bomb_target、2477:airsea_bomb_target、2520:airsea_bomb_target、2550:airsea_bomb_target、2628:airsea_bomb_target、2660:airsea_bomb_target、2687:airsea_bomb_target、2715:airsea_bomb_target、2783:airsea_drop_ready、3034:air_route_step、3106:air_route_step、3441:airsea_target_ids、3534:airsea_can_land、4125:airsea_drop_ready |
+| units/native/movement.dsource | 697:land_enemy_entry |
+| units/native/plan_aircraft.dsource | 65:plan_aircraft_distribute、268:plan_aircraft_sides、339:plan_aircraft_update、368:plan_aircraft_origins、372:agents_air_harbours |
+| units/native/plan_armies.dsource | 68:plan_armies |
+| units/native/plan_fleets.dsource | 48:plan_aircraft_sides、69:plan_fleet_paths、100:plan_fleet_distribute、121:plan_fleet_port |
+| units/native/plan_powers.dsource | 102:plan_powers |
+| units/native/plan_territory.dsource | 23:plan_territory_measure |
+| units/native/production.dsource | 1417:production_commander |
 | units/native/regroup.dsource | 97:agents_detachment_key |
-| units/native/sea_air_combat.dsource | 52:airsea_fit、107:airsea_fit、176:airsea_contact、358:commander_trait_count、400:airsea_command、714:agents_weather_keys、719:airsea_conditions、773:agents_weather_keys、775:airsea_watch、3431:airsea_raid、3647:agents_weather_keys、3743:agents_weather_keys、3828:airsea_repair、4350:airsea_bomb_hour、5178:airsea_duty |
-| units/native/sea_air_lifecycle.dsource | 343:airsea_exchange、508:airsea_worn、892:airsea_contact、1008:airsea_drop_rules、1020:airsea_drop_rules、1061:airsea_drop_rules、1090:airsea_drop_rules、1401:airsea_drop_rules、1474:airsea_landing_modifiers、1513:airsea_landing_modifiers、1734:airsea_can_land、1979:airsea_can_land、2020:airsea_can_land、2085:airsea_landing_hour、2352:airsea_can_land |
+| units/native/sea_air_combat.dsource | 52:airsea_fit、107:airsea_fit、176:airsea_contact、358:commander_trait_count、400:airsea_command、736:agents_weather_keys、741:airsea_conditions、795:agents_weather_keys、797:airsea_watch、1467:airsea_fit、3701:airsea_raid、3941:agents_weather_keys、4037:agents_weather_keys、4122:airsea_repair、4644:airsea_bomb_hour、5476:airsea_duty、6059:airsea_command_bonus |
+| units/native/sea_air_lifecycle.dsource | 406:airsea_contact、579:airsea_patrol_order、738:airsea_exchange、904:airsea_worn、1290:airsea_drop_rules、1302:airsea_drop_rules、1343:airsea_drop_rules、1372:airsea_drop_rules、1450:airsea_drop_rules、1523:airsea_landing_modifiers、1562:airsea_landing_modifiers、1783:airsea_can_land、2028:airsea_can_land、2069:airsea_can_land、2134:airsea_landing_hour、2404:airsea_can_land |
+| units/native/theatre_partition.dsource | 170:theatre_prepare、258:theatre_supply、269:theatre_supply、275:theatre_partition、280:theatre_layout、285:theatre_nearest、301:agents_weather_keys、340:agents_weather_keys |
+| units/native/theatre_sort.dsource | 70:theatre_sort |
 
-下表每个名称只取一份非契约区命中日志，补入 insurgent41d；数字是该份日志的成功行数，含缓存命中与预览，不是成功结算次数。日志路径为 build/frontend-test/native-graphics-〈用例〉.err。名称相同的调用点不会被虚构为可以从该日志区分。
+下表为 12 月 21 日历史口径，未包含 §23.9 的新接口；每个名称只取一份非契约区命中日志，补入 insurgent41d；数字是该份日志的成功行数，含缓存命中与预览，不是成功结算次数。日志路径为 build/frontend-test/native-graphics-〈用例〉.err。名称相同的调用点不会被虚构为可以从该日志区分。
 
 | 用例 | 入口 × 成功行数 |
 | --- | --- |
@@ -765,3 +806,228 @@ script_call = {
 
 - 对照 `OpenHOI3.Sim/Politics/CPolitics.cs:21`、`CMinisterPosts.cs:15,55,96`。开局按日期建名册，不覆盖已占职位；空职从符合任职条件者中优先选执政意识形态者。旧 `country/native/initialization/political_producers.dsource:411` 仅在缺少 ruling_ideology 时才检查内阁，漏掉了既有意识形态但未任命的国家。现在缺该字段或十职任一空缺时进入既有 `review_cabinet`。保留原本空缺意识形态才由元首推导的限制。资格、同党、同组与顺序仍走 `government_cabinet_window → government_cabinet → install_ministers`，不得按 INO 或其他标签写入任命。
 - §23.6 的完整验收发生在这一修正之前。修正后以正式 `project-dillen.exe --session Dillen-Game/assembly/game.dsession --date 1936.1.1 --no-prompt` 重新初始化，按 `list relations` 的十职出边解引用 `dillen.person.identity.source_id`（`native-graphics-cabinet36a.out/.err`；关系表在管道中处理，不写全表）。实查 INO BEL CHI GER SOV ENG USA JAP FRA ARG CUB CGX 各职持有人不超过一位，元首依次 577001、15001、52002、1、4001、1001、6001、5001、2001、35001、33001、502002。INO 十职为 577001–577010；CGX 仍有两空职。取得元首不等于拥有政府类型、国家历史或部队文件。未据此宣称重跑全部装配。
+
+### 23.9 2026-12-26 接线增量
+
+本节只记录本轮新增或改变了输入口径的调用。相对路径从 `Dillen-Game/` 起，声明行号由 §23.4 逐处列出。策略模块仍由现有前端接收，初始化时装载到冻结脚本目录；`*.entry.lua` 自行发布，`dillen_government`、`dillen_rebels` 经 `scripts/dillen.entry.lua` 发布。执行器传参数值、收结果；没有 Lua 直接写世界或再开一条运行时装载路径。没有启用 JEV、Laya 或 Python 虚拟环境。
+
+| 脚本入口与返回类型 | 参数来源与实际用途 | 使用结果和边界 |
+| --- | --- | --- |
+| `dillen_government.lua` · `government_cabinet_index → object` | `government_cabinet.dasset` 给出本国名册、已移除人物及候选实体的历史编号和稳定引用键。 | 返回按人物引用索引的名册顺位，不假定部长编号连续。名单与当前任命分别发布；`dillen.assembly.cabinet::choose` 仍在提交时检查国家、日期、党派、职务、现任与是否可更换，Lua 索引不授权。 |
+| `map_tools.entry.lua` · `map_goto_search → object` | `map_goto.dasset` 传搜索输入、原生省名行和改名记录。 | 按当前显示名匹配并给出定位行；选中后走已有地图聚焦。不是在脚本内解析地形文件。 |
+| 同上 · `map_strategic_effects → object` | `map_effects.dasset` 传国家、阵营、修正顺序及已求值的触发分项。 | 生成 `rows/values/details`，含取反、逻辑组和 OR 的进度。分项由声明显式请求；不会绕过真正的 `potential`、`trigger` 或改写效果。 |
+| `map_plans.entry.lua` · `map_plan_book → object` | `map_plans.dasset` 给出玩家、计划、显隐、编辑状态、`theater/bp_settings.txt` 选项、已有对象及拾取省份。 | 回传列表、选中状态、可执行操作和图标层。创建、改名、删除与省中心插图标只改变本地计划状态，不是下达部队命令。 |
+| `map_victory.entry.lua` · `map_victory_window → object` | `map_victory.dasset` 给出年份、玩家、国家和阵营、控制权、叛军、区域、胜利目标、选择种子。 | 列出目标及满足情况，处理年份、NOT、OR 和范围；不是逐日胜利记录或终局结算。 |
+| `dillen_rebels.lua` · `rebels_country_order → list` | `rebel_lifecycle.dsource` 用国家登记顺位和标签准备日检。 | 给出稳定遍历次序，不替世界随机源掷骰。 |
+| 同上 · `rebels_held_order → object` | 同文件传国家顺位、日号、已玩时长及持有省份的风险快照。 | 按省号排检定顺序，给出阈值、范围及待核项；过期或无来源的风险不作成功。 |
+| 同上 · `rebels_choose → object` | 三处：`rebel_lifecycle.dsource` 的日检、`rebel_succession.dsource` 的前置资格及执行。输入为起义类型、显式请求、所有者、控制者、建筑、候选独立国和既有派系。 | 选择类型、独立目标和可复用派系；不确定的独立对象、缺派系顺序和无合适类型分开返回。实际建军、移交和收回由相应世界事务处理。 |
+| 同上 · `rebels_faction_order → list` | `rebel_lifecycle.dsource` 传派系建立序号。 | 按顺序逐个处理月检，无须猜测实体 ID 的先后。 |
+| 同上 · `rebels_month_due → boolean` | 同文件给候选省、实际占领记录、日历月长、延迟月数与当前时刻。 | 按日历判断是否到期；记录不齐不能触发接替。 |
+
+**海运口径变化**：`supply_network.dsource` 将当天实际交割且日号一致的航程写入 `dillen.country.convoys.daily_transfers`，不把开局预热当作正式日收入。航线维护、撤线、补船不追改已发生的交割。原油账 `economy_oil_ledger`、`economic_actions.dsource` 和 `lua_foreign.dsource` 的贸易估算、`lua_government.dsource` 的资源账和 `lua_production.dsource` 的生产收支读取该日流水。生产的运输船需求仍读在册航线、船只及配额；不能用航线数量冒充货物到账次数。
+
+### 23.10 2026-12-27 补齐的调用与验收边界
+
+以下均走同一前端、初始化和冻结入口。路径在 §23.4；一处声明可能执行多次，表中返回值供声明消费，Lua 不直接改世界。与 §23.9 的 290 处快照相比，新增 44 个直接入口名，`agents_service_districts` 不再是直接调用点。并未开启 JEV。
+
+| 实现文件 · 入口 → 返回 | 调用条件、输入 | 结果与写入方 |
+| --- | --- | --- |
+| `dillen_start_technology.lua` · `start_technology_buy → object` | `start_technology.dsource` 在开局 prepare 后逐国传历史科技、预算、书签和按原始文件名／定义顺序排列的科技表。 | 返回增购及凭据；显式历史优先，无预算不购买，无法求值的凭据不算购买成功。finish 释放本批公共输入。 |
+| `dillen_production.lua` · `production_fund_line → object` | `economy_details.dsource` 每笔实际投资给出当前池、可用额和初始免费额度（Q15）、行价及千分余量。 | 回传新余额、扣款及可投资进度。声明按队列顺位记账，不再次扣整国资源；跨日保留千分余量。 |
+| `dillen_convoy_income.lua` · `convoy_resource_income → object` | `convoy_income.dsource` 在分配船只之前传入国家账户、日号、当日回单和贸易交付。 | 聚合实际到岸与贸易入账，按登记顺序判断当日可见性，不以已签约代替已交割，过期、偿债及进贡不混入贸易。 |
+| `map_victory.entry.lua` · `victory_opening → object` | `victory.dsource` 在世界随机源就绪后传目标、日号及种子。 | 按阵营选定目标，建立 `dillen.world.victory.state` 的 chosen、dates、held、totals 和胜利门槛。 |
+| 同上 · `victory_selection_valid → boolean` | 开始前，权威谓词先核验领袖及时间；传 choices、目标全集和当前账本。 | 拒绝跨阵营、重复、非连续列表或未知键；不写世界。 |
+| 同上 · `victory_select → object` | 开局领袖确认时传相同输入和种子。 | 再校验，超额按种子裁减、不足从同阵营补足；由 select 只改所选阵营。 |
+| 同上 · `victory_daily → object` | 日结尾按实际日号、绝对小时、目标、控制与阵营状态和旧账本求值。 | 返回当日持有、取得时刻、合计及终局记录；日结回滚时不得把中间值当作已发布。 |
+| `dillen_province_intel.lua` · `province_intel_pass → object` | `occupation_intelligence_province.dsource` 以 stations 模式准备雷达台站与覆盖单元，observe 模式传观察方、实际控制及来源记录。 | 前者返回 active/applied/cells，后者回 retained/radar。开局、日界和小时观察分别走声明；`level_1` 至 `level_9` 为共享查询门禁，撤权后不得沿用旧可见性。 |
+| `dillen_airsea.lua` · `airsea_patrol_order → list` | `sea_air_lifecycle.dsource` 巡逻时传候选舰队。 | 返回有序候选，声明检查敌我、位置、可见性和撤退，维护 shadow_target 及跟踪通知，不能凭排序直接开战。 |
+| `military_automation.entry.lua` · `military_plan_axis → object` | `military_automation.dsource` 预检及执行 Shift 右键轴线，传起终点、地图、通行、战争与可见性。 | 返回 found 与有序 path。找不到合法路径不写目标；不是普通右键行军。 |
+| `theatre_partition.entry.lua` · `theatre_prepare → object` | `theatre_partition.dsource` 在建立、重划或保留模式下给出行动国、战区、持有地区和已过时间。 | 整理候选与旧区划输入；无有效战区不能凭空生成军队。 |
+| 同上 · `theatre_supply → list` | `theatre_partition.dsource` 两处和 `agent_orders.dsource` 传省份及其补给范围。 | 统一整理省份的服务区输入，前线规划和辖区读取同一口径，不替换实际配送。 |
+| 同上 · `theatre_partition → object` | 准备完成后给 `frame`、`plans` 及上一份 `dillen.force.theatre_state.coverage`。 | 按建立／重划规则给出辖区和后续工作项；`coverage` 用实际获辖区的总部引用键集合，新增或移除总部时等待补齐，状态为 `waiting`、`ready` 或 `stable`。缺编占位总部不算获辖区。 |
+| 同上 · `theatre_layout → list` | 传片区、建区标志及可选战区。 | 返回分区排列，不按界面行号猜归属。 |
+| 同上 · `theatre_nearest → list` | 传锚点和待分配省份。 | 计算距离候选，交还区划程序；没有合法锚点时不假设首都。 |
+| `dillen_plan_territory.lua` · `plan_territory_measure → object` | `plan_territory.dsource` 按控制方提供实际省份、设施现值、道路、工厂、海岸和要塞权重。 | 产生区域属性和守备估值，按观察时刻写 plan_territory，不用国家领土总量替代控制区。 |
+| `dillen_plan_armies.lua` · `plan_armies → object` | `plan_armies.dsource` 给单位、隶属与实装型号；开局 catalog 提供陆军装备定义。 | 返回 `by_head`、`by_province`、`by_unit`；最后一项以单位引用为键，保留未加防御工事系数的本部战力。兵力、组织、行军、工事与归属按当前部队计算，不拿全国最高科技替代旧装备。 |
+| `dillen_plan_powers.lua` · `plan_powers → object` | `plan_powers.dsource` 在 survey 后给行动国、战区、受控地域、邻国关系、互不侵犯起点、战争与军力。 | 按战区产生双方力量、师旅数、需求、辖区关注集合、`regional_need`、`land_routes` 及是否发布；有运力时另给 `lift` 的逐区海运需求；由 assess 经 `dillen.assembly.theatre::set_plan` 更新，不代替玩家操作。 |
+| `dillen_plan_powers.lua` · `plan_expeditions → object` | `ai_expeditions.dsource` 在非玩家军队完整分派、航空更新前，传入行动国、玩家、有效战区及关注补给区、陆军编制、实控与目的地、原出借人、交战／宗主／阵营、盟友请求与玩家边界。 | 按 `CAiExpeditions`、`CFrontSearch`、`CTheatreSort` 返回编制引用键→接收国标识；`dillen.ai.expeditions::dispatch` 在当前事务解隶、转移及清理借调记录，不通过普通外交提议，不为玩家自动出借或擅自取回其派出部队。 |
+| `dillen_plan_aircraft.lua` · `plan_aircraft_sides → object` | `plan_aircraft.dsource` 提供行动国、友方、对立方、未宣战关系和目标集。 | 返回本轮涉及的阵营与目标范围，不向 Lua 投入全世界所有飞机。 |
+| 同上 · `plan_aircraft_origins → object` | `units/native/plan_aircraft.dsource:369` 传 `fleets_by_owner` 的分组，按 `routeOrigin` 去重，返回 `{来源键: {id}}`。 | `:367` 对来源表调用 `agents_air_harbours`（`map=yes`）；同一批内同起点只求一次距离。不把不同舰队当成同一支舰队。 |
+| 同上 · `plan_aircraft_update → object` | `:339` 传战区、所属国、编队及上一步生成的 `routes`。`dillen_marine.lua` 区分当前位置与母港，原地距离为零。 | 输出覆盖和有符号缺口；交给 `set_plan_forces` 更新变化项，评分不直接建队。 |
+| 同上 · `plan_aircraft_distribute → list` | `plan_aircraft.dsource` 的 `dillen.ai.aircraft::distribute(country; world)` 在 AI 分派阶段传入首都、战区与前线、机群、归属、可选上级及分项缺额。 | 按 `CAirDistribution`，先收回首都机群；跨区要求净收益严格大于 1，保留战术轰炸机例外。返回 `{unit,head}` 列表，分派逐项复核 `dillen.force.commands::reparent`，不改玩家未委托部队。 |
+| `dillen_ai_paradrops.lua` · `agents_airborne → boolean` | `ai_paradrops.dsource` 的 `dillen.ai.paradrops::airborne` 按师传入 `{count,parts}`，各项含种类、软度和可空降性。 | 数目、种类、软度、伞兵及空降资格均满足才通过；不能以普通轻步兵替代缺失的 `paratrooper_brigade`。 |
+| 同上 · `agents_paradrops → list` | `agent_orders.dsource` 的有效总部在完整、战时、委托分派中调用 `plan_paradrops`；`ai_paradrops.dsource` 传 `{flights,home,enemies}`，含已载乘员、同场待命部队、航程与弱防港信息。 | 按 `CWeakEnemyPorts`、`CParadropPlanner` 去重并返回 `{flight,army,embark,province,hours}`；内容层复核上下级及航程，按需装机，再提交空降任务。失败只尝试卸下本次新装的乘员。 |
+| `dillen_delegated_area.lua` · `delegated_area → object` | `delegated_area.dsource` 在玩家委托下级司令部并要求重建时传司令部、位置、目标、原区域、通行与友敌及陆路网络。 | 返回去重的省份键列表 `area`，由装配用省份注册表解析为引用，写入该司令部的计划。无目标时返回空列表，不扩展为全国授权。 |
+| `dillen_ai_commander_pass.lua` · `ai_commander_pass → list` | `ai_commander_pass.dsource` 在 `assign` 和 `promote` 各调用一次，传 `{action,posts,officers,units,traits}`，含岗位、在任、军种、等级、特性和编制。 | 按 `CLeaderPass` 或 `CLeaderPromotion` 给出单位、将领及需要晋升的等级；声明再核权限，走既有任命或逐级晋升，不能给玩家强制换人。 |
+| `dillen_ai_plan_stance.lua` · `ai_plan_stance_review → object` | `ai_plan_stance.dsource` 传钟点、国家时差、交战方、未宣战敌人、各总部位置和计划、边境、覆盖率及战力。 | 返回 `plans` 和 `survey`，和平准备、战时门槛及已稳定计划的定时复核分开。 |
+| 同上 · `ai_plan_stance_sides → object` | 战力调查获准后传标签、战争、友军、共同参战者、敌军和相邻关系。 | 返回国家名册、友方及敌方，避免将同一参战国重复计入。 |
+| 同上 · `ai_plan_stance_batches → list` | 以 `parts` 数量与 `lent`、`waiting` 各组长度划分现役、借调和待编装备。 | 分批送入战力估值；不改编队或生产队列。 |
+| 同上 · `ai_plan_stance_value → integer` | 每批传兵种、科技、其他军种权重和对应的现役、借调、待编部件。 | 返回战力，无法证明的编制用未知值阻止该分支的降档，不作零战力。 |
+| 同上 · `ai_plan_stance_update → object` | 传 `review` 和需复核时的双方估值。 | 返回按总部索引的姿态和预备队更新；再验当前计划与权限，由 `dillen.assembly.theatre::set_plan` 等命令落地。 |
+| `dillen_plan_fleets.lua` · `plan_fleet_paths → list` | `plan_fleets.dsource` 复用 `plan_aircraft_sides`，再以 `{owners}` 传目标顺序、路线、运输船数和经过海域。 | 按交战、未宣战目标及策略顺序筛掉无运输船或无路线的项。 |
+| 同上 · `plan_fleet_port → list` | 按港口传 `{id,level,paths}`，使用既有海程图。 | 只纳入海程小于 3000 的航段，逐路线返回 `{route,bases,distance}`；无路线或无港不产生权重。 |
+| 同上 · `plan_fleet_distribute → list` | 传 `{paths,heads,units}`，包括港权重、敌舰、舰队、祖先及合法隶属关系。 | 按 `CFleetMovers.Distribute` 计算水面舰份额和每 20 艘运输船的潜艇需求，返回 `{unit,head}`；由 `dillen.force.commands::reparent` 复核改隶，不改变实际位置。 |
+| `dillen_plan_powers.lua` · `plan_recall_review → object` | `ai_recall.dsource` 的 `dillen.ai.recall::plan` 传观察国、战争及主从关系、管辖区和部队。 | 返回 `parties/areas`，先判谁允许驻留、哪些地区需要检查；不能用同阵营替代实际通行。 |
+| 同上 · `recall_routes → object` | `units/native/ai_recall.dsource:255` 传 `batches`、行动国、同盟、通行、控制地区、封锁、过境边、叛乱与战斗。 | 返回补充了普通和战略调动可达分区的复核帧。`:345` 的 `plan_recall` 必须从可达区选择目的地，执行端仍重验移动条件。 |
+| 同上 · `plan_recall → object` | 对审查结果与候选部队调用，按单位引用键取回归途、驻地、召回动作。 | 计划只写国家 `recall_outbox`。`::dispatch` 在同小时重验持有者、驻地、目标、载运与战斗，再调已有移动、停止或严格限制的解散；读档不重发旧命令。 |
+| `dillen_ai_sealift.lua` · `sealift_orders → object` | `ai_sealift.dsource` 的 `dillen.ai.sealift::plan` 传国家、战区、运力和补给区需求。 | 依 `CSealift.Run` 生成按战区索引的工作表与港口请求，区分防区留守、缺口和超额，不写舰队。 |
+| 同上 · `sealift_harbor → object` | 对每条 `{port,targets}` 按冻结海路表求港到目标的航距。 | 交回 `{key,value}`，不可达不作零航距。 |
+| 同上 · `sealift_pair → object` | 将 `{work,chart}` 的港口、区间需求及可达性配对。 | `port/weight/embark/debark/targets` 由声明写入 `sealift_plan`；有目标不等于已装船。 |
+| `dillen_ai_sealift_board.lua` · `ai_sealift_board → list` | `ai_sealift_board.dsource` 的 `::board` 传 `arriving=scheduled`；`movement.dalgorithm` 行军抵港后调 `::arrival`，传刚抵达的编制引用键。二者均传阶段、敌情、配对和编成。 | 两阶段分别选择登船、启航命令。抵港只装当前部队，再读已提交到本事务的载运关系，只允许其本舰起航；其他候船者仍参与 50 小时等待校验。玩家、无对应计划、两港已证实同补给区、空载或地点错误都不能借此自动起航。 |
+| `dillen_ai_sealift_gather.lua` · `ai_sealift_gather_head → object` | `ai_sealift_gather.dsource` 的 `::gather` 按单战区传港口、舰艇和海运目标。 | 分战区计算可用运力及候选舰队，保留已承运、已有任务和不可转移状态。 |
+| 同上 · `ai_sealift_gather → list` | 汇合各战区结果，按剩余运力与短缺匹配。 | 仅交回改隶建议，由 `dillen.force.commands::reparent` 处理，不凭空生成运输舰。 |
+| `dillen_theatre_sort.lua` · `theatre_sort → list` | `theatre_sort.dsource` 的 `dillen.force.theatre::assign` 由 OOB、生产页和非玩家的 `::reorganise` 共用，传辖区、驻地、路线、基地、载运关系和上下级。 | 按 `CTheatreSort` 从子向父确定需改隶的编成，排除舰载机，结果为 `{unit,head}`；不移动或改变所属国家。玩家允许发出整理命令，但无可用辖区时无效果；AI 消费后只把 `coverage.status` 置为 `stable`，首次整理接入现有绑定阶段。 |
+| `dillen_ai_theatre_balance.lua` · `ai_theatre_balance → list` | `ai_theatre_balance.dsource` 的 `dillen.ai.planning::balance` 仅接周期评估后，传各战区需求、边境、预备和指挥链。 | 消费 `plan_powers` 的分区常规需求 `regional_need`，不拿海运严格需求替代；留守、优先级及整编后逐条验证改隶。通过控制权、同盟、实际通行与补给区图判定总部的陆路可达性（以已投影地域为限）；每笔 `{unit,head,donor,divisions}` 仅在权威改隶成功后，用 `by_unit` 同步增减双方的师数和本部战力，保持计划目标、驻地和路线不变。 |
+
+**已有入口的变化**：`map_victory_window` 分别被大厅、地图和胜利提醒调用；局内读权威选择而非每帧重抽。`agents_line` 内部的 `reserve` 空降要求本战区有运输能力；`airsea_watch` 支持省份等级门禁；`strategy_revisions` 把周期重评返回给辖区失效判定。`agents_theatre_frontiers` 是 Lua 内部共享函数，供战区前线和军力评估使用，不另计成声明入口。原有军工、内政和涉外入口消费实际航运回单；货物在途不等于资金到账。
+
+**玩家军事委托**：`dillen.ai.delegated::hour` 先核验当事国、时钟、激活状态和最高授权层级。战区接管时同用 `plan_powers`；收编后的首个完整分派及轮到该国的完整分派，按战区调用 `plan_aircraft_sides`、`plan_aircraft_update`。下级司令部可独立分派，但不以战区名义发起空军需求。现有 `agents_line`、`agents_air_briefing`、`agents_air`、`agents_sea_contacts`、`agents_fleets` 复用已登记的入口和同一套命令。和平时生成兵力分配不等于获得攻击许可。撤销委托清理本级评估、空军需求、简报及分配记录，不删已存在的合法命令。
+
+**验证范围**：正式入口的声明位置见上表索引。三次预热的隔离回归中，`--assembly-plan-powers` 覆盖前线 23 个规则场景、陆军与日本空军投影、德日战区更新和读档；另一次推进到 9 小时的 Lua 跟踪记录含领土、陆军、双方力量及空军两步调用。隔离预热不能替代完整开局，小时命中不能证明日界提交。正式装配和阻塞记录见[进度表](Project-Dillen游戏原生内容接入进度记录表.md)。
+
+### 23.11 2026-12-27 调用限额与定位
+
+- `prepared_lua.cpp` 中 `CallWork` 从 1,000,000 改为 2,000,000。保留调用内存、映射项数、宿主值传输和外层算法上限。`memoryExhausted` 只记录实际分配拒绝；脚本自身耗尽与上级拒绝分别诊断。`DILLEN_LUA_TRACE=1` 的 `work` 不是单纯的 Lua 指令计数，不能再与 `DILLEN_CLOCK_PROFILE=1` 的算法总量相加。
+- 1941.12.7 的缩短预热排错：原 `plan_aircraft_update` 在第 12 小时触及旧上限；仅抬到 200 万又在第 29 小时触顶。按起点拆开后，观察到同批 43 个来源、映射合计 2,395,200，更新调用 78,384。映射工作仍由父算法承担，不丢弃超额帧，也不把 3 次预热当作 258 次正式运行。对照 `interfaces-diag41_181`、`_182`、`_184`。
+
+- 2026-12-28 跨年复验：针对 §14 的 `yearend21`，以 `--session Dillen-Game/assembly/game.dsession --date 1941.12.31 --no-prompt` 运行单日期诊断，`DILLEN_INITIALIZATION_MODE=memory`、`DILLEN_LUA_TRACE=1`、`DILLEN_CLOCK_PROFILE=1`。启用 SOV 玩家后连续输入 25 次 `tick 1`，`interfaces-yearend198.out/.err` 的第 9 小时 AI 为 185,357,627、移动为 25,928,161，第 24 小时日结为 493,142,962；供给预热 258 次，`last_network_day=708465`，跨年进入第 25 小时。这里包括外层算法对多个调用、参数传输和语义操作的计费；单个 Lua 调用的最高工作量 903,590，不能认为原失败点需要单次调用几亿条。非书签日期只验证单日工具及年界行为，不能代替桌面书签切换。
+
+### 23.12 海上航图与登陆规划
+
+沿用前端、冻结入口和会话脚本帧，以下均不是 C++ 新增的业务 API。原始规则对照本地 OpenHOI3 的 `Agents/CUnitAiPass.cs`、`CInvasionPlanner.cs`、`CInvasionTick.cs`、`CLandingPicker.cs`、`CSubordinates.cs` 及 `Supply/CSupplyNetworks.cs`。各调用的实参在 §23.4 所列位置。
+
+| 本轮实际入口／消费者 | 传入、返回与用途 |
+| --- | --- |
+| [舰队规划](Dillen-Game/country/native/initialization/ai_fleets.dsource#L89) 的 `agents_sea_batches`、`agents_sea_requests`、`agents_sea_links` | 在同一调查帧按出发点合并需要的最大搜索半径，每组最多 64 个出发点；请求对象只带出发点、上限和目标。映射结果只保留所问目标的距离，`agents_fleets` 仍按各任务各自的距离判定。只有[海图](Dillen-Game/scripts/dillen_marine.lua#L50)逐边确认存在同长度反向边，且目标少于起点时，才[从目标出发](Dillen-Game/scripts/dillen_sea_agents.lua#L66)求距离，按 `port:` 键还原方向；非对称边保留正向查询。不合并不同观察者的实时情报。 |
+| [兵力快照](Dillen-Game/units/native/ai_invasion_units.dsource#L128) 的 `ai_invasion_prepare`、`ai_invasion_units`、`ai_invasion_roster` | 按当前编制、借出国、部件和属性建立投影，按单位引用取实际运输能力、旅重、兵力和组织度，汇总为当次可用名册。临时名册在调用末清空。 |
+| [登陆规划](Dillen-Game/units/native/ai_invasion.dsource#L30) 的 `invasion_participants`、`invasion_sector` | 读取观察国、当前交战方、共同作战、阵营、附属和请求，选取相关国家。按当前实际控制的连通地块划分候选区，尽可能保留仍在区内的种子，避免易手后两个国家复用同一旧种子。叠加港口、资源、驻军、借调和局部冲突。 |
+| [海路和决策](Dillen-Game/units/native/ai_invasion.dsource#L139) 的 `invasion_batches`、`invasion_route_row`、`invasion_orders` | 分批调用 `agents_sea_requests`。按出发地映射 [距离行](Dillen-Game/scripts/dillen_ai_invasion.lua#L174)，按目标顺序每项四位十六进制，`----` 不可达、`0000` 同地；按列读回，避免一个返回对象超出元素上限。阶段参数区分排位／分配和推进／释放；返回 `state` 与有序 `orders`。持续状态只保留计划、排序、失败集合和引用占用等值，不跨调用持有脚本对象。占用发生变化或下令登陆时，使战区下属统计失效；省份驻军人数仍计入。 |
+| [执行](Dillen-Game/units/native/ai_invasion_orders.dsource) 与 [调度](Dillen-Game/country/mechanisms/algorithms/ai.dalgorithm) | `dillen.ai.invasion::dispatch` 先下达行军，再按移动状态和真实终点构造 `accepted`；[出航核对](Dillen-Game/units/native/ai_invasion.dsource#L161)调用 [`invasion_departures`](Dillen-Game/scripts/dillen_ai_invasion_tick.lua#L379)，传 `state`、`departures`、`marches`、`accepted`，只让有待到乘客的舰队等待，返回 `state` 和 `orders`。逐条按当前权属及实际行动条件执行，不能靠 Lua 直接改世界。战区海运、改隶、舰队、远征及空降 AI 跳过已占用单位；玩家和通用装卸命令不套这层候选过滤。仅月初 1 时清空失败集合，不重置活动计划。 |
+
+`inv41195` 排错在 1941 年第 44 小时触及 8 MiB：`invasion_orders` 记录 568,087 工作量、8,388,560 字节。不是指令耗尽。改为同一控制区共用无额外状态的内陆格描述；扫描共用邻接数组，只有港口需要邻接副本和防御值。未放宽该内存限制。
+
+### 23.13 玩家与 AI 的候选池（2026-12-28）
+
+[开局程序](Dillen-Game/country/native/initialization/ai.dsource#L180) 以 `yes` / `no` 分别调用 `game.events.policy.prepare_recipient_pools`。既有 `interaction_recipients` 接口和 [Lua 筛选](Dillen-Game/scripts/dillen_event_policy.lua#L163) 未变：[事件调用点](Dillen-Game/country/native/initialization/event_policy.dsource#L18) 先过滤可自动参与的事件，[决议调用点](Dillen-Game/country/native/initialization/event_policy.dsource#L55) 取已登记的决议。两次都传 `countries=[{tag,ai}]` 与 `records=[{id,tag,ai}]`，返回以国家 tag 索引的有序 ID 列表。每国的 AI 列表在封存前写入，玩家版本只保留到绑定选定国家。候选池并非触发结果；月度资格、当天触发和选项效果照旧检查权威状态。
+
+1949.10.1 隔离对照 `rolesTest219` 的四次工作量依次为 102,872、19,960、127,378、21,130，均在 `dillen.ai.session::prepare` 内完成；选定 USA 后不再重跑静态分类。取 8 个玩家国逐一对比移动前后的 146 国 AI 字段，事件池、决议池和首次复核时间均一致。完整正式开局验证与该短预热对照分列记录。
+
+### 23.14 注册顺序、外交空值与登陆复核（2026-12-28）
+
+- [首次复核](Dillen-Game/country/native/initialization/ai.dsource#L87)复用 [`rebels_country_order`](Dillen-Game/scripts/dillen_rebels.lua#L12)，传 `countries=[{tag,position}]`，返回按原注册位置、同位按 tag 排列的 tag 列表。本处只取顺序，不调用叛军决策。[回归](Project-Dillen/tests/assembly_trade_channel_cases.hpp#L122)独立读注册位置，核实准备前后抽取总数为 `5 × N`（含最初 5 次跳过），实际使用 `N−1` 张复核表，玩家不占表。
+- 外交和许可：在 [外交输入](Dillen-Game/diplomacy/native/lua_foreign.dsource) 中，明确既无已声明执政党又无元首时，才传 `no_ruling_party=1`。[外交回调](Dillen-Game/scripts/dillen_foreign.lua#L5)读取空组键，不把多值或缺来源当作已知。阵营经 [行动](Dillen-Game/diplomacy/native/economic_actions.dsource)、[应答](Dillen-Game/diplomacy/native/offer_ai.dsource) 和 [许可](Dillen-Game/country/native/initialization/lua_production.dsource)传入 `members`；[许可回调](Dillen-Game/scripts/dillen_production.lua#L941)只对明确零成员且无领袖的阵营使用空对象原点。不添加国家，不抹掉关系值 0。
+- 登陆命令依据 [实际编制](Dillen-Game/units/native/ai_invasion_units.dsource)、控制权和所属国分别判断借入部队。纯支援编队不能独立登陆；撤销只保留撤回、卸载与释放。AI 护航的例外仅对已核实的当前计划、目标和舰队有效，[普通任务](Dillen-Game/units/native/missions.dsource)的距离检查不随之取消。
+
+### 23.15 海空军指挥与后建国家（2026-12-28）
+
+- [海空交战](Dillen-Game/units/native/sea_air_combat.dsource#L6059) 在有编制、实任将领及匹配舰／机时调用 [`airsea_command_bonus`](Dillen-Game/scripts/dillen_airsea.lua#L727)。输入为 `{kind,rank,skill,count}`：军种、当前军衔、技能和编制的直属子单位数。返回加成小数，不下令、不消耗随机数。[轰炸小时](Dillen-Game/scripts/dillen_airsea.lua#L819) 在同一个脚本内复用 `leaderImpact`，不是第二次跨语言调用。容量从 [defines](Dillen-Game/common/defines.lua) 取：空军 4/8/12/16，海军 6/12/18/30。第 2～4 级按对应容量，其他已有任命按首级；未任命、技能不大于 0 或超编无加成。容量以内取技能乘 `COMBAT_LEADER_IMPACT`，不改实际军衔。例：`{kind="navy",rank=0,skill=1,count=6}` 返回 0.05，改为 7 返回 0；[八个边界断言](Project-Dillen/tests/desktop_mission_cases.hpp#L1036)包括空军 12/13 架的三级边界。
+- 1941.12.7 的日本 OOB 已指定 101226、101159，但该书签还没到两人的首条军衔记录。原先海战发放经验额外要求字段存在，导致第 341 小时回滚。参照本地参考源 `COrderOfBattleReader.cs`、`CLeaders.cs`、`CCombatLeaders.cs`：保留真实任命与经验路径，缺级时只在[经验计算](Dillen-Game/units/native/commander_growth.dsource)读参数、指挥容量计算中按无级处理，不在历史或 UI 写入军衔，玩家任命仍校验资格。排错开局 `nav41_229` 连续推进 360 小时。
+- [`opening_relations`](Dillen-Game/scripts/dillen_monthly_relations.lua#L38) 的 [调用位置](Dillen-Game/diplomacy/native/monthly_relations.dsource#L18)和输入不变。按参考 `CGameState` 注册全体有向槽、`CRelations` 按存在性计算的顺序，无领土观察方保留初始关系值，有领土方按原公式，再用显式历史（包括 0）覆盖。返回 `matrix[holder][target]`，单位千分之一。此处是实时关系数值，不构造历史证据、通行权、外交凭据或停战。1949 样本中 YUE 对 LAO 的关系不再随开局缺席而永久缺项。
+- [登陆选兵](Dillen-Game/units/native/ai_invasion.dsource#L120)和[指挥岗位评估](Dillen-Game/units/native/ai_commander_pass.dsource#L107)复用已付费属性或已确定的单位补给基数。`0.05` 是[内容规则](Dillen-Game/common/static/definitions/supply.dstatic#L15)中已知单位的补给消耗下限，不是 Lua 的全局数值钳制，不改合法负修正、历史关系、库存或燃料。
+
+### 23.16 2026-12-28 正式书签与专项用例的实际调用
+
+本批次当时的声明索引为 81 份文件、371 处、210 个不同入口。正式运行记录 `modules=104 entries=221`；表中按导出文件归组，模块依赖不要求各自具有导出。以下不重复上文的参数与规则。
+
+- **第一列数**为[正式连续推进](Project-Dillen游戏原生内容接入进度记录表.md#L222) 12 局 `march*_235.err` 的 `status=ok`，162 个入口、4,061,909 条。另 24 条 `parent work budget or execution cancelled` 未计成功，不是 24 笔事务失败。单次最高 `invasion_orders` 1,917,878／2,000,000，发生于 1941.12.7 开局，约占 95.9%。剩余空间有限，不能据此推断任意后期存档都不会越限。
+- **第二列数**为 `realFull235`、`script239`、`resist237`、`deploy238`、`patrol235`、`airborne235`、`discharge236`、`reserve236`、`deck236`、`opposed236`、`landing236`、`naval237`、`paidStages237` 的专项成功记录，201 个直接入口、1,980,455 条，另有 25 条父级预算或执行取消记录，不计入成功。含受控案例、开局、查询与重载，排除 `DILLEN_SCRIPT_CASES begin/end` 内的接口自检。两类日志均位于 `build/frontend-test/interfaces-〈标识〉.err`，设 `DILLEN_LUA_TRACE=1`。计入缓存返回、试算和重试，不等于提交次数；同名入口无法从跟踪行倒推唯一声明位置。
+- **第三列数**只含 `script239` 的独立接口自检段，实现见[测试用例](Project-Dillen/tests/desktop_mission_cases.hpp#L295)。共 99 个入口、348 条成功记录，另 1 条 `jev_select` 传未注册版本被按预期拒绝。只用内置测试契约，未调用外部模型。
+- 正式连续推进与专项合并命中 203/210 个直接入口。只有自检命中的 7 个直接入口为 `airsea_arrival_allowed`、`event_default`、`government_sovereignty`、`invasion_departures`、`production_commander`、`rebels_month_due`、`weather_load`。0 表示本批日志无对应成功行，不推断功能不存在。† 表示 11 个无直接专语调用点的导出，含内部辅助及契约入口，不计入 210。三个口径的并集为 221/221 个导出。只表示入口具有成功调用样本，**不等于** 371 个调用点全部走过或规则全覆盖。
+- 自检新增：`government_sovereignty` 同时传入安全和不安全的候选首都；`agents_theatre_frontiers` 分辨盟军与敌军；`rebels_month_due` 逆序给出两块领地，以最早占领为准跨年，检查到期前一小时和恰到期；`production_commander` 分别验证技能优选、无候选、同分且无可辨先后出处。不改变原脚本对这些输入的处理。
+
+| 导出文件 | 入口 成功次数：连续推进／专项／自检 |
+|---|---|
+| [dillen_agents.lua](Dillen-Game/scripts/dillen_agents.lua) | `agents_assault` 6543/673/0、`agents_attack`† 0/0/3、`agents_contact` 19481/3846/0、`agents_front` 2676/185/0、`agents_line` 1366/369/0 |
+| ↳ | `agents_loss` 74/8/0、`agents_march` 15569/3619/2、`agents_objectives` 1023/318/0、`agents_odds`† 0/0/3、`agents_organise` 7917/4295/0 |
+| ↳ | `agents_orphans` 201/171/1、`agents_response` 10/1/2、`agents_service_districts`† 0/0/1、`agents_theatre_frontiers`† 0/0/1、`agents_weather_keys` 1472823/732475/0 |
+| ↳ | `land_command_reach` 141062/71956/3 |
+| [dillen_ai_commander_pass.lua](Dillen-Game/scripts/dillen_ai_commander_pass.lua) | `ai_commander_pass` 877/661/0 |
+| [dillen_ai_invasion.lua](Dillen-Game/scripts/dillen_ai_invasion.lua) | `invasion_batches` 1885/364/15、`invasion_departures` 0/0/4、`invasion_orders` 1885/364/15、`invasion_participants` 1885/364/1、`invasion_route_row` 40248/10118/15 |
+| ↳ | `invasion_sector` 68053/5631/2 |
+| [dillen_ai_invasion_units.lua](Dillen-Game/scripts/dillen_ai_invasion_units.lua) | `ai_invasion_prepare` 1885/364/2、`ai_invasion_roster` 1885/364/0、`ai_invasion_units` 3338/736/2 |
+| [dillen_ai_paradrops.lua](Dillen-Game/scripts/dillen_ai_paradrops.lua) | `agents_airborne` 0/7/0、`agents_paradrops` 0/12/0 |
+| [dillen_ai_plan_stance.lua](Dillen-Game/scripts/dillen_ai_plan_stance.lua) | `ai_plan_stance_batches` 0/3/0、`ai_plan_stance_review` 190123/103226/0、`ai_plan_stance_sides` 0/3/0、`ai_plan_stance_update` 13541/5096/0、`ai_plan_stance_value` 0/3/0 |
+| [dillen_ai_sealift.lua](Dillen-Game/scripts/dillen_ai_sealift.lua) | `sealift_harbor` 5557/4142/0、`sealift_orders` 397/228/0、`sealift_pair` 975/466/0 |
+| [dillen_ai_sealift_board.lua](Dillen-Game/scripts/dillen_ai_sealift_board.lua) | `ai_sealift_board` 872/550/0 |
+| [dillen_ai_sealift_gather.lua](Dillen-Game/scripts/dillen_ai_sealift_gather.lua) | `ai_sealift_gather` 355/200/0、`ai_sealift_gather_head` 553/312/0 |
+| [dillen_ai_theatre_balance.lua](Dillen-Game/scripts/dillen_ai_theatre_balance.lua) | `ai_theatre_balance` 267/116/0 |
+| [dillen_air_agents.lua](Dillen-Game/scripts/dillen_air_agents.lua) | `agents_air` 13577/3648/9、`agents_air_briefing` 792/471/1、`agents_air_harbours` 36341/6391/3、`agents_air_orders` 5760/538/10、`agents_intercept_area` 1094/192/0 |
+| ↳ | `air_route_step` 988951/401222/3 |
+| [dillen_airsea.lua](Dillen-Game/scripts/dillen_airsea.lua) | `airsea_area_contains` 0/121/4、`airsea_area_order` 313/151/1、`airsea_arrival_allowed` 0/0/2、`airsea_bomb_hour` 188/21/14、`airsea_bomb_target` 48/0/3 |
+| ↳ | `airsea_can_land` 8/8/2、`airsea_command` 1708/251/3、`airsea_command_bonus` 20/143/8、`airsea_conditions` 1209/113/3、`airsea_contact` 592/21/4 |
+| ↳ | `airsea_drop_ready` 0/36/2、`airsea_drop_rules` 0/24/1、`airsea_duty` 0/46/4、`airsea_exchange` 0/1/3、`airsea_fit` 26710/5239/4 |
+| ↳ | `airsea_flight_allowed` 2085/1248/2、`airsea_landing_hour` 644/640/2、`airsea_landing_modifiers` 0/24/2、`airsea_patrol_order` 16375/3293/0、`airsea_pick_corridor` 313/147/2 |
+| ↳ | `airsea_raid` 416/6/5、`airsea_repair` 36/1/2、`airsea_target_ids` 1472/339/2、`airsea_watch` 664/57/7、`airsea_worn` 0/176/4 |
+| ↳ | `airsea_worth` 64/1528/1 |
+| [dillen_automated_trades.lua](Dillen-Game/scripts/dillen_automated_trades.lua) | `diplomacy_automated_trades` 0/1/1 |
+| [dillen_convoy_income.lua](Dillen-Game/scripts/dillen_convoy_income.lua) | `convoy_resource_income` 8297/7648/0 |
+| [dillen_decisions.lua](Dillen-Game/scripts/dillen_decisions.lua) | `ai_dispatch_decisions` 76/77/0、`ai_evaluate_decisions` 76/89/2、`ai_store_preparation` 2/2/0 |
+| [dillen_delegated_area.lua](Dillen-Game/scripts/dillen_delegated_area.lua) | `delegated_area` 0/2/0 |
+| [dillen_diplomacy.lua](Dillen-Game/scripts/dillen_diplomacy.lua) | `diplomacy_capital_distance` 0/2992/5、`diplomacy_offer_score` 0/6/1、`diplomacy_optional_score` 233/174/0、`threat_mission` 13641/1893/1、`threat_to_all` 13619/1893/2 |
+| [dillen_event_policy.lua](Dillen-Game/scripts/dillen_event_policy.lua) | `event_action_index` 0/2/0、`event_chance`† 0/0/1、`event_choose` 325/243/2、`event_default` 0/0/1、`event_expired` 7082/391/2 |
+| ↳ | `event_has_weight` 325/243/1、`event_threshold` 67478/63873/1、`interaction_recipients` 0/8/0 |
+| [dillen_foreign.lua](Dillen-Game/scripts/dillen_foreign.lua) | `economy_oil_ledger` 8333/7180/0、`foreign_alignment` 473/340/0、`foreign_call_ally` 109/35/0、`foreign_desperation` 107/29/0、`foreign_minister_turn` 7984/4343/0 |
+| ↳ | `foreign_opinion_plan` 826/448/0、`foreign_pressure_front` 107/29/0、`foreign_proposal` 826/448/0、`foreign_proposal_sources` 826/448/0、`foreign_trade_balances` 1070/650/0 |
+| ↳ | `foreign_trade_needed` 1085/663/0、`foreign_trade_orders` 1219/717/0、`foreign_war_sources` 7985/4343/0 |
+| [dillen_garrisons.lua](Dillen-Game/scripts/dillen_garrisons.lua) | `province_garrisons` 8053/7612/0 |
+| [dillen_government.lua](Dillen-Game/scripts/dillen_government.lua) | `government_border_tags` 855/589/0、`government_cabinet` 1077/714/0、`government_cabinet_index` 0/96/0、`government_cabinet_window` 1079/714/0、`government_intelligence` 869/388/0 |
+| ↳ | `government_intelligence_draw` 7860/4184/0、`government_laws` 1443/896/0、`government_mobilization` 851/588/0、`government_mobilization_advance` 8/2/1、`government_mobilization_estimate` 8/2/5 |
+| ↳ | `government_mobilization_probe` 2553/1764/0、`government_politics_task` 7986/4350/0、`government_sovereignty` 0/0/1、`government_start_laws` 0/2/0、`government_unity_day` 8333/7182/0 |
+| [dillen_monthly_relations.lua](Dillen-Game/scripts/dillen_monthly_relations.lua) | `monthly_relations` 15/54/0、`opening_presence` 0/184/0、`opening_relations` 0/2/1 |
+| [dillen_plan_aircraft.lua](Dillen-Game/scripts/dillen_plan_aircraft.lua) | `plan_aircraft_distribute` 450/299/0、`plan_aircraft_origins` 1977/1119/0、`plan_aircraft_sides` 2436/1417/0、`plan_aircraft_update` 1977/1118/0 |
+| [dillen_plan_armies.lua](Dillen-Game/scripts/dillen_plan_armies.lua) | `plan_armies` 55813/14876/0 |
+| [dillen_plan_fleets.lua](Dillen-Game/scripts/dillen_plan_fleets.lua) | `plan_fleet_distribute` 458/299/0、`plan_fleet_paths` 458/297/0、`plan_fleet_port` 11883/5649/0 |
+| [dillen_plan_powers.lua](Dillen-Game/scripts/dillen_plan_powers.lua) | `plan_expeditions` 828/229/0、`plan_powers` 2222/1550/0、`plan_recall` 1772/928/0、`plan_recall_review` 832/293/0、`recall_routes` 522/188/0 |
+| [dillen_plan_territory.lua](Dillen-Game/scripts/dillen_plan_territory.lua) | `plan_territory_measure` 52360/13839/0 |
+| [dillen_production.lua](Dillen-Game/scripts/dillen_production.lua) | `production_balance` 8032/4371/0、`production_commander` 0/0/3、`production_deploy` 0/4/2、`production_fund_line` 13802/6615/0、`production_licence` 6/4/0 |
+| ↳ | `production_sliders`† 0/0/1、`production_tick` 1193/1103/0、`production_underground` 35/12/0 |
+| [dillen_province_intel.lua](Dillen-Game/scripts/dillen_province_intel.lua) | `province_intel_pass` 432710/283032/0 |
+| [dillen_rebels.lua](Dillen-Game/scripts/dillen_rebels.lua) | `rebels_choose` 25/7/0、`rebels_country_order` 282/244/0、`rebels_faction_order` 3/6/0、`rebels_held_order` 8398/7206/0、`rebels_month_due` 0/0/2 |
+| [dillen_research.lua](Dillen-Game/scripts/dillen_research.lua) | `ai_research_budget` 8014/4419/0、`ai_research_plan` 4012/2622/0 |
+| [dillen_resistance.lua](Dillen-Game/scripts/dillen_resistance.lua) | `resistance_growth` 0/10/1、`resistance_level` 0/12/2、`resistance_orders` 0/2/7、`resistance_rising` 0/6/4、`resistance_target` 0/200/5 |
+| [dillen_sea_agents.lua](Dillen-Game/scripts/dillen_sea_agents.lua) | `agents_detachment_key` 1457/1525/1、`agents_fleet_service` 11774/2715/6、`agents_fleets` 950/510/12、`agents_sea_batches` 1416/813/7、`agents_sea_blocker` 950/510/1 |
+| ↳ | `agents_sea_chart`† 0/0/1、`agents_sea_contacts` 466/303/2、`agents_sea_links` 7418/1124/21、`agents_sea_requests` 2833/536/21 |
+| [dillen_seats.lua](Dillen-Game/scripts/dillen_seats.lua) | `country_declaration` 3/62/0、`country_relocation` 53/230/0 |
+| [dillen_start_technology.lua](Dillen-Game/scripts/dillen_start_technology.lua) | `start_technology_buy` 0/292/0 |
+| [dillen_strategic_resources.lua](Dillen-Game/scripts/dillen_strategic_resources.lua) | `strategic_resources` 94/84/5 |
+| [dillen_strategy.lua](Dillen-Game/scripts/dillen_strategy.lua) | `strategy_declaration` 17/2/2、`strategy_prune` 10/4/0、`strategy_recheck` 1/0/1、`strategy_walk` 10/4/0 |
+| [dillen_strategy_atlas.lua](Dillen-Game/scripts/dillen_strategy_atlas.lua) | `strategy_atlas` 49/104/0、`strategy_frontier` 432/930/0 |
+| [dillen_strategy_rank.lua](Dillen-Game/scripts/dillen_strategy_rank.lua) | `strategy_rank` 457/1383/0 |
+| [dillen_strategy_setup.lua](Dillen-Game/scripts/dillen_strategy_setup.lua) | `strategy_prepare` 49/104/0、`strategy_revisions` 106/105/0 |
+| [dillen_tactics.lua](Dillen-Game/scripts/dillen_tactics.lua) | `commander_trait_count` 23/2/3、`land_casualties` 934/95/4、`land_combat_weather` 296/55/2、`land_command_effects` 1904/147/1、`land_command_traits`† 0/0/1 |
+| ↳ | `land_enemy_entry` 2521/1281/0、`land_experience_enemy` 2023/147/1、`land_experience_gain` 2011/147/1、`land_leader_gain` 4856/5499/2、`land_stacking` 114/1/2 |
+| ↳ | `land_tactics_pick` 27/10/4、`land_volley` 296/55/2、`land_weather_keys` 16822/10954/1 |
+| [dillen_theatre_sort.lua](Dillen-Game/scripts/dillen_theatre_sort.lua) | `theatre_sort` 213/364/0 |
+| [dillen_tribute.lua](Dillen-Game/scripts/dillen_tribute.lua) | `tribute_route` 49/5/0 |
+| [dillen_weather.lua](Dillen-Game/scripts/dillen_weather.lua) | `weather_addresses` 0/2/0、`weather_batches` 2256/2091/0、`weather_inputs` 94/97/0、`weather_load` 0/0/1、`weather_start` 0/2/0 |
+| ↳ | `weather_step` 5355/4706/0、`weather_tile` 70956/64361/0、`weather_unit_tail` 0/1/0、`weather_view` 0/696/0 |
+| [dillen.entry.lua](Dillen-Game/scripts/dillen.entry.lua) | `jev_evaluate`† 0/0/1、`jev_select`† 0/0/1、`lua_missing_modules`† 0/0/1 |
+| [map_plans.entry.lua](Dillen-Game/scripts/map_plans.entry.lua) | `map_plan_book` 0/208/0 |
+| [map_tools.entry.lua](Dillen-Game/scripts/map_tools.entry.lua) | `map_goto_search` 0/6/0、`map_strategic_effects` 0/1/0 |
+| [map_victory.entry.lua](Dillen-Game/scripts/map_victory.entry.lua) | `map_victory_window` 0/54/0、`victory_daily` 94/77/0、`victory_opening` 0/2/0、`victory_select` 0/8/0、`victory_selection_valid` 0/16/0 |
+| [military_automation.entry.lua](Dillen-Game/scripts/military_automation.entry.lua) | `military_plan_axis` 0/24/0 |
+| [theatre_partition.entry.lua](Dillen-Game/scripts/theatre_partition.entry.lua) | `theatre_layout` 4928/4880/0、`theatre_nearest` 944/1116/0、`theatre_partition` 1508/1485/0、`theatre_prepare` 1509/1485/0、`theatre_supply` 17331/11184/0 |
+
+### 2026-12-29 · IC 需求、实支与工业援助的调用增量
+
+以下为正式声明的静态调用点，不是运行次数。上一节的书签实测只覆盖当时的代码，不能用于证明新增入口已经执行。路径均相对 `Dillen-Game`。复用 `scripts/dillen.entry.lua` 对 [dillen_production.lua](Dillen-Game/scripts/dillen_production.lua#L2245) 的导出和初始化层准备的 Lua 程序；不增加解释器或运行时编译。表内“经济明细”指 [country/native/initialization/economy_details.dsource](Dillen-Game/country/native/initialization/economy_details.dsource#L709)。`*_raw`、`*_milli` 在下列 IC 账内按千分之一计，`*_q15` 的分母是 32768。
+
+| 入口 → 返回 | 调用位置、实际输入 | 返回用途与权限 |
+| --- | --- | --- |
+| `production_open_spending → object` | 经济明细:806 的 `open_ic_spending`。传当天、是否实扣、有效 IC、六项份额、当日受援整 IC、库存人力与前次余量、补给换算和修正、当日军需及贸易收支，另传开局部队需求合计和有效性。 | 打开 `dillen.country.daily.production_spending.upkeep`。区分各项预算、免费部分及实际消耗。补给取军需加已交付的出口减进口，按有效单位 IC 产量反算需求。未预热出日账时用已知部队需求及同日贸易回执，不能用协议报价代替成交。 |
+| `production_fund_line → object` | 经济明细:770 的 `record_queue_investment`。原有队列池、免费池、行成本、进度余量外，增加 `book, spent, energy, metal, rare`。 | 逐行先抵受援，再以消费品和前序订单扣除后的资源判断国内支付能力；返回池余额、实付、进度、千分余量与逐笔稀有金属累计值。此处不另扣一次库存。 |
+| `production_upkeep_terms → object` | 经济明细:877。传本国科研等级、流亡时阵营领导国等级，以及科技的 `key, can_upgrade, change`。 | 返回可追赶的等级和装备变更标志，供筛选缺口；不是直接授予国家科技。 |
+| `production_upkeep_batches → list` | 经济明细:925。传在役部件的字符串引用键、上级键列表及优先标志。 | 按优先编队和普通编队组织每批不超过 128 个键；实体引用留在专语索引里，不传进 Lua。 |
+| `production_upkeep_batch → object` | 经济明细:930。传上一批的 `book`、本轮 `pass`、在役部件及上级、装备差距、补给、基地拥挤、交战/动员、储备役、修正、实践值和升级规则。 | 返回下一批的账和按键分组的 `changes`。外借部队升级、本国增援及升级、外借部队增援分轮；有偿变更仅日结应用。免费学说可在入场时生效。专语写回人力、兵力、经验、部件进度及已完成等级，刷新相应属性。 |
+| `production_close_spending → object` | 经济明细:1103。传当日 `book` 和队列实际国内支出 `queue`。 | 汇总消费品、队列、补给、增援和升级的能源/金属/稀有金属实扣，不重扣援外。若有无法计算的部件，对应总需求不发布；可证明无工作才为 0。库存保留毫量余数。 |
+| `production_balance → object` | [country/native/initialization/lua_production.dsource:1422](Dillen-Game/country/native/initialization/lua_production.dsource#L1422)。原 AI 输入中以同一份 `upkeep` 取代重复扫描部队的估价帧，保留队列、消费品、援助及策略输入。 | 只读当日升级、增援及补给需求；缺来源返回对应状态，不改写为零。仍由原 AI 决定份额和分发权重。该文件其余调用为 340:production_deploy、1047/1088:production_licence、1829:production_tick、1957:production_underground。 |
+| `production_aid_distribution → object` | [assembly/production/production_ic_queries.dasset:601](Dillen-Game/assembly/production/production_ic_queries.dasset#L601) 传 `request, entries, locks, ic` 作预览；[diplomacy/native/lend_lease.dsource:27](Dillen-Game/diplomacy/native/lend_lease.dsource#L27) 在 `distribute` 命令中由当前赠方重新读取有效协议、锁和请求，不传预览金额。 | 请求含协议顺序号 `id`、`more/less/drag/lock` 和目标位置 `amount`。预览返回行位置、可编辑性、三位小数 IC；命令按权威协议重新分摊，写权重或锁，不直接付款。分发是调整受援国权重，不是另一项“需求”。 |
+
+**调用顺序与验收。** 开局 `startup_production.dsource` 在已有有效分配来源时保存完整 Q15 比例；[income.dsource:614](Dillen-Game/country/native/initialization/income.dsource#L614) 的 `after_fill` 以 `argument = no` 走报价，不预扣库存。正式 [daily.dalgorithm](Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm#L1570) 先在国内资源上限后接收整 IC，按赠与顺序支付，再于 1873–1874 开账、1927/1949 按队列分支逐行投资、2218 结账；GUI 三项 `production.ic.need.*` 只投影同日记录。参考 OpenHOI3 的 `CProduction`、`CBuildQueue`、`CReinforcement`、`CUpgrades`、`CLendLeaseIc`、`CLendLeaseText` 和 `CChangeLendLeaseDistributionCommand`。
+
+**12 月 29 日正式装配复测。** 同一 Release 构建目录，用 `--initialize-only` 准备 6 个书签后，以 `DILLEN_INITIALIZATION_MODE=required` 读取。以下按千分之一 IC 计账，展示才舍入；没有以 GUI 滑块或绿色标记替代实支证据。
+
+- 开局 510 个活跃国家／书签组合均有三项报价。1933、1936、1941、1944 各走 2 次日界，1946、1949 各走 4 次，共 1,358 份当日实支账。逐国核对补给换算、升级扣除受援份额和能源、金属、稀有金属费用，均相符。另有 6 个日末活跃样本（1946 第 2 天及 1949 第 1 天的 YUE、JAN、LAO）在当日支出阶段后才启用，不把开局报价计为当日扣款；下一日仍活跃的 YUE、LAO 正常结算。
+- 1936 书签另查 CHI、CHC、BEL、CQM、ARG、GER、SOV、ENG、JAP、USA、FRA 共 1,690 个旅舰机叶节点。两日装备累计支出增量分别为 120.222、217.343 IC，与逐国升级实支求和一致；两日分别有 145、146 个单位兵力回升。1949 第 3 日回查 YUE 原缺 14 个旅的增援来源：装备属性和组织度分别验证，组织度未确认时不再丢弃已核实的最大兵力及补给、燃料属性。
+- 1941 日本玩家分支对 MAN、MEB 发出两份提议并接受，首日各发 15.791 IC，国内实扣 63.164 能源、31.582 金属、15.790 稀有金属。MAN 的补给投入 9.983，扣除 2.879 受援份额后国内付费 7.104。首日后撤销 MAN；次日 MAN 的补给投入 0.831 全由国内负担，MEB 收到 31.583，加前日余量 0.791，入账 32 整 IC、结余 0.374。独立的 AI 分配分支两日分别发放 15.959 + 15.959、2.109 + 0.971，均核对过扣款和结余。
+- 既有 `gui_renderer_smoke --desktop-session Dillen-Game/assembly/game.dsession --opening-country` 配合 `DILLEN_SMOKE_AID=1`，真实点击“分发”→增减→拖动→右键锁定与解锁→取消首份协议。检查 50.010% 回到 50.000%，再分为 30.650% 与 69.350%，锁定不改权重，取消不影响另一份协议，跨日存读档通过。此用例与上述 CLI 账目为不同的会话。

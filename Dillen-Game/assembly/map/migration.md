@@ -1,5 +1,7 @@
 # 地图固定显示参数迁移
 
+> 2026-12-30：下文为迁移时的清单。局内按实际控制分组，选国按归属着色；海军路线的港口端点使用军港锚点，图形包为 `DILGL005`。见[整包复验](../../../Project-Dillen游戏原生内容接入进度记录表.md#L276)。
+
 ## 范围与状态
 
 本次只新增 `Dillen-Game/assembly/map/map_settings.dasset` 和本文件。不改旧 apps、renderer、C++、原资源、root、package、README 或构建配置；不运行构建、探针或窗口。

@@ -1,5 +1,7 @@
 # Statistics 实际迁移清单
 
+> 2026-12-30：下文为迁移时的清单。现行部队行区分层级和型号，点击分队进入原生 `brigade_view`，装备提示及详情均以所选单位为准。见[接线与复验](../../../Project-Dillen游戏原生内容接入进度记录表.md#L276)。
+
 ## 范围、命名与验证状态
 
 - 内容范围为本目录；另经明确授权修改 Project-Dillen/lib/interaction/gui_list_publisher.cpp/.hpp 的通用 sort/pivot/group/tree 消费者。没有向 C++ 增加国家、账本页号、战区或战争业务分支。
