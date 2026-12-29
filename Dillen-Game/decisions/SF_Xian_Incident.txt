@@ -63,9 +63,9 @@ diplomatic_decisions = {
 			chief_of_air = 504116
 			officers = 8000
 			country_event = 1000157
-                        }
 			CHC = { northeast_anti_japanese_united_army_base = { secede_province = CXB } }
 			JAP = { northeast_anti_japanese_united_army_base = { secede_province = CXB } }
+		}
 		ai_will_do = {
 			factor = 1
 		}

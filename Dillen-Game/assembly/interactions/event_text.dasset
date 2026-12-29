@@ -70,12 +70,32 @@ presentation_asset = {
             token = { name = PROVINCENAME source = province_name }
             token = { name = OWNERNAME source = owner_name }
         }
+        format = { name = relation_key list = event.options source = event.context.zero
+            variant = { condition = "projected.relation_target == 'FROM'" text = RELATION_CHANGE_SHORT }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = relations list = event.options key_source = relation_key fallback_source = projected.relations
+            token = { name = PASSIVE source = from_name }
+            token = { name = MUCH source = projected.relation_delta }
+        }
+        format = { name = inherited_tag list = event.options source = event.context.zero prefix_source = projected.from_inherit_target
+            variant = { condition = "projected.from_inherit_target == 'THIS'" prefix = "" text = "$COUNTRY$" }
+            variant = { condition = "projected.from_inherit_target == 'FROM'" prefix = "" text = "$FROMCOUNTRY$" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = inherited_key list = event.options template_source = inherited_tag
+            token = { name = COUNTRY source = event.context.answering }
+            token = { name = FROMCOUNTRY source = event.context.from }
+        }
+        text = { name = inherited_name list = event.options key_source = inherited_key key_echo_missing = yes }
         text = { name = from_effects list = event.options template_source = projected.from_effects
             token = { name = RECIPIENT source = from_name }
             token = { name = FROMCOUNTRY source = from_name }
+            token = { name = WHO source = inherited_name }
         }
         join = { name = effect_tip list = event.options separator = "\n"
             part = { source = effect_details optional = yes }
+            part = { source = relations optional = yes }
             part = { source = from_effects optional = yes }
             part = { source = projected.capital_units optional = yes }
         }
@@ -85,7 +105,8 @@ presentation_asset = {
         format = { name = province_key list = event.province_options source = event.context.province_id precision = 0 prefix = PROV }
         text = { name = province_name list = event.province_options key_source = province_key key_echo_missing = yes }
         text = { name = owner_name list = event.province_options key_source = event.context.owner key_echo_missing = yes }
-        text = { name = answering_name list = event.province_options key_source = event.context.country key_echo_missing = yes fallback_source = owner_name }
+        text = { name = recipient_name list = event.province_options key_source = event.context.country key_echo_missing = yes fallback_source = owner_name }
+        text = { name = answering_name list = event.province_options key_source = event.context.answering key_echo_missing = yes fallback_source = recipient_name }
         text = { name = label list = event.province_options key_source = fields.name fallback_source = fields.name
             token = { name = FROMCOUNTRY source = from_name }
             token = { name = PROVINCENAME source = province_name }
@@ -100,11 +121,37 @@ presentation_asset = {
             token = { name = PROVINCENAME source = province_name }
             token = { name = OWNERNAME source = owner_name }
         }
+        format = { name = relation_key list = event.province_options source = event.context.zero
+            variant = { condition = "projected.relation_target == 'FROM'" text = RELATION_CHANGE_SHORT }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = relations list = event.province_options key_source = relation_key fallback_source = projected.relations
+            token = { name = PASSIVE source = from_name }
+            token = { name = MUCH source = projected.relation_delta }
+        }
+        format = { name = inherited_tag list = event.province_options source = event.context.zero prefix_source = projected.from_inherit_target
+            variant = { condition = "projected.from_inherit_target == 'THIS'" prefix = "" text = "$COUNTRY$" }
+            variant = { condition = "projected.from_inherit_target == 'FROM'" prefix = "" text = "$FROMCOUNTRY$" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = inherited_key list = event.province_options template_source = inherited_tag
+            token = { name = COUNTRY source = event.context.answering }
+            token = { name = FROMCOUNTRY source = event.context.from }
+        }
+        text = { name = inherited_name list = event.province_options key_source = inherited_key key_echo_missing = yes }
+        text = { name = from_effects list = event.province_options template_source = projected.from_effects
+            token = { name = RECIPIENT source = from_name }
+            token = { name = FROMCOUNTRY source = from_name }
+            token = { name = WHO source = inherited_name }
+        }
         text = { name = province_modifiers list = event.province_options template_source = projected.province_modifiers
             token = { name = PROVINCENAME source = province_name }
         }
         join = { name = effect_tip list = event.province_options separator = "\n"
             part = { source = effect_details optional = yes }
+            part = { source = relations optional = yes }
+            part = { source = from_effects optional = yes }
+            part = { source = projected.capital_units optional = yes }
             part = { source = province_modifiers optional = yes }
         }
     }

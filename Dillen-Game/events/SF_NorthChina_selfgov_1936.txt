@@ -17,12 +17,12 @@ country_event = {
 		OR = {
 		rehe_region = {
 			any_neighbor_province = {
-				units_in_province = JAP
+				country_units_in_province = JAP
 			}
 		  }
 		  rehe_region = {
 			any_neighbor_province = {
-				units_in_province = MAN
+				country_units_in_province = MAN
 			}
 		  }
 		}
@@ -82,12 +82,12 @@ country_event = {
 		OR = {
 		hebei_region = {
 			any_neighbor_province = {
-				units_in_province = JAP
+				country_units_in_province = JAP
 			}
 		  }
 		  hebei_region = {
 			any_neighbor_province = {
-				units_in_province = MAN
+				country_units_in_province = MAN
 			}
 		  }
 		}
@@ -140,12 +140,12 @@ country_event = {
 		OR = {
 		hebei_region = {
 			any_neighbor_province = {
-				units_in_province = JAP
+				country_units_in_province = JAP
 			}
 		  }
 		  hebei_region = {
 			any_neighbor_province = {
-				units_in_province = MAN
+				country_units_in_province = MAN
 			}
 		  }
 		}
@@ -287,12 +287,12 @@ country_event = {
 		OR = {
 		hebei_region = {
 			any_neighbor_province = {
-				units_in_province = JAP
+				country_units_in_province = JAP
 			}
 		  }
 		  hebei_region = {
 			any_neighbor_province = {
-				units_in_province = MAN
+				country_units_in_province = MAN
 			}
 		  }
 		}

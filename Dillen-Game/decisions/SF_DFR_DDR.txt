@@ -118,7 +118,7 @@ diplomatic_decisions = {
 		has_global_flag = GER_Lost
 		}
 		effect = {
-		USA = {	any_owned = { limit = { province_id = 5946 } secede_province = UNN } secede_province = UNN remove_core = USA change_controller = USA add_core = UNN } 
+		USA = {	any_owned = { limit = { province_id = 5946 } secede_province = UNN remove_core = USA change_controller = USA add_core = UNN } }
 			UNN = { 
 				manpower = 500
 			}

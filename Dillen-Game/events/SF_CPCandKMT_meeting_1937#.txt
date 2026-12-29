@@ -122,7 +122,7 @@ country_event = {
 		name = "Xian_conversation_option1"
     dissent = -10
        set_country_flag = Xian_conversation
-   CHC = { country_event = 390030 }
+   CHC = { country_event = 3900302 }
    ai_chance = { factor = 100 }
 	}	
 }
@@ -140,7 +140,7 @@ country_event = {
 	}		
 }
 country_event = {
-	id = 390030
+	id = 3900302
        	is_triggered_only = yes
 	title = "Xian_conversation_title2"
 	desc = "Xian_conversation_decs2"

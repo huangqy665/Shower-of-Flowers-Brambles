@@ -6,6 +6,10 @@ presentation_asset = {
             variant = { condition = yes text = "(§R*§W)" }
         }
         text = { name = ruling_ideology list = player.decisions.rows key = RULING_IDEOLOGY }
+        text = { name = minister_name list = player.decisions.rows template_source = item.context.minister_name }
+        text = { name = minister_requirement list = player.decisions.rows key = MINISTER_ALIVE_TRIGGER
+            token = { name = NAME source = minister_name }
+        }
         format = { name = lost_national_percent list = player.decisions.rows source = projected.lost_national divisor = 0.01 precision = 1 }
         text = { name = allow_details list = player.decisions.rows template_source = projected.allow
             token = { name = IDEOLOGY source = ruling_ideology }
@@ -13,6 +17,7 @@ presentation_asset = {
         }
         join = { name = allow_tip list = player.decisions.rows separator = "\n"
             part = { source = eligibility_mark optional = yes }
+            part = { source = minister_requirement optional = yes }
             part = { source = allow_details optional = yes }
         }
         join = { name = effect_tip list = player.decisions.rows separator = "\n"

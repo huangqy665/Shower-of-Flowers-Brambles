@@ -4,32 +4,8 @@ source_layout = {
         repeated_predicate_blocks = append
         pattern = events/**/*.txt
         content_type = game.event_text priority = 10
-        mode = document_or_tokens brace_recovery = boundaries unavailable_interaction = report
+        mode = document unavailable_interaction = report
         text_encoding = UTF-8_or_GBK operators_from = game.events
-        duplicate_interaction = preserve_first
-        source_repair = { file = events/Belgium.txt line = 15 match = "units_in_province = GER" replace = "country_units_in_province = GER" }
-        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = 29 match = "units_in_province = JAP" replace = "country_units_in_province = JAP" }
-        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = 34 match = "units_in_province = MAN" replace = "country_units_in_province = MAN" }
-        source_repair = { file = events/SF_NorthChina_selfgov_1936.txt line = "20,85,143,290" match = "units_in_province = JAP" replace = "country_units_in_province = JAP" }
-        source_repair = { file = events/SF_NorthChina_selfgov_1936.txt line = "25,90,148,295" match = "units_in_province = MAN" replace = "country_units_in_province = MAN" }
-        source_repair = { file = "events/SF_china_leader_dead#.txt" line = "16,65,89,133,166,185,205" match = "month = 1" replace = "months = 1" }
-        source_repair = { file = events/SF_Anti_jap_grat_wall.txt line = "108" match = "} attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer }" replace = "attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }" }
-        source_repair = { file = events/SF_Canton_event.txt line = "56,57,70,71,79,80,81,82" match = "} attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer }" replace = "attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }" }
-        source_repair = { file = events/SF_Canton_event.txt line = "120,144" match = "cir_global_flag" replace = "clr_global_flag" }
-        source_repair = { file = events/SF_RedFrontArmy.txt line = 115 match = "cir_global_flag" replace = "clr_global_flag" }
-        source_repair = { file = events/SF_ManChuIC.txt line = "165,199" match = "coal  =" replace = "energy =" }
-        source_repair = { file = "events/SF_international_help_antijap#.txt" line = "200,231,321" match = "coal  =" replace = "energy =" }
-        source_repair = { file = "events/SF_international_help_antijap#.txt" line = "201,232,322" match = "-supplies = " replace = "supplies = -" }
-        source_repair = { file = "events/SF_CHI_Anti_Jap_1939#.txt" line = 42 match = "}" replace = "} }" }
-        source_repair = { file = events/SF_CommunistChina_Army.txt line = "353,381" match = "}" replace = "} }" }
-        source_repair = { file = events/SF_Itaily_event.txt line = 64 match = "}" replace = "" }
-        source_repair = { file = events/SF_Itaily_event.txt line = 73 match = "secede_province = GER }" replace = "secede_province = GER } }" }
-        source_repair = { file = events/SF_japan_southing_strategy.txt line = "74,75,76,77,78" match = "change_controller = JAP }" replace = "change_controller = JAP } }" }
-        source_repair = { file = events/SF_ManChuIC.txt line = 319 match = "duration = 365" replace = "duration = 365 }" }
-        source_repair = { file = events/SF_Spansh.txt line = "14,73,93,119,140,159,214,235,257" match = "SRA = { war_with = SPR }" replace = "SPA = { war_with = SPR }" }
-        source_repair = { file = events/SF_Spansh.txt line = 28 match = "id = 2151" replace = "id = 2151 is_triggered_only = yes" }
-        source_repair = { file = events/SF_KuomintangArmy.txt line = 92 match = "country_enent" replace = "country_event" }
-        source_repair = { file = events/SF_XinJiang_event1936.txt line = 11 match = "CXM_KDS.txt" replace = "CXM_KSD.txt" }
         operator = {
             name = event_schedule role = interaction_metadata
             metadata_body = {
@@ -102,10 +78,6 @@ source_layout = {
                     } }
                 } }
             } }
-        }
-        operator = {
-            name = fascistic_ITA role = predicate operation = report_unknown_alternative
-            argument_field = organisation argument_type = integer
         }
         operator = {
             name = controller role = predicate argument_type = integer argument_pattern = "[0-9]+"
@@ -244,16 +216,18 @@ source_layout = {
         operator = {
             name = minister_alive role = predicate argument_type = integer
             predicate_body = { exists = {
-                scope = { root = static_definition_type definition_type = dillen.person.minister_definition name = minister
-                    filters = { compare = { left = { field = { source = static_definition name = source_id context = minister } } op = eq right = "$argument" } }
+                scope = { root = current name = minister_country required_entity_type = dillen.country }
+                predicate = { exists = {
+                scope = { root = entity_type type = dillen.person name = minister
+                    filters = { compare = { left = { field = { source = component component = dillen.person.identity name = source_id context = minister } } op = eq right = "$argument" } }
                 }
                 predicate = { exists = {
                     scope = { root = component_owners type = dillen.world.clock name = clock }
                     predicate = { and = {
                         predicate = { not = { predicate = { exists = {
                             scope = { root = collection name = date_item collection = { aggregate = {
-                                scope = { root = named context = minister } reduce = collect missing = skip
-                                value = { field = { source = static_definition name = start_date context = minister } }
+                                scope = { root = named context = minister where = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = minister_country } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } } key = start_date } } op = eq right = yes } } } reduce = collect missing = skip
+                                value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = minister_country } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } } key = start_date value_kind = string } }
                             } } }
                             predicate = { compare = {
                                 left = { calendar_date = {
@@ -276,8 +250,8 @@ source_layout = {
                         } } } }
                         predicate = { not = { predicate = { exists = {
                             scope = { root = collection name = date_item collection = { aggregate = {
-                                scope = { root = named context = minister } reduce = collect missing = skip
-                                value = { field = { source = static_definition name = death_date context = minister } }
+                                scope = { root = named context = minister where = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = minister_country } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } } key = death_date } } op = eq right = yes } } } reduce = collect missing = skip
+                                value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = minister_country } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } } key = death_date value_kind = string } }
                             } } }
                             predicate = { compare = {
                                 left = { binary = {
@@ -303,6 +277,7 @@ source_layout = {
                             } }
                         } } } }
                     } }
+                } }
                 } }
             } }
         }

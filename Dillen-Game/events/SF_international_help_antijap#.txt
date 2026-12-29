@@ -197,8 +197,8 @@ country_event = {
 			  fuel = 50 
 			 energy = 20
 			 metal  = 100            
-			 coal  = 800
-			 USA = { -supplies = 2250 }
+			 energy = 800
+			 USA = { supplies = -2250 }
 		 }
 }
 country_event = {
@@ -228,8 +228,8 @@ country_event = {
 			  fuel = 50 
 			 energy = 20
 			 metal  = 100            
-			 coal  = 800
-			 USA = { -supplies = 2250 }
+			 energy = 800
+			 USA = { supplies = -2250 }
 		 }
 }
 country_event = {
@@ -318,8 +318,8 @@ country_event = {
 			  fuel = 250 
 			 energy = 80
 			 metal  = 1000            
-			 coal  = 1800
-			 USA = { -supplies = 3250 }
+			 energy = 1800
+			 USA = { supplies = -3250 }
 		 }
 	}            
 country_event = {

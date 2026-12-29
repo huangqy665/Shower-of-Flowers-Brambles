@@ -1,0 +1,15 @@
+phase = {
+    id = swap_daily
+    invoke = explicit
+    effect = { visit_exiles = swap_daily }
+}
+phase = {
+    id = return_daily
+    invoke = explicit
+    effect = { visit_exiles = return_daily }
+}
+government = {
+    id = leave
+    invoke = explicit
+    effect = { end_exile = { base_militia = militia_brigade } }
+}

@@ -41,10 +41,10 @@ diplomatic_decisions = {
 		}
 	}
 	#预备方面军
-	SOV_the _amry_isprapering_of_waring = {
+	"SOV_the _amry_isprapering_of_waring" = {
 		potential = {
 			tag = SOV
-			not = { has_global_flag = SOV_the _amry_isprapering_of_waring }  
+			not = { has_global_flag = "SOV_the _amry_isprapering_of_waring" }
 			war_with = GER
 		}
 		allow = {
@@ -55,7 +55,7 @@ diplomatic_decisions = {
 			 		not = { year = 1942 }	
 		}
 		effect = {
-			set_global_flag = SOV_the _amry_isprapering_of_waring
+			set_global_flag = "SOV_the _amry_isprapering_of_waring"
 						load_oob = "SOV_the _amry_isprapering_of_waring.txt"	
     }  	
 		ai_will_do = {

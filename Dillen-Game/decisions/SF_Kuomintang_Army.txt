@@ -2,7 +2,8 @@
 #   国府新军   #
 ######################
 #中苏互不侵犯条约
-	    SOVWCHI_chi = {               
+diplomatic_decisions = {
+	SOVWCHI_chi = {
 		potential = {
 			tag = SOV
                         exists = CHI
@@ -139,6 +140,7 @@
 		}
 	}
 #远征军
+}
 diplomatic_decisions = {
 	china_yuanzhengjun = {
 		potential = {

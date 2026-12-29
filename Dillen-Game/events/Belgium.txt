@@ -12,7 +12,7 @@ country_event = {
 		not = { any_owned_province = { controlled_by = GER } }
 		any_owned_province = {
 			any_neighbor_province = {
-				units_in_province = GER
+				country_units_in_province = GER
 			}
 		}
 		not = { has_country_flag = bomb_the_bridges_over_meuse }

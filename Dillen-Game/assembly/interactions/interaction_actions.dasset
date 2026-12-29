@@ -7,7 +7,6 @@ presentation_asset = {
             condition = "app.panel == 'diplomacy' && !event.open && !decisions.preview.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
             dispatch = {
                 case = { when = "item.visible && item.eligible" step = player.decisions.commit }
-                case = { when = "item.visible && !item.eligible" step = player.decisions.inspect }
             }
         }
         action = {

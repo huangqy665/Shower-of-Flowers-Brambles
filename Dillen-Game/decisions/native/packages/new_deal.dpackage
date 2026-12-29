@@ -1,6 +1,6 @@
 package_manifest = {
     name = dillen.decisions.new_deal version_major = 1 version_minor = 0 version_patch = 0 role = content
-    content_digest = "6133c220518623ead989070c520c2dd2980fab63a8b34bbee844616654206e96"
+    content_digest = "1a686c4b33fa769df82b0d1277bb802b43413f64f446232b771ea17edb9cb781"
     load_priority = 114
     dependencies = {
         dependency = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

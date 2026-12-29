@@ -5,11 +5,13 @@ presentation_asset = {
         list = event.catalog subject_role = subject subject_type = dillen.country role.world = world
         pending_recipient_component = dillen.ai.session pending_recipient_guard = initialized
         pending_recipient_field = player pending_recipient_type = dillen.country
-        role.action_source = action_source role.action_recipient = subject
+        role.action_source = action_source role.action_recipient = subject role.action_province = action_province
         data_prefix = event window = EventWindow
         layout_role = action_province layout_binding = dillen.assembly.interactions.province_events
         choice_list = event_options choice_source = event.options choice_action = event.choose
         choice_last_offset = 90 choice_stride = 30
+        row_field.relation_target = relation/who
+        row_field.relation_delta = relation/value
         submit_without_choice = no hide_ineligible = yes
         title_field = title description_field = desc
     }
@@ -67,7 +69,6 @@ presentation_asset = {
             line = { key = add_country_modifier before = scope text = GAIN after = "local:name" }
             line = { key = add_province_modifier before = scope text = GAIN after = "local:name" }
             line = { key = remove_country_modifier text = MODIFIER_REMOVED token.WHERE = scope token.WHAT = "local:self" }
-            line = { key = relation text = RELATION_CHANGE_SHORT token.PASSIVE = "local:who" token.MUCH = value }
             line = { key = manpower mode = signed text = ADD_MANPOWER_EFFECT alternate = REMOVE_MANPOWER_EFFECT token.VALUE = "magnitude:self" }
             line = { key = dissent mode = signed text = ADD_DISSENT_EFFECT alternate = REMOVE_DISSENT_EFFECT token.VALUE = "magnitude:self" }
             line = { key = neutrality mode = signed text = ADD_NEUTRALITY_EFFECT alternate = REMOVE_NEUTRALITY_EFFECT token.COUNTRY = scope token.VALUE = "magnitude:self" }
@@ -99,7 +100,7 @@ presentation_asset = {
             line = { key = change_controller text = CHANGE_CONTROLLER_EFFECT token.WHERE = scope token.WHO = "local:self" }
             line = { key = threat mode = signed sign_field = value text = ADD_THREAT_EFFECT alternate = REMOVE_THREAT_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:who" token.VALUE = "magnitude:value" }
             line = { key = remove_brigade text = REMOVE_BRIGADE token.NAME = self }
-            line = { key = load_oob after = "local:self" }
+            line = { key = load_oob after = "label:self" }
             line = { key = infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = "number:self" token.UNIT = "local:key" }
             line = { key = numbered.infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
             line = { key = numbered.garrison_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = scope token.UNIT = "local:key" }
@@ -151,9 +152,17 @@ presentation_asset = {
             line = { key = this mode = scope before = root }
         }
         outline = {
+            name = relations scope_width = 3
+            line = { key = relation text = RELATION_CHANGE_SHORT token.PASSIVE = "local:who" token.MUCH = value }
+        }
+        outline = {
             name = from_effects root = from scope = "$RECIPIENT$"
             line = { key = country_event before = scope text = SPAWN_EVENT token.WHICH = "reference:self" }
-            line = { key = inherit before = scope text = INHERIT token.WHO = mapped label.THIS = TS_OUR }
+            line = { key = inherit before = scope text = INHERIT }
+        }
+        outline = {
+            name = from_inherit_target root = from
+            line = { key = inherit after = self }
         }
         outline = {
             name = capital_units root = capital_scope

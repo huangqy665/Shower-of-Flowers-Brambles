@@ -4,34 +4,8 @@ source_layout = {
         repeated_predicate_blocks = append
         pattern = decisions/**/*.txt
         content_type = game.decision_text priority = 10
-        mode = document_or_tokens brace_recovery = boundaries unavailable_interaction = report
+        mode = document unavailable_interaction = report
         text_encoding = UTF-8_or_GBK operators_from = game.assembly.events
-        source_repair = { file = decisions/SF_Suiyuan_Battle.txt line = "17" match = "} attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer }" replace = "attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }" }
-        source_repair = { file = decisions/SF_ManChuICDesicion.txt line = 82 match = "remove_global_flag" replace = "clr_global_flag" }
-        source_repair = { file = decisions/SF_DFR_DDR.txt line = 121 match = "secede_province = UNN } secede_province = UNN remove_core = USA change_controller = USA add_core = UNN }" replace = "secede_province = UNN remove_core = USA change_controller = USA add_core = UNN } }" }
-        source_repair = { file = decisions/SF_Korea_war.txt line = "28,101" match = "}" replace = "} }" }
-        source_repair = { file = decisions/SF_China_liberate_war.txt line = 50 match = "not = (" replace = "not = {" }
-        source_repair = { file = decisions/SF_China_liberate_war.txt line = 67 match = "controls = 4979 }" replace = "controls = 4979 } }" }
-        source_repair = { file = decisions/SF_China_liberate_war.txt line = 72 match = "not = (" replace = "not = {" }
-        source_repair = { file = decisions/SF_Poland.txt line = 81 match = "potential = {" replace = "" }
-        source_repair = { file = decisions/SF_SOV_invassion_poland.txt line = 106 match = "SOV {" replace = "SOV = {" }
-        source_repair = { file = decisions/SF_SOV_war_the_army_of_all.txt line = 44 match = "SOV_the _amry_isprapering_of_waring" replace = "\"SOV_the _amry_isprapering_of_waring\"" }
-        source_repair = { file = decisions/SF_SOV_war_the_army_of_all.txt line = 47 match = "SOV_the _amry_isprapering_of_waring" replace = "\"SOV_the _amry_isprapering_of_waring\"" }
-        source_repair = { file = decisions/SF_SOV_war_the_army_of_all.txt line = 58 match = "SOV_the _amry_isprapering_of_waring" replace = "\"SOV_the _amry_isprapering_of_waring\"" }
-        source_repair = { file = decisions/SF_GERss.txt line = 116 match = "controls =" replace = "unresolved_control = yes" }
-        source_repair = { file = decisions/SF_Xian_Incident.txt line = 66 match = "}" replace = "" }
-        source_repair = { file = decisions/SF_Xian_Incident.txt line = 69 match = "ai_will_do =" replace = "} ai_will_do =" }
-        source_repair = { file = decisions/SF_Sov_invassion_Poland.txt line = 208 match = "sov_second_join_army.txt" replace = "sov_second_join_army.txt.txt" }
-        operator = {
-            name = unresolved_control role = predicate argument_type = boolean
-            predicate_body = { literal = no }
-        }
-        source_repair = { file = decisions/SF_ITA.txt line = 1 match = "Africa_first = {" replace = "diplomatic_decisions = { Africa_first = {" }
-        source_repair = { file = decisions/SF_ITA.txt line = 40 match = "}" replace = "} }" }
-        source_repair = { file = decisions/SF_Kuomintang_army.txt line = 5 match = "SOVWCHI_chi = {" replace = "diplomatic_decisions = { SOVWCHI_chi = {" }
-        source_repair = { file = decisions/SF_Kuomintang_army.txt line = 142 match = "diplomatic_decisions = {" replace = "} diplomatic_decisions = {" }
-        source_repair = { file = decisions/SF_Hundred_regiments.txt line = 55 match = "}" replace = "" }
-        source_repair = { file = decisions/SF_Hundred_regiments.txt line = 87 match = "}" replace = "} }" }
         operator = {
             name = decision_schedule role = interaction_metadata
             metadata_body = {

@@ -47,7 +47,7 @@ diplomatic_decisions = {
         allow = {
          not = { has_country_modifier = china_stop_war }
          date = 1946.6.26
-          not = ( year = 1947 }
+          not = { year = 1947 }
         }
         effect = {
             set_global_flag = China_CivilWar2
@@ -60,16 +60,16 @@ diplomatic_decisions = {
 #华北军政事务
  China_CivilWar3 = {
         potential = {
-            tag = CHI 
+            tag = CHI
             exists = CSY
-            exists = CHC	
-        war_with = CHC
-        not = { CHC = { controls = 4979 }		    
+            exists = CHC
+            war_with = CHC
+            not = { CHC = { controls = 4979 } }
+            has_global_flag = China_CivilWar
         }
         allow = {
-        has_global_flag = China_CivilWar
-     not = { has_global_flag = China_CivilWar3 }	
-     not = ( year = 1947 }
+            not = { has_global_flag = China_CivilWar3 }
+            not = { year = 1947 }
         }
         effect = {
             set_global_flag = China_CivilWar3

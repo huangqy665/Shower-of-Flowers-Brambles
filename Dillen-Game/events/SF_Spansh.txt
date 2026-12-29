@@ -11,7 +11,7 @@ country_event = {
 	picture = "SPA"
 	trigger = {
 		tag = GER		
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 		has_country_flag = german_intervention_spanish_civil_war
 	}
         mean_time_to_happen =  {
@@ -25,7 +25,7 @@ country_event = {
 	}
 }
 country_event = {
-	id = 2151
+	id = 2151 is_triggered_only = yes
 	title = "FHCND2"
 	desc = "FDCND2_decs"
 	picture = "SPA"
@@ -70,7 +70,7 @@ country_event = {
 	picture = "vcty"
 	trigger = {
 		tag = POR
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 	}
         mean_time_to_happen =  {
 	        days = 1
@@ -90,7 +90,7 @@ country_event = {
 	picture = "vcty"
 	trigger = {
 		tag = SOV
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 	}
         mean_time_to_happen =  {
 	        days = 1
@@ -116,7 +116,7 @@ country_event = {
 	picture = "vcty"
 	trigger = {
 		tag = MEX	
-SRA = { war_with = SPR }
+SPA = { war_with = SPR }
 	}
         mean_time_to_happen =  {
 	        days = 1
@@ -137,7 +137,7 @@ country_event = {
 	picture = "vcty"
 	trigger = {
 		tag = ROM
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 	}
         mean_time_to_happen =  {
 	        days = 1
@@ -156,7 +156,7 @@ country_event = {
 	picture = "SPA"
 	trigger = {
 		tag = ITA
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 		has_country_flag = italian_intervention_spanish_civil_war
 	}
         mean_time_to_happen =  {
@@ -183,7 +183,7 @@ country_event = {
 	}
 }
 country_event = {
-	id = 2020216
+	id = 20202162
 	fire_only_once = yes
 	title = "GER_SPR"
 	desc = "GER_SPRD2"
@@ -211,7 +211,7 @@ country_event = {
 	picture = "CCCPD"
 	trigger = {
 		tag = SOV
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 		has_country_flag = SOV_join_war
 	}
         mean_time_to_happen =  {
@@ -232,7 +232,7 @@ country_event = {
 	picture = "CCCPD"
 	trigger = {
 		tag = SOV
-		SRA = { war_with = SPR }
+		SPA = { war_with = SPR }
 		SPR = { controls = 4540 } 
 		has_country_flag = SOV_join_war
 		year = 1937
@@ -254,7 +254,7 @@ country_event = {
 	picture = "EFU"
 	trigger = {
 		tag = ENG
-SRA = { war_with = SPR }
+SPA = { war_with = SPR }
 	}
         mean_time_to_happen =  {
 	        days = 1

@@ -79,7 +79,7 @@ ManChu_develop_desicion4 = {
 		}
 		effect = {
 			set_global_flag = ManChu_develop_desicion4
-			remove_global_flag = Man_Chu_develop1
+			clr_global_flag = Man_Chu_develop1
 		}
 		ai_will_do = {
 			factor = 1

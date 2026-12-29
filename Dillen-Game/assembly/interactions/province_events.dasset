@@ -10,6 +10,7 @@ presentation_asset = {
         pending_direction = incoming
         role.world = world role.action_source = action_source role.action_recipient = action_recipient
         role.action_province = province role.action_source_province = action_source_province
+        role.answering_country = answering_country
         data_prefix = event window = Event_Province_Window
         choice_list = event_province_options choice_source = event.province_options choice_action = event.choose
         choice_last_offset = 565 choice_stride = 45
@@ -35,6 +36,12 @@ presentation_asset = {
             name = event.context.country subject = entity cardinality = zero_or_one missing = empty
             context_role = { name = action_recipient reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
             scope = { root = role role = action_recipient name = recipient }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = event.context.answering subject = entity cardinality = zero_or_one missing = empty
+            context_role = { name = answering_country reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scope = { root = role role = answering_country name = answering }
             component = dillen.country.identity component_version = 1 component_field = source_tag
         }
         query = {

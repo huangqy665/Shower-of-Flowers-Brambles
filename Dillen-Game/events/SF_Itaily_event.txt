@@ -61,7 +61,6 @@ country_event = {
 		 GER = { 	
 			controls = 1482
 		   } 
-		}
 		GER = { war_with = ENG
 		        war_with = FRA }
 	}
@@ -70,7 +69,7 @@ country_event = {
 	}
 	option = {
 		name = "呵，随他去吧"
-    NOR = { any_owned = { limit = { province_id = 816 } secede_province = GER } 
+    NOR = { any_owned = { limit = { province_id = 816 } secede_province = GER } }
     GER = { load_oob = "Ouslok_army.txt" }
  		ai_chance = { factor = 100 }
 	}
@@ -187,12 +186,12 @@ country_event = {
 	}
 	option = {
 		name = ""
-    FIN = { country_event = 6501 }
+    FIN = { country_event = 65012 }
  		ai_chance = { factor = 100 }
 	}
 }
 country_event = {
-	id = 6501
+	id = 65012
 	is_triggered_only = yes
 	title = "SOVTTQ"
 	desc = "SOVDDQ"
@@ -212,7 +211,7 @@ country_event = {
 	}
 }
 country_event = {
-	id = 203121
+	id = 2031212
 	major = yes
 	fire_only_once = yes
 	title = "MOSitle1"
@@ -243,7 +242,7 @@ country_event = {
 }
 #照会罗马尼亚
 country_event = {
-	id = 203121
+	id = 2031213
 	major = yes
 	fire_only_once = yes
 	title = "ROMtitle1"
@@ -264,12 +263,12 @@ country_event = {
 	}
 	option = {
 		name = ""
-    ROM = { country_event = 6502 }
+    ROM = { country_event = 65022 }
  		ai_chance = { factor = 100 }
 	}
 }
 country_event = {
-	id = 6502
+	id = 65022
 	is_triggered_only = yes
 	title = "SOVRMQ"
 	desc = "SOVRMD"
@@ -281,10 +280,10 @@ country_event = {
 	}
 	option = {
 		name = "唉"
-		ROM_3515 = { limit = { controlled_by = FIN } remove_core = FIN secede_province = SOV } 
-		ROM_3306 = { limit = { controlled_by = FIN } remove_core = FIN secede_province = SOV } 
-		ROM_3307 = { limit = { controlled_by = FIN } remove_core = FIN secede_province = SOV } 
-		ROM_3513 = { limit = { controlled_by = FIN } remove_core = FIN secede_province = SOV } 
+		ROM_3515 = { limit = { controlled_by = ROM } remove_core = ROM secede_province = SOV }
+		ROM_3306 = { limit = { controlled_by = ROM } remove_core = ROM secede_province = SOV }
+		ROM_3307 = { limit = { controlled_by = ROM } remove_core = ROM secede_province = SOV }
+		ROM_3513 = { limit = { controlled_by = ROM } remove_core = ROM secede_province = SOV }
 		ai_chance = { factor = 100 }
 	}
 }

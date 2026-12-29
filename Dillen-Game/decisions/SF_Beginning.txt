@@ -82,7 +82,7 @@ diplomatic_decisions = {
 		}
 		effect = {
 			set_country_flag = introduction_prc_1949
-			country_event = 1000004
+			country_event = 10000042
 			supplies = 15000
 			manpower = 250
 		}
@@ -100,7 +100,7 @@ diplomatic_decisions = {
 		}
 		effect = {
 			set_country_flag = introduction_chc_1945
-			country_event = 1000005
+			country_event = 10000052
 			supplies = 15000
 			manpower = 250
 		}
@@ -123,7 +123,7 @@ diplomatic_decisions = {
 		}
 		effect = {
 			set_country_flag = introduction_chi_1945
-			country_event = 1000006
+			country_event = 10000062
 			manpower = 250
 		}
 		ai_will_do = {

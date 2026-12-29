@@ -145,17 +145,17 @@ song = {
 			factor = 0
 			OR = {
 				NOT = { tag = JAP }
-				and = ( exists = CHI not = { CHI = { vassal_of = JAP } } }
-				and = ( exists = CHC not = { CHC = { vassal_of = JAP } } }
-				and = ( exists = CXB not = { CXB = { vassal_of = JAP } } }
+				and = { exists = CHI not = { CHI = { vassal_of = JAP } } }
+				and = { exists = CHC not = { CHC = { vassal_of = JAP } } }
+				and = { exists = CXB not = { CXB = { vassal_of = JAP } } }
 			}
 		}
 		modifier = {
 			factor = 4
 			tag = JAP
-			or = ( not = { exists = CHI } CHI = { vassal_of = JAP } }
-			or = ( not = { exists = CHC } CHC = { vassal_of = JAP } }
-			or = ( not = { exists = CXB } CXB = { vassal_of = JAP } }
+			or = { not = { exists = CHI } CHI = { vassal_of = JAP } }
+			or = { not = { exists = CHC } CHC = { vassal_of = JAP } }
+			or = { not = { exists = CXB } CXB = { vassal_of = JAP } }
 		}
 	}
 }
@@ -692,13 +692,13 @@ song = {
 			factor = 0
 			OR = {
 				and = { NOT = { tag = CHI } NOT = { tag = CHC } NOT = { tag = CXB } NOT = { tag = CYN } NOT = { tag = CGX } NOT = { tag = CGD } NOT = { tag = CXK } NOT = { tag = CSC } NOT = { tag = CDB } NOT = { tag = CQM } NOT = { tag = CNM } NOT = { tag = CJC } NOT = { tag = CSX } NOT = { tag = CSD } NOT = { tag = CSY } NOT = { tag = SIK } NOT = { tag = TIB } }
-				and = ( exists = JAP JAP = { is_subject = no } }
+				and = { exists = JAP JAP = { is_subject = no } }
 			}
 		}
 		modifier = {
 			factor = 4
 			or = { TAG = CHC TAG = CHI TAG = CXB TAG = CYN TAG = CXK TAG = CSC TAG = CDB TAG = CQM TAG = CNM TAG = CSX TAG = CSY TAG = CSD TAG = CJC TAG = CGD TAG = CGX TAG = SIK TAG = TIB }
-			or = ( not = { exists = JAP } JAP = { is_subject = yes } }
+			or = { not = { exists = JAP } JAP = { is_subject = yes } }
 			has_global_flag = JAP_Lost
 		}
 	}

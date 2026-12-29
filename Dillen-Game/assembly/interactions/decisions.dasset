@@ -7,9 +7,53 @@ presentation_asset = {
         choice_list = player.decisions.rows choice_source = item.options
         choice_action = player.decisions.submit direct_submit_widget = select_button
         submit_without_choice = yes visibility_predicate = potential inspect_disabled = yes
-        directory_order = eligible_reverse_then_disabled directory_refresh = disable_only
+        directory_order = eligible_reverse_then_disabled
+        inspection_list = decisions.preview.controls inspection_open = decisions.preview.open
         title_suffix = _title description_suffix = _desc
         row_number.lost_national = allow/lost_national
+        row_number.minister_alive = allow/minister_alive
+    }
+    queries = {
+        query = {
+            name = item.context.minister_name subject = entity subject_type = dillen.country
+            result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = minister_alive kind = decimal }
+            scopes = {
+                scope = { root = subject name = country required_entity_type = dillen.country
+                    where = { compare = {
+                        left = { input = minister_alive } op = eq
+                        right = { binary = { left = { floor = { input = minister_alive } } op = mul right = 1.0 } }
+                    } }
+                }
+                scope = { root = entity_type type = dillen.person name = person
+                    filters = { compare = {
+                        left = { field = { source = component component = dillen.person.identity name = source_id context = person } }
+                        op = eq right = { floor = { input = minister_alive } }
+                    } }
+                }
+            }
+            expression = { object_get = {
+                object = { object_get = {
+                    object = { field = { source = component component = dillen.person.identity name = profiles context = person } }
+                    key = { field = { source = component component = dillen.country.identity name = source_tag context = country } }
+                    value_kind = object
+                    default = { object_get = {
+                        object = { field = { source = component component = dillen.person.identity name = profiles context = person } }
+                        key = fallback value_kind = object
+                        default = { definition_fields = {
+                            target = { object_get = {
+                                object = { object = { field = { name = definition value = {
+                                    field = { source = component component = dillen.source.static_profile name = definition context = person }
+                                } } } }
+                                key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition
+                            } }
+                            key = name numeric = preserve
+                        } }
+                    } }
+                } }
+                key = name value_kind = string default = ""
+            } }
+        }
     }
     content = {
         reference = { namespace = dillen.events field = title }
@@ -68,6 +112,7 @@ presentation_asset = {
             line = { key = country_event text = SPAWN_EVENT token.WHICH = "reference:self" }
             line = { key = province_event text = SPAWN_EVENT token.WHICH = "reference:self" }
             line = { key = add_country_modifier before = scope text = GAIN after = "local:name" }
+            line = { key = grant_scripted_country_modifier before = scope text = GAIN after = "local:name" }
             line = { key = add_province_modifier before = scope text = GAIN after = "local:name" }
             line = { key = remove_country_modifier text = MODIFIER_REMOVED token.WHERE = scope token.WHAT = "local:self" }
             line = { key = relation text = RELATION_CHANGE_SHORT token.PASSIVE = "local:who" token.MUCH = value }
@@ -99,7 +144,7 @@ presentation_asset = {
             line = { key = change_controller text = CHANGE_CONTROLLER_EFFECT token.WHERE = scope token.WHO = "local:self" }
             line = { key = threat mode = signed sign_field = value text = ADD_THREAT_EFFECT alternate = REMOVE_THREAT_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:who" token.VALUE = "magnitude:value" }
             line = { key = remove_brigade text = REMOVE_BRIGADE token.NAME = self }
-            line = { key = load_oob after = "local:self" }
+            line = { key = load_oob after = "label:self" }
             line = { key = infantry_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = "number:self" token.UNIT = "local:key" }
             line = { key = militia_brigade text = ADD_SUB_UNIT_EFFECT token.WHERE = "number:self" token.UNIT = "local:key" }
             line = { key = popularity mode = signed before = mapped label.positive = MODIFIER_RULING_PARTY_SUPPORT label.negative = MODIFIER_RULING_PARTY_SUPPORT text = GAIN alternate = LOSE after = "magnitude:self" }
@@ -109,6 +154,7 @@ presentation_asset = {
             line = { key = end_military_access text = REVOKE_MILITARY_ACCESS_EFFECT token.COUNTRY = scope token.TARGET_COUNTRY = "local:self" }
             line = { key = capital text = CAPITAL_CHANGE token.NEW = "number:self" }
             line = { key = officer_pool mode = signed text = ADD_OFFICERS_EFFECT alternate = REMOVE_OFFICERS_EFFECT token.COUNTRY = scope token.VALUE = "magnitude:self" }
+            line = { key = officers mode = signed text = ADD_OFFICERS_EFFECT alternate = REMOVE_OFFICERS_EFFECT token.COUNTRY = scope token.VALUE = self }
             line = { key = energy mode = signed text = ADD_ENERGY_EFFECT alternate = REMOVE_ENERGY_EFFECT token.VALUE = "magnitude:self" }
             line = { key = metal mode = signed text = ADD_METAL_EFFECT alternate = REMOVE_METAL_EFFECT token.VALUE = "magnitude:self" }
             line = { key = fuel mode = signed text = ADD_FUEL_EFFECT alternate = REMOVE_FUEL_EFFECT token.VALUE = "magnitude:self" }

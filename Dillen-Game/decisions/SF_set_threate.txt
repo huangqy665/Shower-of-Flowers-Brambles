@@ -85,10 +85,10 @@ diplomatic_decisions = {
                         war_with = JAP
 						has_country_flag = CHI_Kangzhan
 						JAP = { 
-						controller = 5542
-						controller = 5494
-						controller = 5275
-						controller = 4979
+						controls = 5542
+						controls = 5494
+						controls = 5275
+						controls = 4979
 						has_country_flag = shanghai_incident 
 						}
 						not = { has_country_flag = The_fifth_armygroup }
@@ -111,7 +111,7 @@ diplomatic_decisions = {
 		        war_with = CHC 
 		        }
                         war_with = JAP
-                        JAP = { controller = 5275 }
+                        JAP = { controls = 5275 }
 						has_country_flag = CHI_Kangzhan
 						not = { has_country_flag = The_forth_armygroup }
 		}
@@ -158,7 +158,7 @@ diplomatic_decisions = {
                         date = 1938.1.13
 						not = { has_country_flag = jap_seizes_coast_chi }
 						not = { has_country_flag = The_eighth_armygroup }
-						JAP = { controller = 5435 }
+						JAP = { controls = 5435 }
                         war_with = JAP
 		}
 		allow = {

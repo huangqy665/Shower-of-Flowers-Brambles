@@ -103,7 +103,7 @@ diplomatic_decisions = {
 			tag = FIN
 			not = { has_global_flag = Xaction_East_eroup_gizui4 }  
 			has_global_flag = Xaction_East_eroup_gizui2
-			SOV { war_with = GER }
+			SOV = { war_with = GER }
 		}
 		allow = {
 			exists = FIN

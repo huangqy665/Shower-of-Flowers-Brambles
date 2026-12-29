@@ -103,7 +103,7 @@ country_event = {
 }
 #Ô¥ÍîËÕ±ßÇø
 country_event = {
-	id = 1000039
+	id = 10000392
 	title = "yuwansu_army"
 	subtitle = "yuwansu_army_subtitle"
 	desc = "yuwansu_army_desc"
@@ -350,7 +350,8 @@ fire_only_once = yes
 		  OR = {
 		  CHI = { controls = 5515 }
 		  CHC = { controls = 5515 }
-		  }  
+		  }
+			}
    has_global_flag = Guide_for_guerrilla
    has_global_flag = luochuan_meeting
    has_global_flag = SF_anti_japanese_war
@@ -379,6 +380,7 @@ fire_only_once = yes
 		  CHI = { controls = 7508 }
 		  CHC = { controls = 7508 }
 		  }
+			}
                                 JAP = { controls = 7508 }
      has_global_flag = luochuan_meeting
 	 has_global_flag = Guide_for_guerrilla

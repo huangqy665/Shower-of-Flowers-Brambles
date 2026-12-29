@@ -53,8 +53,8 @@ country_event = {
 		set_global_flag = Event10000973
 		set_global_flag = Event10000974
 		CGX = { country_event = 1000098 }
-		CGD = {	war = {	target = CHI } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
-		CGX = {	war = {	target = CHI } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
+		CGD = {	war = {	target = CHI attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
+		CGX = {	war = {	target = CHI attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
 	    ai_chance = { factor = 0 }
 	}
 }
@@ -67,8 +67,8 @@ country_event = {
 	picture = "Guangdong_event2"
 	option = {
 		name = "Event1000097option1"
-		CGD = {	war = {	target = CHN } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
-		CGX = {	war = {	target = CHN } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
+		CGD = {	war = {	target = CHN attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
+		CGX = {	war = {	target = CHN attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
 		CHI = { country_event = 390295
 		leave_alliance = CHN
 		}
@@ -76,10 +76,10 @@ country_event = {
 	}
 	option = {
 		name = "Event1000097option2"
-		CGD = {	war = {	target = CHI } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
-		CGX = {	war = {	target = CHI } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
-	    CGD = {	war = {	target = CHN } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
-		CGX = {	war = {	target = CHN } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
+		CGD = {	war = {	target = CHI attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
+		CGX = {	war = {	target = CHI attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
+	    CGD = {	war = {	target = CHN attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
+		CGX = {	war = {	target = CHN attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
 		ai_chance = { factor = 0 }
 	}
 }
@@ -117,7 +117,7 @@ country_event = {
 	option = {
 		name = "Event1000099option"
 		set_global_flag = Event1000099
-		cir_global_flag = Event10000974
+		clr_global_flag = Event10000974
 		SF_china_region = { remove_core = CGD }
 		CHI = { inherit = CGD }
 		load_oob = "CGD_715.txt"
@@ -141,7 +141,7 @@ country_event = {
 	option = {
 		name = "Event1000100option"
 		set_country_flag = Event1000100
-		cir_global_flag = Event10000973
+		clr_global_flag = Event10000973
 		CHI = { threat = { who = CGX value = -100 } }
 		 CGX = { end_war = CHN 
 		         end_war = CHI }

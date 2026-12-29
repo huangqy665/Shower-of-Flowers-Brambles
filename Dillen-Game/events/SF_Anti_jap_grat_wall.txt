@@ -26,12 +26,12 @@ country_event = {
 		OR = {
 		rehe_region = {
 			any_neighbor_province = {
-				units_in_province = JAP
+				country_units_in_province = JAP
 			}
 		  }
 		  rehe_region = {
 			any_neighbor_province = {
-				units_in_province = MAN
+				country_units_in_province = MAN
 			}
 		  }
 		}
@@ -105,7 +105,7 @@ country_event = {
 	}
 	option = {
 		name = "japrehe3_option"
-	  JAP = { war = {	target = CTY } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
+	  JAP = { war = {	target = CTY attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
 		ai_chance = { factor = 100 }
 	}
 }

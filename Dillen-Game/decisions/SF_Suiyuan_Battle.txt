@@ -14,7 +14,7 @@ diplomatic_decisions = {
 		}
 		effect = {
 			set_country_flag = Sattack_MEA
-			MEA = {	war = {	target = CSY } attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } }
+			MEA = {	war = {	target = CSY attacker_goal = { casus_belli = conquer } defender_goal = { casus_belli = conquer } } }
 			CSY = { country_event = 1000090 }
 		}
 		ai_will_do = {
