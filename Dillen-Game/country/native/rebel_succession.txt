@@ -1,0 +1,18 @@
+rising = {
+    id = rise_unopposed
+    trigger = { can_raise_unopposed = yes }
+    effect = { raise_unopposed = yes }
+}
+loss = {
+    id = lost_control
+    trigger = { lost_rebel_province = yes }
+    effect = { drop_rebel_province = yes }
+}
+emancipation = {
+    id = scripted_independence
+    trigger = { can_release_rebel_homeland = yes }
+    effect = {
+        release = THIS
+        hand_over_rebel_faction = yes
+    }
+}

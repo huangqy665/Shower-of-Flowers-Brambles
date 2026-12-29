@@ -152,7 +152,10 @@ source_layout = {
                                 predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = child } } op = eq right = wing } }
                             } }
                         }
-                        sequence = { apply_effect = { library = game.events.cleanup operator = dispose_subunit target = child argument = yes } }
+                        sequence = {
+                            apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = child argument = yes }
+                            apply_effect = { library = game.events.cleanup operator = dispose_subunit target = child argument = yes }
+                        }
                     }
                     destroy_entity = { target = unit }
                 }
@@ -196,6 +199,7 @@ source_layout = {
                                 }
                             } }
                         }
+                        apply_effect = { library = dillen.force.officers operator = flush_officer_losses target = ledger argument = yes }
                     }
                 } }
             }

@@ -1,1 +1,2 @@
 policy = { id = fleet trigger = { eligible = yes } effect = { maintain_fleet = yes } }
+policy = { id = delegated trigger = { eligible_player = yes } effect = { maintain_fleet = no } }

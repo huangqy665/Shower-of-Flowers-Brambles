@@ -2,6 +2,7 @@ static_definition_schema = {
     name = dillen.technology.definition version = 1
     fields = {
         field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
         field = { name = decay kind = object fields = {
             field = { name = aeronautic_engineering kind = decimal }
             field = { name = artillery_theory kind = decimal }

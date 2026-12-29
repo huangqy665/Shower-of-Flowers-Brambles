@@ -1,0 +1,5 @@
+inheritance = {
+    id = surrender_inheritance
+    trigger = { inheritance_titles = yes }
+    effect = { inherit_surrendered_country = yes }
+}

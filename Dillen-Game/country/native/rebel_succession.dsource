@@ -1,0 +1,764 @@
+source_layout = {
+    binding = {
+        name = game.rebel.succession
+        pattern = rebel_succession.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        operators_from = game.events
+        interaction = {
+            namespace = dillen.rebels item_path = rising identity = field:id subject_type = dillen.map.region
+            context_role = { name = actor entity_type = dillen.rebel cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_input = { name = rebel_type kind = string }
+            context_input = { name = brigades kind = integer }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.rebels item_path = loss identity = field:id subject_type = dillen.map.region
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.rebels item_path = emancipation identity = field:id subject_type = dillen.country
+            context_role = { name = faction entity_type = dillen.rebel.faction cardinality = exactly_one missing = fault }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = can_raise_unopposed role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                    scope = { root = current name = site required_entity_type = dillen.map.region }
+                    predicate = { and = {
+                            predicate = { compare = { left = "$argument" op = eq right = yes } }
+                            predicate = { exists = {
+                                    scope = { root = role role = actor name = rebels }
+                                    predicate = { and = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.rebel.identity name = source_tag context = rebels } } op = eq right = REB } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = rebels } } op = eq right = yes } }
+                                    } }
+                            } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } }
+                            predicate = { exists = {
+                                    scope = { root = static_definition_type definition_type = dillen.building.definition name = roads
+                                        filters = { compare = { left = { field = { source = static_definition name = source_key context = roads } } op = eq right = infra } }
+                                    }
+                                    predicate = { compare = { left = { binary = {
+                                                    left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = infra value_kind = integer default = 0 } }
+                                                    op = mul right = { field = { source = static_definition name = infrastructure context = roads } }
+                                            } } op = gt right = 0.1 } }
+                            } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.force.location direction = incoming } } } } } } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.battle.field direction = incoming } } } } } } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.rebel.faction_province direction = incoming } } } } } } }
+                            predicate = { count = { scope = { root = named context = site steps = { relation = { type = dillen.country.owns_region direction = incoming } } } minimum = 1 maximum = 1 } }
+                            predicate = { count = { scope = { root = named context = site steps = { relation = { type = dillen.country.controls_region direction = incoming } } } minimum = 1 maximum = 1 } }
+                            predicate = { exists = {
+                                    scope = { root = named context = site name = nation steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                    predicate = { and = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = nation } } op = eq right = yes } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = nation } } op = eq right = no } }
+                                            predicate = { exists = {
+                                                    scope = { root = static_definition_type definition_type = dillen.government.definition name = present }
+                                                    predicate = { compare = {
+                                                            left = { field = { source = static_definition name = source_key context = present } }
+                                                            op = eq right = { field = { source = component component = dillen.country.government name = identifier context = nation } }
+                                                    } }
+                                            } }
+                                            predicate = { exists = {
+                                                    scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = kind
+                                                        filters = { compare = { left = { field = { source = static_definition name = source_key context = kind } } op = eq right = { input = rebel_type } } }
+                                                    }
+                                                    predicate = { and = {
+                                                            predicate = { compare = { left = { field = { source = static_definition name = area context = kind } } op = eq right = nation } }
+                                                            predicate = { compare = { left = { field = { source = static_definition name = ideology context = kind } } op = eq right = any } }
+                                                            predicate = { exists = {
+                                                                    scope = { root = static_definition_type definition_type = dillen.unit.definition name = brigade
+                                                                        filters = { compare = { left = { field = { source = static_definition name = source_key context = brigade } }
+                                                                                op = eq right = { field = { source = static_definition name = unit context = kind } } } }
+                                                                    }
+                                                                    predicate = { compare = { left = { field = { source = static_definition name = type context = brigade } } op = eq right = land } }
+                                                            } }
+                                                    } }
+                                            } }
+                                            predicate = { exists = {
+                                                    scope = { root = named context = site name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                                    predicate = { and = {
+                                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = holder } } op = eq right = yes } }
+                                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = holder } } op = eq right = no } }
+                                                            predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = initialized context = holder } } op = eq right = yes } }
+                                                            predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = holder } } op = eq right = yes } }
+                                                            predicate = { compare = { left = { field = { source = component component = dillen.country.modifier_inputs name = difficulty_ready context = holder } } op = eq right = yes } }
+                                                            predicate = { not = { predicate = { exists = {
+                                                                            scope = { root = collection collection = { field = { source = component component = dillen.country.modifier_inputs name = missing context = holder } } }
+                                                            } } } }
+                                                            predicate = { compare = {
+                                                                    left = { field = { source = component component = dillen.country.technology name = source_levels context = holder } }
+                                                                    op = eq right = { field = { source = component component = dillen.country.projects name = levels context = holder } }
+                                                            } }
+                                                            predicate = { compare = { left = { object_get = { object = { script_call = { entry = rebels_choose returns = object argument = { object = {
+                                                                                            field = { name = requested value = { input = rebel_type } }
+                                                                                            field = { name = owner value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                                                                                            field = { name = holder value = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } }
+                                                                                            field = { name = province value = { field = { source = component component = dillen.map.geography name = source_id context = site } } }
+                                                                                            field = { name = levels value = { field = { source = component component = dillen.map.buildings name = levels context = site } } }
+                                                                                            field = { name = candidates value = { aggregate = { scope = { root = entity_type type = dillen.country name = candidate where = { not = { predicate = { exists = { scope = { root = named context = candidate steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } } } } reduce = collect missing = fault value = { object = {
+                                                                                                                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = candidate } } }
+                                                                                                                field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = candidate } } }
+                                                                                                                field = { name = core value = { aggregate = { scope = { root = named context = site name = core steps = { relation = { type = dillen.country.core_on_region direction = incoming } } where = { compare = { left = { scope_value = core } op = eq right = { scope_value = candidate } } } } reduce = count missing = fault } } }
+                                                                                                                field = { name = original value = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = candidate } } }
+                                                                                                                field = { name = capital value = { aggregate = { scope = { root = named context = candidate name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } reduce = sum missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = declared } } } } }
+                                                                                            } } } } }
+                                                                                            field = { name = types value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = choice } reduce = collect missing = fault value = { object = {
+                                                                                                                field = { name = key value = { field = { source = static_definition name = source_key context = choice } } }
+                                                                                                                field = { name = order value = { field = { source = static_definition name = source_order context = choice } } }
+                                                                                                                field = { name = area value = { field = { source = static_definition name = area context = choice } } }
+                                                                                                                field = { name = triggered value = { object_get = { object = { definition_fields = { target = { scope_value = choice } key = is_triggered_only } } key = is_triggered_only value_kind = boolean default = no } } }
+                                                                                                                field = { name = independence value = { field = { source = static_definition name = independence context = choice } } }
+                                                                                                                field = { name = chance value = { field = { source = static_definition name = spawn_chance context = choice } } }
+                                                                                            } } } } }
+                                                                                            field = { name = factions value = { aggregate = { scope = { root = role role = actor name = prior steps = { relation = { type = dillen.rebel.faction_actor direction = incoming } } where = { and = {
+                                                                                                                    predicate = { compare = { left = { field = { source = component component = dillen.rebel.faction name = initialized context = prior } } op = eq right = yes } }
+                                                                                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = country } } op = eq right = no } }
+                                                                                                        } } } reduce = collect missing = fault value = { object = {
+                                                                                                                field = { name = kind value = { field = { source = static_definition name = source_key target = { field = { source = component component = dillen.rebel.faction name = type context = prior } } } } }
+                                                                                                                field = { name = owner value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.rebel.faction name = original_owner context = prior } } } } }
+                                                                                                                field = { name = independence value = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = independence value_kind = string default = "" } } }
+                                                                                                                field = { name = serial value = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = serial value_kind = integer default = 0 } } }
+                                                                                            } } } } }
+                                                                            } } } } key = status value_kind = string } } op = eq right = ready } }
+                                                    } }
+                                            } }
+                                    } }
+                            } }
+                    } }
+            } }
+        }
+        operator = {
+            name = raise_unopposed role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = site required_entity_type = dillen.map.region }
+                minimum_matches = 1 maximum_matches = 1
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = world name = clock }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = role role = actor name = rebels }
+                                minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = site name = nation steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                        minimum_matches = 1 maximum_matches = 1
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = site name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                                minimum_matches = 1 maximum_matches = 1
+                                                sequence = {
+                                                    apply_effect = { library = game.rebel.succession operator = select_rebel_faction target = site argument = yes }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = select_rebel_faction role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = selection collection = { list = { item = { script_call = { entry = rebels_choose returns = object argument = { object = {
+                                                    field = { name = requested value = { input = rebel_type } }
+                                                    field = { name = owner value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                                                    field = { name = holder value = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } }
+                                                    field = { name = province value = { field = { source = component component = dillen.map.geography name = source_id context = site } } }
+                                                    field = { name = levels value = { field = { source = component component = dillen.map.buildings name = levels context = site } } }
+                                                    field = { name = candidates value = { aggregate = { scope = { root = entity_type type = dillen.country name = candidate where = { not = { predicate = { exists = { scope = { root = named context = candidate steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } } } } reduce = collect missing = fault value = { object = {
+                                                                        field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = candidate } } }
+                                                                        field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = candidate } } }
+                                                                        field = { name = core value = { aggregate = { scope = { root = named context = site name = core steps = { relation = { type = dillen.country.core_on_region direction = incoming } } where = { compare = { left = { scope_value = core } op = eq right = { scope_value = candidate } } } } reduce = count missing = fault } } }
+                                                                        field = { name = original value = { field = { source = component component = dillen.diplomacy.threat_origin name = first_declaration context = candidate } } }
+                                                                        field = { name = capital value = { aggregate = { scope = { root = named context = candidate name = declared steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } reduce = sum missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = declared } } } } }
+                                                    } } } } }
+                                                    field = { name = types value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = choice } reduce = collect missing = fault value = { object = {
+                                                                        field = { name = key value = { field = { source = static_definition name = source_key context = choice } } }
+                                                                        field = { name = order value = { field = { source = static_definition name = source_order context = choice } } }
+                                                                        field = { name = area value = { field = { source = static_definition name = area context = choice } } }
+                                                                        field = { name = triggered value = { object_get = { object = { definition_fields = { target = { scope_value = choice } key = is_triggered_only } } key = is_triggered_only value_kind = boolean default = no } } }
+                                                                        field = { name = independence value = { field = { source = static_definition name = independence context = choice } } }
+                                                                        field = { name = chance value = { field = { source = static_definition name = spawn_chance context = choice } } }
+                                                    } } } } }
+                                                    field = { name = factions value = { aggregate = { scope = { root = named context = rebels name = prior steps = { relation = { type = dillen.rebel.faction_actor direction = incoming } } where = { and = {
+                                                                            predicate = { compare = { left = { field = { source = component component = dillen.rebel.faction name = initialized context = prior } } op = eq right = yes } }
+                                                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = country } } op = eq right = no } }
+                                                                } } } reduce = collect missing = fault value = { object = {
+                                                                        field = { name = kind value = { field = { source = static_definition name = source_key target = { field = { source = component component = dillen.rebel.faction name = type context = prior } } } } }
+                                                                        field = { name = owner value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.rebel.faction name = original_owner context = prior } } } } }
+                                                                        field = { name = independence value = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = independence value_kind = string default = "" } } }
+                                                                        field = { name = serial value = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = prior } } key = serial value_kind = integer default = 0 } } }
+                                                    } } } } }
+                        } } } } } } }
+                        minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                        trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = status value_kind = string } } op = eq right = ready } }
+                        sequence = {
+                            set_component_field = { target = site component = dillen.map.underground field = partisan_pressure_milli value = 0 }
+                            effect_block = {
+                                scope = { root = named context = site }
+                                trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = reuse value_kind = integer } } op = eq right = 0 } }
+                                sequence = {
+                                    apply_effect = { library = game.rebel.succession operator = create_rebel_faction target = site argument = yes }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = named context = site }
+                                trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = reuse value_kind = integer } } op = gt right = 0 } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = rebels name = uprising steps = { relation = { type = dillen.rebel.faction_actor direction = incoming } } where = { and = {
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.rebel.faction name = initialized context = uprising } } op = eq right = yes } }
+                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = country } } op = eq right = no } }
+                                            } } filters = { compare = { left = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = serial value_kind = integer default = 0 } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = reuse value_kind = integer } } } } }
+                                        minimum_matches = 1 maximum_matches = 1
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = uprising }
+                                                trigger = { not = { predicate = { exists = { scope = { root = named context = uprising name = targeted steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { compare = { left = { scope_value = targeted } op = eq right = { scope_value = holder } } } } } } }
+                                                sequence = {
+                                                    add_relation = { relation = dillen.rebel.faction_enemy source = uprising target = holder }
+                                                }
+                                            }
+                                            apply_effect = { library = game.rebel.succession operator = raise_faction_army target = site argument = yes }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = create_rebel_faction role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                sequence = {
+                    effect_block = {
+                        scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = selected_type filters = { compare = { left = { field = { source = static_definition name = source_key context = selected_type } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = kind value_kind = string } } } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            instantiate_graph = {
+                                nodes = { node = { entity_type = dillen.rebel.faction definition = dillen.rebel.runtime_faction ordinal = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } bind = uprising } }
+                                body = { scope = { root = current } sequence = {
+                                        set_component_field = { target = clock component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = type value = { scope_value = selected_type } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = original_owner value = { scope_value = nation } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = equipment_source value = { scope_value = holder } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = origin value = { scope_value = site } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = created_units value = { calendar = { part = units
+                                                    units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                    units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                    month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                    initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                                    origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                                    origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                        } } }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = sponsorship value = { object = {
+                                                    field = { name = serial value = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } }
+                                                    field = { name = government value = { field = { source = component component = dillen.country.government name = identifier context = nation } } }
+                                                    field = { name = holdings value = { object = {} } }
+                                        } } }
+                                        effect_block = {
+                                            scope = { root = named context = site }
+                                            trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = independence value_kind = string } } op = ne right = "" } }
+                                            sequence = {
+                                                set_component_field = { target = uprising component = dillen.rebel.faction field = sponsorship value = { object_set = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = independence value = { object_get = { object = { object_get = { object = { scope_value = selection } key = value value_kind = object } } key = independence value_kind = string } } } } }
+                                            }
+                                        }
+                                        add_relation = { relation = dillen.rebel.faction_actor source = uprising target = rebels }
+                                        add_relation = { relation = dillen.rebel.faction_enemy source = uprising target = holder }
+                                        set_component_field = { target = uprising component = dillen.rebel.faction field = initialized value = yes }
+                                        apply_effect = { library = game.rebel.succession operator = raise_faction_army target = site argument = yes }
+                                } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = raise_faction_army role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = supplier filters = { compare = { left = { scope_value = supplier } op = eq right = { field = { source = component component = dillen.rebel.faction name = equipment_source context = uprising } } } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            apply_effect = { library = game.production.inputs operator = refresh_production_modifier target = supplier argument = partisan_efficiency }
+                            effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = kind filters = { compare = { left = { scope_value = kind } op = eq right = { field = { source = component component = dillen.rebel.faction name = type context = uprising } } } } }
+                                minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = static_definition_type definition_type = dillen.unit.definition name = blueprint filters = { compare = { left = { field = { source = static_definition name = source_key context = blueprint } } op = eq right = { field = { source = static_definition name = unit context = kind } } } } }
+                                        minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                                        trigger = { compare = { left = { field = { source = static_definition name = type context = blueprint } } op = eq right = land } }
+                                        sequence = {
+                                            instantiate_graph = {
+                                                nodes = { node = { entity_type = dillen.force.node definition = dillen.force.runtime_node ordinal = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } bind = division } }
+                                                body = { scope = { root = current } sequence = {
+                                                        set_component_field = { target = clock component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } }
+                                                        set_component_field = { target = division component = dillen.force.node field = key value = { field = { source = static_definition name = source_key context = kind } } }
+                                                        set_component_field = { target = division component = dillen.force.node field = kind value = division }
+                                                        set_component_field = { target = division component = dillen.force.node field = values value = { object = {
+                                                                    field = { name = name value = { field = { source = static_definition name = source_key context = kind } } }
+                                                                    field = { name = is_reserve value = no }
+                                                                    field = { name = origin value = { scope_value = site } }
+                                                                    field = { name = rebel_faction value = { scope_value = uprising } }
+                                                                    field = { name = rebel_type value = { scope_value = kind } }
+                                                        } } }
+                                                        add_relation = { relation = dillen.rebel.force_node source = rebels target = division }
+                                                        add_relation = { relation = dillen.rebel.faction_force source = uprising target = division }
+                                                        add_relation = { relation = dillen.force.location source = division target = site }
+                                                        apply_effect = { library = game.combat.history operator = initialize_force_history target = division argument = yes }
+                                                        effect_block = {
+                                                            scope = { root = collection name = brigade_number collection = { integer_range = {
+                                                                        begin = 0 end = { binary = { left = 1 op = max right = { binary = { left = 4 op = min right = { input = brigades } } } } }
+                                                            } } }
+                                                            minimum_matches = 1 maximum_matches = 4
+                                                            sequence = { apply_effect = { library = game.rebel.succession operator = raise_rebel_brigade target = division argument = yes } }
+                                                        }
+                                                        set_component_field = { target = rebels component = dillen.rebel.runtime field = last_faction value = { scope_value = uprising } }
+                                                        set_component_field = { target = rebels component = dillen.rebel.runtime field = last_formation value = { scope_value = division } }
+                                                        set_component_field = { target = rebels component = dillen.rebel.runtime field = generated_formations value = { binary = {
+                                                                    left = { field = { source = component component = dillen.rebel.runtime name = generated_formations context = rebels } } op = add right = 1
+                                                        } } }
+                                                        set_component_field = { target = rebels component = dillen.rebel.runtime field = status value = assembled_rebel_formation }
+                                                        apply_effect = { library = game.rebel.succession operator = occupy_rebel_site target = site argument = yes }
+                                                } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = occupy_rebel_site role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = site }
+                        trigger = { exists = { scope = { root = named context = uprising name = adversary steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { or = {
+                                        predicate = { compare = { left = { scope_value = adversary } op = eq right = { scope_value = nation } } }
+                                        predicate = { not = { predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = pair_facts predicate = at_war subject = { scope_value = nation } roles = { recipient = { scope_value = adversary } } } } op = eq right = yes } } } }
+                        } } } }
+                        sequence = {
+                            invoke_context = { namespace = dillen.military.actor.rebel.controller identity = assign target = site roles = { actor = { scope_value = rebels } } }
+                            effect_block = {
+                                scope = { root = named context = site }
+                                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                                trigger = { and = {
+                                        predicate = { exists = { scope = { root = named context = site name = legal steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = legal } op = eq right = { scope_value = nation } } } } }
+                                        predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } } } }
+                                        predicate = { count = { scope = { root = named context = site steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } minimum = 1 maximum = 1 } }
+                                        predicate = { exists = { scope = { root = named context = site name = occupier steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = occupier } op = eq right = { scope_value = rebels } } } } }
+                                } }
+                                sequence = {
+                                    sample_integer = { stream = dillen.events.effects upper = 2147483648 bind = siege_seed }
+                                    add_relation = { relation = dillen.rebel.faction_province source = uprising target = site }
+                                    set_component_field = { target = uprising component = dillen.rebel.faction field = sponsorship value = { object_set = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = holdings value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = holdings value_kind = object default = { object = {} } } } key = { reference_key = { scope_value = site } } value = { object = {
+                                                                field = { name = units value = { calendar = { part = units
+                                                                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                                                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                                                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                                                } } }
+                                                                field = { name = month value = { calendar = { part = month
+                                                                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                            initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                                                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                                                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                                                } } }
+                                    } } } } } } }
+                                    effect_block = {
+                                        scope = { root = named context = uprising }
+                                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = held_since } } op = eq right = no } }
+                                        sequence = {
+                                            set_component_field = { target = uprising component = dillen.rebel.faction field = sponsorship value = { object_set = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = uprising } } key = held_since value = { calendar = { part = units
+                                                                units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                                                initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                                                origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                                                origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                            } } } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = site }
+                        trigger = { not = { predicate = { exists = { scope = { root = named context = uprising name = adversary steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } } predicate = { or = {
+                                                predicate = { compare = { left = { scope_value = adversary } op = eq right = { scope_value = nation } } }
+                                                predicate = { not = { predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = pair_facts predicate = at_war subject = { scope_value = nation } roles = { recipient = { scope_value = adversary } } } } op = eq right = yes } } } }
+                        } } } } } }
+                        sequence = {
+                            invoke_context = { namespace = dillen.military.actor.country.controller identity = assign target = site roles = { actor = { scope_value = nation } } }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = raise_rebel_brigade role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = army required_entity_type = dillen.force.node }
+                minimum_matches = 1 maximum_matches = 1
+                sequence = { instantiate_graph = {
+                        nodes = { node = {
+                                entity_type = dillen.force.node definition = dillen.force.runtime_node
+                                ordinal = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } bind = new_part
+                        } }
+                        body = { scope = { root = current } sequence = {
+                                set_component_field = { target = clock component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = clock } } op = add right = 1 } } }
+                                set_component_field = { target = new_part component = dillen.force.node field = key value = { field = { source = static_definition name = source_key context = blueprint } } }
+                                set_component_field = { target = new_part component = dillen.force.node field = kind value = regiment }
+                                set_component_field = { target = new_part component = dillen.force.node field = values value = { object = {
+                                            field = { name = is_reserve value = no }
+                                            field = { name = origin value = { scope_value = site } }
+                                            field = { name = rebel_faction value = { scope_value = uprising } }
+                                            field = { name = rebel_type value = { scope_value = kind } }
+                                            field = { name = type value = { scope_value = blueprint } }
+                                            field = { name = name value = { field = { source = static_definition name = source_key context = blueprint } } }
+                                            field = { name = equipment_source value = { scope_value = supplier } }
+                                            field = { name = experience value = { binary = { left = { binary = { left = -1.0 op = add right = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = supplier } } key = production_modifier_fields value_kind = object } } key = partisan_efficiency value_kind = object } } key = total value_kind = decimal } } } } op = min right = 100.0 } } }
+                                            field = { name = technology_components value = { object = {} } }
+                                } } }
+                                add_relation = { relation = dillen.rebel.force_node source = rebels target = new_part }
+                                add_relation = { relation = dillen.rebel.faction_force source = uprising target = new_part }
+                                add_relation = { relation = dillen.force.parent source = new_part target = army }
+                                add_relation = { relation = dillen.force.location source = new_part target = site }
+                                apply_effect = { library = game.combat.history operator = initialize_force_history target = new_part argument = yes }
+                                effect_block = {
+                                    scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = { compare = { left = { object_contains = { object = { definition_fields = { target = { scope_value = technology } key = { field = { source = static_definition name = source_key context = blueprint } } } } key = { field = { source = static_definition name = source_key context = blueprint } } } } op = eq right = yes } } }
+                                    require_trigger = yes
+                                    trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = source_levels context = supplier } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } op = gte right = 0 } }
+                                    sequence = {
+                                        set_component_field = { target = new_part component = dillen.force.node field = values value = { object_set = { object = { field = { source = component component = dillen.force.node name = values context = new_part } } key = technology_components value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = new_part } } key = technology_components value_kind = object } } key = { field = { source = static_definition name = source_key context = technology } } value = 0 } } } } }
+                                        effect_block = {
+                                            scope = { root = named context = technology }
+                                            trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = source_levels context = supplier } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } op = gt right = 0 } }
+                                            sequence = {
+                                                sample_integer = { stream = dillen.events.effects upper = { object_get = { object = { field = { source = component component = dillen.country.technology name = source_levels context = supplier } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } bind = component_roll }
+                                                set_component_field = { target = new_part component = dillen.force.node field = values value = { object_set = { object = { field = { source = component component = dillen.force.node name = values context = new_part } } key = technology_components value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = new_part } } key = technology_components value_kind = object } } key = { field = { source = static_definition name = source_key context = technology } } value = { scope_value = component_roll } } } } } }
+                                            }
+                                        }
+                                    }
+                                }
+                                apply_effect = { library = game.technology.unit_attributes operator = refresh_paid_unit_attributes target = new_part argument = yes }
+                                effect_block = {
+                                    scope = { root = named context = new_part }
+                                    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                                    trigger = { compare = { left = { field = { source = component component = dillen.force.military name = paid_attributes_ready context = new_part } } op = eq right = yes } }
+                                    sequence = {
+                                        set_component_field = { target = new_part component = dillen.force.military field = strength value = { binary = { left = 100.0 op = min right = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_attributes context = new_part } } key = max_strength value_kind = decimal } } } } }
+                                        set_component_field = { target = new_part component = dillen.force.military field = highest_strength value = { field = { source = component component = dillen.force.military name = strength context = new_part } } }
+                                        set_component_field = { target = new_part component = dillen.force.military field = organisation value = { binary = { left = 0.0 op = max right = { binary = { left = 100.0 op = min right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_attributes context = new_part } } key = default_organisation value_kind = decimal } } op = mul right = { object_get = { object = { field = { source = component component = dillen.rebel.runtime name = work context = rebels } } key = officer_ratio value_kind = decimal default = 1.0 } } } } } } } } }
+                                        set_component_field = { target = new_part component = dillen.force.military field = strength_source value = rebel_full }
+                                        set_component_field = { target = new_part component = dillen.force.military field = organisation_source value = rebel_officers }
+                                        set_component_field = { target = new_part component = dillen.force.military field = paid_effective_attributes value = { object = {
+                                                    field = { name = max_strength value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_attributes context = new_part } } key = max_strength value_kind = decimal } } }
+                                                    field = { name = initial_strength value = { field = { source = component component = dillen.force.military name = strength context = new_part } } }
+                                                    field = { name = initial_organisation value = { field = { source = component component = dillen.force.military name = organisation context = new_part } } }
+                                                    field = { name = max_organisation value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_attributes context = new_part } } key = default_organisation value_kind = decimal } } op = mul right = { object_get = { object = { field = { source = component component = dillen.rebel.runtime name = work context = rebels } } key = officer_ratio value_kind = decimal default = 1.0 } } } } }
+                                                    field = { name = max_organisation_raw value = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_attributes context = new_part } } key = default_organisation value_kind = decimal } } op = mul right = { object_get = { object = { field = { source = component component = dillen.rebel.runtime name = work context = rebels } } key = officer_ratio value_kind = decimal default = 1.0 } } } } op = mul right = 1000.0 } } } }
+                                        } } }
+                                        set_component_field = { target = new_part component = dillen.force.military field = paid_effective_sources value = { object = {
+                                                    field = { name = actor value = { scope_value = rebels } }
+                                                    field = { name = parent value = { scope_value = army } }
+                                                    field = { name = equipment_source value = { scope_value = supplier } }
+                                                    field = { name = officer_ratio value = { object_get = { object = { field = { source = component component = dillen.rebel.runtime name = work context = rebels } } key = officer_ratio value_kind = decimal default = 1.0 } } }
+                                        } } }
+                                        set_component_field = { target = new_part component = dillen.force.military field = paid_effective_status value = ready_rebel_formation }
+                                        set_component_field = { target = new_part component = dillen.force.military field = paid_effective_ready value = yes }
+                                        set_component_field = { target = new_part component = dillen.force.military field = initialized value = yes }
+                                    }
+                                }
+                        } }
+                } }
+            }
+        }
+        operator = {
+            name = lost_rebel_province role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                    scope = { root = current name = recovered required_entity_type = dillen.map.region }
+                    predicate = { and = {
+                            predicate = { compare = { left = "$argument" op = eq right = yes } }
+                            predicate = { count = { scope = { root = named context = recovered steps = { relation = { type = dillen.country.controls_region direction = incoming } } } minimum = 1 maximum = 1 } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = recovered steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } }
+                            predicate = { count = { scope = { root = named context = recovered steps = { relation = { type = dillen.rebel.faction_province direction = incoming } } } minimum = 1 maximum = 1 } }
+                            predicate = { exists = {
+                                    scope = { root = named context = recovered name = displaced steps = { relation = { type = dillen.rebel.faction_province direction = incoming } } }
+                                    predicate = { and = {
+                                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced } } key = holdings value_kind = object default = { object = {} } } } key = { reference_key = { scope_value = recovered } } } } op = eq right = yes } }
+                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced } } key = held_since } } op = eq right = yes } }
+                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced } } key = country } } op = eq right = no } }
+                                            predicate = { count = { scope = { root = named context = displaced steps = { relation = { type = dillen.rebel.faction_actor direction = outgoing } } } minimum = 1 maximum = 1 } }
+                                            predicate = { exists = {
+                                                    scope = { root = named context = displaced name = previous_rebels steps = { relation = { type = dillen.rebel.faction_actor direction = outgoing } } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.rebel.identity name = source_tag context = previous_rebels } } op = eq right = REB } }
+                                            } }
+                                    } }
+                            } }
+                    } }
+            } }
+        }
+        operator = {
+            name = drop_rebel_province role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = recovered required_entity_type = dillen.map.region }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = recovered name = displaced_faction steps = { relation = { type = dillen.rebel.faction_province direction = incoming } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            remove_relation = { relation = dillen.rebel.faction_province source = displaced_faction target = recovered }
+                            set_component_field = { target = displaced_faction component = dillen.rebel.faction field = sponsorship value = { object_set = { object = { object_erase = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced_faction } } key = held_since } } key = holdings value = { object_erase = { object = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced_faction } } key = holdings value_kind = object default = { object = {} } } } key = { reference_key = { scope_value = recovered } } } } } } }
+                            effect_block = {
+                                scope = { root = named context = displaced_faction }
+                                trigger = { exists = { scope = { root = collection name = remaining collection = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced_faction } } key = holdings value_kind = object default = { object = {} } } } } } }
+                                sequence = {
+                                    set_component_field = { target = displaced_faction component = dillen.rebel.faction field = sponsorship value = { object_set = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced_faction } } key = held_since value = { aggregate = { scope = { root = collection name = date_record collection = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = displaced_faction } } key = holdings value_kind = object default = { object = {} } } } } reduce = min missing = fault value = { object_get = { object = { object_get = { object = { scope_value = date_record } key = value value_kind = object } } key = units value_kind = integer } } } } } } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = can_release_rebel_homeland role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = former required_entity_type = dillen.country }
+                predicate = { exists = {
+                    scope = { root = role role = action_recipient name = successor }
+                    predicate = { exists = {
+                        scope = { root = role role = faction name = claimant }
+                        predicate = { and = {
+                            predicate = { compare = { left = "$argument" op = eq right = yes } }
+                            predicate = { compare = { left = { scope_value = former } op = ne right = { scope_value = successor } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.military.actor name = enabled context = successor } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.rebel.faction name = initialized context = claimant } } op = eq right = yes } }
+                            predicate = { count = { scope = { root = named context = claimant steps = { relation = { type = dillen.rebel.faction_actor direction = outgoing } } } minimum = 1 maximum = 1 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.rebel.faction name = original_owner context = claimant } } op = eq right = { scope_value = former } } }
+                            predicate = { compare = {
+                                left = { object_get = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = independence value_kind = string default = "" } }
+                                op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = successor } }
+                            } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = country } } op = eq right = no } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = held_since } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = government } } op = eq right = yes } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = successor steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } } }
+                            predicate = { exists = {
+                                scope = { root = named context = claimant name = enemy steps = { relation = { type = dillen.rebel.faction_enemy direction = outgoing } } }
+                                predicate = { compare = { left = { scope_value = enemy } op = eq right = { scope_value = former } } }
+                            } }
+                            predicate = { exists = {
+                                scope = { root = static_definition_type definition_type = dillen.rebel_type.definition name = kind
+                                    filters = { compare = { left = { scope_value = kind } op = eq right = { field = { source = component component = dillen.rebel.faction name = type context = claimant } } } }
+                                }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { field = { source = static_definition name = independence context = kind } } op = ne right = none } }
+                                    predicate = { compare = { left = { field = { source = static_definition name = defection context = kind } } op = eq right = none } }
+                                } }
+                            } }
+                            predicate = { count = {
+                                scope = { root = named context = successor name = homeland steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                                    where = { exists = {
+                                        scope = { root = named context = homeland name = legal steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = legal } op = eq right = { scope_value = former } } }
+                                    } }
+                                }
+                                minimum = 1 maximum = 1
+                            } }
+                            predicate = { count = { scope = { root = named context = claimant steps = { relation = { type = dillen.rebel.faction_province direction = outgoing } } } minimum = 1 maximum = 1 } }
+                            predicate = { exists = {
+                                scope = { root = named context = claimant name = birthplace steps = { relation = { type = dillen.rebel.faction_province direction = outgoing } } }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { scope_value = birthplace } op = eq right = { field = { source = component component = dillen.rebel.faction name = origin context = claimant } } } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = birthplace } } op = eq right = 0 } }
+                                    predicate = { exists = {
+                                        scope = { root = static_definition_type definition_type = dillen.building.definition name = roads
+                                            filters = { compare = { left = { field = { source = static_definition name = source_key context = roads } } op = eq right = infra } }
+                                        }
+                                        predicate = { compare = { left = { binary = {
+                                            left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = birthplace } } key = infra value_kind = integer default = 0 } }
+                                            op = mul right = { field = { source = static_definition name = infrastructure context = roads } }
+                                        } } op = gt right = 0.1 } }
+                                    } }
+                                    predicate = { count = { scope = { root = named context = birthplace steps = { relation = { type = dillen.rebel.faction_province direction = incoming } } } minimum = 1 maximum = 1 } }
+                                    predicate = { count = { scope = { root = named context = birthplace steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } minimum = 1 maximum = 1 } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = birthplace name = legal steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = legal } op = eq right = { scope_value = former } } }
+                                    } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = birthplace name = core steps = { relation = { type = dillen.country.core_on_region direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = core } op = eq right = { scope_value = successor } } }
+                                    } }
+                                    predicate = { not = { predicate = { exists = {
+                                        scope = { root = named context = former name = capital steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                        predicate = { compare = { left = { scope_value = capital } op = eq right = { scope_value = birthplace } } }
+                                    } } } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = birthplace name = holder steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.rebel.identity name = source_tag context = holder } } op = eq right = REB } }
+                                            predicate = { exists = {
+                                                scope = { root = named context = claimant name = armed_by steps = { relation = { type = dillen.rebel.faction_actor direction = outgoing } } }
+                                                predicate = { compare = { left = { scope_value = armed_by } op = eq right = { scope_value = holder } } }
+                                            } }
+                                        } }
+                                    } }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = birthplace steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } } } }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = birthplace steps = { relation = { type = dillen.battle.field direction = incoming } } } } } } }
+                                } }
+                            } }
+                            predicate = { all = {
+                                scope = { root = named context = claimant name = attached steps = { relation = { type = dillen.rebel.faction_force direction = outgoing } } }
+                                predicate = { and = {
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = attached steps = { relation = { types = { dillen.battle.member dillen.battle.attacker dillen.battle.defender } direction = incoming } } } } } } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = attached } } op = ne right = moving } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = withdrawing context = attached } } op = eq right = no } }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = attached steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } } } } }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = attached steps = { relation = { type = dillen.country.force_node direction = incoming } } } } } } }
+                                    predicate = { count = { scope = { root = named context = attached steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } } minimum = 1 maximum = 1 } }
+                                    predicate = { count = { scope = { root = named context = attached steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                                    predicate = { all = {
+                                        scope = { root = named context = attached name = subordinate steps = { relation = { type = dillen.force.parent direction = incoming } } }
+                                        predicate = { exists = {
+                                            scope = { root = named context = subordinate name = formation_owner steps = { relation = { type = dillen.rebel.faction_force direction = incoming } } }
+                                            predicate = { compare = { left = { scope_value = formation_owner } op = eq right = { scope_value = claimant } } }
+                                        } }
+                                    } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = attached name = army_owner steps = { relation = { type = dillen.rebel.force_node direction = incoming } } }
+                                        predicate = { compare = { left = { field = { source = component component = dillen.rebel.identity name = source_tag context = army_owner } } op = eq right = REB } }
+                                    } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = hand_over_rebel_faction role = effect argument_type = boolean
+            body = {
+                scope = { root = role role = action_recipient name = successor }
+                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = successor } } op = eq right = yes } }
+                sequence = { effect_block = {
+                    scope = { root = role role = faction name = claimant }
+                    minimum_matches = 1 maximum_matches = 1
+                    sequence = {
+                        effect_block = {
+                            scope = { root = named context = claimant name = released steps = { relation = { type = dillen.rebel.faction_province direction = outgoing } } }
+                            minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                            trigger = { and = {
+                                predicate = { exists = {
+                                    scope = { root = named context = released name = legal steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                    predicate = { compare = { left = { scope_value = legal } op = eq right = { scope_value = successor } } }
+                                } }
+                                predicate = { exists = {
+                                    scope = { root = named context = released name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                    predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = successor } } }
+                                } }
+                                predicate = { not = { predicate = { exists = { scope = { root = named context = released steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } }
+                            } }
+                            sequence = { apply_effect = { library = game.rebel.succession operator = drop_rebel_province target = released argument = yes } }
+                        }
+                        apply_effect = { library = game.rebel.succession operator = transfer_rebel_armies target = claimant argument = yes }
+                    }
+                } }
+            }
+        }
+        operator = {
+            name = transfer_rebel_armies role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.rebel.faction }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = claimant name = departing steps = { relation = { type = dillen.rebel.faction_force direction = outgoing } } }
+                        sequence = { effect_block = {
+                                scope = { root = named context = departing name = old_actor steps = { relation = { type = dillen.rebel.force_node direction = incoming } } }
+                                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                                trigger = { compare = { left = { field = { source = component component = dillen.rebel.identity name = source_tag context = old_actor } } op = eq right = REB } }
+                                sequence = { remove_relation = { relation = dillen.rebel.force_node source = old_actor target = departing } }
+                        } }
+                    }
+                    effect_block = {
+                        scope = { root = named context = claimant name = division steps = { relation = { type = dillen.rebel.faction_force direction = outgoing } }
+                            filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = division } } op = eq right = division } }
+                        }
+                        sequence = { invoke_context = {
+                                namespace = dillen.military.actor.country.force identity = attach target = division
+                                roles = { actor = { scope_value = successor } }
+                        } }
+                    }
+                    effect_block = {
+                        scope = { root = named context = claimant name = part steps = { relation = { type = dillen.rebel.faction_force direction = outgoing } } }
+                        require_trigger = yes
+                        trigger = { and = {
+                                predicate = { exists = {
+                                        scope = { root = named context = part name = assignee steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = assignee } op = eq right = { scope_value = successor } } }
+                                } }
+                                predicate = { not = { predicate = { exists = { scope = { root = named context = part steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                        } }
+                        sequence = {
+                            remove_relation = { relation = dillen.rebel.faction_force source = claimant target = part }
+                            set_component_field = { target = part component = dillen.force.node field = values value = { object_erase = {
+                                        object = { field = { source = component component = dillen.force.node name = values context = part } } key = rebel_faction
+                            } } }
+                            effect_block = {
+                                scope = { root = named context = part }
+                                trigger = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } }
+                                sequence = {
+                                    set_component_field = { target = part component = dillen.force.military field = paid_effective_ready value = no }
+                                    set_component_field = { target = part component = dillen.force.military field = paid_effective_status value = owner_changed }
+                                    set_component_field = { target = part component = dillen.force.military field = paid_effective_sources value = { object = {} } }
+                                    set_component_field = { target = part component = dillen.force.military field = paid_effective_attributes value = { object = {} } }
+                                }
+                            }
+                        }
+                    }
+                    set_component_field = { target = successor component = dillen.country.government field = identifier value = { object_get = {
+                                object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = government value_kind = string
+                    } } }
+                    set_component_field = { target = claimant component = dillen.rebel.faction field = sponsorship value = { object_set = {
+                                object = { field = { source = component component = dillen.rebel.faction name = sponsorship context = claimant } } key = wants_removal value = yes
+                    } } }
+                    set_component_field = { target = claimant component = dillen.rebel.faction field = initialized value = no }
+                }
+            }
+        }
+    }
+}

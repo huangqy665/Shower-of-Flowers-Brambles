@@ -10,8 +10,21 @@ source_layout = {
    duplicate_fields = last excluded_fields = "potential,trigger"
    field = { target = source_key source = key }
   }
+  operator = {
+   name = strategic_conditions role = interaction_metadata
+   metadata_body = {
+    predicate_parts = {
+     source = trigger name = trigger_parts
+     inherit_scope = { operator = any_owned_province }
+     inherit_scope = { operator = any_neighbor_province }
+     inherit_scope = { operator = any_neighbor_country }
+     inherit_scope = { operator = native_area_members }
+    }
+   }
+  }
   interaction = {
    namespace = dillen.triggered item_path = "*" identity = key subject_type = dillen.country
+   metadata_profile = strategic_conditions
    subject_guard_component = dillen.country.lifecycle subject_guard_field = active
    case_insensitive = yes
    predicate = potential predicate = trigger

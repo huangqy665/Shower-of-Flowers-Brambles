@@ -1,2 +1,3 @@
 minister = { id = minister invoke = explicit effect = { run_foreign = yes } }
 minister = { id = trade invoke = explicit effect = { run_trade = yes } }
+proposal = { id = submit_trade trigger = { selected_trade = yes } effect = { submit_selected_trade = yes } }

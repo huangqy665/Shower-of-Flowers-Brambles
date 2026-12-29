@@ -231,11 +231,20 @@ source_layout = {
         } }
         operator = { name = roster_clear role = predicate argument_type = boolean predicate_body = {
             exists = { scope = { root = current name = holder } predicate = { exists = { scope = { root = role role = recipient name = grantor } predicate = { and = {
-                predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = {
-                    object = { field = { source = component component = dillen.source.initialization name = history context = holder } } key = fields value_kind = object default = { object = {} }
-                } } key = oob value_kind = object default = { object = {} } } } key = status value_kind = string default = "" } } op = eq right = assembled } }
-                predicate = { exists = { scope = { root = named context = holder steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
-                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = manifest } }
+                predicate = { or = {
+                    predicate = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = {
+                            object = { field = { source = component component = dillen.source.initialization name = history context = holder } } key = fields value_kind = object default = { object = {} }
+                        } } key = oob value_kind = object default = { object = {} } } } key = status value_kind = string default = "" } } op = eq right = assembled } }
+                        predicate = { exists = { scope = { root = named context = holder steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = manifest } }
+                        } }
+                    } }
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = holder } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = empty_opening_verified context = holder } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = oob_lent_in_faction context = holder } } op = eq right = no } }
+                    } }
                 } }
                 predicate = { all = { scope = { root = named context = holder name = unit steps = { relation = { type = dillen.country.force_node direction = outgoing } }
                     filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = ne right = manifest } }

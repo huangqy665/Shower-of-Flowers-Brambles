@@ -17,6 +17,7 @@ component_schema = {
         field = { name = warmup_iterations kind = integer required = yes default = 0 }
         field = { name = warmup_missing kind = object required = yes default = { object = {} } }
         field = { name = warmup_receipt kind = object required = yes default = { object = {} } }
+        field = { name = depot_ports kind = object required = yes default = { object = {} } }
         field = { name = province_gaps kind = integer required = yes default = 0 }
         field = { name = unit_gaps kind = integer required = yes default = 0 }
     }

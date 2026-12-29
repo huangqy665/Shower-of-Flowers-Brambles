@@ -15,10 +15,12 @@ selection = {
     port_pair = { economic_pair = yes trading_relations = yes capital_ports = yes }
     sea_lane = { economic_pair = yes trading_relations = yes capital_ports = yes connected_harbours = yes }
     same_continent = { same_continent = yes }
-    trade_candidate = { economic_pair = yes trade_row = yes trade_endpoints = yes trading_relations = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 trade_draft_openable = yes }
-    trade_participants = { economic_pair = yes trade_row = yes trade_endpoints = yes }
-    tradable = { economic_pair = yes trade_row = yes trade_endpoints = yes trade_transport = yes }
-    land_cash = { economic_pair = yes trade_row = yes trade_endpoints = yes cash_corridor = yes priced_exchange = yes }
+    trade_balance = { economic_pair = yes unmaterialized_trade_balance = yes }
+    trade_preview = { economic_pair = yes trade_row = yes trade_endpoints = preview trading_relations = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 trade_draft_openable = yes }
+    trade_candidate = { economic_pair = yes trade_row = yes trade_endpoints = materialized trading_relations = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 trade_draft_openable = yes }
+    trade_participants = { economic_pair = yes trade_row = yes trade_endpoints = materialized }
+    tradable = { economic_pair = yes trade_row = yes trade_endpoints = materialized trade_transport = yes }
+    land_cash = { economic_pair = yes trade_row = yes trade_endpoints = materialized cash_corridor = yes priced_exchange = yes }
     opponents = { economic_pair = yes at_pair_war = yes }
 }
 

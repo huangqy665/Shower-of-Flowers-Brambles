@@ -200,32 +200,16 @@ source_layout = {
                                                                 } } }
                                                                 field = { name = ports value = { aggregate = {
                                                                     scope = { root = named context = country name = capital steps = {
-                                                                        relation = { type = dillen.country.capital_region direction = outgoing }
-                                                                    } where = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = capital } } key = infra value_kind = integer default = 0 } } op = gt right = 1 } } }
-                                                                    reduce = sum missing = skip value = { aggregate = {
-                                                                        scope = { root = named context = capital name = holder steps = {
-                                                                            relation = { type = dillen.country.controls_region direction = incoming }
-                                                                        } }
-                                                                        reduce = sum missing = skip value = { aggregate = {
-                                                                            scope = { root = graph name = connected graph = {
-                                                                                start = { scope_value = capital } from = previous node_limit = 65536 include_start = yes
-                                                                                neighbors = { root = current name = neighbor steps = {
-                                                                                    relation = { types = { dillen.map.borders dillen.map.land_connection } direction = both }
-                                                                                } where = { and = {
-                                                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = neighbor } } key = infra value_kind = integer default = 0 } } op = gt right = 1 } }
-                                                                                    predicate = { exists = { scope = { root = named context = neighbor name = controller steps = {
-                                                                                        relation = { type = dillen.country.controls_region direction = incoming }
-                                                                                    } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = holder } } } } }
-                                                                                } } }
-                                                                            } where = { and = {
-                                                                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = connected } } key = naval_base value_kind = integer default = 0 } } op = gt right = 0 } }
-                                                                                predicate = { exists = { scope = { root = named context = connected steps = { relation = { type = dillen.map.port_sea direction = outgoing } } } } }
-                                                                                predicate = { exists = { scope = { root = named context = connected name = owner steps = {
-                                                                                    relation = { type = dillen.country.owns_region direction = incoming }
-                                                                                } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = country } } } } }
-                                                                            } } }
-                                                                            reduce = count missing = fault
-                                                                        } }
+                                                                        relation = { type = dillen.country.acting_capital direction = outgoing }
+                                                                    } where = { compare = { left = { field = { source = component component = dillen.supply.province name = supply_area_known context = capital } } op = eq right = yes } } }
+                                                                    reduce = sum missing = fault value = { aggregate = {
+                                                                        scope = { root = named context = country name = port steps = { relation = { type = dillen.country.owns_region direction = outgoing } } where = { and = {
+                                                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = port } } key = naval_base value_kind = integer default = 0 } } op = gt right = 0 } }
+                                                                            predicate = { exists = { scope = { root = named context = port steps = { relation = { type = dillen.map.port_sea direction = outgoing } } } } }
+                                                                            predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = supply_area_known context = port } } op = eq right = yes } }
+                                                                            predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = supply_area context = port } } op = eq right = { field = { source = component component = dillen.supply.province name = supply_area context = capital } } } }
+                                                                        } } }
+                                                                        reduce = count missing = fault
                                                                     } }
                                                                 } } }
                                                                 field = { name = groups value = { aggregate = {

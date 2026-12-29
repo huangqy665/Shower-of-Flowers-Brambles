@@ -12,6 +12,7 @@ static_definition_schema = {
         field = { name = ic_to_money kind = decimal required = yes }
         field = { name = newgame_money_fraction kind = decimal required = yes }
         field = { name = pool_days kind = decimal required = yes }
+        field = { name = minimum_unit_supplies kind = decimal required = yes }
         field = { name = warmup_distance_cap kind = integer required = yes }
         field = { name = warmup_extra_steps kind = integer required = yes }
         field = { name = refinery_stock_cap kind = decimal required = yes }

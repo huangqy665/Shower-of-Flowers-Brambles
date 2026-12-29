@@ -1,6 +1,10 @@
 source_layout = {
  binding = {
  name = dillen.ai.native pattern = initialization/ai.txt content_type = game.commands mode = document text_encoding = UTF-8
+  interaction = {
+   namespace = dillen.ai.session item_path = opening identity = field:id subject_type = dillen.world.state
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
  interaction = {
   namespace = dillen.ai.session item_path = control identity = field:id subject_type = dillen.world.state
   context_role = { name = player entity_type = dillen.country cardinality = exactly_one missing = fault }
@@ -52,22 +56,165 @@ source_layout = {
    }
   }
  } }
+  operator = { name = can_prepare role = predicate argument_type = boolean
+   predicate_body = { compare = { left = { field = { source = component component = dillen.ai.session name = prepared } } op = eq right = no } }
+  }
+  operator = { name = prepare role = effect argument_type = boolean body = {
+   scope = { root = current name = world }
+   require_trigger = yes trigger = { compare = { left = { field = { source = component component = dillen.ai.session name = prepared } } op = eq right = no } }
+   sequence = {
+   create_rng = { stream = dillen.ai.ministers seed = 1936 }
+   advance_rng = { stream = dillen.ai.ministers count = 5 }
+   create_rng = { stream = dillen.ai.decisions seed = 1936 }
+   create_rng = { stream = dillen.ai.diplomacy seed = 1936 }
+   set_component_field = { target = world component = dillen.ai.session field = province_refs value = { aggregate = { scope = { root = entity_type type = dillen.map.region name = zone } reduce = index missing = fault value = { object = {
+        field = { name = key value = { object_get = { object = { script_call = { entry = agents_weather_keys returns = object argument = { object = { field = { name = target value = { field = { source = component component = dillen.map.geography name = source_id context = zone } } } } } } } key = cell value_kind = string } } }
+        field = { name = value value = { scope_value = zone } }
+   } } } } }
+   set_component_field = { target = world component = dillen.ai.session field = decision_candidates value = { context_identities = dillen.decisions } }
+    effect_block = {
+     scope = { root = collection name = review_index collection = { list = { item = { aggregate = {
+      scope = { root = entity_type type = dillen.country name = member }
+      reduce = index missing = fault value = { object = {
+       field = { name = key value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } }
+       field = { name = value value = { scope_value = member } }
+      } }
+     } } } } }
+     minimum_matches = 1 maximum_matches = 1
+     sequence = {
+      set_component_field = { target = world component = dillen.ai.session field = review_cursor value = { object = {
+       field = { name = roster value = { aggregate = {
+        scope = { root = collection name = registration collection = { script_call = { entry = rebels_country_order returns = list argument = { object = {
+         field = { name = countries value = { aggregate = { scope = { root = entity_type type = dillen.country name = registered } reduce = collect missing = fault value = { object = {
+          field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = registered } } }
+          field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = registered } } }
+         } } } } }
+        } } } } }
+        reduce = collect missing = fault value = { object_get = {
+         object = { object_get = { object = { scope_value = review_index } key = value value_kind = object } }
+         key = { object_get = { object = { scope_value = registration } key = value value_kind = string } }
+         value_kind = reference reference_kind = entity reference_type = dillen.country
+        } }
+       } } }
+      } } }
+     }
+    }
+    effect_block = {
+     scope = { root = collection name = review_seat collection = { object_get = { object = { field = { source = component component = dillen.ai.session name = review_cursor context = world } } key = roster value_kind = list } } }
+     minimum_matches = 1
+     sequence = {
+      effect_block = {
+       scope = { root = graph name = country graph = { start = { object_get = { object = { scope_value = review_seat } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } } from = seat_source node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+       minimum_matches = 1 maximum_matches = 1
+       sequence = {
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { compare = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } op = gte right = 0 } }
+         effects = { set_component_field = { target = country component = dillen.country.ai field = offset value = {
+          binary = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } op = sub right = {
+           binary = { left = { integer_quotient = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } right = { field = { source = component component = dillen.ai.session name = period context = world } } } }
+            op = mul right = { field = { source = component component = dillen.ai.session name = period context = world } }
+           }
+          } }
+         } } }
+        }
+        effect_block = {
+         scope = { root = named context = country }
+         trigger = { compare = { left = { object_get = { object = { scope_value = review_seat } key = key value_kind = integer } } op = gt right = 0 } }
+         sequence = {
+           sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_foreign }
+           sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_production }
+           sample_integer = { stream = dillen.ai.ministers upper = 10 bind = start_intelligence }
+           sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_research }
+           sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_politics }
+           set_component_field = { target = country component = dillen.country.ai field = review_card value = { object = {
+            field = { name = foreign value = { binary = { left = { scope_value = start_foreign } op = add right = 2 } } }
+            field = { name = production value = { binary = { left = { scope_value = start_production } op = add right = 1 } } }
+            field = { name = intelligence value = { binary = { left = { scope_value = start_intelligence } op = add right = 1 } } }
+            field = { name = research value = { binary = { left = { scope_value = start_research } op = add right = 1 } } }
+            field = { name = politics value = { binary = { left = { scope_value = start_politics } op = add right = 1 } } }
+           } } }
+         }
+        }
+       }
+      }
+     }
+    }
+    effect_block = {
+     scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = historical }
+     trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = historical } } key = history_value } } op = eq right = yes } }
+     sequence = {
+      effect_block = {
+       scope = { root = named context = historical }
+       trigger = { and = {
+        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active target = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } } } op = eq right = yes } }
+        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active target = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } } } op = eq right = yes } }
+        predicate = { not = { predicate = { exists = {
+         scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = inverse filters = {
+          compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = inverse } } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } }
+          compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = inverse } } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } }
+         } }
+        } } } }
+       } }
+       sequence = {
+        set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+        instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } bind = inverse_window }
+        set_component_field = { target = inverse_window component = dillen.diplomacy.dispatch_window field = sender value = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } }
+        set_component_field = { target = inverse_window component = dillen.diplomacy.dispatch_window field = receiver value = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } }
+       }
+      }
+     }
+    }
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = contact_peer filters = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = contact_peer } } op = eq right = yes } } }
+     sequence = {
+      set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+      instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } bind = reserve_sender }
+      set_component_field = { target = reserve_sender component = dillen.diplomacy.dispatch_window field = standing value = { object = { field = { name = pending_sender value = { scope_value = contact_peer } } } } }
+      set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+      instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } bind = reserve_receiver }
+      set_component_field = { target = reserve_receiver component = dillen.diplomacy.dispatch_window field = standing value = { object = { field = { name = pending_receiver value = { scope_value = contact_peer } } } } }
+     }
+    }
+    create_rng = { stream = dillen.events.policy seed = 1936 }
+    apply_effect = { library = game.events.policy operator = prepare_recipient_pools target = world argument = yes }
+    apply_effect = { library = game.events.policy operator = prepare_recipient_pools target = world argument = no }
+    set_component_field = { target = world component = dillen.ai.session field = prepared value = yes }
+   }
+  } }
  operator = { name = can_initialize role = predicate argument_type = boolean
-  predicate_body = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = no } }
+   predicate_body = { and = {
+    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = prepared } } op = eq right = yes } }
+    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = no } }
+    predicate = { exists = { scope = { root = role role = player name = player } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = player } } op = eq right = yes } } } }
+   } }
  }
  operator = { name = eligible role = predicate argument_type = boolean predicate_body = { and = { predicate = { or = {
             predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai } } op = eq right = yes } }
             predicate = { compare = { left = { field = { source = component component = dillen.country.ai name = diplomacy } } op = gt right = 0 } }
            } }
 predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } } } } }
+ operator = { name = certify_direction role = effect argument_type = boolean body = {
+  scope = { root = current name = bound_window }
+  sequence = {
+   effect_block = {
+    scope = { root = named context = bound_window where = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = verified_units context = bound_window } } op = ne right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } } }
+    require_trigger = yes
+    trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.channels identity = open predicate = trigger subject = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = bound_window } } roles = { recipient = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = bound_window } } world = { scope_value = world } } } } op = eq right = yes } }
+    sequence = {
+     set_component_field = { target = bound_window component = dillen.diplomacy.dispatch_window field = verified_units value = { field = { source = component component = dillen.world.clock name = origin_units context = world } } }
+    }
+   }
+   apply_effect = { library = game.diplomacy.channels operator = take_balance target = bound_window argument = yes }
+  }
+ } }
  operator = { name = initialize role = effect argument_type = boolean body = {
   scope = { root = current name = world }
-  require_trigger = yes trigger = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = no } }
+  require_trigger = yes trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = prepared } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = no } } } }
   sequence = {
-   create_rng = { stream = dillen.ai.ministers seed = 1936 }
-   advance_rng = { stream = dillen.ai.ministers count = 5 }
    effect_block = { scope = { root = role role = player name = player }
     minimum_matches = 1 maximum_matches = 1
+    require_trigger = yes trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = player } } op = eq right = yes } }
     sequence = {
      set_component_field = { target = world component = dillen.ai.session field = player value = { scope_value = player } }
      effect_block = {
@@ -75,33 +222,79 @@ predicate = { compare = { left = { field = { source = component component = dill
       trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = historical } } key = history_value } } op = eq right = yes } }
       sequence = {
        effect_block = {
-        scope = { root = entity_type type = dillen.country name = origin where = { and = {
-         predicate = { compare = { left = { scope_value = origin } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } } }
-         predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = origin } } op = eq right = yes } }
-         predicate = { compare = { left = { scope_value = origin } op = ne right = { scope_value = player } } }
-        } } }
-        sequence = {
-         effect_block = {
-          scope = { root = entity_type type = dillen.country name = destination where = { and = {
-           predicate = { compare = { left = { scope_value = destination } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } } }
-           predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = destination } } op = eq right = yes } }
-           predicate = { compare = { left = { scope_value = destination } op = ne right = { scope_value = player } } }
-          } } }
-          sequence = {
-           invoke_context = { namespace = dillen.diplomacy.channels identity = open target = origin roles = { recipient = { scope_value = destination } world = { scope_value = world } } }
-           invoke_context = { namespace = dillen.diplomacy.channels identity = open target = destination roles = { recipient = { scope_value = origin } world = { scope_value = world } } }
-          }
-         }
+       scope = { root = named context = historical }
+       trigger = { and = {
+        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active target = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } } } op = eq right = yes } }
+        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active target = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } } } op = eq right = yes } }
+       } }
+       sequence = {
+        apply_effect = { library = dillen.ai.native operator = certify_direction target = historical argument = yes }
+        effect_block = {
+         scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = inverse filters = {
+          compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = inverse } } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = historical } } }
+          compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = inverse } } op = eq right = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = historical } } }
+         } }
+         minimum_matches = 1 maximum_matches = 1
+         sequence = { apply_effect = { library = dillen.ai.native operator = certify_direction target = inverse argument = yes } }
         }
+       }
        }
       }
      }
      effect_block = {
-      scope = { root = entity_type type = dillen.country name = peer filters = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = peer } } op = eq right = yes } } }
-      trigger = { compare = { left = { scope_value = player } op = ne right = { scope_value = peer } } }
+      scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = slot where = { or = {
+       predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_sender } } op = eq right = yes } }
+       predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_receiver } } op = eq right = yes } }
+      } } }
       sequence = {
-       invoke_context = { namespace = dillen.diplomacy.channels identity = open target = player roles = { recipient = { scope_value = peer } world = { scope_value = world } } }
-       invoke_context = { namespace = dillen.diplomacy.channels identity = open target = peer roles = { recipient = { scope_value = player } world = { scope_value = world } } }
+       effect_block = {
+        scope = { root = graph name = contact_sender graph = { start = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_sender value_kind = reference reference_kind = entity reference_type = dillen.country default = { scope_value = player } } } from = slot_sender node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+        minimum_matches = 1 maximum_matches = 1
+        sequence = {
+         effect_block = {
+          scope = { root = graph name = contact_receiver graph = { start = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_receiver value_kind = reference reference_kind = entity reference_type = dillen.country default = { scope_value = player } } } from = slot_receiver node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+          minimum_matches = 1 maximum_matches = 1
+          sequence = {
+           effect_block = {
+            scope = { root = named context = slot }
+            trigger = { compare = { left = { scope_value = contact_sender } op = ne right = { scope_value = contact_receiver } } }
+            sequence = {
+             effect_block = {
+              scope = { root = named context = slot }
+              trigger = { not = { predicate = { exists = {
+               scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = existing filters = {
+                 compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = existing } } op = eq right = { scope_value = contact_sender } }
+                 compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = existing } } op = eq right = { scope_value = contact_receiver } }
+                } }
+              } } } }
+              sequence = {
+               set_component_field = { target = slot component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = contact_sender } }
+               set_component_field = { target = slot component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = contact_receiver } }
+               set_component_field = { target = slot component = dillen.diplomacy.dispatch_window field = standing value = { object = {} } }
+              }
+             }
+             effect_block = {
+              scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = materialized filters = {
+               compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = materialized } } op = eq right = { scope_value = contact_sender } }
+               compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = materialized } } op = eq right = { scope_value = contact_receiver } }
+              } }
+              minimum_matches = 1 maximum_matches = 1
+              sequence = { apply_effect = { library = dillen.ai.native operator = certify_direction target = materialized argument = yes } }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+       effect_block = {
+        scope = { root = named context = slot }
+        trigger = { or = {
+       predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_sender } } op = eq right = yes } }
+       predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = slot } } key = pending_receiver } } op = eq right = yes } }
+      } }
+        sequence = { destroy_entity = { target = slot } }
+       }
       }
      }
      effect_block = {
@@ -125,52 +318,54 @@ predicate = { compare = { left = { field = { source = component component = dill
       }
      }
      effect_block = {
-      scope = { root = entity_type type = dillen.country name = country }
+      scope = { root = collection name = review_seat collection = { object_get = { object = { field = { source = component component = dillen.ai.session name = review_cursor context = world } } key = roster value_kind = list } } }
+      minimum_matches = 1
       sequence = {
-       set_component_field = { target = country component = dillen.country.control field = ai value = yes }
-       effect_block = { scope = { root = named context = country } trigger = { compare = { left = { scope_value = country } op = eq right = { scope_value = player } } } effects = { set_component_field = { component = dillen.country.control field = ai value = no } } }
        effect_block = {
-        scope = { root = named context = country }
-        trigger = { compare = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } op = gte right = 0 } }
-        effects = { set_component_field = { target = country component = dillen.country.ai field = offset value = {
-         binary = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } op = sub right = {
-          binary = { left = { integer_quotient = { left = { field = { source = component component = dillen.country.identity name = registry_position context = country } } right = { field = { source = component component = dillen.ai.session name = period context = world } } } }
-           op = mul right = { field = { source = component component = dillen.ai.session name = period context = world } }
-          }
-         } }
-        } } }
-       }
-       effect_block = {
-        scope = { root = named context = country }
-        trigger = { compare = { left = { scope_value = country } op = ne right = { scope_value = player } } }
+        scope = { root = graph name = country graph = { start = { object_get = { object = { scope_value = review_seat } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } } from = seat_source node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+        minimum_matches = 1 maximum_matches = 1
         sequence = {
-         sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_foreign }
-         sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_production }
-         sample_integer = { stream = dillen.ai.ministers upper = 10 bind = start_intelligence }
-         sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_research }
-         sample_integer = { stream = dillen.ai.ministers upper = 3 bind = start_politics }
-         set_component_field = { target = country component = dillen.country.ai field = first_review value = { object = {
-          field = { name = foreign value = { binary = { left = { scope_value = start_foreign } op = add right = 2 } } }
-          field = { name = production value = { binary = { left = { scope_value = start_production } op = add right = 1 } } }
-          field = { name = intelligence value = { binary = { left = { scope_value = start_intelligence } op = add right = 1 } } }
-          field = { name = research value = { binary = { left = { scope_value = start_research } op = add right = 1 } } }
-          field = { name = politics value = { binary = { left = { scope_value = start_politics } op = add right = 1 } } }
-         } } }
+         effect_block = {
+          scope = { root = named context = country }
+          trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.ai name = review_card context = country } } key = foreign } } op = eq right = yes } }
+          sequence = {
+           effect_block = {
+            scope = { root = graph name = reviewer graph = { start = { object_get = { object = { field = { source = component component = dillen.ai.session name = review_cursor context = world } } key = previous value_kind = reference reference_kind = entity reference_type = dillen.country default = { scope_value = country } } } from = review_start node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+            minimum_matches = 1 maximum_matches = 1
+            require_trigger = yes trigger = { compare = { left = { scope_value = reviewer } op = ne right = { scope_value = player } } }
+            effects = { set_component_field = { target = reviewer component = dillen.country.ai field = first_review value = { field = { source = component component = dillen.country.ai name = review_card context = country } } } }
+           }
+           set_component_field = { target = country component = dillen.country.ai field = review_card value = { object = {} } }
+          }
+         }
+         effect_block = {
+          scope = { root = named context = country }
+          trigger = { compare = { left = { scope_value = country } op = eq right = { scope_value = player } } }
+          sequence = {
+           set_component_field = { target = country component = dillen.country.control field = ai value = no }
+           set_component_field = { target = world component = dillen.ai.session field = review_cursor value = { object = { field = { name = bound value = yes } } } }
+          }
+         }
+         effect_block = {
+          scope = { root = named context = country }
+          trigger = { compare = { left = { scope_value = country } op = ne right = { scope_value = player } } }
+          sequence = {
+           set_component_field = { target = country component = dillen.country.control field = ai value = yes }
+           effect_block = {
+            scope = { root = named context = country }
+            trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.ai.session name = review_cursor context = world } } key = bound } } op = eq right = no } }
+            sequence = { set_component_field = { target = world component = dillen.ai.session field = review_cursor value = { object = { field = { name = previous value = { scope_value = country } } } } } }
+           }
+          }
+         }
+         set_component_field = { target = country component = dillen.country.ai field = status value = ready }
         }
        }
-       set_component_field = { target = country component = dillen.country.ai field = status value = ready }
-
       }
      }
+     set_component_field = { target = world component = dillen.ai.session field = review_cursor value = { object = {  } } }
     }
    }
-   create_rng = { stream = dillen.ai.decisions seed = 1936 }
-   create_rng = { stream = dillen.ai.diplomacy seed = 1936 }
-   set_component_field = { target = world component = dillen.ai.session field = province_refs value = { aggregate = { scope = { root = entity_type type = dillen.map.region name = zone } reduce = index missing = fault value = { object = {
-        field = { name = key value = { object_get = { object = { script_call = { entry = agents_weather_keys returns = object argument = { object = { field = { name = target value = { field = { source = component component = dillen.map.geography name = source_id context = zone } } } } } } } key = cell value_kind = string } } }
-        field = { name = value value = { scope_value = zone } }
-   } } } } }
-   set_component_field = { target = world component = dillen.ai.session field = decision_candidates value = { context_identities = dillen.decisions } }
    set_component_field = { target = world component = dillen.ai.session field = initialized value = yes }
   invoke_context = { namespace = dillen.ai.lua.strategy identity = ratings target = world }
    invoke_context = { namespace = dillen.events.policy identity = initialize target = world }

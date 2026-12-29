@@ -1,2 +1,4 @@
 initializer = { id = opening_transports invoke = explicit effect = { seed_opening_transports = yes } }
+initializer = { id = initial_shipping invoke = explicit effect = { prime_opening_shipping = yes } }
+initializer = { id = opening_shipping invoke = explicit effect = { commission_opening_shipping = yes } }
 initializer = { id = refresh invoke = explicit effect = { refresh_automatic_supply_convoys = yes } }

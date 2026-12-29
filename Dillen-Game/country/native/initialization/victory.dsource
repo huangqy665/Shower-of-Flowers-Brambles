@@ -1,0 +1,166 @@
+source_layout = {
+    binding = {
+        name = game.faction.victory
+        pattern = initialization/victory.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.faction.victory item_path = phase identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        interaction = {
+            namespace = dillen.faction.victory item_path = selection identity = field:id subject_type = dillen.world.state
+            context_role = { name = leader entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_input = { name = choices kind = object }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = open_victory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                trigger = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = world } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.world.victory name = initialized context = world } } op = eq right = no } }
+                } }
+                require_trigger = yes
+                sequence = {
+                    set_component_field = { target = world component = dillen.world.victory field = state value = { script_call = {
+                        entry = victory_opening returns = object argument = { object = {
+                            field = { name = seed value = { field = { source = component component = dillen.world.clock name = origin_units context = world } } }
+                            field = { name = day value = { integer_quotient = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } } } }
+                            field = { name = aims value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                                reduce = collect missing = fault value = { object = {
+                                    field = { name = faction value = { field = { source = static_definition name = faction context = aim } } }
+                                    field = { name = source_key value = { field = { source = static_definition name = source_key context = aim } } }
+                                    field = { name = source_order value = { field = { source = static_definition name = source_order context = aim } } }
+                                    field = { name = primary value = { field = { source = static_definition name = primary context = aim } } }
+                                } }
+                            } } }
+                        } }
+                    } } }
+                    set_component_field = { target = world component = dillen.world.victory field = initialized value = yes }
+                }
+            }
+        }
+        operator = {
+            name = can_choose role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                predicate = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.world.victory name = initialized context = world } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = no } }
+                    predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = eq right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } }
+                    predicate = { exists = {
+                        scope = { root = role role = leader name = leader }
+                        predicate = { and = {
+                            predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = leads subject = { scope_value = leader } } } op = eq right = yes } }
+                            predicate = { exists = {
+                                scope = { root = named context = leader name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } } op = eq right = { object_get = { object = { input = choices } key = faction value_kind = string default = "" } } } }
+                            } }
+                        } }
+                    } }
+                    predicate = { compare = { left = { script_call = {
+                        entry = victory_selection_valid returns = boolean argument = { object = {
+                            field = { name = ledger value = { field = { source = component component = dillen.world.victory name = state context = world } } }
+                            field = { name = choices value = { input = choices } }
+                            field = { name = seed value = { field = { source = component component = dillen.world.clock name = origin_units context = world } } }
+                            field = { name = aims value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                                reduce = collect missing = fault value = { object = {
+                                    field = { name = faction value = { field = { source = static_definition name = faction context = aim } } }
+                                    field = { name = source_key value = { field = { source = static_definition name = source_key context = aim } } }
+                                    field = { name = source_order value = { field = { source = static_definition name = source_order context = aim } } }
+                                    field = { name = primary value = { field = { source = static_definition name = primary context = aim } } }
+                                } }
+                            } } }
+                        } }
+                    } } op = eq right = yes } }
+                } }
+            } }
+        }
+        operator = {
+            name = choose_victory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                sequence = {
+                    set_component_field = { target = world component = dillen.world.victory field = state value = { script_call = {
+                        entry = victory_select returns = object argument = { object = {
+                            field = { name = ledger value = { field = { source = component component = dillen.world.victory name = state context = world } } }
+                            field = { name = choices value = { input = choices } }
+                            field = { name = seed value = { field = { source = component component = dillen.world.clock name = origin_units context = world } } }
+                            field = { name = aims value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                                reduce = collect missing = fault value = { object = {
+                                    field = { name = faction value = { field = { source = static_definition name = faction context = aim } } }
+                                    field = { name = source_key value = { field = { source = static_definition name = source_key context = aim } } }
+                                    field = { name = source_order value = { field = { source = static_definition name = source_order context = aim } } }
+                                    field = { name = primary value = { field = { source = static_definition name = primary context = aim } } }
+                                } }
+                            } } }
+                        } }
+                    } } }
+                }
+            }
+        }
+        operator = {
+            name = settle_victory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.world.victory name = state context = world } } key = day value_kind = integer } } op = lt right = { integer_quotient = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } } } } }
+                sequence = {
+                    set_component_field = { target = world component = dillen.world.victory field = state value = { script_call = {
+                        entry = victory_daily returns = object argument = { object = {
+                            field = { name = ledger value = { field = { source = component component = dillen.world.victory name = state context = world } } }
+                            field = { name = units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } }
+                            field = { name = year value = { calendar = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } }
+                            field = { name = day value = { integer_quotient = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } } } }
+                            field = { name = countries value = { aggregate = {
+                                scope = { root = entity_type type = dillen.country name = nation }
+                                reduce = collect missing = fault value = { object = {
+                                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                                    field = { name = factions value = { aggregate = {
+                                        scope = { root = named context = nation name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                                        reduce = collect missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                                    } } }
+                                    field = { name = controlled value = { aggregate = {
+                                        scope = { root = named context = nation name = province steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+                                        reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                                    } } }
+                                } }
+                            } } }
+                            field = { name = rebel_control value = { aggregate = {
+                                scope = { root = entity_type type = dillen.rebel name = rebel }
+                                reduce = collect missing = fault value = { aggregate = {
+                                    scope = { root = named context = rebel name = province steps = { relation = { type = dillen.rebel.controls_region direction = outgoing } } }
+                                    reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                                } }
+                            } } }
+                            field = { name = aims value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                                reduce = collect missing = fault value = { object_set = {
+                                    object = { definition_fields = { target = { scope_value = aim } } }
+                                    key = area_members value = { aggregate = {
+                                        scope = { root = collection name = requested collection = { field = { source = static_definition name = areas context = aim } } }
+                                        reduce = collect missing = fault value = { aggregate = {
+                                            scope = { root = static_definition_type definition_type = dillen.map.area.definition name = area
+                                                where = { compare = {
+                                                    left = { field = { source = static_definition name = source_key context = area } }
+                                                    op = eq right = { object_get = { object = { scope_value = requested } key = value value_kind = string } }
+                                                } }
+                                            }
+                                            reduce = require_one missing = fault value = { object = {
+                                                field = { name = key value = { field = { source = static_definition name = source_key context = area } } }
+                                                field = { name = members value = { field = { source = static_definition name = members context = area } } }
+                                            } }
+                                        } }
+                                    } }
+                                } }
+                            } } }
+                        } }
+                    } } }
+                }
+            }
+        }
+    }
+}

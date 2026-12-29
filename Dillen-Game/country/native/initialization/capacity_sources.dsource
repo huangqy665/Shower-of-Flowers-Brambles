@@ -184,20 +184,6 @@ set_component_field = { target = country component = dillen.country.capacity_sou
 }
 effect_block = {
  scope = { root = named context = country }
- trigger = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.topbar.modifier name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = disrupt_production } } } reduce = require_one missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = "$argument" numeric = decimal } } key = "$argument" value_kind = decimal default = 0.0 } } } } op = eq right = 0.0 } }
- sequence = {
-set_component_field = { target = country component = dillen.country.capacity_sources field = modifier value = { object_set = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = parts value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = parts value_kind = object } } key = disrupt_production value = 0.0 } } } } }
- }
-}
-effect_block = {
- scope = { root = named context = country }
- trigger = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.topbar.modifier name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = disrupt_production } } } reduce = require_one missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = "$argument" numeric = decimal } } key = "$argument" value_kind = decimal default = 0.0 } } } } op = ne right = 0.0 } }
- sequence = {
-set_component_field = { target = country component = dillen.country.capacity_sources field = modifier value = { object_set = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = missing value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = missing value_kind = object } } key = disrupt_production value = conditional_state_not_modelled_for_this_field } } } } }
- }
-}
-effect_block = {
- scope = { root = named context = country }
  trigger = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.topbar.modifier name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = disrupt_research } } } reduce = require_one missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = "$argument" numeric = decimal } } key = "$argument" value_kind = decimal default = 0.0 } } } } op = eq right = 0.0 } }
  sequence = {
 set_component_field = { target = country component = dillen.country.capacity_sources field = modifier value = { object_set = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = parts value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } } key = parts value_kind = object } } key = disrupt_research value = 0.0 } } } } }

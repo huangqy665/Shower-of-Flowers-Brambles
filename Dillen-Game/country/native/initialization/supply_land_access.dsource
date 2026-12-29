@@ -122,7 +122,33 @@ maximum_matches = 1
  sequence = {
 set_component_field = { target = unit component = dillen.supply.unit field = direct_land_country value = { scope_value = actor } }
 effect_block = {
- scope = { root = named context = unit name = origin steps = { relation = { type = dillen.force.location direction = outgoing } } }
+ scope = { root = graph name = stationed graph = {
+  start = { scope_value = unit } from = placement_from node_limit = 2 include_start = yes
+  neighbors = { root = current name = formation steps = { relation = { type = dillen.force.parent direction = outgoing } }
+   where = { and = {
+    predicate = { compare = { left = { scope_value = placement_from } op = eq right = { scope_value = unit } } }
+    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = regiment } }
+    predicate = { not = { predicate = { exists = { scope = { root = named context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } } } } } }
+    predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } } minimum = 1 maximum = 1 } }
+    predicate = { or = {
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = theatre } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = armygroup } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = army } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = corps } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = division } }
+    } }
+    predicate = { exists = {
+     scope = { root = named context = formation name = commander steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+     predicate = { compare = { left = { scope_value = commander } op = eq right = { scope_value = actor } } }
+    } }
+    predicate = { not = { predicate = { exists = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } } } } }
+    predicate = { not = { predicate = { exists = { scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } } } } }
+   } }
+  }
+ } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = stationed name = origin steps = { relation = { type = dillen.force.location direction = outgoing } } }
 maximum_matches = 1
  sequence = {
 set_component_field = { target = unit component = dillen.supply.unit field = direct_land_origin value = { scope_value = origin } }
@@ -143,6 +169,8 @@ effect_block = {
  trigger = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = direct_land_possible context = actor } } key = { reference_key = { scope_value = origin } } } } op = eq right = yes } } } }
  sequence = {
 set_component_field = { target = unit component = dillen.supply.unit field = direct_land_status value = unreachable }
+ }
+}
  }
 }
  }

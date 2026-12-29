@@ -12,6 +12,7 @@ static_definition = {
         ic_to_money = 0.08
         newgame_money_fraction = 0.05
         pool_days = 15.0
+        minimum_unit_supplies = 0.05
         warmup_distance_cap = 500
         warmup_extra_steps = 2
         refinery_stock_cap = 99000.0

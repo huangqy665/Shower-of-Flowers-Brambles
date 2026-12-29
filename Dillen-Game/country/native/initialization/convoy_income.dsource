@@ -1,0 +1,78 @@
+source_layout = {
+    binding = {
+        name = game.supply.income pattern = initialization/convoy_income.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.supply.income item_path = account identity = field:id subject_type = dillen.country
+            predicate = trigger commit_predicate = trigger effect = effect
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = post_receipts role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = { effect_block = {
+                    scope = { root = component_owners type = dillen.world.clock name = clock }
+                    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                    trigger = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = clock } } op = eq right = yes } }
+                    sequence = { set_component_field = {
+                        target = country component = dillen.country.supply field = inputs
+                        value = { object_set = {
+                            object = { field = { source = component component = dillen.country.supply name = inputs context = country } } key = convoy_income_raw
+                            value = { script_call = {
+                                entry = convoy_resource_income returns = object
+                                argument = { object = {
+                                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                                    field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = country } } }
+                                    field = { name = day value = { integer_quotient = {
+                                        left = { calendar = {
+                                            part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                            initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+                                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+                                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+                                        } }
+                                        right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+                                    } } }
+                                    field = { name = account value = { object_get = {
+                                        object = { field = { source = component component = dillen.country.supply name = inputs context = country } } key = convoy_income_raw value_kind = object default = { object = {} }
+                                    } } }
+                                    field = { name = transfer_day value = { field = { source = component component = dillen.country.convoys name = last_day context = country } } }
+                                    field = { name = transfers value = { field = { source = component component = dillen.country.convoys name = daily_transfers context = country } } }
+                                    field = { name = trades value = { aggregate = {
+                                        scope = { root = named context = country name = trade steps = {
+                                            relation = { types = { dillen.diplomacy.trade_from dillen.diplomacy.trade_to } direction = incoming }
+                                        } }
+                                        reduce = collect missing = fault value = { object = {
+                                            field = { name = senders value = { aggregate = {
+                                                scope = { root = named context = trade name = sender steps = {
+                                                    relation = { type = dillen.diplomacy.trade_from direction = outgoing }
+                                                } }
+                                                reduce = collect missing = fault value = { object = {
+                                                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = sender } } }
+                                                    field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = sender } } }
+                                                } }
+                                            } } }
+                                            field = { name = recipients value = { aggregate = {
+                                                scope = { root = named context = trade name = recipient steps = {
+                                                    relation = { type = dillen.diplomacy.trade_to direction = outgoing }
+                                                } }
+                                                reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } }
+                                            } } }
+                                            field = { name = active value = { field = { source = component component = dillen.diplomacy.trade_terms name = active context = trade } } }
+                                            field = { name = attempt value = { field = { source = component component = dillen.diplomacy.trade_terms name = last_attempt_day context = trade } } }
+                                            field = { name = result value = { field = { source = component component = dillen.diplomacy.trade_terms name = last_result context = trade } } }
+                                            field = { name = delivered value = { field = { source = component component = dillen.diplomacy.trade_terms name = delivered context = trade } } }
+                                        } }
+                                    } } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } }
+            }
+        }
+    }
+}

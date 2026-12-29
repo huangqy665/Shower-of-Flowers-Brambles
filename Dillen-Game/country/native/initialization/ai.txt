@@ -1,3 +1,4 @@
+opening = { id = prepare trigger = { can_prepare = yes } effect = { prepare = yes } }
 control = { id = initialize trigger = { can_initialize = yes } effect = { initialize = yes } }
 policy = { id = decisions trigger = { eligible = yes } effect = { evaluate_decisions = yes } }
 preparation = { id = prepare trigger = { eligible = yes } effect = { prepare_target = yes } }

@@ -172,6 +172,7 @@ source_layout = {
             type = dillen.technology.definition schema_version = 1 item_path = "." item_excluded_keys = civil_nuclear_research
             name_prefix = dillen.technology. duplicate_fields = reject
             field = { target = source_key source = key }
+            field = { target = source_order source = series_ordinal }
             field = { target = allow_escorts source = field source_field = allow_escorts }
             field = { target = casualty_trickleback source = field source_field = casualty_trickleback }
             field = { target = combat_efficiency source = field source_field = combat_efficiency }
@@ -306,6 +307,7 @@ source_layout = {
             type = dillen.technology.definition schema_version = 1 item_path = "." item_keys = civil_nuclear_research
             name_prefix = dillen.technology. duplicate_fields = reject
             field = { target = source_key source = key }
+            field = { target = source_order source = series_ordinal }
             field = { target = additional_offset source = field source_field = additionaL_offset }
             field = { target = activate_building source = field source_field = activate_building repeat = collect }
             field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }

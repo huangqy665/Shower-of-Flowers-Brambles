@@ -1068,6 +1068,7 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
 }
  }
 }
+apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = lost_part argument = yes }
 destroy_entity = { target = lost_part }
  }
 }
@@ -1356,6 +1357,7 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
 }
  }
 }
+apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = lost_part argument = yes }
 destroy_entity = { target = lost_part }
  }
 }
@@ -1832,6 +1834,7 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
 }
  }
 }
+apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = lost_part argument = yes }
 destroy_entity = { target = lost_part }
  }
 }
@@ -2119,6 +2122,7 @@ set_component_field = { target = history_battle component = dillen.battle.resolu
 }
  }
 }
+apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = lost_part argument = yes }
 destroy_entity = { target = lost_part }
  }
 }
@@ -2247,6 +2251,10 @@ effect_block = {
  }
 }
  }
+}
+ effect_block = {
+ scope = { root = entity_type type = dillen.world.state name = officer_clock }
+ sequence = { apply_effect = { library = dillen.force.officers operator = flush_officer_losses target = officer_clock argument = yes } }
 }
  }
  } }

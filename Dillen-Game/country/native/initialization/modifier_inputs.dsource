@@ -9,32 +9,12 @@ source_layout = {
    unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
   }
   operator = {
-   name = initialize_modifier_inputs role = effect argument_type = boolean
+   name = index_minister_profiles role = effect argument_type = boolean
    body = {
     scope = { root = current required_entity_type = dillen.world.state }
     require_trigger = yes
     trigger = { compare = { left = "$argument" op = eq right = yes } }
     sequence = {
-effect_block = {
- scope = { root = entity_type type = dillen.map.region name = resource_province filters = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = status context = resource_province } } op = eq right = uninitialized } } }
- sequence = {
-set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = undeclared }
-effect_block = {
- scope = { root = named context = resource_province filters = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = source_key context = resource_province } } op = ne right = "" } } }
- sequence = {
-set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = missing_definition }
-effect_block = {
- scope = { root = static_definition_type definition_type = dillen.strategic_resource.definition name = resource_definition filters = { compare = { left = { field = { source = static_definition name = source_key context = resource_definition } } op = eq right = { field = { source = component component = dillen.map.strategic_resource name = source_key context = resource_province } } } } }
- maximum_matches = 1
- sequence = {
-set_component_field = { target = resource_province component = dillen.map.strategic_resource field = definition value = { scope_value = resource_definition } }
-set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = declared }
- }
-}
- }
-}
- }
-}
      effect_block = {
       scope = { root = static_definition_type definition_type = dillen.person.minister_source name = candidate
        where = { count = {
@@ -63,6 +43,11 @@ set_component_field = { target = resource_province component = dillen.map.strate
             key = { field = { source = static_definition name = source_tag context = registration } }
             value = { field = { source = static_definition name = declarations context = candidate } }
            } } }
+           set_component_field = { target = person component = dillen.person.identity field = profiles value = { object_set = {
+            object = { field = { source = component component = dillen.person.identity name = profiles context = person } }
+            key = { field = { source = static_definition name = source_tag context = registration } }
+            value = { definition_fields = { target = { scope_value = candidate } numeric = preserve } }
+           } } }
            effect_block = {
             scope = { root = named context = person }
             trigger = { compare = {
@@ -80,6 +65,11 @@ set_component_field = { target = resource_province component = dillen.map.strate
               } }
               key = fallback value = { field = { source = static_definition name = declarations context = candidate } }
              } } }
+               set_component_field = { target = person component = dillen.person.identity field = profiles value = { object_set = {
+                object = { field = { source = component component = dillen.person.identity name = profiles context = person } }
+                key = fallback
+                value = { definition_fields = { target = { scope_value = candidate } numeric = preserve } }
+               } } }
             }
            }
           }
@@ -88,6 +78,36 @@ set_component_field = { target = resource_province component = dillen.map.strate
        }
       }
      }
+     }
+    }
+   }
+  operator = {
+   name = initialize_modifier_inputs role = effect argument_type = boolean
+   body = {
+    scope = { root = current required_entity_type = dillen.world.state }
+    require_trigger = yes
+    trigger = { compare = { left = "$argument" op = eq right = yes } }
+    sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.map.region name = resource_province filters = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = status context = resource_province } } op = eq right = uninitialized } } }
+ sequence = {
+set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = undeclared }
+effect_block = {
+ scope = { root = named context = resource_province filters = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = source_key context = resource_province } } op = ne right = "" } } }
+ sequence = {
+set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = missing_definition }
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.strategic_resource.definition name = resource_definition filters = { compare = { left = { field = { source = static_definition name = source_key context = resource_definition } } op = eq right = { field = { source = component component = dillen.map.strategic_resource name = source_key context = resource_province } } } } }
+ maximum_matches = 1
+ sequence = {
+set_component_field = { target = resource_province component = dillen.map.strategic_resource field = definition value = { scope_value = resource_definition } }
+set_component_field = { target = resource_province component = dillen.map.strategic_resource field = status value = declared }
+ }
+}
+ }
+}
+ }
+}
      effect_block = {
       scope = { root = entity_type type = dillen.country name = country }
       sequence = {

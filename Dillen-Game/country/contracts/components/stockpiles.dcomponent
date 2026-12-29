@@ -3,5 +3,7 @@ component_schema = {
     version = 1
     fields = {
         field = { name = amounts kind = object required = yes default = { object = { manpower = 0.0 } } }
+        field = { name = capital_pool kind = object required = yes default = { object = {} } }
+        field = { name = exile_reserve kind = object required = yes default = { object = {} } }
     }
 }

@@ -1,3 +1,11 @@
+unit_initializer = { id = opening_inputs invoke = explicit effect = { initialize_opening_supply_inputs = yes } }
+initializer = { id = opening_passes trigger = { opening_supply_pending = yes before_opening_shipping = yes } effect = { advance_supply_opening = yes } }
+initializer = { id = advance trigger = { opening_supply_pending = yes after_opening_shipping = yes } effect = { advance_supply_opening = yes } }
+initializer = { id = opening_sources invoke = explicit effect = { collect_opening_supply_sources = yes } }
+initializer = { id = opening_demands invoke = explicit effect = { measure_opening_supply_demands = yes } }
+province_initializer = { id = opening_transport invoke = explicit effect = { prepare_opening_supply_transport = yes } }
+initializer = { id = opening_topology invoke = explicit effect = { build_opening_supply_topology = yes } }
+initializer = { id = opening_measure invoke = explicit effect = { verify_opening_supply_measurement = yes } }
 initializer = { id = begin invoke = explicit effect = { begin_supply_warmup = yes } }
 initializer = { id = step invoke = explicit effect = { step_supply_warmup = yes } }
 initializer = { id = finish invoke = explicit effect = { finish_supply_warmup = yes } }

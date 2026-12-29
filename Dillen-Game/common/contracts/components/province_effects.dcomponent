@@ -5,5 +5,6 @@ component_schema = {
         field = { name = names kind = list list_element_kind = object required = yes default = { list = {} } }
         field = { name = timed kind = list list_element_kind = object required = yes default = { list = {} } }
         field = { name = undeclared_regions kind = list list_element_kind = object required = yes default = { list = {} } }
+        field = { name = nationalism_month kind = integer required = yes default = -1 }
     }
 }

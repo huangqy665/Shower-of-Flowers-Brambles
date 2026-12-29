@@ -11,6 +11,23 @@ source_layout = {
             require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
             sequence = {
                 effect_block = {
+                    scope = { root = entity_type type = dillen.map.region name = site where = { and = {
+                        predicate = { compare = { left = { object_get = {
+                            object = { field = { source = component component = dillen.map.buildings name = levels context = site } }
+                            key = naval_base value_kind = integer
+                        } } op = gt right = 0 } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = named context = site steps = { relation = { type = dillen.map.port_sea direction = outgoing } } }
+                        } } } }
+                    } } }
+                    sequence = {
+                        set_component_field = { target = site component = dillen.map.buildings field = levels value = { object_set = {
+                            object = { field = { source = component component = dillen.map.buildings name = levels context = site } }
+                            key = naval_base value = 0
+                        } } }
+                    }
+                }
+                effect_block = {
                  scope = { root = collection name = ordinals collection = { list = { item = { aggregate = { scope = { root = static_definition_type definition_type = dillen.country.registry_position name = registry } reduce = index missing = fault value = { object = {
                         field = { name = key value = { field = { source = static_definition name = source_tag context = registry } } }
                         field = { name = value value = { field = { source = static_definition name = position context = registry } } }

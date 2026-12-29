@@ -1,0 +1,12 @@
+initializer = { id = rebuild invoke = explicit effect = { publish_province_intelligence = rebuild } }
+initializer = { id = raise_hourly invoke = explicit effect = { publish_province_intelligence = hourly } }
+
+observation = { id = level_1 trigger = { province_intel_at_least = 1 } }
+observation = { id = level_2 trigger = { province_intel_at_least = 2 } }
+observation = { id = level_3 trigger = { province_intel_at_least = 3 } }
+observation = { id = level_4 trigger = { province_intel_at_least = 4 } }
+observation = { id = level_5 trigger = { province_intel_at_least = 5 } }
+observation = { id = level_6 trigger = { province_intel_at_least = 6 } }
+observation = { id = level_7 trigger = { province_intel_at_least = 7 } }
+observation = { id = level_8 trigger = { province_intel_at_least = 8 } }
+observation = { id = level_9 trigger = { province_intel_at_least = 9 } }

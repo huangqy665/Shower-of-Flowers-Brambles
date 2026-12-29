@@ -1,0 +1,7 @@
+catalog = { id = prepare invoke = explicit effect = { prepare_starting_technology = yes } }
+initializer = {
+    id = buy
+    invoke = explicit
+    effect = { buy_starting_technology = yes }
+}
+catalog = { id = finish invoke = explicit effect = { finish_starting_technology = yes } }

@@ -111,7 +111,7 @@ source_layout = {
                }
                effect_block = {
                 scope = { root = named context = spy_observer }
-                trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = spy_observer } } op = eq right = yes } }
+                trigger = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = spy_observer } } op = ne right = REB } }
                 sequence = {
                  apply_effect = { library = game.country.political_producers operator = opening_spy_pass target = spy_observer argument = first }
                 }

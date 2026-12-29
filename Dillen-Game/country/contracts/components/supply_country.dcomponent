@@ -17,6 +17,7 @@ component_schema = {
   field = { name = auto_convoy_missing kind = object required = yes default = { object = {} } }
   field = { name = auto_convoy_status kind = string required = yes default = uninitialized }
   field = { name = auto_convoy_seeded kind = boolean required = yes default = no }
+  field = { name = opening_shipping_ready kind = boolean required = yes default = no }
   field = { name = auto_convoy_seed kind = object required = yes default = { object = {} } }
   field = { name = direct_land_reachable kind = object required = yes default = { object = {} } }
   field = { name = direct_land_possible kind = object required = yes default = { object = {} } }

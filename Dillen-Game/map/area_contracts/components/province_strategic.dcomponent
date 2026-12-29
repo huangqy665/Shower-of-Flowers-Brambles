@@ -2,5 +2,7 @@ component_schema = {
  name = dillen.map.strategic version = 1
  fields = {
   field = { name = inputs kind = object required = yes default = { object = {} } }
+  field = { name = territory_history kind = list list_element_kind = object required = yes default = { list = {} } }
+  field = { name = nationalism_milli kind = integer required = yes default = 0 }
  }
 }

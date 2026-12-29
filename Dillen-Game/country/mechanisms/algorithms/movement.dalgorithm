@@ -1,7 +1,7 @@
 algorithm_descriptor = {
  name = dillen.force.movement.tick version = 1 backend = declarative deterministic = yes
  entry_points = { create tick }
- execution_policy = { instruction_budget = 24000000 failure_policy = fail_instance }
+ execution_policy = { instruction_budget = 64000000 failure_policy = fail_instance }
  semantic_program = {
  read_own_writes = yes
  create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
@@ -117,6 +117,11 @@ effect_block = {
          } }
          predicate = { or = {
           predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = order_actor } } } } op = eq right = yes } }
+          predicate = { and = {
+           predicate = { compare = { left = { field = { source = component component = dillen.force.transport name = mission context = unit } } op = eq right = air_rebase } }
+           predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } }
+           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = airlift_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = order_actor } } } } op = eq right = yes } }
+          } }
           predicate = { and = {
            predicate = { compare = { left = { field = { source = component component = dillen.force.transport name = mission context = unit } } op = eq right = air_move } }
            predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = enabled context = unit } } op = eq right = yes } }
@@ -916,14 +921,8 @@ effect_block = {
 effect_block = {
  scope = { root = named context = unit name = cargo steps = { relation = { type = dillen.force.carried_by direction = incoming } } }
  sequence = {
-set_component_field = { target = cargo component = dillen.force.transport field = arrival_pending value = yes }
 set_component_field = { target = cargo component = dillen.force.transport field = arrival_port value = { scope_value = arrived_port } }
-effect_block = {
- scope = { root = named context = cargo name = former steps = { relation = { type = dillen.force.arrival_carrier direction = outgoing } } }
- effects = { remove_relation = { relation = dillen.force.arrival_carrier source = cargo target = former } }
-}
-add_relation = { relation = dillen.force.arrival_carrier source = cargo target = unit }
-remove_relation = { relation = dillen.force.carried_by source = cargo target = unit }
+apply_effect = { library = game.supply.network operator = disembark_at_destination target = cargo argument = yes }
 effect_block = {
  scope = { root = graph name = transported_member graph = { start = { scope_value = cargo } from = ancestor node_limit = 16384 include_start = yes neighbors = { root = current name = direct_cargo_part steps = { relation = { type = dillen.force.parent direction = incoming } } where = { and = { predicate = { compare = { left = { scope_value = ancestor } op = eq right = { scope_value = cargo } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = direct_cargo_part } } op = eq right = regiment } } } } } } }
  sequence = {
@@ -1052,8 +1051,38 @@ effect_block = {
  trigger = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = tactical_finish subject = { scope_value = unit } } } op = eq right = yes } }
  effects = { invoke_context = { namespace = dillen.force.movement identity = tactical_finish target = unit } }
 }
+effect_block = {
+ scope = { root = named context = unit }
+ trigger = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = unit } } op = eq right = arrived } }
+ sequence = {
+  effect_block = {
+   scope = { root = named context = unit name = boarding_actor steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+   trigger = { and = {
+    predicate = { compare = { left = { scope_value = boarding_actor } op = eq right = { field = { source = component component = dillen.force.movement name = actor context = unit } } } }
+    predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = boarding_actor } } op = eq right = yes } }
+    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = navy } }
+    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = air } }
+   } }
+   sequence = {
+    effect_block = {
+     scope = { root = entity_type type = dillen.world.state name = boarding_world }
+     sequence = {
+      invoke_context = { namespace = dillen.ai.sealift identity = arrival target = unit roles = { actor = { scope_value = boarding_actor } world = { scope_value = boarding_world } } }
+     }
+    }
+   }
+  }
+ }
+}
 
  }
+}
+
+effect_block = {
+ scope = { root = component_owners type = dillen.force.theatre_state name = theatre_owner
+  filters = { compare = { left = { field = { source = component component = dillen.force.theatre_state name = dirty context = theatre_owner } } op = eq right = yes } }
+ }
+ sequence = { invoke_context = { namespace = dillen.force.theatre identity = hourly target = theatre_owner } }
 }
 
 effect_block = {
@@ -1065,6 +1094,7 @@ effect_block = {
   apply_effect = { library = game.force.air_supply operator = advance_all target = sea_air_world argument = yes }
   invoke_context = { namespace = dillen.weather identity = provinces target = sea_air_world }
   apply_effect = { library = game.force.sea_air_combat operator = advance_air_all target = sea_air_world argument = yes }
+  invoke_context = { namespace = dillen.intelligence.province identity = raise_hourly target = sea_air_world }
  }
 }
 

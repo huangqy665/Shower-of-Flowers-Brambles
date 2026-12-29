@@ -1,2 +1,3 @@
 initializer = { id = refresh invoke = explicit effect = { refresh_modifier_inputs = yes } }
+world_initializer = { id = minister_profiles invoke = explicit effect = { index_minister_profiles = yes } }
 world_initializer = { id = initialize invoke = explicit effect = { initialize_modifier_inputs = yes } }

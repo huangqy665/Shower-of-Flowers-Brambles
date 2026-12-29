@@ -2604,6 +2604,15 @@ Event289999_modifier = {
 	global_supplies = 0.05
 }
 
+Event290000_modifier = {
+	global_supplies = -0.1
+	national_unity_effect = 0.01
+	peace_consumer_goods_demand = 0.05
+	war_consumer_goods_demand = 0.05
+	global_manpower_modifier = -0.1
+	global_leadership_modifier = -0.1
+}
+
 Event290003_modifier = {
 	global_supplies = 0.1
 	dissent = 0.01

@@ -10,7 +10,10 @@ source_layout = {
    name = update_strategies role = effect argument_type = boolean
    body = {
     scope = { root = current name = world }
-    trigger = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+    trigger = { and = {
+     predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+     predicate = { compare = { left = { field = { source = component component = dillen.world.victory name = initialized context = world } } op = eq right = yes } }
+    } }
     sequence = {
      effect_block = {
       scope = { root = collection name = review collection = { list = { item = { script_call = { entry = strategy_revisions returns = object argument = { object = {
@@ -30,6 +33,10 @@ source_layout = {
         scope = { root = named context = world }
         trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = review } key = value value_kind = object } } key = updates value_kind = object } } op = ne right = { object = {} } } }
         sequence = {
+         effect_block = {
+          scope = { root = entity_type type = dillen.country name = actor where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = review } key = value value_kind = object } } key = periodic value_kind = object } } key = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } } } op = eq right = yes } } }
+          sequence = { invoke_context = { namespace = dillen.force.theatre identity = dirty target = actor } }
+         }
          effect_block = {
           scope = { root = entity_type type = dillen.country name = actor where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = review } key = value value_kind = object } } key = updates value_kind = object } } key = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } } } op = eq right = yes } } }
           trigger = { compare = { left = { aggregate = { scope = { root = named context = actor name = domain steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } reduce = count missing = fault } } op = eq right = 0 } }
@@ -69,14 +76,34 @@ source_layout = {
                       field = { name = key value = { object_get = { object = { field = { source = static_definition name = faction context = grouping } } key = tag value_kind = string } } }
                       field = { name = value value = { field = { source = static_definition name = source_key context = grouping } } }
                  } } } } }
-                 field = { name = aims value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim where = { compare = { left = { field = { source = static_definition name = primary context = aim } } op = eq right = yes } } } reduce = collect missing = fault value = { object = {
-                      field = { name = faction value = { field = { source = static_definition name = faction context = aim } } }
-                      field = { name = primary value = { field = { source = static_definition name = primary context = aim } } }
-                      field = { name = position value = { field = { source = static_definition name = source_order context = aim } } }
-                      field = { name = controllers value = { field = { source = static_definition name = controllers context = aim } } }
-                      field = { name = areas value = { aggregate = { scope = { root = collection name = target_region collection = { field = { source = static_definition name = areas context = aim } } } reduce = collect missing = skip value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.map.area.definition name = target_area where = { compare = { left = { field = { source = static_definition name = source_key context = target_area } } op = eq right = { object_get = { object = { scope_value = target_region } key = value value_kind = string } } } } } reduce = require_one missing = skip value = { field = { source = static_definition name = members context = target_area } } } } } } }
-                      field = { name = countries value = { field = { source = static_definition name = countries context = aim } } }
-                 } } } } }
+                 field = { name = aims value = { aggregate = {
+                      scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim where = { compare = {
+                           left = { object_get = {
+                                object = { object_get = {
+                                     object = { object_get = { object = { field = { source = component component = dillen.world.victory name = state context = world } } key = chosen value_kind = object } }
+                                     key = { field = { source = static_definition name = faction context = aim } } value_kind = object default = { object = {} }
+                                } }
+                                key = { field = { source = static_definition name = source_key context = aim } } value_kind = boolean default = no
+                           } }
+                           op = eq right = yes
+                      } } }
+                      reduce = collect missing = fault value = { object_set = {
+                           object = { definition_fields = { target = { scope_value = aim } } }
+                           key = area_members value = { aggregate = {
+                                scope = { root = collection name = target_region collection = { field = { source = static_definition name = areas context = aim } } }
+                                reduce = index missing = fault value = { object = {
+                                     field = { name = key value = { object_get = { object = { scope_value = target_region } key = value value_kind = string } } }
+                                     field = { name = value value = { aggregate = {
+                                          scope = { root = static_definition_type definition_type = dillen.map.area.definition name = target_area where = { compare = {
+                                               left = { field = { source = static_definition name = source_key context = target_area } }
+                                               op = eq right = { object_get = { object = { scope_value = target_region } key = value value_kind = string } }
+                                          } } }
+                                          reduce = require_one missing = fault value = { field = { source = static_definition name = members context = target_area } }
+                                     } } }
+                                } }
+                           } }
+                      } }
+                 } } }
                  field = { name = countries value = { aggregate = { scope = { root = entity_type type = dillen.country name = actor } reduce = collect missing = fault value = { object = {
                       field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } }
                       field = { name = governments value = { aggregate = { scope = { root = named context = actor } reduce = collect missing = skip value = { field = { source = component component = dillen.country.government name = identifier context = actor } } } } }
@@ -97,9 +124,9 @@ source_layout = {
                            field = { name = name value = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = actor } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } }
                            field = { name = group value = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = actor } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } }
                       } } } } }
-                      field = { name = heads value = { aggregate = { scope = { root = named context = actor name = minister steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } where = { compare = { left = { object_contains = { object = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } key = ideology } } key = ideology } } op = eq right = yes } } } reduce = collect missing = fault value = { object = {
-                           field = { name = name value = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } }
-                           field = { name = group value = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } } } }
+                      field = { name = heads value = { aggregate = { scope = { root = named context = actor name = minister steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } where = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } key = ideology } } } } } } key = ideology } } op = eq right = yes } } } reduce = collect missing = fault value = { object = {
+                           field = { name = name value = { field = { source = static_definition name = source_key target = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } key = ideology } } } } } } key = ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } }
+                           field = { name = group value = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = minister } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = minister } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } key = ideology } } } } } } key = ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } }
                       } } } } }
                  } } } } }
                  field = { name = frontier value = { script_call = { entry = strategy_frontier map = yes returns = object argument = { script_call = { entry = strategy_atlas returns = object argument = { object = {

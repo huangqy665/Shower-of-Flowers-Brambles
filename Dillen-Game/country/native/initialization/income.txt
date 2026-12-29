@@ -1,0 +1,5 @@
+command = { id = opening invoke = explicit effect = { gather_income = opening quote_income = opening } }
+command = { id = after_fill invoke = explicit effect = { gather_income = after_fill } }
+command = { id = credit_home invoke = explicit effect = { post_home = yes } }
+command = { id = gather invoke = explicit effect = { gather_income = gather } }
+command = { id = money invoke = explicit effect = { quote_income = money } }

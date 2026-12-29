@@ -37,6 +37,29 @@ source_layout = {
          }
         }
         operator = {
+            name = materialize_trade_direction role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = trade_sender }
+                trigger = { compare = { left = { context_condition = {
+                    namespace = dillen.diplomacy.economic identity = rows predicate = trade_balance
+                    subject = { scope_value = trade_sender } roles = { recipient = { scope_value = trade_receiver } }
+                } } op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = world name = trade_world } minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            set_component_field = { target = trade_world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = trade_world } } op = add right = 1 } } }
+                            instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = trade_world } } bind = trade_window }
+                            set_component_field = { target = trade_window component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = trade_sender } }
+                            set_component_field = { target = trade_window component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = trade_receiver } }
+                            apply_effect = { library = game.diplomacy.channels operator = take_balance target = trade_window argument = yes }
+                        }
+                    }
+                }
+            }
+        }
+
+        operator = {
             name = opening_pair role = predicate argument_type = boolean
             predicate_body = { exists = { scope = { root = current name = holder }
                 predicate = { exists = { scope = { root = role role = recipient name = other }

@@ -334,7 +334,6 @@ source_layout = {
                                                     instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = dispatch_world } } bind = new_outward }
                                                     set_component_field = { target = new_outward component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = dispatch_actor } }
                                                     set_component_field = { target = new_outward component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = dispatch_other } }
-                                                    apply_effect = { library = game.diplomacy.channels operator = take_balance target = new_outward argument = yes }
                                                 }
                                             }
                                             effect_block = {
@@ -343,6 +342,7 @@ source_layout = {
                                                         compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = outward } } op = eq right = { scope_value = dispatch_other } }
                                                 } } minimum_matches = 1 maximum_matches = 1
                                                 sequence = {
+                                                    apply_effect = { library = game.diplomacy.channels operator = take_balance target = outward argument = yes }
                                                     set_component_field = { target = outward component = dillen.diplomacy.dispatch_window field = enroute_until value = { binary = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = dispatch_offer } } op = add right = 168 } } }
                                                 }
                                             }

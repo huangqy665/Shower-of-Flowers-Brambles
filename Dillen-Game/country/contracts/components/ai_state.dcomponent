@@ -3,9 +3,19 @@ component_schema = {
  fields = {
   field = { name = offset kind = integer required = yes default = 0 }
   field = { name = agent_phase kind = integer required = yes default = 0 }
+  field = { name = recall_outbox kind = list list_element_kind = object required = yes default = { list = {} } }
+  field = { name = delegation_hour kind = integer required = yes default = -1 }
+  field = { name = plan_land kind = object required = yes default = { object = {} } }
+  field = { name = plan_territory kind = object required = yes default = { object = {} } }
+  field = { name = invasion kind = object required = yes default = { object = {} } }
+  field = { name = invasion_roster kind = object required = yes default = { object = {} } }
+  field = { name = invasion_orders kind = list list_element_kind = object required = yes default = { list = {} } }
+  field = { name = plan_land_units kind = integer required = yes default = -1 }
+  field = { name = plan_territory_units kind = integer required = yes default = -1 }
   field = { name = diplomacy kind = integer required = yes default = 0 }
   field = { name = automate_trade kind = boolean required = yes default = no }
   field = { name = production kind = integer required = yes default = 0 }
+  field = { name = minister_desperation kind = integer required = yes default = -1 }
   field = { name = technology kind = integer required = yes default = 0 }
   field = { name = politics kind = integer required = yes default = 0 }
   field = { name = intelligence kind = integer required = yes default = 0 }
@@ -13,6 +23,7 @@ component_schema = {
   field = { name = sliders_requested kind = boolean required = yes default = no }
   field = { name = deployment kind = integer required = yes default = 0 }
   field = { name = first_review kind = object required = yes default = { object = {} } }
+  field = { name = review_card kind = object required = yes default = { object = {} } }
   field = { name = event_candidates kind = list required = yes list_element_kind = string default = { list = {} } }
   field = { name = event_pool kind = list required = yes list_element_kind = string default = { list = {} } }
   field = { name = decision_pool kind = list required = yes list_element_kind = string default = { list = {} } }

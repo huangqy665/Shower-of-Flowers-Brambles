@@ -123,7 +123,7 @@ set_component_field = { target = country component = dillen.country.daily field 
     sequence = {
 effect_block = {
  scope = { root = entity_type type = dillen.country name = country }
- trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = country } } op = ne right = REB } }
  sequence = {
 apply_effect = { library = game.country.capacity operator = refresh_capacity target = country argument = yes }
 apply_effect = { library = game.country.capacity operator = constrain_capacity target = country argument = yes }

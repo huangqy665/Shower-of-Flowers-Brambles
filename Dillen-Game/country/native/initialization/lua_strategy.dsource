@@ -156,6 +156,46 @@ source_layout = {
                           } } } } }
                 } } } } }
                 sequence = {
+                  effect_block = {
+                    scope = { root = named context = country }
+                    trigger = { exists = {
+                      scope = { root = named context = country name = former_target steps = {
+                        relation = { type = dillen.country.owns_region direction = outgoing }
+                        relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                        relation = { type = dillen.country.owns_region direction = incoming }
+                      } }
+                      predicate = { and = {
+                        predicate = { compare = { left = { scope_value = former_target } op = ne right = { scope_value = country } } }
+                        predicate = { exists = {
+                            scope = { root = collection name = prior_goal collection = { field = { source = component component = dillen.country.ai name = war_targets context = country } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = prior_goal } key = value value_kind = object } } key = tag value_kind = string } }
+                                op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = former_target } } } }
+                        } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = collection name = retained_goal collection = { object_get = { object = { object_get = { object = { scope_value = change } key = value value_kind = object } } key = targets value_kind = list } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = retained_goal } key = value value_kind = object } } key = tag value_kind = string } }
+                                op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = former_target } } } }
+                        } } } }
+                        predicate = { exists = {
+                          scope = { root = named context = former_target name = frontier steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
+                          predicate = { and = {
+                            predicate = { exists = {
+                              scope = { root = named context = frontier name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                              predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = former_target } } }
+                            } }
+                            predicate = { exists = {
+                              scope = { root = named context = frontier name = opposite steps = {
+                                relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                                relation = { type = dillen.country.owns_region direction = incoming }
+                              } }
+                              predicate = { compare = { left = { scope_value = opposite } op = eq right = { scope_value = country } } }
+                            } }
+                          } }
+                        } }
+                      } }
+                    } }
+                    sequence = { invoke_context = { namespace = dillen.force.theatre identity = dirty target = country } }
+                  }
                   set_component_field = { target = country component = dillen.country.ai field = war_targets value = { object_get = { object = { object_get = { object = { scope_value = change } key = value value_kind = object } } key = targets value_kind = list } } }
                 }
               }

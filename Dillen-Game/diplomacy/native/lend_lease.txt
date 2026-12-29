@@ -14,6 +14,12 @@ selection = {
     has_gift = { standing_gift = yes }
 }
 
+distribution = {
+    id = distribute
+    trigger = { economic_clock = yes may_distribute = yes }
+    effect = { distribute_weights = yes }
+}
+
 action = {
     id = request_lend_lease
     trigger = { visible_request_lend_lease = yes economic_clock = yes diplomat_available = yes may_request_lend_lease = yes can_spend_influence = 0.0 }

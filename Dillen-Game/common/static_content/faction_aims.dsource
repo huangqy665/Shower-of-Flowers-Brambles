@@ -6,6 +6,7 @@ source_layout = {
         definition = {
             type = dillen.faction.aim schema_version = 1
             item_path = axis name_prefix = dillen.faction.aim.axis. duplicate_fields = reject
+            field = { target = victory_scopes source = field source_field = trigger entry_key_field = scope entry_value_field = rule }
             field = { target = source_key source = key }
             field = { target = faction source = parent_key }
             field = { target = source_order source = ordinal }
@@ -16,6 +17,8 @@ source_layout = {
         definition = {
             type = dillen.faction.aim schema_version = 1
             item_path = allies name_prefix = dillen.faction.aim.allies. duplicate_fields = reject
+            field = { target = victory_order source = keys source_field = trigger item_pattern = ".+" }
+            field = { target = victory_rules source = field source_field = trigger key_case = lower_ascii nested_repeat = collect }
             field = { target = source_key source = key }
             field = { target = faction source = parent_key }
             field = { target = source_order source = ordinal }
@@ -26,6 +29,7 @@ source_layout = {
         definition = {
             type = dillen.faction.aim schema_version = 1
             item_path = comintern name_prefix = dillen.faction.aim.comintern. duplicate_fields = reject
+            field = { target = victory_scopes source = field source_field = trigger entry_key_field = scope entry_value_field = rule }
             field = { target = source_key source = key }
             field = { target = faction source = parent_key }
             field = { target = source_order source = ordinal }

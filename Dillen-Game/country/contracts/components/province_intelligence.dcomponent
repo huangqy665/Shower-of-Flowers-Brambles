@@ -3,5 +3,8 @@ component_schema = {
     fields = {
         field = { name = work kind = object required = yes default = { object = {} } }
         field = { name = radar kind = object required = yes default = { object = {} } }
+        field = { name = retained kind = object required = yes default = { object = {} } }
+        field = { name = traces kind = object required = yes default = { object = {} } }
+        field = { name = last_day kind = integer required = yes default = -1 }
     }
 }

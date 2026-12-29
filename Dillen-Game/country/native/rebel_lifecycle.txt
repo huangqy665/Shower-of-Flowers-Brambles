@@ -1,0 +1,15 @@
+phase = {
+    id = hourly
+    trigger = { rebel_clock_ready = yes }
+    effect = { rebel_hour = yes }
+}
+phase = {
+    id = daily
+    trigger = { rebel_clock_ready = yes }
+    effect = { rebel_day = yes }
+}
+phase = {
+    id = monthly
+    trigger = { rebel_clock_ready = yes }
+    effect = { rebel_month = yes }
+}

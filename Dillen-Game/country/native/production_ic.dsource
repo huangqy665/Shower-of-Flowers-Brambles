@@ -20,8 +20,13 @@ source_layout = {
                     predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
                     predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
                     predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = eq right = "$argument" } }
-                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = country } } op = eq right = yes } }
-                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = available_ic context = country } } op = gt right = 0.0 } }
+                    predicate = { or = {
+                        predicate = { compare = { left = "$value" op = lt right = "$argument" } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = available_ic context = country } } op = gt right = 0.0 } }
+                        } }
+                    } }
                     predicate = { compare = { left = "$argument" op = gte right = 0 } }
                     predicate = { compare = { left = "$argument" op = lte right = 63 } }
                     predicate = { compare = { left = "$value" op = gte right = 0 } }

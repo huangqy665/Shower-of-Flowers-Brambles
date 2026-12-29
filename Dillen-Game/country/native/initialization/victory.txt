@@ -1,0 +1,7 @@
+phase = { id = initialize invoke = explicit effect = { open_victory = yes } }
+phase = { id = daily invoke = explicit effect = { settle_victory = yes } }
+selection = {
+    id = select
+    trigger = { can_choose = yes }
+    effect = { choose_victory = yes }
+}

@@ -4,5 +4,6 @@ component_schema = {
     fields = {
         field = { name = source_id kind = integer required = yes }
         field = { name = post_sources kind = object required = yes default = { object = {} } }
+        field = { name = profiles kind = object required = yes default = { object = {} } }
     }
 }

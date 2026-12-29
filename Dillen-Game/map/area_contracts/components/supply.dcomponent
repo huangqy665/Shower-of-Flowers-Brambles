@@ -26,7 +26,7 @@ component_schema = {
         field = { name = area_known kind = boolean required = yes default = no }
         field = { name = root_candidate kind = reference reference_kind = entity reference_type = dillen.map.region }
         field = { name = root_score kind = decimal required = yes default = 0.0 }
-        field = { name = amounts kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = amounts kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 crude_oil = 0.0 metal = 0.0 energy = 0.0 rare_materials = 0.0 } } }
         field = { name = status kind = string required = yes default = uninitialized }
         field = { name = prepared kind = boolean required = yes default = no }
         field = { name = connected kind = boolean required = yes default = no }
@@ -58,5 +58,7 @@ component_schema = {
         field = { name = transfer kind = decimal required = yes default = 0.0 }
         field = { name = neighbor_count kind = integer required = yes default = 0 }
         field = { name = return_done kind = boolean required = yes default = no }
+        field = { name = supply_area kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = supply_area_known kind = boolean required = yes default = no }
     }
 }

@@ -91,6 +91,7 @@ source_layout = {
             name_prefix = dillen.government_position.
             duplicate_fields = reject
             field = { target = source_key source = key }
+            field = { target = changeable source = field source_field = changeable }
         }
     }
     binding = {
