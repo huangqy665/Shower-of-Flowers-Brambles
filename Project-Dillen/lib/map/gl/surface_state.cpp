@@ -320,11 +320,12 @@ void SurfaceLookups::prepare_samples(int width, int height, std::size_t province
     sea1.assign(raster_texels * 4, 0);
     fog.assign(raster_texels, 0);
     borders.assign(border_size * border_size * 4, 0);
+    corners_.clear();
 }
 
 void SurfaceLookups::set_colours(std::span<const std::uint8_t> palette, std::span<const std::uint8_t> stripes,
                                  std::span<const std::uint8_t> visibility, int style, std::uint32_t selected_dense,
-                                 bool update_sea)
+                                 bool update_sea, SurfacePattern pattern)
 {
     if (!province_count_)
         throw std::logic_error("Surface lookup samples have not been prepared");
@@ -340,6 +341,13 @@ void SurfaceLookups::set_colours(std::span<const std::uint8_t> palette, std::spa
     };
     load(base0_, palette);
     load(base1_, stripes);
+    if (pattern.paired) {
+        for (std::size_t offset = 4; offset < province_count_ * 4; offset += 4)
+            if (!base1_[offset + 3])
+                std::memcpy(base1_.data() + offset, base0_.data() + offset, 4);
+        if (pattern.swap)
+            base0_.swap(base1_);
+    }
     if (update_sea) {
         for (std::size_t index = 0; index < raster_texels; ++index) {
             const std::size_t dense = sea_samples_[index];
@@ -353,6 +361,16 @@ void SurfaceLookups::set_colours(std::span<const std::uint8_t> palette, std::spa
         }
     }
 
+    if (pattern.obscured != 1.f && !visibility.empty()) {
+        for (std::size_t dense = 1; dense < province_count_; ++dense) {
+            if (known(visibility, dense)) continue;
+            const auto offset = dense * 4;
+            for (std::size_t channel = offset; channel < offset + 3; ++channel) {
+                base0_[channel] = static_cast<std::uint8_t>(base0_[channel] * pattern.obscured);
+                base1_[channel] = static_cast<std::uint8_t>(base1_[channel] * pattern.obscured);
+            }
+        }
+    }
     style_ = style;
     if (style_ == 0) {
         for (std::size_t dense = 1; dense < province_count_; ++dense) {
@@ -426,8 +444,105 @@ void SurfaceLookups::select_dense(std::uint32_t selected_dense)
     selected_ = selected_dense;
 }
 
-void SurfaceLookups::set_borders(std::span<const ProvinceBorders> provinces, std::span<const std::uint16_t> groups)
+void BorderTopology::validate() const
 {
+    if (initial.empty() || initial.front().country || initial.front().diagonal ||
+        initial.front().province || provinces.empty())
+        throw std::invalid_argument("Invalid border lookup sentinel");
+    const auto badCorner = [&](std::uint32_t index) { return index >= initial.size(); };
+    const auto badCell = [&](auto dense) { return static_cast<std::size_t>(dense) >= provinces.size(); };
+    std::uint32_t previous = 0;
+    for (const auto& junction : junctions) {
+        if (junction.corner <= previous || badCorner(junction.corner) ||
+            std::ranges::any_of(junction.neighbours, badCorner) ||
+            std::ranges::any_of(junction.sides, badCell) ||
+            badCell(junction.centre) || junction.recolour > 1)
+            throw std::invalid_argument("Invalid border junction");
+        previous = junction.corner;
+    }
+    for (const auto& province : provinces)
+        if (std::ranges::any_of(province.corners, badCorner) ||
+            std::ranges::any_of(province.edges, badCell))
+            throw std::invalid_argument("Invalid province border index");
+}
+
+namespace {
+
+void refresh_corners(std::span<BorderCorner> corners,
+                     std::span<const BorderJunction> junctions,
+                     std::span<const std::uint16_t> groups)
+{
+    enum Side : unsigned { East, West, North, South };
+    for (const auto& junction : junctions) {
+        if (!junction.recolour) continue;
+        auto& bits = corners[junction.corner].country;
+        bits = 0;
+        if (!junction.centre) continue;
+        const auto group = groups[junction.centre];
+        for (std::size_t side = 0; side < junction.sides.size(); ++side)
+            if (junction.sides[side] && groups[junction.sides[side]] != group)
+                bits |= static_cast<std::uint8_t>(1u << side);
+    }
+
+    for (const auto& junction : junctions) {
+        auto& corner = corners[junction.corner];
+        if (!corner.country) {
+            corner.diagonal &= 0xf7;
+            continue;
+        }
+        if (!corner.diagonal || !(junction.cut & 15)) continue;
+        const auto cut = [&](unsigned flag, Side vertical, Side horizontal) {
+            if (!(junction.cut & flag) || !(corner.country & ((1u << vertical) | (1u << horizontal))))
+                return;
+            corner.diagonal |= 8;
+            for (const auto side : {vertical, horizontal}) {
+                const auto& adjacent = corners[junction.neighbours[side]];
+                if (!(adjacent.country & (1u << (side ^ 1u))))
+                    corner.country &= static_cast<std::uint8_t>(~(1u << side));
+            }
+        };
+        cut(1, North, East);
+        cut(2, South, West);
+        cut(8, South, East);
+        cut(4, North, West);
+    }
+
+    for (const auto& junction : junctions) {
+        auto& corner = corners[junction.corner];
+        const auto& [east, west, north, south] = junction.neighbours;
+        const auto diagonal = [&](bool active) {
+            if (active) corner.diagonal |= 8;
+            else corner.diagonal &= 0xf7;
+        };
+        switch (corner.diagonal & 7) {
+        case 1:
+        case 2:
+            for (const auto side : {West, East, North, South}) {
+                const auto adjacent = junction.neighbours[side];
+                if (adjacent && (corner.country & (1u << side)))
+                    corners[adjacent].country |= static_cast<std::uint8_t>(1u << (side ^ 1u));
+            }
+            break;
+        case 3: diagonal(corners[west].diagonal == 9 || corners[north].diagonal == 9); break;
+        case 4: diagonal(corners[west].diagonal == 10 || corners[south].diagonal == 10); break;
+        case 5: diagonal(corners[east].diagonal == 9 || corners[south].diagonal == 9); break;
+        case 6: diagonal(corners[east].diagonal == 10 || corners[north].diagonal == 10); break;
+        }
+    }
+}
+
+}
+
+void SurfaceLookups::set_borders(const BorderTopology& topology,
+                                 std::span<const std::uint16_t> groups, bool reset)
+{
+    const auto& provinces = topology.provinces;
+    if (!groups.empty() && groups.size() != provinces.size())
+        throw std::invalid_argument("Boundary groups do not match the surface");
+    if (reset || groups.empty() || corners_.size() != topology.initial.size())
+        corners_ = topology.initial;
+    if (!groups.empty())
+        refresh_corners(corners_, topology.junctions, groups);
     constexpr std::size_t texels = border_size * border_size;
     constexpr std::size_t stride = 14;
     const std::size_t last = std::min(provinces.size(), texels / stride);
@@ -443,26 +558,21 @@ void SurfaceLookups::set_borders(std::span<const ProvinceBorders> provinces, std
             if (written == texels)
                 break;
             const auto neighbour = static_cast<std::size_t>(edge);
-            const bool same = dense < groups.size() && neighbour < groups.size() &&
-                              groups[dense] != 0 && groups[dense] == groups[neighbour];
+            const bool same = groups.empty() || groups[dense] == groups[neighbour];
             auto* target = borders.data() + 4 * written++;
             target[0] = target[1] = 0;
             target[2] = 255;
             target[3] = same ? 0 : 0x40;
         }
-        for (const auto& corner : province.corners) {
+        for (const auto index : province.corners) {
             if (written == texels)
                 break;
+            const auto& corner = corners_[index];
             auto* target = borders.data() + 4 * written++;
             target[0] = static_cast<std::uint8_t>(corner.country * 8);
             target[1] = static_cast<std::uint8_t>(corner.diagonal * 8);
             target[2] = 0;
             target[3] = static_cast<std::uint8_t>(corner.province * 8);
-        }
-        if (!province.corner_texels.empty()) {
-            const auto count = std::min(province.corner_texels.size(), texels - written);
-            std::memcpy(borders.data() + written * 4, province.corner_texels.data(), count * 4);
-            written += count;
         }
     }
 }

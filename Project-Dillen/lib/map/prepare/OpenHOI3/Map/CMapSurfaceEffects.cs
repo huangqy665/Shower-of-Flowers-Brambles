@@ -121,7 +121,7 @@ public partial class CMapSurface
 		yield return new(SurfFile, "BeachShader", SurfStates, TimedShared);
 		yield return new(SurfFile, "BeachShaderColor", SurfStates, TimedShared);
 		yield return new(FrontFile, FrontTechnique, OverlayStates, Optional: true);
-		yield return new(HierarchyFile, HierarchyTechnique, OverlayStates, Optional: true);
+		yield return new(HierarchyFile, HierarchyTechnique, OverlayStates, Optional: true, Overlay: true);
 		yield return new(CircleFile, "Standard", OverlayStates, Shared, Optional: true);
 		foreach (bool additive in new[] { false, true })
 			yield return new(CProjectionType.EffectFile, CProjectionType.Technique, MarkStates(additive), Shared, Layer: additive ? 1 : 0, Optional: true);

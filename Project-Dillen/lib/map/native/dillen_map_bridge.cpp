@@ -301,6 +301,7 @@ struct MapOverlay
     std::uint64_t projectedSelection = 0;
     std::uint64_t primary = 0;
     bool enabled = false;
+    bool markersVisible = false;
     std::uint64_t revision = 0;
     int width = 0, height = 0;
     bool pressed = false;
@@ -805,6 +806,18 @@ void ApplyFocus(Bridge& bridge)
     data.Set(key, 0);
 }
 
+void ApplyZoom(Bridge& bridge)
+{
+    const auto key = Setting(bridge, "zoom_source");
+    if (key.empty()) return;
+    auto& data = bridge.gui->Model().Data();
+    const auto* raw = data.Find(key);
+    const auto* steps = raw ? std::get_if<std::int64_t>(raw) : nullptr;
+    if (!steps || !*steps) return;
+    bridge.camera.Zoom(static_cast<double>(*steps), false, 0, 0);
+    data.Set(key, 0);
+}
+
 bool ScreenPoint(const Bridge& bridge, const presentation::MapCameraGpuState& gpu,
     double longitude, double latitude, int width, int height, int& horizontal, int& vertical)
 {
@@ -1266,6 +1279,20 @@ void PublishPaths(MapOverlay& overlay, std::vector<float> paths)
     ++overlay.pathsRevision;
 }
 
+bool OverlayPoint(const Bridge& bridge, std::uint32_t dense, const std::string& anchor,
+    double& longitude, double& latitude, std::optional<presentation::MapModeIcon::Point> centre = {})
+{
+    if (!centre && !anchor.empty())
+    {
+        const auto group = bridge.anchors.find(anchor);
+        if (group != bridge.anchors.end()) centre = group->second.at(dense);
+    }
+    if (!centre) return bridge.centroids.Find(dense, longitude, latitude);
+    longitude = centre->horizontal / bridge.projection.width;
+    latitude = centre->vertical / bridge.projection.height;
+    return true;
+}
+
 std::vector<float> MarkerPaths(const Bridge& bridge, const presentation::gui::GuiListModel* list,
     const std::unordered_set<std::uint64_t>& selection)
 {
@@ -1300,9 +1327,10 @@ std::vector<float> MarkerPaths(const Bridge& bridge, const presentation::gui::Gu
             const auto source = IntegerValue(row.Find(field));
             if (source <= 0 || source > UINT32_MAX) return false;
             const auto found = bridge.Dense(static_cast<std::uint32_t>(source));
+            const auto anchor = MarkerText(row, first ? "origin_anchor" : "anchor");
             double longitude = 0, latitude = 0;
-            if (!found || !bridge.centroids.Find(found, longitude, latitude)) return false;
-            if (first && marker != markers.end())
+            if (!found || !OverlayPoint(bridge, found, anchor, longitude, latitude)) return false;
+            if (first && anchor.empty() && marker != markers.end())
             {
                 longitude += marker->second->east / bridge.raster.width;
                 latitude -= marker->second->north / bridge.raster.height;
@@ -1409,21 +1437,10 @@ void IndexIcons(Bridge& bridge, IconProjection& layer,
     layer.items.reserve(source->size());
     for (const auto& icon : *source)
     {
-        auto centre = icon.centre;
-        if (!centre)
-        {
-            const auto found = icon.anchor.empty()
-                ? bridge.anchors.find(Setting(bridge, "icon_anchor_for." + icon.graphic))
-                : bridge.anchors.find(icon.anchor);
-            if (found != bridge.anchors.end()) centre = found->second.at(icon.dense);
-        }
+        const auto& anchor = !icon.centre && icon.anchor.empty()
+            ? Setting(bridge, "icon_anchor_for." + icon.graphic) : icon.anchor;
         double longitude = 0, latitude = 0;
-        if (centre)
-        {
-            longitude = centre->horizontal / projection.width;
-            latitude = centre->vertical / projection.height;
-        }
-        else if (!bridge.centroids.Find(icon.dense, longitude, latitude)) continue;
+        if (!OverlayPoint(bridge, icon.dense, anchor, longitude, latitude, icon.centre)) continue;
         const auto key = std::make_pair(icon.graphicType, icon.graphic);
         auto found = bindings.find(key);
         if (found == bindings.end())
@@ -1638,6 +1655,7 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
     {
         layer.pressed = false;
         layer.gesture.reset();
+        layer.markersVisible = false;
         PublishLinks(layer, {});
         PublishPaths(layer, {});
         gui.Frontend().SetImages({});
@@ -1651,8 +1669,13 @@ void ProjectOverlay(Bridge& bridge, int width, int height)
     std::vector<desktop::DesktopImage> images;
     ProjectModeIcons(bridge, gpu, images);
     const auto* rows = data.FindList(Setting(bridge, "marker_list"));
-    if (dataChanged) PublishLinks(layer, rows ? MarkerLinks(bridge, rows->items, selected) : std::vector<float>{});
-    if (const auto projected = rows ? ProjectMarkerStyle(bridge, gpu, height) : std::nullopt)
+    const auto projected = rows ? ProjectMarkerStyle(bridge, gpu, height) : std::nullopt;
+    if (dataChanged || layer.markersVisible != projected.has_value())
+    {
+        layer.markersVisible = projected.has_value();
+        PublishLinks(layer, projected ? MarkerLinks(bridge, rows->items, selected) : std::vector<float>{});
+    }
+    if (projected)
     {
         const auto& style = *projected;
         const auto location = Setting(bridge, "marker_location");
@@ -1953,6 +1976,12 @@ void CompleteMarkerGesture(Bridge& bridge, const MapOverlay::Gesture& gesture, d
     SetMarkerSelection(bridge, std::move(ids), true);
 }
 
+bool ContainsIcon(const IconProjection::Hit& hit, int horizontal, int vertical)
+{
+    const double across = horizontal - hit.centreX, down = vertical - hit.centreY;
+    return across * across + down * down <= hit.radius * hit.radius;
+}
+
 std::optional<MapOverlay::IconChoice> IconMarkerAt(Bridge& bridge, int horizontal, int vertical)
 {
     const auto& levels = bridge.projected->iconLevels;
@@ -1969,8 +1998,7 @@ std::optional<MapOverlay::IconChoice> IconMarkerAt(Bridge& bridge, int horizonta
         if (!projection->shown) continue;
         for (auto hit = projection->hits.rbegin(); hit != projection->hits.rend(); ++hit)
         {
-            const double across = horizontal - hit->centreX, down = vertical - hit->centreY;
-            if (across * across + down * down > hit->radius * hit->radius) continue;
+            if (!ContainsIcon(*hit, horizontal, vertical)) continue;
             const auto& icon = *hit->source;
             const auto kind = Setting(bridge, "icon_pick_class." + icon.graphic);
             if (kind.empty())
@@ -2013,8 +2041,8 @@ std::optional<MapOverlay::IconChoice> IconMarkerAt(Bridge& bridge, int horizonta
 void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t flags, double wheel, std::uint32_t& consumed)
 {
     auto& layer = bridge.overlay;
-    const auto modifiers = flags & 0x300u;
-    flags &= ~0x300u;
+    const auto modifiers = flags & DILLEN_POINTER_MODIFIERS;
+    flags &= ~static_cast<std::uint32_t>(DILLEN_POINTER_MODIFIERS);
     if (flags == DILLEN_GUI_RELEASE && layer.pressed)
     {
         layer.pressed = false;
@@ -2093,7 +2121,8 @@ void OverlayPointer(Bridge& bridge, int horizontal, int vertical, std::uint32_t 
         return;
     }
     if (!Enabled(bridge, "marker_box_when")) return;
-    layer.gesture = MapOverlay::Gesture{horizontal, vertical, 0, (modifiers & 0x100u) != 0, (modifiers & 0x200u) != 0};
+    layer.gesture = MapOverlay::Gesture{horizontal, vertical, 0, (modifiers & DILLEN_POINTER_SHIFT) != 0,
+        (modifiers & DILLEN_POINTER_CONTROL) != 0};
     auto icon = IconMarkerAt(bridge, horizontal, vertical);
     if (icon && icon->front)
     {
@@ -2302,7 +2331,7 @@ void RefreshBrush(Bridge& bridge)
 bool ExtendBrush(Bridge& bridge, std::uint32_t dense, std::uint32_t modifiers, const char* condition)
 {
     const auto& brush = bridge.brush;
-    if (!(modifiers & 0x100u) || !brush.active || !BrushEnabled(bridge, *brush.active, condition)) return false;
+    if (!(modifiers & DILLEN_POINTER_SHIFT) || !brush.active || !BrushEnabled(bridge, *brush.active, condition)) return false;
     if (brush.active->properties.count("edit_when") && !BrushEnabled(bridge, *brush.active, "edit_when")) return true;
     if (!brush.inside.at(dense)) return true;
     const auto& key = Required(*brush.active, "selection_list");
@@ -2362,6 +2391,7 @@ void SyncGui(Bridge& bridge)
             Refresh(bridge, mode ? mode->c_str() : nullptr);
         RefreshBrush(bridge);
         ApplyFocus(bridge);
+        ApplyZoom(bridge);
         if (const auto source = bridge.gui->SelectedSource())
         {
             const auto dense = bridge.Dense(*source);
@@ -2682,6 +2712,35 @@ void RefreshWorld(Bridge& bridge)
     else Refresh(bridge, nullptr);
 }
 
+struct MapProgress
+{
+    const char* operation;
+    std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    bool profiling = std::getenv("DILLEN_DESKTOP_PROFILE") != nullptr;
+
+    void operator()(const std::string& stage) const
+    {
+        if (profiling) std::clog << operation << " elapsed_ms="
+            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()
+            << " stage=" << stage << std::endl;
+    }
+};
+
+void SelectOpening(Bridge& bridge, std::int32_t year, std::int32_t month, std::int32_t day, const MapProgress& phase)
+{
+    auto date = bridge.initialDate;
+    if (year != 0 || month != 0 || day != 0)
+    {
+        if (year < 0 || month < 1 || month > 12 || day < 1 || day > 31)
+            throw std::runtime_error("Invalid selected date");
+        date = parser::NativeStateDate{static_cast<std::uint32_t>(year), static_cast<std::uint32_t>(month),
+            static_cast<std::uint32_t>(day)};
+    }
+    host::StandaloneSessionReport report;
+    if (!bridge.declared->Select(date, report, phase)) throw std::runtime_error(Report(report));
+    phase("preview");
+}
+
 }
 
 namespace dillen::map_host {
@@ -2692,21 +2751,38 @@ MapIconSmokeFrame ReadMapIconSmoke(dillen_map_handle handle)
     auto& bridge = *static_cast<Bridge*>(handle);
     const auto& layer = bridge.overlay;
     MapIconSmokeFrame result;
+    result.countersVisible = layer.markersVisible;
+    result.counterStacks = layer.stacks.size();
+    std::uint32_t departure = 0;
     if (layer.selection.size() == 1) result.selected = layer.selection.front();
+    if (bridge.gui && result.selected)
+    {
+        result.selectedSource = bridge.gui->SelectedSource().value_or(0);
+        departure = result.InspectOrders(bridge.gui->Model().Data());
+    }
     for (const auto* projection : {&layer.modeIcons, &layer.baseIcons})
     {
         if (!projection->shown) continue;
         result.visible += projection->hits.size();
         for (const auto& visible : projection->hits)
         {
-            if (Setting(bridge, "icon_pick_class." + visible.source->graphic).empty()) continue;
             const auto across = static_cast<int>(std::lround(visible.centreX));
             const auto down = static_cast<int>(std::lround(visible.centreY));
+            if (result.selected && !Setting(bridge, "secondary_icon_when." + visible.source->graphic).empty()
+                && ResolveSecondaryTarget(handle, 0, across, down) == visible.source->dense)
+                result.orderTargets.push_back({across, down, visible.radius, visible.source->dense, 0, false});
+            if (Setting(bridge, "icon_pick_class." + visible.source->graphic).empty()) continue;
             const auto hit = IconMarkerAt(bridge, across, down);
             if (hit && hit->dense == visible.source->dense && hit->graphic == visible.source->graphic)
                 result.targets.push_back({across, down, visible.radius, hit->dense, hit->id, hit->front});
         }
     }
+    if (departure)
+        result.CheckHarbourPath(layer.paths, bridge.raster.width, bridge.Dense(departure),
+            bridge.Dense(result.selectedSource), [&](double east, double north, int& horizontal, int& vertical) {
+                return layer.view && ScreenPoint(bridge, *layer.view, east / bridge.raster.width,
+                    1 - north / bridge.raster.height, layer.width, layer.height, horizontal, vertical);
+            });
     return result;
 }
 #endif
@@ -2739,6 +2815,26 @@ MapLayerVersions ReadLayerVersions(dillen_map_handle handle)
     const auto& bridge = *static_cast<const Bridge*>(handle);
     return {bridge.paletteVersion, bridge.visibilityVersion, bridge.groupVersion, bridge.modeVersion, bridge.mapTick,
         bridge.projected->treeVariants, bridge.hoverEnabled};
+}
+
+std::uint32_t ResolveSecondaryTarget(dillen_map_handle handle, std::uint32_t dense, int pixelX, int pixelY)
+{
+    auto& bridge = *static_cast<Bridge*>(handle);
+    if (!bridge.gui || !bridge.gui->Available() || !bridge.overlay.enabled
+        || bridge.guiRevision != bridge.gui->DataRevision() || !Enabled(bridge, "icon_pick_when")
+        || !Enabled(bridge, "secondary_when")) return dense;
+    for (const auto* layer : {&bridge.overlay.modeIcons, &bridge.overlay.baseIcons})
+    {
+        if (!layer->shown) continue;
+        for (auto hit = layer->hits.rbegin(); hit != layer->hits.rend(); ++hit)
+        {
+            if (!ContainsIcon(*hit, pixelX, pixelY)) continue;
+            const auto& icon = *hit->source;
+            if (icon.dense && icon.dense < bridge.entities.size() && bridge.entities[icon.dense]
+                && Enabled(bridge, ("secondary_icon_when." + icon.graphic).c_str())) return icon.dense;
+        }
+    }
+    return dense;
 }
 
 void PublishMapHover(dillen_map_handle handle, std::uint32_t dense)
@@ -2813,8 +2909,9 @@ const char* DILLEN_MAP_CALL dillen_map_error(dillen_map_handle handle)
     return handle ? static_cast<Bridge*>(handle)->error.c_str() : creationError.c_str();
 }
 
-std::int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
-    const char* session_path, const char* content_root)
+static std::int32_t PrepareMapSession(dillen_map_handle handle, const char* session_path,
+    const char* content_root, host::SessionPreparation preparation,
+    std::int32_t year = 0, std::int32_t month = 0, std::int32_t day = 0)
 {
     return Call(handle, [&](Bridge& bridge) {
         if (!session_path || !*session_path) throw std::runtime_error("Session path is empty");
@@ -2823,7 +2920,7 @@ std::int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
         candidate->declared = std::make_unique<host::DeclaredSession>();
         candidate->sessionPath = path;
         host::StandaloneSessionReport report;
-        if (!candidate->declared->Prepare(path, report)) throw std::runtime_error(Report(report));
+        if (!candidate->declared->Prepare(path, report, preparation)) throw std::runtime_error(Report(report));
         candidate->contentRoot = path.parent_path();
         if (content_root && *content_root)
             candidate->contentRoot = std::filesystem::absolute(std::filesystem::u8path(content_root));
@@ -2845,11 +2942,50 @@ std::int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
                 + Quoted(resource.asset.assetDigest) + Properties(resource.asset.properties);
         candidate->mapDigest = kernel::ComputeContentDigest(manifest);
         candidate->resourcesJson = ResourceMetadata(*candidate);
-        candidate->metadata = Metadata(*candidate);
-        bridge.gui.reset();
-        bridge.preparedGui.reset();
-        bridge = std::move(*candidate);
+        std::swap(bridge, *candidate);
+        try
+        {
+            if (preparation == host::SessionPreparation::Frozen)
+            {
+                const MapProgress phase{"DILLEN_MAP_PREPARE"};
+                SelectOpening(bridge, year, month, day, phase);
+                BindMap(bridge, bridge.declared->Session()->Catalog());
+                phase("map_bound");
+                PrepareGui(bridge);
+                phase("gui_bound");
+                RefreshWorld(bridge);
+                phase("published");
+            }
+            bridge.metadata = Metadata(bridge);
+        }
+        catch (...)
+        {
+            std::swap(bridge, *candidate);
+            throw;
+        }
     });
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
+    const char* session_path, const char* content_root)
+{
+    return dillen_map_prepare_at(handle, session_path, content_root, 0, 0, 0);
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_map_prepare_at(dillen_map_handle handle,
+    const char* session_path, const char* content_root, std::int32_t year, std::int32_t month, std::int32_t day)
+{
+    return PrepareMapSession(handle, session_path, content_root, host::SessionPreparation::Frozen, year, month, day);
+}
+
+std::int32_t DILLEN_MAP_CALL dillen_map_export_session(dillen_map_handle handle,
+    const char* session_path, const char* content_root, const char* directory)
+{
+    const auto prepared = PrepareMapSession(handle, session_path, content_root, host::SessionPreparation::ContentOnly);
+    if (!prepared) return prepared;
+    const auto result = dillen_map_export_inputs(handle, directory);
+    static_cast<Bridge*>(handle)->declared.reset();
+    return result;
 }
 
 const char* DILLEN_MAP_CALL dillen_map_graphical_mode(dillen_map_handle handle)
@@ -2929,29 +3065,11 @@ std::int32_t DILLEN_MAP_CALL dillen_map_select(dillen_map_handle handle,
     std::int32_t year, std::int32_t month, std::int32_t day)
 {
     return Call(handle, [&](Bridge& bridge) {
-        if (!bridge.prepared || !bridge.declared) throw std::runtime_error("Prepare a session before selecting a world");
-        std::optional<parser::NativeStateDate> date;
-        if (year != 0 || month != 0 || day != 0)
-        {
-            if (year < 0 || month < 1 || month > 12 || day < 1 || day > 31)
-                throw std::runtime_error("Invalid selected date");
-            date = parser::NativeStateDate{static_cast<std::uint32_t>(year), static_cast<std::uint32_t>(month), static_cast<std::uint32_t>(day)};
-        }
-        else date = bridge.initialDate;
-        host::StandaloneSessionReport report;
-        const auto started = std::chrono::steady_clock::now();
-        const bool profiling = std::getenv("DILLEN_DESKTOP_PROFILE") != nullptr;
-        const auto phase = [&](const std::string& stage) {
-            if (profiling) std::clog << "DILLEN_MAP_SELECT elapsed_ms="
-                << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()
-                << " stage=" << stage << std::endl;
-        };
-        if (!bridge.declared->Select(date, report, phase)) throw std::runtime_error(Report(report));
-        phase("preview");
-        BindMap(bridge, bridge.declared->Session()->Catalog());
-        phase("map_bound");
-        PrepareGui(bridge);
-        phase("gui_bound");
+        if (!bridge.prepared || !bridge.declared || !bridge.projector.Catalog() || (!bridge.guiOpen && !bridge.preparedGui))
+            throw std::runtime_error("Prepare a session before selecting a world");
+        const MapProgress phase{"DILLEN_MAP_SELECT"};
+        SelectOpening(bridge, year, month, day, phase);
+        if (bridge.guiOpen) bridge.gui->SyncSelectedDate();
         RefreshWorld(bridge);
         phase("published");
     });
@@ -3251,11 +3369,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_open(dillen_map_handle handle)
     return Call(handle, [&](Bridge& bridge) {
         if (!bridge.prepared || !bridge.declared) throw std::runtime_error("Prepare a session before opening its GUI");
         if (bridge.guiOpen) return;
-        if (!bridge.preparedGui)
-        {
-            if (bridge.declared->Session()) throw std::runtime_error("GUI preparation did not complete");
-            PrepareGui(bridge);
-        }
+        if (!bridge.preparedGui) throw std::runtime_error("GUI preparation did not complete");
         auto& candidate = *bridge.preparedGui;
         candidate.Activate();
         if (candidate.Available())
@@ -3350,7 +3464,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_pointer(dillen_map_handle handle,
     if (consumed) *consumed = 0;
     return Call(handle, [&](Bridge& bridge) {
         if (!consumed) throw std::runtime_error("GUI consumed output is null");
-        Gui(bridge).Pointer(x, y, flags & ~0x300u, wheel, *consumed);
+        Gui(bridge).Pointer(x, y, flags & ~static_cast<std::uint32_t>(DILLEN_POINTER_MODIFIERS), wheel, *consumed);
         OverlayPointer(bridge, x, y, flags, wheel, *consumed);
         SyncGui(bridge);
     });
@@ -3445,10 +3559,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_secondary_pick_modified(dillen_map_handl
         try
         {
             const bool group = bridge.overlay.selection.size() > 1;
-            const bool alternate = (modifiers & 0x200u) && bridge.profile.properties.count("secondary_ctrl_action");
-            const char* action = alternate
-                ? (group && bridge.profile.properties.count("secondary_ctrl_group_action") ? "secondary_ctrl_group_action" : "secondary_ctrl_action")
-                : (group ? "secondary_group_action" : "secondary_action");
+            const char* action = dillen::map_native::SecondaryActionKey(bridge.profile.properties, group, modifiers);
             bridge.gui->Action(Required(bridge.profile, retarget ? "secondary_retarget_action" : action));
             SyncGui(bridge);
             *consumed = 1;
@@ -3477,7 +3588,7 @@ std::int32_t DILLEN_MAP_CALL dillen_gui_map_pick_modified(dillen_map_handle hand
         if (!dense) return;
         if (dense >= bridge.projector.Identity().Sources().size() || dense >= bridge.entities.size() || !bridge.entities[dense])
             throw std::runtime_error("Picked province has no current Dillen Entity");
-        if (modifiers & 0x100u) SyncGui(bridge);
+        if (modifiers & DILLEN_POINTER_SHIFT) SyncGui(bridge);
         if (ExtendBrush(bridge, dense, modifiers, "shift_primary_when")) *consumed = 1;
         else Gui(bridge).Pick(bridge.projector.Identity().Sources()[dense], x, y, *consumed);
         SyncGui(bridge);

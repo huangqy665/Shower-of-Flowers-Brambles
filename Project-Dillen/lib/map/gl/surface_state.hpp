@@ -86,10 +86,41 @@ struct BorderCorner {
     std::uint8_t country, diagonal, province;
 };
 
+struct BorderJunction {
+    std::uint32_t corner;
+    std::array<std::uint32_t, 4> neighbours;
+    std::array<std::uint16_t, 4> sides;
+    std::uint16_t centre;
+    std::uint8_t cut, recolour;
+};
+
 struct ProvinceBorders {
     std::vector<std::int32_t> edges;
-    std::vector<BorderCorner> corners;
-    std::vector<std::array<std::uint8_t, 4>> corner_texels;
+    std::vector<std::uint32_t> corners;
+};
+
+struct BorderTopology {
+    std::vector<BorderCorner> initial;
+    std::vector<BorderJunction> junctions;
+    std::vector<ProvinceBorders> provinces;
+
+    void validate() const;
+};
+
+struct SurfacePattern {
+    bool paired = false;
+    bool swap = false;
+    float obscured = 1.f;
+
+    static SurfacePattern resolve(std::string_view mode, std::string_view paired_mode,
+                                  bool has_pattern, bool active, float scale)
+    {
+        if (!has_pattern || paired_mode.empty() || mode != paired_mode)
+            return {};
+        return {true, active, active ? scale : 1.f};
+    }
+
+    bool operator==(const SurfacePattern&) const = default;
 };
 
 struct SurfaceLookups {
@@ -103,10 +134,11 @@ struct SurfaceLookups {
                          std::vector<std::uint16_t> sea_samples, std::vector<std::uint16_t> fog_samples);
     void set_colours(std::span<const std::uint8_t> palette, std::span<const std::uint8_t> stripes,
                      std::span<const std::uint8_t> visibility, int style, std::uint32_t selected_dense,
-                     bool update_sea);
+                     bool update_sea, SurfacePattern pattern = {});
     void set_fog(std::span<const std::uint8_t> visibility);
     void select_dense(std::uint32_t selected_dense);
-    void set_borders(std::span<const ProvinceBorders> provinces, std::span<const std::uint16_t> groups);
+    void set_borders(const BorderTopology& topology, std::span<const std::uint16_t> groups,
+                     bool reset = false);
 
 private:
     void write_lookup(std::uint32_t dense, bool selected);
@@ -115,6 +147,7 @@ private:
     std::uint32_t selected_ = 0;
     std::vector<std::uint16_t> sea_samples_, fog_samples_;
     std::vector<std::uint8_t> base0_, base1_;
+    std::vector<BorderCorner> corners_;
     int style_ = 2;
 };
 

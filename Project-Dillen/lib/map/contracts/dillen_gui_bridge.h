@@ -29,6 +29,10 @@ enum dillen_gui_pointer_flags {
     DILLEN_GUI_PRESS = 1, DILLEN_GUI_RELEASE = 2, DILLEN_GUI_DRAG = 4,
     DILLEN_GUI_SECONDARY_PRESS = 8, DILLEN_GUI_SECONDARY_RELEASE = 16
 };
+enum dillen_gui_pointer_modifiers {
+    DILLEN_POINTER_SHIFT = 0x100u, DILLEN_POINTER_CONTROL = 0x200u,
+    DILLEN_POINTER_MODIFIERS = DILLEN_POINTER_SHIFT | DILLEN_POINTER_CONTROL
+};
 
 typedef struct dillen_gui_info {
     uint32_t struct_size;

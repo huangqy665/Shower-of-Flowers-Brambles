@@ -173,12 +173,16 @@ struct SurfaceRenderer::State {
     SurfaceView view{};
     std::unique_ptr<Overlays> overlays;
     std::string graphicalMode;
+    std::string patternGroundMode;
+    float patternScale = 1.f;
+    SurfacePattern pattern;
     std::array<float, 4> polarColour{0.24f, 0.31f, 0.38f, 1.f};
     SliceInstance polar{};
     BatchRange polarRange{};
     std::size_t visibilityUploads{};
     int tileSize{};
-    std::vector<ProvinceBorders> provinces;
+    BorderTopology topology;
+    bool worldSelected{}, begun{};
     std::map<std::uint32_t, TileGroup> tileGroups;
     std::vector<Patch> sea;
     Instances visibleSea, visibleBorders;
@@ -199,8 +203,8 @@ struct SurfaceRenderer::State {
         Reader reader(package);
         std::array<char, 8> signature{};
         reader.Read(signature.data(), signature.size());
-        if (std::string_view(signature.data(), signature.size()) != "DILGL004")
-            throw std::runtime_error("Unsupported map graphics package signature");
+        if (std::string_view(signature.data(), signature.size()) != "DILGL005")
+            throw std::runtime_error("Unsupported map graphics package signature (rebuild project_dillen_graphics)");
         settings.width = reader.Int();
         settings.height = reader.Int();
         const auto sourceIds = reader.Array<std::uint32_t>(65535);
@@ -233,6 +237,10 @@ struct SurfaceRenderer::State {
                                                         settings.width, settings.height);
         device.Prepare(reader, settings.width, settings.height, raster);
         ReadSurface(reader, sourceIds.size());
+        patternGroundMode = reader.String();
+        patternScale = reader.Float();
+        if (!std::isfinite(patternScale) || patternScale < 0.f || patternScale > 1.f)
+            throw std::runtime_error("Invalid surface pattern scale");
         overlays = std::make_unique<Overlays>(reader);
         reader.End();
         device.Seal();
@@ -249,15 +257,17 @@ struct SurfaceRenderer::State {
         settings.terrain_sheet_heights = reader.Array<float>();
         settings.border_heights = reader.Array<float>();
         settings.border_cutoff = reader.Float();
+        static_assert(sizeof(BorderCorner) == 3 && sizeof(BorderJunction) == 32);
+        topology.initial = reader.Array<BorderCorner>();
+        topology.junctions = reader.Array<BorderJunction>(static_cast<int>(topology.initial.size()));
         if (static_cast<std::size_t>(reader.Count(65535)) != provinceCount)
             throw std::runtime_error("Surface province count does not match graphics header");
-        provinces.resize(provinceCount);
-        for (auto& province : provinces) {
-            reader.Bool();
-            reader.Skip(5 * sizeof(std::int32_t));
+        topology.provinces.resize(provinceCount);
+        for (auto& province : topology.provinces) {
             province.edges = reader.Array<std::int32_t>();
-            province.corner_texels = reader.Array<std::array<std::uint8_t, 4>>();
+            province.corners = reader.Array<std::uint32_t>();
         }
+        topology.validate();
         treeMaterials.resize(reader.Count());
         for (auto& material : treeMaterials) {
             reader.String();
@@ -339,7 +349,7 @@ struct SurfaceRenderer::State {
                     throw std::runtime_error("Invalid tree material index");
                 const auto cells = reader.Array<std::int32_t>();
                 const auto mesh = device.Mesh(reader);
-                device.RegisterVariants(mesh, cells, provinces.size());
+                device.RegisterVariants(mesh, cells, topology.provinces.size());
                 tile.meshes.emplace_back(type, mesh);
             }
         }
@@ -347,23 +357,28 @@ struct SurfaceRenderer::State {
 
     void UpdateLookups(const RenderSnapshot& frame, int nextStyle)
     {
+        const bool active = frame.state.begun != 0;
+        const auto nextPattern = SurfacePattern::resolve(frame.mode, patternGroundMode,
+            !Values(frame.stripes).empty(), active, patternScale);
         const bool paletteChanged = style < 0 || paletteRevision != frame.palette_revision ||
-            palette != frame.palette || stripes != frame.stripes;
+            palette != frame.palette || stripes != frame.stripes || pattern != nextPattern;
         const bool visionChanged = style < 0 || visibility != frame.visibility;
         if (visionChanged) {
             lookups.set_fog(Values(frame.visibility));
             device.Update(fog, SurfaceLookups::raster_size, SurfaceLookups::raster_size, lookups.fog);
             visibility = frame.visibility;
         }
-        if (paletteChanged || style != nextStyle || (visionChanged && nextStyle == 0)) {
+        if (paletteChanged || style != nextStyle ||
+            (visionChanged && (nextStyle == 0 || nextPattern.obscured != 1.f))) {
             lookups.set_colours(Values(frame.palette), Values(frame.stripes), Values(frame.visibility),
-                                nextStyle, frame.state.selected_dense, paletteChanged);
+                                nextStyle, frame.state.selected_dense, paletteChanged, nextPattern);
             if (paletteChanged) {
                 constexpr int raster = SurfaceLookups::raster_size;
                 device.Update(sea0, raster, raster, lookups.sea0);
                 device.Update(sea1, raster, raster, lookups.sea1);
                 palette = frame.palette;
                 stripes = frame.stripes;
+                pattern = nextPattern;
                 paletteRevision = frame.palette_revision;
             }
             selection = frame.state.selected_dense;
@@ -378,12 +393,16 @@ struct SurfaceRenderer::State {
             }
             selection = frame.state.selected_dense;
         }
-        if (style < 0 || groups != frame.groups || groupRevision != frame.group_revision) {
-            lookups.set_borders(provinces, Values(frame.groups));
+        const bool selectedWorld = frame.state.world_selected != 0;
+        const bool resetBorders = style < 0 || worldSelected != selectedWorld || begun != active;
+        if (resetBorders || groups != frame.groups || groupRevision != frame.group_revision) {
+            lookups.set_borders(topology, Values(frame.groups), resetBorders || !active);
             constexpr int size = SurfaceLookups::border_size;
             device.Update(borderLookup, size, size, lookups.borders);
             groups = frame.groups;
             groupRevision = frame.group_revision;
+            worldSelected = selectedWorld;
+            begun = active;
         }
         style = nextStyle;
     }

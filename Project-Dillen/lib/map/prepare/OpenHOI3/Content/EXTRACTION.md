@@ -24,7 +24,7 @@ buffer sizes, dense ranges, source ID uniqueness and sea definitions. It preserv
 the manifest digest verbatim and separately keys geography by its material inputs.
 Only a fully written package replaces the destination.
 
-## DILGL004 (current native package)
+## DILGL005 (current native package)
 
 Little-endian BinaryWriter layout; strings use a 7-bit encoded UTF-8 byte length.
 The header is eight raw ASCII bytes, Int32 width and height, an Int32 count and
@@ -32,15 +32,16 @@ that many UInt32 source IDs, UInt32 polar colour (`0xffffffff` if absent; zero
 is valid), then the `map_digest` string. An Int32 anchor group count follows.
 Each group stores its name, Int32 point count, the dense UInt32 IDs, an Int32
 coordinate count (twice the point count), then interleaved Float64 coordinate
-pairs in the same order. See the [writer](../../Dillen/Host/MapResources.cs#L188)
-and [reader](../../../gl/surface_renderer.cpp#L202). Rebuild older packages;
+pairs in the same order. See the [writer](../../Dillen/Host/MapResources.cs#L193)
+and [reader](../../../gl/surface_renderer.cpp#L206). Rebuild older packages;
 the runtime does not translate them.
 
 The Int32 picture count precedes entries containing logical
 name, Int32 width and height, the string `RGBA8`, Int32 byte length, raw bytes and
 Int32 level count **including level zero**. Levels are contiguous, largest first,
 without row padding, halving each dimension down to a minimum of one. Effects,
-surface and paths follow, in that order.
+surface (including the border corner data), the `pattern_ground_mode` string,
+the `pattern_obscured_scale` Single (finite, in [0, 1]) and paths follow, in that order.
 
 The graphics raster orientation applies to the material BMP inputs, not DDS
 payloads. The dense raster and material rasters enter the map algorithms south

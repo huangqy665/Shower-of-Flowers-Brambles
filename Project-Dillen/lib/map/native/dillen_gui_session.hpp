@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,6 +14,19 @@
 namespace dillen::host { class DeclaredSession; }
 namespace dillen::desktop { class DesktopGui; class DesktopModel; struct DesktopProfile; }
 namespace dillen::map_native {
+
+inline const char* SecondaryActionKey(const std::map<std::string, std::string>& properties,
+    bool group, std::uint32_t modifiers)
+{
+    if ((modifiers & DILLEN_POINTER_CONTROL) && properties.count("secondary_ctrl_action"))
+        return group && properties.count("secondary_ctrl_group_action") ? "secondary_ctrl_group_action" : "secondary_ctrl_action";
+    if (modifiers & DILLEN_POINTER_SHIFT)
+    {
+        const auto* key = group ? "secondary_shift_group_action" : "secondary_shift_action";
+        if (properties.count(key)) return key;
+    }
+    return group ? "secondary_group_action" : "secondary_action";
+}
 
 // CPU GUI state for one existing DeclaredSession. No second world or authority.
 class GuiSession
@@ -31,6 +46,7 @@ public:
         const std::filesystem::path& sessionPath, const std::filesystem::path& contentRoot,
         const std::filesystem::path& saveRootOverride = {});
     void Activate();
+    void SyncSelectedDate();
     bool Available() const;
     desktop::DesktopGui& Frontend();
     desktop::DesktopModel& Model();

@@ -8,21 +8,89 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dillen::map_host {
 
 class DesktopSmoke
 {
 public:
+    static SDL_Point Viewport(SDL_Point fallback)
+    {
+        const char* size = SDL_getenv("DILLEN_SMOKE_VIEWPORT");
+        if (!size) return fallback;
+        SDL_Point viewport{};
+        char trailing{};
+        if (SDL_sscanf(size, "%4dx%4d%c", &viewport.x, &viewport.y, &trailing) != 2
+            || viewport.x < 640 || viewport.y < 480 || viewport.x > 4096 || viewport.y > 4096)
+            throw std::invalid_argument("Invalid DILLEN_SMOKE_VIEWPORT: expected WIDTHxHEIGHT");
+        return viewport;
+    }
+
     bool LobbyFrame(const RenderSnapshot& snapshot) const
     {
         return stage_ == Stage::Panel && snapshot.completed >= pending_;
     }
 
     bool NearFrame() const { return stage_ == Stage::Stable && frames_ == 60; }
+
+    void CheckChainPixels(const RenderSnapshot& snapshot, SurfaceRenderer& surface) const
+    {
+        if (stage_ != Stage::CommandScale || snapshot.camera_pending || snapshot.completed < pending_
+            || !snapshot.links || snapshot.links->empty() || !SDL_getenv("DILLEN_SMOKE_CHAIN_PIXELS")) return;
+        const SDL_Point centre{snapshot.width / 2, snapshot.height / 2};
+        const float longitude = static_cast<float>(snapshot.camera.look_at_u * snapshot.state.width);
+        const float latitude = static_cast<float>((1.0 - snapshot.camera.look_at_v) * snapshot.state.height);
+        const float extent = snapshot.state.width * 0.1f;
+        float width = chain_->at(4);
+        for (std::size_t index = 10; index < chain_->size(); index += 6)
+            width = std::min(width, chain_->at(index));
+        auto probe = snapshot;
+        probe.paths.reset();
+        probe.links.reset();
+        surface.Draw(probe, 0.f);
+        const auto terrain = Sample(centre);
+        const auto coverage = [&](float run, float rise) {
+            probe.links = std::make_shared<const std::vector<float>>(std::initializer_list<float>{
+                longitude - run, latitude - rise, longitude + run, latitude + rise, width, chain_->at(5)});
+            surface.Draw(probe, 0.f);
+            const auto ink = Sample(centre);
+            int gap = 0, longestGap = 0;
+            const bool vertical = run == 0.f;
+            const std::size_t slices = vertical ? 64 : 96;
+            for (std::size_t slice = 0; slice < slices; ++slice)
+            {
+                ++gap;
+                for (std::size_t across = 0; across < ink.size() / slices; ++across)
+                {
+                    const auto pixel = vertical ? slice * 96 + across : across * 96 + slice;
+                    if (ink[pixel] != terrain[pixel]) { gap = 0; break; }
+                }
+                longestGap = std::max(longestGap, gap);
+            }
+            return longestGap;
+        };
+        const int horizontal = coverage(extent, 0.f);
+        const int diagonal = coverage(extent, extent * 0.25f);
+        const int vertical = coverage(0.f, extent);
+        const int reverse = coverage(-extent, extent * 0.25f);
+        SDL_Log("DILLEN_CHAIN_PIXELS distance=%.6f bend=%.6f width=%.3f gaps=%d,%d,%d,%d",
+            snapshot.camera.distance, snapshot.camera.bend, width, horizontal, diagonal, vertical, reverse);
+        if (horizontal > 1 || diagonal > 1 || vertical > 1 || reverse > 1)
+            throw std::runtime_error("Projected command link has a visible gap in the centre of the map");
+    }
+
+    std::string ChainCapture(const RenderSnapshot& snapshot) const
+    {
+        if (stage_ != Stage::CommandScale || snapshot.camera_pending || snapshot.completed < pending_) return {};
+        const char* prefix = SDL_getenv("DILLEN_SMOKE_CHAIN_CAPTURE");
+        if (!prefix || !*prefix) return {};
+        return std::string(prefix) + (returning_ ? "return-" : "") + std::to_string(chain_steps_) + ".png";
+    }
 
     void Observe(const HoverResult& result)
     {
@@ -230,6 +298,10 @@ public:
                 Click(session, {scale(120), scale(480)});
             else if (mode == "tree")
                 Click(session, {scale(9), scale(200)});
+            else if (mode == "brigade")
+                Click(session, {scale(120), scale(355)});
+            else if (mode == "equipment")
+                Motion(session, {scale(40), scale(355)});
             Next(Stage::CommandHover, "command panel layout");
             break;
         }
@@ -237,10 +309,53 @@ public:
         {
             const std::string_view mode = SDL_getenv("DILLEN_SMOKE_OOB");
             if (snapshot.click || !snapshot.selection_count) throw std::runtime_error("Command panel click escaped to the map");
+            if (mode == "equipment" && snapshot.gui.frame_revision == menu_revision_) break;
             if (mode != "root" && snapshot.gui.frame_revision == menu_revision_)
                 throw std::runtime_error("Command panel click did not refresh the layout");
-            Motion(session, {scale(mode == "tree" ? 518 : 145), scale(220)});
+            if (const auto* zooms = SDL_getenv("DILLEN_SMOKE_CHAIN_STEPS"))
+            {
+                chain_steps_ = SDL_atoi(zooms);
+                require_chain_cutoff_ = chain_steps_ == 32;
+                if (chain_steps_ < 1 || chain_steps_ > 32 || !snapshot.icon_smoke || !snapshot.icon_smoke->countersVisible
+                    || !snapshot.links || snapshot.links->empty() || snapshot.links->size() % 6)
+                    throw std::runtime_error("Invalid chain zoom count or missing selected command links");
+                chain_ = snapshot.links;
+                distance_ = snapshot.camera.distance;
+                Zoom(session, centre, -1.0f);
+                Next(Stage::CommandScale, "command hierarchy across zoom levels");
+                break;
+            }
+            if (mode == "brigade") Motion(session, {scale(500), scale(94)});
+            else if (mode != "equipment") Motion(session, {scale(mode == "tree" ? 518 : 145), scale(220)});
             Next(Stage::CommandCapture, "command panel hit test");
+            break;
+        }
+        case Stage::CommandScale:
+        {
+            if (!snapshot.links || !snapshot.icon_smoke || !snapshot.selection_count
+                || (returning_ ? snapshot.camera.distance >= distance_ : snapshot.camera.distance <= distance_))
+                throw std::runtime_error("Camera change lost command selection or did not zoom");
+            const auto& sample = *snapshot.icon_smoke;
+            if (sample.countersVisible ? *snapshot.links != *chain_ : (!snapshot.links->empty() || sample.counterStacks))
+                throw std::runtime_error("Command links did not follow counter visibility or changed order");
+            if (!returning_ && chain_steps_ == 1 && require_chain_cutoff_ && sample.countersVisible)
+                throw std::runtime_error("The full zoom sweep did not cross the counter cutoff");
+            distance_ = snapshot.camera.distance;
+            SDL_Log("DILLEN_CHAIN_VIEW links=%zu distance=%.6f bend=%.6f counters=%d stacks=%zu returning=%d",
+                snapshot.links->size() / 6, distance_, snapshot.camera.bend, int(sample.countersVisible),
+                sample.counterStacks, int(returning_));
+            if (!returning_ && --chain_steps_ > 0) Zoom(session, centre, -1.0f);
+            else if (!sample.countersVisible)
+            {
+                if (++chain_steps_ > 32) throw std::runtime_error("Command links never returned after zooming in");
+                returning_ = true;
+                Zoom(session, centre);
+            }
+            else
+            {
+                Motion(session, {scale(145), scale(220)});
+                Next(Stage::CommandCapture, "command panel after zoom");
+            }
             break;
         }
         case Stage::CommandCapture:
@@ -250,19 +365,28 @@ public:
             stage_ = Stage::Done;
             return true;
         case Stage::IconAir:
+        case Stage::IconHover:
         {
             if (snapshot.mode != "air" || !snapshot.icon_smoke)
                 throw std::runtime_error("Air map not available for icon picking");
             const auto& sample = *snapshot.icon_smoke;
             const auto target = std::find_if(sample.targets.begin(), sample.targets.end(), [&](const auto& icon) {
                 return icon.front == tested_harbour_ && icon.dense == (tested_harbour_ ? 5681u : 5621u)
-                    && icon.pixelX > scale(360) && icon.pixelX < snapshot.width - scale(75)
-                    && icon.pixelY > scale(230) && icon.pixelY < snapshot.height - scale(160);
+                    && icon.pixelX >= 0 && icon.pixelX < snapshot.width
+                    && icon.pixelY >= 0 && icon.pixelY < snapshot.height;
             });
-            if (target == sample.targets.end())
+            if (target == sample.targets.end() || (stage_ == Stage::IconHover && snapshot.over_gui))
             {
                 if (++icon_zooms_ > 9) throw std::runtime_error("No visible selectable base at inspected distances");
                 Zoom(session, centre, -1.0f);
+                Next(Stage::IconAir, "unobstructed map icon");
+                break;
+            }
+            if (stage_ == Stage::IconAir || target->pixelX != icon_.pixelX || target->pixelY != icon_.pixelY)
+            {
+                icon_ = *target;
+                Motion(session, {icon_.pixelX, icon_.pixelY});
+                Next(Stage::IconHover, "base GUI occlusion check");
                 break;
             }
             icon_ = *target;
@@ -275,6 +399,20 @@ public:
         {
             if (!snapshot.icon_smoke || snapshot.click || snapshot.selection_count != 1 || snapshot.icon_smoke->selected != icon_.next)
                 throw std::runtime_error("Base click did not select its displayed resident");
+            if (!tested_harbour_ && SDL_getenv("DILLEN_SMOKE_NAVAL_ORDERS"))
+            {
+                icon_zooms_ = 0;
+                Next(Stage::PortTarget, "visible friendly destination port");
+                break;
+            }
+            if (tested_harbour_ && SDL_getenv("DILLEN_SMOKE_AIR_ORDERS"))
+            {
+                menu_revision_ = snapshot.gui.frame_revision;
+                ticket_ = 0;
+                OrderAt(session, centre, true);
+                Next(Stage::AirPick, "air orders on secondary pick");
+                break;
+            }
             const auto& targets = snapshot.icon_smoke->targets;
             const auto next = std::find_if(targets.begin(), targets.end(), [&](const auto& hit) {
                 return hit.front == icon_.front && hit.dense == icon_.dense && hit.pixelX == icon_.pixelX && hit.pixelY == icon_.pixelY;
@@ -286,6 +424,77 @@ public:
             Next(Stage::IconCycle, "base rotation");
             break;
         }
+        case Stage::PortTarget:
+        {
+            if (!snapshot.icon_smoke || snapshot.icon_smoke->selected != icon_.next)
+                throw std::runtime_error("Fleet selection lost before port order");
+            const auto& targets = snapshot.icon_smoke->orderTargets;
+            const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& hit) {
+                return hit.dense == 5405 && hit.pixelY > scale(80)
+                    && hit.pixelY < snapshot.height - scale(175) && hit.pixelX > scale(365)
+                    && hit.pixelX < snapshot.width - scale(225);
+            });
+            if (target == targets.end())
+            {
+                if (!icon_zooms_ || icon_zooms_ == 8 || icon_zooms_ == 18)
+                {
+                    SDL_Log("DILLEN_PORT_SEARCH zoom=%d visible=%zu order_targets=%zu", icon_zooms_,
+                        snapshot.icon_smoke->visible, targets.size());
+                    for (const auto& port : targets)
+                        SDL_Log("DILLEN_PORT_CANDIDATE dense=%u pixel=%d,%d", port.dense, port.pixelX, port.pixelY);
+                }
+                if (++icon_zooms_ > 18) throw std::runtime_error("No visible destination port at inspected distances");
+                Zoom(session, centre, -1.0f);
+                break;
+            }
+            port_ = target->dense;
+            ticket_ = 0;
+            naval_panel_ = std::string_view(SDL_getenv("DILLEN_SMOKE_NAVAL_ORDERS")) == "panel";
+            SDL_Log("DILLEN_PORT_HIT dense=%u pixel=%d,%d radius=%.2f", port_, target->pixelX, target->pixelY, target->radius);
+            OrderAt(session, {target->pixelX, target->pixelY}, naval_panel_);
+            Next(Stage::PortPick, "naval order on harbour icon");
+            break;
+        }
+        case Stage::PortPick:
+            if (snapshot.click)
+            {
+                if (!snapshot.click->secondary || bool(snapshot.click->modifiers & DILLEN_POINTER_CONTROL) != naval_panel_)
+                    throw std::runtime_error("Fleet order lost its modifier");
+                ticket_ = snapshot.click->ticket;
+                break;
+            }
+            if (!ticket_ || !snapshot.icon_smoke || snapshot.icon_smoke->selectedSource != port_
+                || snapshot.icon_smoke->ordersOpen != naval_panel_
+                || (!naval_panel_ && snapshot.icon_smoke->mission != "naval_rebase"))
+            {
+                if (snapshot.icon_smoke)
+                    SDL_Log("DILLEN_PORT_MISMATCH destination=%u picked=%u panel=%d mission=%s", port_,
+                        snapshot.icon_smoke->selectedSource, int(snapshot.icon_smoke->ordersOpen),
+                        snapshot.icon_smoke->mission.c_str());
+                throw std::runtime_error("Harbour click did not dispatch the expected naval order");
+            }
+            SDL_Log("DILLEN_PORT_READY destination=%u panel=%d mission=%s", port_, int(naval_panel_),
+                snapshot.icon_smoke->mission.c_str());
+            stage_ = Stage::Done;
+            return true;
+        case Stage::AirPick:
+            if (snapshot.click)
+            {
+                if (!snapshot.click->secondary || !(snapshot.click->modifiers & DILLEN_POINTER_CONTROL))
+                    throw std::runtime_error("Air orders lost the modified secondary pick");
+                ticket_ = snapshot.click->ticket;
+                break;
+            }
+            if (!ticket_ || !snapshot.selection_count || snapshot.gui.frame_revision == menu_revision_)
+                throw std::runtime_error("Air orders did not refresh the command panel");
+            Motion(session, {scale(500), scale(367)});
+            Next(Stage::AirCapture, "air mission window hit test");
+            break;
+        case Stage::AirCapture:
+            if (!snapshot.over_gui) throw std::runtime_error("No air mission panel at the expected location");
+            SDL_Log("DILLEN_AIR_ORDERS_READY selection=%u", snapshot.selection_count);
+            stage_ = Stage::Done;
+            return true;
         case Stage::IconCycle:
         {
             if (!snapshot.icon_smoke || snapshot.click || snapshot.selection_count != 1 || snapshot.icon_smoke->selected != icon_.next)
@@ -432,7 +641,7 @@ public:
 
 private:
     enum class Stage { Menu, SinglePlayer, Lobby, Panel, RightDrag, Pan, Zoom, Pick, Hover, Near, Limit, Stable,
-        Play, Topbar, CommandPanel, CommandHover, CommandCapture, IconAir, IconSelected, IconCycle, IconShift, IconClear,
+        Play, Topbar, CommandPanel, CommandHover, CommandScale, CommandCapture, IconAir, IconHover, IconSelected, PortTarget, PortPick, AirPick, AirCapture, IconCycle, IconShift, IconClear,
         Layers, PanelStart, PanelOpened, PanelClosed, Clock, Busy, Commit, Paused, Done };
     struct Layer { int pixel; const char* name; };
     static constexpr std::array<Layer, 16> layers_{{
@@ -459,7 +668,13 @@ private:
     bool hover_ready_{};
     SDL_Point land_{};
     MapIconSmokeFrame::Target icon_{};
+    std::uint32_t port_{};
+    bool naval_panel_{};
     bool tested_harbour_{};
+    SharedArray<float> chain_;
+    int chain_steps_{};
+    bool require_chain_cutoff_{};
+    bool returning_{};
     int icon_zooms_{};
     static constexpr std::array<SDL_Point, 8> candidates_{{
         {220, -158}, {120, -150}, {-90, -110}, {0, -180},
@@ -523,6 +738,31 @@ private:
         Button(session, point, button, true);
         Motion(session, end, SDL_BUTTON_MASK(button), movement);
         Button(session, end, button, false);
+    }
+
+    void OrderAt(MapSession& session, SDL_Point point, bool modified)
+    {
+        SDL_Event control{};
+        if (modified)
+        {
+            control.key.type = SDL_EVENT_KEY_DOWN;
+            control.key.windowID = window_id_;
+            control.key.scancode = SDL_SCANCODE_LCTRL;
+            control.key.key = SDLK_LCTRL;
+            control.key.mod = SDL_KMOD_LCTRL;
+            control.key.down = true;
+            session.handle_event(control);
+            ++pending_;
+        }
+        Button(session, point, SDL_BUTTON_RIGHT, true);
+        Button(session, point, SDL_BUTTON_RIGHT, false);
+        if (modified)
+        {
+            control.key.type = SDL_EVENT_KEY_UP;
+            control.key.mod = SDL_KMOD_NONE;
+            control.key.down = false;
+            session.handle_event(control);
+        }
     }
 
     void Zoom(MapSession& session, SDL_Point point, float direction = 1.f)

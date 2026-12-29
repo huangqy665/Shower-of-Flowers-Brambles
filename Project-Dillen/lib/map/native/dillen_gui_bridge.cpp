@@ -359,13 +359,21 @@ void GuiSession::Activate()
         state.Dispatch(Click(state.profile.startupAction));
         state.Refresh();
     }
+    SyncSelectedDate();
+    if (state.dirty) state.Refresh();
+}
+
+void GuiSession::SyncSelectedDate()
+{
+    if (!Available()) return;
+    auto& state = *impl_;
+    const auto& session = *state.session;
     if (session.SelectedDate() && !state.profile.dateTarget.empty())
     {
         const auto& date = *session.SelectedDate();
         state.model.Data().Set(state.profile.dateTarget, std::to_string(date.year) + "."
             + std::to_string(date.month) + "." + std::to_string(date.day));
         state.dirty = true;
-        state.Refresh();
     }
 }
 

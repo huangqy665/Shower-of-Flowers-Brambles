@@ -56,7 +56,11 @@ if(DILLEN_GRAPHICS_SESSION)
     target_compile_definitions(project_dillen_desktop PRIVATE DILLEN_DEFAULT_DESKTOP_SESSION="${desktop_session}")
     find_program(DILLEN_DOTNET_EXECUTABLE NAMES dotnet REQUIRED)
     set(pack_root "${PROJECT_BINARY_DIR}/graphics/$<CONFIG>")
-    set(pack_file "${PROJECT_BINARY_DIR}/bin/$<CONFIG>/map.dgl")
+    if(CMAKE_CONFIGURATION_TYPES)
+        set(pack_file "${PROJECT_BINARY_DIR}/bin/$<CONFIG>/map.dgl")
+    else()
+        set(pack_file "${PROJECT_BINARY_DIR}/bin/map.dgl")
+    endif()
     set(compiler_root "${CMAKE_CURRENT_SOURCE_DIR}/../prepare")
     file(GLOB_RECURSE compiler_sources CONFIGURE_DEPENDS "${compiler_root}/*.cs")
     get_filename_component(pack_game "${DILLEN_GRAPHICS_SESSION}" DIRECTORY)
@@ -81,5 +85,13 @@ if(DILLEN_GRAPHICS_SESSION)
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.."
         COMMENT "Preparing OpenHOI3 graphics for native execution"
         VERBATIM)
-    add_custom_target(project_dillen_graphics ALL DEPENDS "${pack_file}")
+    add_custom_target(project_dillen_openings
+        COMMAND "${CMAKE_COMMAND}" -E env DILLEN_INITIALIZATION_MODE=auto
+            "$<TARGET_FILE:project_dillen_cli>" --session "${DILLEN_GRAPHICS_SESSION}" --initialize-only
+        DEPENDS "${pack_file}"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.."
+        COMMENT "Validating and preparing declared opening worlds"
+        VERBATIM)
+    add_custom_target(project_dillen_graphics ALL)
+    add_dependencies(project_dillen_graphics project_dillen_openings)
 endif()

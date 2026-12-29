@@ -104,6 +104,10 @@ DILLEN_MAP_API const char* DILLEN_MAP_CALL dillen_map_error(dillen_map_handle ha
 
 DILLEN_MAP_API int32_t DILLEN_MAP_CALL dillen_map_prepare(dillen_map_handle handle,
     const char* session_path, const char* content_root);
+DILLEN_MAP_API int32_t DILLEN_MAP_CALL dillen_map_prepare_at(dillen_map_handle handle,
+    const char* session_path, const char* content_root, int32_t year, int32_t month, int32_t day);
+DILLEN_MAP_API int32_t DILLEN_MAP_CALL dillen_map_export_session(dillen_map_handle handle,
+    const char* session_path, const char* content_root, const char* directory);
 DILLEN_MAP_API int32_t DILLEN_MAP_CALL dillen_map_export_inputs(dillen_map_handle handle, const char* directory);
 DILLEN_MAP_API int32_t DILLEN_MAP_CALL dillen_map_set_icon_anchors(dillen_map_handle handle,
     const char* key, const uint32_t* indices, const double* coordinates, uint32_t count);
@@ -171,6 +175,7 @@ struct MapLayerVersions
     bool hoverEnabled;
 };
 void PublishMapHover(dillen_map_handle handle, uint32_t dense);
+uint32_t ResolveSecondaryTarget(dillen_map_handle handle, uint32_t dense, int pixelX, int pixelY);
 MapLayerVersions ReadLayerVersions(dillen_map_handle handle);
 presentation::MapCameraController ReadCamera(dillen_map_handle handle);
 presentation::ProvinceCentroids ReadAnchors(dillen_map_handle handle);

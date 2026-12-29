@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenHOI3.Content.Shaders;
+using OpenHOI3.Map;
 
 namespace Dillen.Rendering;
 
@@ -21,13 +22,15 @@ public static class DillenMapShaderAdapter
         bool tiled = file.Equals("terrain_2_0.fx", StringComparison.OrdinalIgnoreCase)
             && (identity || technique == "TerrainShader_Border");
         bool indexed = tiled && identity;
+        bool ribbon = overlay && file.Equals(CMapSurface.HierarchyFile, StringComparison.OrdinalIgnoreCase);
         return new CSpatialShaderAdapter(
             VertexDeclarations + "\n" + ProjectionFunctions + "\n" +
                 (tiled ? TileDeclarations : "uniform float dillen_copy_shift;") +
                 (indexed ? "\nflat out vec3 dillen_index_slice;" : ""),
             FragmentDeclarations + (identity ? "\n" + IdentityDeclarations : "") +
                 (indexed ? "\n" + SliceDeclarations : ""),
-            (indexed ? "    dillen_index_slice = vec3(dillen_rect.zw, dillen_tile.z);\n" : "") + Placement,
+            (indexed ? "    dillen_index_slice = vec3(dillen_rect.zw, dillen_tile.z);\n" : "") + Placement +
+                (ribbon ? "\n" + RibbonCoverage : ""),
             Clip, identity ? Identity : "", !overlay,
             tiled ? TileParameters : null, indexed ? "QuadIndexTexture" : null, indexed ? "dillen_index_coordinates" : null);
     }
@@ -175,6 +178,27 @@ vec3 dillen_normal(vec2 uv) {
     dillen_surface_position = dillen_project(dillen_grid_uv)
         + dillen_surface_normal * (dillen_legacy_world.y*2.0*dillen_pi/dillen_map_parameters.x);
     gl_Position = dillen_vp * vec4(dillen_surface_position,1.0);
+""";
+
+    private const string RibbonCoverage = """
+    vec2 dillen_half_screen = CUSTOM1.zw;
+    vec2 dillen_axis_uv = dillen_grid_uv - CUSTOM1.xy * vec2(1.0, -1.0) / dillen_map_parameters.xy;
+    vec3 dillen_axis_normal = dillen_normal(dillen_axis_uv);
+    vec3 dillen_axis_world = dillen_project(dillen_axis_uv)
+        + dillen_axis_normal * (dillen_legacy_world.y*2.0*dillen_pi/dillen_map_parameters.x);
+    vec4 dillen_axis = dillen_vp * vec4(dillen_axis_world, 1.0);
+    vec3 dillen_east = vec3(dillen_axis_normal.z, 0.0, -dillen_axis_normal.x);
+    if (dillen_axis.w > 0.0 && gl_Position.w > 0.0 && length(dillen_east) > 0.00001) {
+        vec3 dillen_north = normalize(cross(dillen_axis_normal, dillen_east));
+        vec4 dillen_along = dillen_vp * vec4(CUSTOM1.x * dillen_north - CUSTOM1.y * dillen_east, 0.0);
+        vec2 dillen_direction = (dillen_along.xy * dillen_axis.w - dillen_axis.xy * dillen_along.w) * dillen_half_screen;
+        if (length(dillen_direction) > 0.00001) {
+            vec2 dillen_side = normalize(vec2(dillen_direction.y, -dillen_direction.x));
+            vec2 dillen_offset = (gl_Position.xy/gl_Position.w - dillen_axis.xy/dillen_axis.w) * dillen_half_screen;
+            float dillen_expand = max(0.0, 0.75 - dot(dillen_offset, dillen_side));
+            gl_Position.xy += dillen_side * dillen_expand * gl_Position.w / dillen_half_screen;
+        }
+    }
 """;
 
     public const string Clip = """

@@ -127,6 +127,7 @@ public:
         auto frame = std::make_shared<RenderSnapshot>(request);
         frame->uploads.reset();
         capture_.capture(handle_, *frame, projected_ ? projected_.get() : &request, acknowledged);
+        capture_links(*frame, projected_.get());
         projected_ = frame;
         return frame;
     }
@@ -160,7 +161,8 @@ public:
         snapshot->state = info();
         capture_layers(*snapshot, previous);
 #ifdef DILLEN_DESKTOP_SMOKE
-        static const bool inspectIcons = SDL_getenv("DILLEN_SMOKE_ICONS") != nullptr;
+        static const bool inspectIcons = SDL_getenv("DILLEN_SMOKE_ICONS") != nullptr
+            || SDL_getenv("DILLEN_SMOKE_CHAIN_STEPS") != nullptr;
         if (inspectIcons && snapshot->state.begun)
             snapshot->icon_smoke = std::make_shared<const MapIconSmokeFrame>(ReadMapIconSmoke(handle_));
 #endif
@@ -216,6 +218,14 @@ private:
         return result;
     }
 
+    void capture_links(RenderSnapshot& snapshot, const RenderSnapshot* previous) const
+    {
+        std::uint64_t selection{};
+        check(dillen_map_overlay_state(handle_, &selection, &snapshot.link_revision));
+        snapshot.links = !previous || previous->link_revision != snapshot.link_revision
+            ? read_array<float>(handle_, DILLEN_MAP_OVERLAY_LINKS) : previous->links;
+    }
+
     void capture_layers(RenderSnapshot& snapshot, const RenderSnapshot* previous)
     {
         const auto versions = ReadLayerVersions(handle_);
@@ -244,10 +254,7 @@ private:
             ? read_array<std::uint8_t>(handle_, DILLEN_MAP_VISIBILITY) : previous->visibility;
         snapshot.groups = !previous || previous->group_revision != snapshot.group_revision
             ? read_array<std::uint16_t>(handle_, DILLEN_MAP_BOUNDARY_GROUPS) : previous->groups;
-        std::uint64_t selection{};
-        check(dillen_map_overlay_state(handle_, &selection, &snapshot.link_revision));
-        snapshot.links = !previous || previous->link_revision != snapshot.link_revision
-            ? read_array<float>(handle_, DILLEN_MAP_OVERLAY_LINKS) : previous->links;
+        capture_links(snapshot, previous);
         const auto details = overlay();
         snapshot.path_revision = details.paths;
         snapshot.selection_revision = details.selection;
@@ -299,7 +306,7 @@ private:
         else if (flags == DILLEN_GUI_PRESS || flags == DILLEN_GUI_SECONDARY_PRESS)
         {
             secondary_ = flags == DILLEN_GUI_SECONDARY_PRESS;
-            press_modifiers_ = input.flags & 0x300u;
+            press_modifiers_ = input.flags & DILLEN_POINTER_MODIFIERS;
             selecting_ = !dragging_ && !over_gui_ && (!secondary_ || gui_);
             press_pixel_ = input.pixel;
             click_.reset();
@@ -319,16 +326,18 @@ private:
         if (!previous || previous->view_revision != input.view_revision
             || pending.begun != info().begun || pending.selection_revision != overlay().selection) return;
         std::uint32_t accepted = 1;
+        const auto target = gui_ && pending.secondary
+            ? ResolveSecondaryTarget(handle_, input.code, pending.pixel.x, pending.pixel.y) : input.code;
         if (gui_)
         {
             if (pending.secondary)
-                check(dillen_gui_secondary_pick_modified(handle_, input.code, pending.modifiers, &accepted));
+                check(dillen_gui_secondary_pick_modified(handle_, target, pending.modifiers, &accepted));
             else
                 check(dillen_gui_map_pick_modified(handle_, input.code, pending.pixel.x, pending.pixel.y, pending.modifiers, &accepted));
         }
         dillen_map_pick_result result{};
         result.struct_size = sizeof(result);
-        check(dillen_map_pick(handle_, input.code, gui_ ? 0u : 1u, &result));
+        check(dillen_map_pick(handle_, target, gui_ ? 0u : 1u, &result));
         SDL_Log("DILLEN_MAP_PICK dense=%u source=%u entity=%llu accepted=%s",
             result.dense_index, result.source_id, static_cast<unsigned long long>(result.entity_id),
             accepted ? "True" : "False");
@@ -722,8 +731,8 @@ void MapSession::handle_event(const SDL_Event& event)
                 input.flags = down ? DILLEN_GUI_SECONDARY_PRESS : DILLEN_GUI_SECONDARY_RELEASE;
             else
                 return;
-            if (impl_->modifiers & SDL_KMOD_SHIFT) input.flags |= 0x100u;
-            if (impl_->modifiers & SDL_KMOD_CTRL) input.flags |= 0x200u;
+            if (impl_->modifiers & SDL_KMOD_SHIFT) input.flags |= DILLEN_POINTER_SHIFT;
+            if (impl_->modifiers & SDL_KMOD_CTRL) input.flags |= DILLEN_POINTER_CONTROL;
         }
         break;
     }
@@ -803,6 +812,7 @@ std::shared_ptr<const RenderSnapshot> MapSession::latest() const
     preview->view_revision = host.preview_revision;
     preview->camera_pending = true;
     preview->map_projected = false;
+    preview->links.reset();
     {
         std::lock_guard lock(host.gate);
         if (host.aligned && host.aligned->view_revision == host.preview_revision) return host.aligned;

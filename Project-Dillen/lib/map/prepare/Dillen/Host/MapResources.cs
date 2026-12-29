@@ -185,7 +185,12 @@ internal static class MapResources
             pictures.Add(name, () => CPreparedTexture.Read(path));
         }
 
-        writer.Write("DILGL004"u8);
+        string patternMode = profile.GetValueOrDefault("pattern_ground_mode", "");
+        if (!float.TryParse(profile.GetValueOrDefault("pattern_obscured_scale", "1"),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out float patternScale)
+            || !float.IsFinite(patternScale) || patternScale < 0 || patternScale > 1)
+            throw new InvalidDataException("Expected pattern_obscured_scale between zero and one.");
+        writer.Write("DILGL005"u8);
         writer.Write(width);
         writer.Write(height);
         writer.WriteArray(sourceIds);
@@ -222,6 +227,8 @@ internal static class MapResources
         }
         effects.Write(writer);
         CMapSurface.Write(writer, surface, map, corners);
+        writer.Write(patternMode);
+        writer.Write(patternScale);
         paths.Write(writer);
     }
 

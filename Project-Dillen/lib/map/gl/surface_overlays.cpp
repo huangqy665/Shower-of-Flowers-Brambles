@@ -51,12 +51,23 @@ struct Mesh {
     }
 };
 
-void BuildHierarchy(Mesh& mesh, std::span<const float> links)
+struct LinkMesh : Mesh {
+    float west{}, east{};
+    float mapWidth{};
+    std::array<int, 2> viewport{};
+};
+
+void BuildHierarchy(LinkMesh& mesh, std::span<const float> links, float mapWidth, std::array<int, 2> viewport)
 {
     mesh.Clear();
-    while (links.size() >= 6 && mesh.vertices.size() + 4 <= 65535) {
-        const Point start{links[0], links[1]};
-        const Point end{links[2], links[3]};
+    mesh.mapWidth = mapWidth;
+    mesh.viewport = viewport;
+    mesh.west = std::numeric_limits<float>::infinity();
+    mesh.east = -mesh.west;
+    constexpr float stepsPerTurn = 512.f;
+    while (links.size() >= 6) {
+        Point start{links[0], links[1]};
+        Point end{links[2], links[3]};
         const float width = links[4];
         const float tint = links[5];
         links = links.subspan(6);
@@ -65,19 +76,30 @@ void BuildHierarchy(Mesh& mesh, std::span<const float> links)
         if (!(length > 0.f && width > 0.f && tint >= 0.f && tint <= 16777215.f)
             || !std::isfinite(length) || !std::isfinite(width)) continue;
         const auto rgb = static_cast<std::uint32_t>(tint);
+        const float turn = std::floor((start.horizontal + end.horizontal) * 0.5f / mapWidth) * mapWidth;
+        start.horizontal -= turn;
+        end.horizontal -= turn;
         const Point across = Point{along.vertical, -along.horizontal} * (width / length);
         const float pictures = length / (2.f * width) * 0.2f;
-        const auto corner = [&](Point point, float side, float repeat) {
+        const int steps = static_cast<int>(std::clamp(std::ceil(length / mapWidth * stepsPerTurn), 1.f, stepsPerTurn));
+        mesh.west = std::min(mesh.west, std::min(start.horizontal, end.horizontal) - std::abs(across.horizontal));
+        mesh.east = std::max(mesh.east, std::max(start.horizontal, end.horizontal) + std::abs(across.horizontal));
+        const auto corner = [&](Point centre, float side, float repeat) {
+            const Point offset = across * (2.f * side - 1.f);
+            const Point point = centre + offset;
             auto& vertex = mesh.vertices.emplace_back();
-            vertex.position = {point.horizontal, point.vertical, 0.f};
+            vertex.position = {point.horizontal - 0.5f, point.vertical - 0.5f, 0.f};
             vertex.custom0 = {side, repeat, 1.f, 1.f};
+            vertex.custom1 = {offset.horizontal, offset.vertical, viewport[0] * 0.5f, viewport[1] * 0.5f};
             vertex.color = {((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f, 1.f};
         };
-        corner(start - across, 0.f, 0.f);
-        corner(start + across, 1.f, 0.f);
-        corner(end - across, 0.f, pictures);
-        corner(end + across, 1.f, pictures);
-        mesh.FinishQuad();
+        for (int step = 0; step <= steps; ++step) {
+            const float fraction = static_cast<float>(step) / static_cast<float>(steps);
+            const Point centre = step == steps ? end : start + along * fraction;
+            corner(centre, 0.f, pictures * fraction);
+            corner(centre, 1.f, pictures * fraction);
+            if (step != 0) mesh.FinishQuad();
+        }
     }
 }
 
@@ -297,7 +319,8 @@ struct Overlays::State {
     std::vector<float> lastLinks, lastPaths;
     std::vector<Pointer> pointers;
     std::vector<Strip> strips;
-    Mesh hierarchy, billboards;
+    LinkMesh hierarchy;
+    Mesh billboards;
     float phase = 0.f;
 
     explicit State(Reader& reader)
@@ -352,16 +375,20 @@ struct Overlays::State {
         strips.resize(used);
     }
 
-    void DrawHierarchy(Device& device, const SurfaceView& view, float width) const
+    void DrawHierarchy(Device& device, const SurfaceView& view) const
     {
         if (hierarchy.indices.empty() || hierarchyEffect.empty() || !Available(device, hierarchyPicture)) return;
         device.Use(hierarchyEffect, hierarchyTechnique);
         device.Set("Time", phase);
         device.Set("CameraPosition", std::array{0.f, 0.f});
-        device.Set("dillen_copy_shift", 0.f);
+        device.Set("WorldViewProjectionMatrix", view.world_view_projection());
         device.Texture("LineTexture", hierarchyPicture);
-        for (float shift : {0.f, width}) {
-            device.Set("WorldViewProjectionMatrix", view.world_view_projection(shift));
+        const float centre = view.dillen_map_parameters[2];
+        const float west = hierarchy.west / hierarchy.mapWidth;
+        const float east = hierarchy.east / hierarchy.mapWidth;
+        for (float shift : SurfaceCopies::copy_shift) {
+            if (east + shift < centre - 0.5f || west + shift > centre + 0.5f) continue;
+            device.Set("dillen_copy_shift", shift);
             device.Dynamic(hierarchy.vertices, hierarchy.indices);
         }
     }
@@ -413,19 +440,22 @@ void Overlays::Draw(Device& device, const SurfaceView& view, const dillen_map_ca
     int mapWidth, int mapHeight, int viewportWidth, int viewportHeight,
     std::span<const float> links, std::span<const float> paths, float deltaSeconds)
 {
+    if (mapWidth <= 0 || mapHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return;
     auto& state = *state_;
-    if (!links.empty()) state.phase = std::fmod(state.phase + deltaSeconds * 12.f, 100.f);
-    if (!std::ranges::equal(links, state.lastLinks)) {
-        BuildHierarchy(state.hierarchy, links);
-        state.lastLinks.assign(links.begin(), links.end());
+    if (!links.empty()) {
+        state.phase = std::fmod(state.phase + deltaSeconds * 12.f, 100.f);
+        const std::array viewport{viewportWidth, viewportHeight};
+        if (state.hierarchy.mapWidth != static_cast<float>(mapWidth) || state.hierarchy.viewport != viewport
+            || !std::ranges::equal(links, state.lastLinks)) {
+            BuildHierarchy(state.hierarchy, links, static_cast<float>(mapWidth), viewport);
+            state.lastLinks.assign(links.begin(), links.end());
+        }
+        state.DrawHierarchy(device, view);
     }
     if (!std::ranges::equal(paths, state.lastPaths)) {
         state.ReadPaths(device, paths);
         state.lastPaths.assign(paths.begin(), paths.end());
     }
-    if (mapWidth <= 0 || mapHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return;
-    if (state.hierarchy.indices.empty() && state.strips.empty() && state.pointers.empty()) return;
-    state.DrawHierarchy(device, view, static_cast<float>(mapWidth));
     state.DrawStrips(device, view, camera.look_at_u * mapWidth, static_cast<float>(mapWidth));
     if (!state.pointers.empty())
         state.DrawPointers(device, Projection(camera, view, viewportWidth, viewportHeight));

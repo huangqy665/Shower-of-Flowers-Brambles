@@ -66,7 +66,7 @@ private:
     presentation_contract::PresentationFingerprint fingerprint_;
     presentation::MapEntityIndex index_;
     presentation::MapModeSet modes_;
-    std::optional<kernel::CompiledQueryBinding> boundary_, adjacency_;
+    std::optional<kernel::CompiledQueryBinding> boundary_, boundaryFallback_, adjacency_;
     const kernel::FrozenRuntimeCatalog* catalog_ = nullptr;
     runtime::WorldQuerySnapshotHandle snapshot_;
     runtime::WorldQueryDependencies paletteDependencies_, groupDependencies_, linkDependencies_;

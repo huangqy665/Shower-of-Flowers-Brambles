@@ -20,12 +20,15 @@ A nonempty `content_root` argument overrides the authored location. Otherwise
 the root is `desktop_view.content_root` relative to the session file, or the
 session's directory for map-only content without that property.
 
-Call `dillen_map_select(year, month, day)` to build and publish the selected
-world. A zero date uses the declared initial selection where available. The bridge resolves the actual dense-index → source-ID →
+Call `dillen_map_select(year, month, day)` to publish the selected world. With
+the production `required` policy the date must have a prepared opening; a
+missing product is not an invitation to compile content. A zero date uses the
+declared initial selection where available. The bridge resolves the dense-index → source-ID →
 Entity mapping and evaluates the declared map mode and boundary-group query.
 It does not derive Entities from index arithmetic or invent ownership.
 
-`dillen_map_begin` completes deferred initialization. The session remains
+`dillen_map_begin` finalizes the selection and releases staging. Only a session
+with a preview checkpoint needs to resume deferred work. The session remains
 paused until `dillen_map_set_paused(handle, 0)`. Advance with
 `dillen_map_advance`, which refreshes the map state after successful ticks.
 Switch modes using `dillen_map_refresh(handle, mode_id)`. Picking returns

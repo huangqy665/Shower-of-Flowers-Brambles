@@ -30,6 +30,9 @@
 #include "desktop_map_projection.hpp"
 #include "world_transaction.hpp"
 #endif
+#ifdef DILLEN_PROBE_SURFACE_STATE
+#include "../lib/map/gl/surface_state.hpp"
+#endif
 
 namespace
 {
@@ -59,6 +62,66 @@ std::uint32_t Pack(std::uint64_t declared)
         | static_cast<std::uint32_t>(declared & 0xFF00ull)
         | static_cast<std::uint32_t>((declared >> 16) & 0xFFull);
 }
+
+#ifdef DILLEN_PROBE_SURFACE_STATE
+void CheckSurfaceOccupation()
+{
+    using namespace dillen::map_host;
+    SurfaceLookups surface;
+    constexpr std::size_t samples = SurfaceLookups::raster_size * SurfaceLookups::raster_size;
+    surface.prepare_samples(3, 1, 4, std::vector<std::uint16_t>(samples), std::vector<std::uint16_t>(samples * 4));
+    const std::vector<std::uint8_t> owners{0, 0, 0, 0, 144, 66, 34, 255, 144, 66, 34, 255, 58, 124, 226, 255};
+    const std::vector<std::uint8_t> holders{0, 0, 0, 0, 0, 0, 0, 0, 58, 124, 226, 255, 58, 124, 226, 255};
+    const std::vector<std::uint8_t> vision{0, 1, 0, 1};
+    const auto preview = SurfacePattern::resolve("political", "political", true, false, 0.5f);
+    const auto game = SurfacePattern::resolve("political", "political", true, true, 0.5f);
+    const auto other = SurfacePattern::resolve("weather", "political", true, true, 0.5f);
+    Check(other == SurfacePattern{} && SurfacePattern::resolve("political", "political", false, true, 0.5f) == other,
+        "unrelated modes or a brush without a pattern enabled paired painting");
+    surface.set_colours(owners, holders, vision, 2, 0, false, preview);
+    Check(surface.lookup0[8] == 144 && surface.lookup1[8] == 58,
+        "preview must show the holder in the thin stripe");
+    surface.set_colours(owners, holders, {}, 2, 0, false, game);
+    Check(surface.lookup0[8] == 58 && surface.lookup1[8] == 144 && surface.lookup0[4] == 144
+        && surface.lookup1[4] == 144 && surface.lookup0[7] == 255, "holder ground or missing-holder fallback reversed");
+    surface.select_dense(2);
+    surface.select_dense(0);
+    Check(surface.lookup0[8] == 58 && surface.lookup1[8] == 144, "selection lost the ground and stripe colours");
+    surface.set_colours(owners, holders, vision, 2, 0, false, game);
+    Check(surface.lookup0[8] == 29 && surface.lookup1[8] == 72 && surface.lookup0[11] == 255,
+        "fog must dim both colours together");
+    surface.set_colours(owners, holders, vision, 2, 0, false, other);
+    Check(surface.lookup0[8] == 144 && surface.lookup1[8] == 58 && surface.lookup1[7] == 0,
+        "a different map layer inherited the paired mode");
+
+    BorderTopology topology;
+    topology.initial = {{0, 0, 0}, {0, 1, 5}, {0, 3, 7}};
+    topology.junctions = {
+        {1, {2, 0, 0, 0}, {2, 0, 0, 0}, 1, 1, 1},
+        {2, {0, 1, 0, 0}, {3, 1, 0, 0}, 2, 0, 1}
+    };
+    topology.provinces = {{}, {{2}, {1}}, {{1, 3}, {2}}, {{2}, {}}};
+    topology.validate();
+    const std::vector<std::uint16_t> home{0, 1, 1, 2}, occupied{0, 1, 2, 2}, vacant{0, 0, 0, 0};
+    const auto border = [&](std::size_t dense, std::size_t slot, std::size_t channel) {
+        return surface.borders.at((14 * dense + slot) * 4 + channel);
+    };
+    surface.set_borders(topology, home);
+    const auto original = surface.borders;
+    Check(!border(1, 0, 3) && border(2, 1, 3) == 64 && border(1, 1, 1) == 8,
+        "initial frontier does not separate the holding groups");
+    surface.set_borders(topology, occupied);
+    Check(border(1, 0, 3) == 64 && border(2, 0, 3) == 64 && !border(2, 1, 3) && !border(3, 0, 3),
+        "a controller change did not move both sides of the frontier");
+    Check(border(1, 1, 0) == 8 && border(1, 1, 1) == 72 && border(1, 1, 3) == 40
+        && border(2, 2, 0) == 16 && border(2, 2, 1) == 88 && border(2, 2, 3) == 56,
+        "diagonal junctions failed to follow the frontier or the province pattern changed");
+    surface.set_borders(topology, home);
+    Check(surface.borders == original, "recapture left stale frontier texels");
+    surface.set_borders(topology, vacant);
+    Check(!border(1, 0, 3) && !border(2, 1, 3), "uncontrolled neighbours created a false frontier");
+}
+#endif
 
 void CheckLayers(const presentation::MapEntityIndex& map)
 {
@@ -182,6 +245,9 @@ presentation_contract::PresentationAssetNode* FindModeChild(
 
 int main()
 {
+#ifdef DILLEN_PROBE_SURFACE_STATE
+    CheckSurfaceOccupation();
+#endif
     if (!fs::exists(kRoot))
     {
         std::cerr << "map mode: " << kRoot << " is missing\n";
@@ -756,8 +822,34 @@ presentation_asset = {
         raster.canonicalName = "sample.map.raster";
         raster.properties["province_count"] = std::to_string(count);
         ids.canonicalName = "sample.map.ids";
-        profile.kind = "desktop_map";
-        profile.canonicalName = "sample.map.desktop";
+        const std::string source = R"ASSET(
+presentation_asset = {
+    name = sample.map.desktop
+    kind = desktop_map
+    queries = {
+        query = { name = boundary_group subject = entity result = expression cardinality = zero_or_one missing = skip
+            scope = { root = subject name = partition steps = { relation = { type = sample.map.control direction = incoming } } }
+            expression = { scope_value = partition }
+        }
+        query = { name = boundary_group_fallback subject = entity result = expression cardinality = zero_or_one missing = skip
+            scope = { root = subject name = partition steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            expression = { scope_value = partition }
+        }
+    }
+}
+)ASSET";
+        parser::SourceBuffer sourceBuffer(1, "debug/desktop.dasset", "debug/desktop.dasset", source);
+        parser::DiagnosticBag diagnostics;
+        parser::ParserCursor cursor(sourceBuffer, diagnostics);
+        parser::ParseArtifact artifact;
+        const auto* declaration = authoring::ParsePresentationAsset(cursor, artifact)
+            && cursor.AtEnd() && !diagnostics.HasErrors() ? artifact.As<authoring::PresentationAssetDocument>() : nullptr;
+        if (!declaration)
+        {
+            Check(false, "desktop boundary query did not parse");
+            return;
+        }
+        profile = declaration->value;
         profile.properties = {{"raster", raster.canonicalName}, {"source_ids", ids.canonicalName},
             {"mode_set", modeAsset->canonicalName}, {"initial_mode", "political"}};
         desktop::DesktopMapProjector projector;
@@ -770,7 +862,7 @@ presentation_asset = {
         auto& engine = session.Runtime();
         const auto project = [&](const char* mode) {
             auto result = projector.Project(engine.AcquireQuerySnapshot(), message, mode);
-            if (!result || result->palette.size() != count + 1u)
+            if (!result || result->palette.size() != count + 1u || result->groups.size() != count + 1u)
             {
                 Check(false, std::string("invalid desktop projection for ") + mode + ": " + message);
                 result.reset();
@@ -788,6 +880,8 @@ presentation_asset = {
         };
         const auto initial = project("political");
         if (!initial) return;
+        Check(initial->groups[1] && initial->groups[2] && initial->groups[1] != initial->groups[2]
+            && !initial->groups[3], "distinct entities must partition the map even without a third holder");
         const auto& links = world.Relations().Incoming(ownership, entities.EntityFor(1));
         const auto* owner = links.empty() ? nullptr : world.Relations().Find(links.front());
         const auto vacant = entities.EntityFor(3);
@@ -812,12 +906,31 @@ presentation_asset = {
                 kernel::MechanismValue(colour)))) return;
         const auto recoloured = project("political");
         Check(recoloured && recoloured != initial && recoloured->palette[1] == Pack(colour)
-            && initial->palette[1] != Pack(colour), "owner field did not refresh an immutable projection");
+            && initial->palette[1] != Pack(colour) && recoloured->groups == initial->groups,
+            "recolouring changed the frontier or did not refresh an immutable projection");
         if (!apply(kernel::WorldCommand::AddRelation(ownership, owner->source, vacant))) return;
         const auto owned = project("political");
-        Check(owned && owned != recoloured && owned->palette[3] == Pack(colour),
+        Check(owned && owned != recoloured && owned->palette[3] == Pack(colour) && owned->groups[3] == owned->groups[1],
             "added ownership did not replace the absent colour");
+        const auto control = kernel::StableRelationTypeId("sample.map.control");
+        const auto& defenders = world.Relations().Incoming(ownership, entities.EntityFor(2));
+        if (defenders.size() != 1) { Check(false, "second holder missing"); return; }
+        const auto occupant = world.Relations().Find(defenders.front())->source;
+        if (!apply(kernel::WorldCommand::AddRelation(control, occupant, vacant))) return;
+        const auto occupied = project("political");
+        Check(owned && occupied && owned != occupied && occupied->groups[3] == occupied->groups[2]
+            && occupied->groups[3] != owned->groups[3] && occupied->palette == owned->palette,
+            "a primary controller must move only the frontier, not the ownership palette");
+        if (!apply(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(control, occupant, vacant)))) return;
+        const auto recovered = project("political");
+        Check(owned && recovered && recovered->groups == owned->groups && recovered->palette == owned->palette,
+            "removing the primary controller did not restore fallback groups");
+        const auto terrainOccupied = project("terrain");
         if (!apply(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(ownership, owner->source, vacant)))) return;
+        const auto terrainVacant = project("terrain");
+        Check(terrainOccupied && terrainVacant && terrainOccupied->palette == terrainVacant->palette
+            && terrainOccupied->groups[3] && terrainVacant->groups == initial->groups,
+            "a boundary relation was ignored outside the base colour mode");
         const auto removed = project("political");
         Check(removed && removed != owned && removed->palette[3] == politicalAbsent,
             "removed ownership did not restore the absent colour");

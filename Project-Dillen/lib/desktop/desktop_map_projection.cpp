@@ -163,6 +163,7 @@ std::vector<std::uint8_t> ProjectVisibility(const std::string& query, const kern
 }
 
 std::vector<std::uint16_t> ProjectGroups(const Asset& profile, const std::optional<kernel::CompiledQueryBinding>& query,
+    const std::optional<kernel::CompiledQueryBinding>& fallback,
     const kernel::FrozenRuntimeCatalog& catalog,
     const presentation::MapEntityIndex& index, const runtime::WorldQuerySnapshot& world)
 {
@@ -175,10 +176,16 @@ std::vector<std::uint16_t> ProjectGroups(const Asset& profile, const std::option
         const auto subject = index.EntityFor(dense);
         if (!subject) continue;
         runtime::AlgorithmExecutionBudget budget(policy);
-        const auto result = runtime::EvaluateQueryBinding(*query, world, catalog,
+        const auto missing = [](const auto& result) {
+            return result.status == runtime::QueryEvaluationStatus::Empty
+                || result.status == runtime::QueryEvaluationStatus::Missing || (result && result.items.empty());
+        };
+        auto result = runtime::EvaluateQueryBinding(*query, world, catalog,
             {kernel::QuerySubjectKind::Entity, subject.value}, budget);
-        if (result.status == runtime::QueryEvaluationStatus::Empty || result.status == runtime::QueryEvaluationStatus::Missing
-            || (result && result.items.empty())) continue;
+        if (missing(result) && fallback)
+            result = runtime::EvaluateQueryBinding(*fallback, world, catalog,
+                {kernel::QuerySubjectKind::Entity, subject.value}, budget);
+        if (missing(result)) continue;
         const auto* key = result && result.items.size() == 1
             ? std::get_if<kernel::MechanismReference>(&result.items.front().value.data) : nullptr;
         if (!key || !key->value)
@@ -259,18 +266,26 @@ bool DesktopMapProjector::BindCatalog(const kernel::FrozenRuntimeCatalog& catalo
     if (catalog_) { message = "map binding belongs to a different catalog"; return false; }
     if (index_.BindCatalog(catalog, message) != presentation::MapEntityIndexStatus::Ok) return false;
     if (modes_.Bind(catalog, modesAsset_, message) != presentation::MapModeStatus::Ok) return false;
-    const auto query = std::find_if(profile_.queries.begin(), profile_.queries.end(),
-        [](const auto& item) { return item.name == "boundary_group"; });
-    if (query != profile_.queries.end())
-    {
+    const auto bindGroup = [&](const char* name, std::optional<kernel::CompiledQueryBinding>& compiled) {
+        const auto query = std::find_if(profile_.queries.begin(), profile_.queries.end(),
+            [name](const auto& item) { return item.name == name; });
+        if (query == profile_.queries.end()) return true;
         std::string why;
         if (query->binding.subject != kernel::QuerySubjectKind::Entity
             || query->binding.cardinality != kernel::QueryCardinality::ZeroOrOne
-            || !kernel::CompileQueryBinding(query->binding, catalog, boundary_.emplace(), why))
+            || !kernel::CompileQueryBinding(query->binding, catalog, compiled.emplace(), why))
         {
-            message = profile_.canonicalName + ": expected a zero_or_one entity boundary_group query: " + why;
+            message = profile_.canonicalName + ": expected a zero_or_one entity query for " + name + ": " + why;
             return false;
         }
+        return true;
+    };
+    if (!bindGroup("boundary_group", boundary_) || !bindGroup("boundary_group_fallback", boundaryFallback_))
+        return false;
+    if (boundaryFallback_ && !boundary_)
+    {
+        message = profile_.canonicalName + ": boundary_group_fallback requires boundary_group";
+        return false;
     }
     const auto links = std::find_if(profile_.queries.begin(), profile_.queries.end(),
         [](const auto& item) { return item.name == "area_static_links"; });
@@ -407,7 +422,7 @@ std::shared_ptr<const DesktopMapProjection> DesktopMapProjector::Project(
         {
             groupDependencies_ = {};
             const kernel::WorldReadScope observe(&groupDependencies_.Log());
-            next->groups = ProjectGroups(profile_, boundary_, *catalog_, index_, *snapshot);
+            next->groups = ProjectGroups(profile_, boundary_, boundaryFallback_, *catalog_, index_, *snapshot);
             groupDependencies_.Seal();
         }
         else next->groups = projection_->groups;

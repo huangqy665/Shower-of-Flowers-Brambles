@@ -121,7 +121,11 @@ int Desktop(dillen_map_handle handle, const Options& options, Clock::time_point 
     const auto path = options.package.empty() ? utf8Path(SDL_GetBasePath()) / "map.dgl"
                                                : utf8Path(options.package);
     using Window = std::unique_ptr<SDL_Window,decltype(&SDL_DestroyWindow)>;
-    Window window(SDL_CreateWindow("Dillen",1280,800,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE
+    SDL_Point viewport{1280, 800};
+#ifdef DILLEN_DESKTOP_SMOKE
+    if (options.hidden && options.smoke) viewport = DesktopSmoke::Viewport(viewport);
+#endif
+    Window window(SDL_CreateWindow("Dillen",viewport.x,viewport.y,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE
         |SDL_WINDOW_HIGH_PIXEL_DENSITY|SDL_WINDOW_HIDDEN),SDL_DestroyWindow);
     if (!window) throw std::runtime_error(SDL_GetError());
     Context context(window.get());
@@ -155,6 +159,9 @@ int Desktop(dillen_map_handle handle, const Options& options, Clock::time_point 
             SDL_Delay(10);
             continue;
         }
+#ifdef DILLEN_DESKTOP_SMOKE
+        if (options.smoke) smoke.CheckChainPixels(*frame, surface);
+#endif
         surface.Draw(*frame,static_cast<float>(delta));
         const auto point = session.request_pick(*frame);
         while (const auto hover = surface.PollHover())
@@ -184,6 +191,8 @@ int Desktop(dillen_map_handle handle, const Options& options, Clock::time_point 
             if (const char* lobbyPath = SDL_getenv("DILLEN_SMOKE_LOBBY_CAPTURE")) Capture(lobbyPath,width,height);
         if (options.smoke && smoke.NearFrame())
             if (const char* nearPath = SDL_getenv("DILLEN_SMOKE_NEAR_CAPTURE")) Capture(nearPath,width,height);
+        if (options.smoke)
+            if (const auto chainPath = smoke.ChainCapture(*frame); !chainPath.empty()) Capture(chainPath, width, height);
         if (options.smoke && smoke.Update(*frame,session,surface))
         {
             if (!options.capture.empty()) Capture(options.capture,width,height);
@@ -207,13 +216,13 @@ int Run(int argumentCount, char** arguments)
         std::unique_ptr<void,decltype(&dillen_map_destroy)> owner(dillen_map_create(),dillen_map_destroy);
         auto* handle = owner.get();
         if (!handle) throw std::runtime_error("Cannot create map session");
-        check_bridge(handle,dillen_map_prepare(handle,options.session.c_str(),options.content.c_str()));
         if (!options.output.empty())
         {
-            check_bridge(handle,dillen_map_export_inputs(handle,options.output.c_str()));
+            check_bridge(handle,dillen_map_export_session(handle,options.session.c_str(),options.content.c_str(),options.output.c_str()));
             return 0;
         }
-        check_bridge(handle,dillen_map_select(handle,options.year,options.month,options.day));
+        check_bridge(handle,dillen_map_prepare_at(handle,options.session.c_str(),options.content.c_str(),
+            options.year,options.month,options.day));
         if (!options.mode.empty()) check_bridge(handle,dillen_map_refresh(handle,options.mode.c_str()));
         check_bridge(handle,dillen_gui_open(handle));
         return Desktop(handle,options,start);

@@ -57,6 +57,72 @@ public partial class CMapSurface
 		}
 	}
 
+	private static void WriteBorders(BinaryWriter writer, CMap map, CBorderCache corners)
+	{
+		var indices = new Dictionary<CBorderCorner, int>(corners.Corners.Count);
+		int Index(CBorderCorner? corner) => corner == null ? 0 : indices[corner];
+		bool Visited(CBorderCorner corner) =>
+			corner.Active && corner.X < map.Width - 1 && corner.Y < map.Height - 1;
+		ushort Land(int province) => map.IsSea(province) ? (ushort)0 : checked((ushort)province);
+		ushort Side(int province, CBorderCorner? adjacent, int blocked) =>
+			((adjacent?.Cut ?? 0) & blocked) == 0 ? Land(province) : (ushort)0;
+
+		writer.Write(checked(corners.Corners.Count + 1));
+		writer.Write((byte)0);
+		writer.Write((byte)0);
+		writer.Write((byte)0);
+		foreach (var corner in corners.Corners)
+		{
+			indices.Add(corner, indices.Count + 1);
+			writer.Write(corner.Country);
+			writer.Write(corner.Diagonal);
+			writer.Write(corner.Province);
+		}
+
+		writer.Write(corners.Corners.Count(Visited));
+		foreach (var corner in corners.Corners)
+		{
+			if (!Visited(corner)) continue;
+			int column = corner.X, row = corner.Y;
+			int here = map.ProvinceAt(column, row);
+			int east = map.ProvinceAt(column + 1, row);
+			int west = column >= 2 ? map.ProvinceAt(column - 1, row) : 0;
+			int north = map.ProvinceAt(column, row + 1);
+			int south = row >= 2 ? map.ProvinceAt(column, row - 1) : 0;
+			int missing = (here == 0 ? 1 : 0) + (east == 0 ? 1 : 0) + (west == 0 ? 1 : 0)
+				+ (north == 0 ? 1 : 0) + (south == 0 ? 1 : 0);
+			writer.Write(Index(corner));
+			writer.Write(Index(corner.Right));
+			writer.Write(Index(corner.Left));
+			writer.Write(Index(corner.Up));
+			writer.Write(Index(corner.Down));
+			writer.Write(Side(east, corner.Right, 0x0E));
+			writer.Write(Side(west, corner.Left, 0x0B));
+			writer.Write(Side(north, corner.Up, 0x0A));
+			writer.Write(Side(south, corner.Down, 0x0F));
+			writer.Write(Land(here));
+			writer.Write(corner.Cut);
+			writer.Write(missing < 3);
+		}
+
+		writer.Write(map.ProvinceCount);
+		for (int province = 0; province < map.ProvinceCount; province++)
+		{
+			var edges = map.Edges[province];
+			writer.Write(edges.Length);
+			foreach (var edge in edges) writer.Write(edge.To);
+			if (province >= corners.Pairs.Length)
+			{
+				writer.Write(0);
+				continue;
+			}
+			var pairs = corners.Pairs[province];
+			writer.Write(pairs.Count);
+			foreach (var (column, row) in pairs)
+				writer.Write(Index(corners.At(column, row)));
+		}
+	}
+
 	internal static void Write(BinaryWriter output, PreparedSurface prepared, CMap map, CBorderCache corners)
 	{
 		const int bankLimit = 16 * 1024 * 1024;
@@ -129,35 +195,7 @@ public partial class CMapSurface
 		Values(map.TerrainSheetHeights.ToArray());
 		Values(map.BorderHeights.ToArray());
 		writer.Write(map.BorderCutoff);
-		writer.Write(map.ProvinceCount);
-		for (int province = 0; province < map.ProvinceCount; province++)
-		{
-			writer.Write(map.IsSea(province));
-			var shape = map.Shapes[province];
-			writer.Write(shape.MinX);
-			writer.Write(shape.MinY);
-			writer.Write(shape.MaxX);
-			writer.Write(shape.MaxY);
-			writer.Write(shape.PixelCount);
-			var edges = map.Edges[province];
-			writer.Write(edges.Length);
-			foreach (var edge in edges) writer.Write(edge.To);
-			if (province >= corners.Pairs.Length)
-			{
-				writer.Write(0);
-				continue;
-			}
-			var pairs = corners.Pairs[province];
-			writer.Write(pairs.Count);
-			foreach (var (column, row) in pairs)
-			{
-				var corner = corners.At(column, row);
-				writer.Write(unchecked((byte)((corner?.Country ?? 0) * 8)));
-				writer.Write(unchecked((byte)((corner?.Diagonal ?? 0) * 8)));
-				writer.Write((byte)0);
-				writer.Write(unchecked((byte)((corner?.Province ?? 0) * 8)));
-			}
-		}
+		WriteBorders(writer, map, corners);
 		writer.Write(map.TreeTypes.Count);
 		foreach (var type in map.TreeTypes)
 		{
