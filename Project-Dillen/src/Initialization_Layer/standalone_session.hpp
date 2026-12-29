@@ -13,6 +13,7 @@
 #include "kernel_runtime.hpp"
 #include "native_source_layout.hpp"
 #include "native_semantic_binding.hpp"
+#include "session_declaration.hpp"
 #include "world_clock.hpp"
 #include "standalone_memory_profile.hpp"
 #include "worker_pool.hpp"
@@ -43,6 +44,15 @@ enum class NativeSourceRetention
     Interactions
 };
 
+enum class SessionPreparation
+{
+    Interactive,
+    Frozen,
+    ExportOpenings,
+    SingleDate,
+    ContentOnly
+};
+
 struct StandaloneSessionConfig
 {
     std::vector<StandaloneSourceLayerConfig> sources;
@@ -65,6 +75,8 @@ struct StandaloneSessionConfig
     // Results are identical for every count.
     std::size_t workerThreads = 0;
     bool prepareProducts = false;
+    std::optional<authoring::SessionOpeningDeclaration> openings;
+    SessionPreparation preparation = SessionPreparation::Interactive;
 };
 
 enum class StandaloneSessionStatus

@@ -101,7 +101,7 @@ struct Manifest
 
     void Options(const host::StandaloneSessionConfig& config)
     {
-        Text("dillen.initialization.inputs.v10");
+        Text("dillen.initialization.inputs.v12");
         Ruleset(config.rulesets.root);
         Number(config.rulesets.extensions.size());
         for (const auto& extension : config.rulesets.extensions) Ruleset(extension);

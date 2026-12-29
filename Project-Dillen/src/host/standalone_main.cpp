@@ -26,7 +26,7 @@ void PrintUsage(std::ostream& output)
         << "options:\n"
         << "  --window --session <path>     open the declared interactive desktop\n"
         << "  --session <path>              load a declarative session (instead of source/root flags)\n"
-        << "  --initialize-only             prepare the selected session without entering gameplay\n"
+        << "  --initialize-only             prepare one --date, or all declared openings without --date\n"
         << "  --load <path>                 restore a declared session without starting a new world\n"
         << "  --date <year.month.day>        select the initial history date\n"
         << "  --source <name>@<priority>=<path> add a Source Layer\n"
@@ -216,10 +216,17 @@ int RunStandaloneCli(int argumentCount, char** arguments)
         PrintUsage(std::cerr);
         return 2;
     }
+    const bool exportSet = initializeOnly && !date;
     bool started = sessionFile.empty() ? directSession.Start(config, startReport)
-        : declaredSession.Prepare(sessionFile, startReport);
+        : declaredSession.Prepare(sessionFile, startReport, exportSet
+            ? dillen::host::SessionPreparation::ExportOpenings : dillen::host::SessionPreparation::SingleDate);
     if (started && std::getenv("DILLEN_CONTENT_AUDIT"))
         for (const auto& diagnostic : startReport.diagnostics) std::cerr << diagnostic << '\n';
+    if (started && exportSet && declaredSession.Declaration().openings)
+    {
+        std::cout << startReport.message << '\n';
+        return 0;
+    }
     if (started && !saveFile.empty())
     {
         std::ifstream stream(saveFile, std::ios::binary | std::ios::ate);

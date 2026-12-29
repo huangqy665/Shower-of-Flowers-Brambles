@@ -64,9 +64,39 @@ KernelRuntime::KernelRuntime(
       catalog_(catalog),
       algorithmRuntime_(catalog, executors),
       eventRetention_(eventRetention),
-      hasEventAlgorithms_(catalog.HasAlgorithmEntryPoint(kernel::AlgorithmEntryPoint::Event))
+    hasEventAlgorithms_(catalog.HasAlgorithmEntryPoint(kernel::AlgorithmEntryPoint::Event)),
+    defaultExecutors_(&executors == &EmptyAlgorithmExecutors())
 {
     PublishSnapshots();
+}
+
+bool KernelRuntime::CanCaptureOpening() const noexcept
+{
+    return defaultExecutors_ && world_.Tick() == 0 && eventRetention_ == WorldEventRetention::DispatchOnly
+        && pendingAlgorithmEvents_.empty() && events_.Empty() && catalog_.IsFrozen();
+}
+
+std::optional<KernelRuntime::Opening> KernelRuntime::CaptureOpening() const
+{
+    if (!CanCaptureOpening()) return std::nullopt;
+    Opening opening;
+    opening.catalog = &catalog_;
+    opening.world = world_;
+    opening.commands = commands_;
+    opening.nextFactSequence = events_.NextSequence();
+    return opening;
+}
+
+std::unique_ptr<KernelRuntime> KernelRuntime::FromOpening(world::AuthoritativeWorld& target,
+    const kernel::FrozenRuntimeCatalog& catalog, const Opening& opening)
+{
+    if (&catalog != opening.catalog || !opening.nextFactSequence) return {};
+    target = opening.world;
+    auto runtime = std::make_unique<KernelRuntime>(target, catalog, WorldEventRetention::DispatchOnly);
+    runtime->commands_ = opening.commands;
+    runtime->events_.nextSequence_ = opening.nextFactSequence;
+    runtime->lastAlgorithmEventSequence_ = opening.nextFactSequence - 1;
+    return runtime;
 }
 
 const kernel::FrozenRuntimeCatalog& KernelRuntime::Catalog() const noexcept

@@ -65,6 +65,7 @@ struct StandaloneSessionPreparation
 
     initialization::ProductStore products;
     std::shared_ptr<const StandaloneSessionContent> content;
+    std::optional<std::map<std::string, runtime::KernelRuntime::Opening>> openings;
     bool retainInteractionsOnly = false;
     std::vector<std::string> diagnostics;
     mutable std::mutex historyMutex;

@@ -490,6 +490,7 @@ int main()
         world::AuthoritativeWorld retentionWorld;
         if (!world::InitialWorldBuilder{}.Build(catalog, retentionWorld, worldReport)) return 14;
         runtime::KernelRuntime retentionRuntime(retentionWorld, catalog, executors, retention);
+        if (retentionRuntime.CaptureOpening()) return 20;
         counts = {};
         eventSequences.clear();
         if (!retentionRuntime.RunTick(1)) return 15;

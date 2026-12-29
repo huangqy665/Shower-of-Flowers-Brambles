@@ -7,7 +7,8 @@ namespace dillen::host {
 class DeclaredSession
 {
 public:
-    bool Prepare(const std::filesystem::path& path, StandaloneSessionReport& report);
+    bool Prepare(const std::filesystem::path& path, StandaloneSessionReport& report,
+        SessionPreparation preparation = SessionPreparation::Interactive);
     bool Select(std::optional<parser::NativeStateDate> date, StandaloneSessionReport& report,
         std::function<void(const std::string&)> progress = {});
     bool Begin(StandaloneSessionReport& report, std::function<void(const std::string&)> progress = {});

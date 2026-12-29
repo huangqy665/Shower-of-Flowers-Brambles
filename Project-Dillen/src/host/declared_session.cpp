@@ -14,11 +14,17 @@ bool Failure(StandaloneSessionReport& report, const std::string& message)
 
 }
 
-bool DeclaredSession::Prepare(const std::filesystem::path& path, StandaloneSessionReport& report)
+bool DeclaredSession::Prepare(const std::filesystem::path& path, StandaloneSessionReport& report,
+    SessionPreparation preparation)
 {
     authoring::SessionDeclaration declaration;
     StandaloneSessionConfig config;
     if (!LoadSessionDeclaration(path, declaration, config, report)) return false;
+    config.preparation = preparation;
+    if (preparation != SessionPreparation::ContentOnly && preparation != SessionPreparation::SingleDate)
+        config.openings = declaration.openings;
+    if (preparation == SessionPreparation::Frozen && !config.openings)
+        return Failure(report, "The desktop session must declare its prepared openings");
     auto prepared = StandaloneSession::Prepare(config, report);
     if (!prepared) return false;
     session_.reset();

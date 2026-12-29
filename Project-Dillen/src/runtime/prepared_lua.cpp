@@ -36,7 +36,7 @@ using Charge = kernel::PreparedScriptLibrary::Charge;
 
 constexpr std::size_t BootstrapLimit = 32 * 1024 * 1024;
 constexpr std::size_t CallLimit = 8 * 1024 * 1024;
-constexpr std::size_t CallWork = 1000000;
+constexpr std::size_t CallWork = 2000000;
 constexpr std::size_t MaxLanes = 6;
 constexpr std::size_t MaxMapFrames = 64;
 constexpr std::size_t MaxStringBytes = 2 * 1024 * 1024;
@@ -89,6 +89,7 @@ struct Arena
     std::size_t maxWork = 8000000;
     bool stopped = false;
     bool denied = false;
+    bool memoryExhausted = false;
     const Charge* charge = nullptr;
     std::uint32_t random = 1;
     bool sealed = false;
@@ -153,6 +154,7 @@ struct Arena
         const auto start = (arena.used + align - 1) & ~(align - 1);
         if (start > arena.limit || size > arena.limit - start)
         {
+            if (!arena.stopped) arena.memoryExhausted = true;
             arena.stopped = true;
             return nullptr;
         }
@@ -779,7 +781,8 @@ public:
         }
         if (payload) *payload = {frame.elements, frame.bytes};
         if (arena_.denied) diagnostic = "parent work budget or execution cancelled";
-        else if (arena_.stopped) diagnostic = "Lua memory or instruction quota exceeded";
+        else if (arena_.memoryExhausted) diagnostic = "Lua memory quota exceeded";
+        else if (arena_.stopped) diagnostic = "Lua instruction quota exceeded";
         else if (status != 0) diagnostic = Error();
         else if (!frame.failure.empty()) diagnostic = std::move(frame.failure);
         else if (returned.Kind() != kind) diagnostic = "Lua return type does not match declaration";
@@ -812,6 +815,7 @@ private:
         arena_.maxWork = CallWork;
         arena_.stopped = false;
         arena_.denied = false;
+        arena_.memoryExhausted = false;
         arena_.random = 1;
         return restored;
     }

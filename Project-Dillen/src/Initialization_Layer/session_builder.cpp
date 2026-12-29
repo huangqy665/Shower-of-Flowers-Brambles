@@ -3,6 +3,7 @@
 #include "runtime_persistence.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
@@ -255,7 +256,8 @@ bool BuildBaseline(const std::shared_ptr<const StandaloneSessionContent>& conten
 
 }
 
-StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionConfig& config, StandaloneSessionReport& report)
+static std::shared_ptr<StandaloneSessionPreparation> PrepareContent(
+    const StandaloneSessionConfig& config, StandaloneSessionReport& report)
 {
     report = {};
     auto prepared = std::make_shared<PreparedHistory>();
@@ -272,7 +274,8 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
         if (bundle->products.Enabled())
         {
             progress("input_identity: " + bundle->products.Identity());
-            if (!bundle->products.Refresh() && bundle->products.Contains("history.pack") && RestoreContent(*bundle, workerThreads))
+            if (!bundle->products.Refresh() && (bundle->products.Required() || bundle->products.Contains("history.pack"))
+                && RestoreContent(*bundle, workerThreads))
             {
                 report.diagnostics = bundle->diagnostics;
                 report.message = "Loaded frozen Dillen content";
@@ -641,7 +644,8 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
     ProfileCatalogMemory(content->data->catalog, content->data->staticDefinitions, config.memoryProfile);
     bundle->content = std::move(content);
     bundle->diagnostics = report.diagnostics;
-    if (!BuildBaseline(bundle->content, *prepared, config.memoryProfile, config.progress, report)) return {};
+    if (config.preparation != SessionPreparation::ContentOnly
+        && !BuildBaseline(bundle->content, *prepared, config.memoryProfile, config.progress, report)) return {};
     if (bundle->products.Enabled())
     {
         try
@@ -659,9 +663,107 @@ StandaloneSession::Prepared StandaloneSession::Prepare(const StandaloneSessionCo
             return {};
         }
     }
-    bundle->history = std::move(prepared);
+    if (config.preparation != SessionPreparation::ContentOnly) bundle->history = std::move(prepared);
     report.message = "Standalone Dillen content is prepared";
     return bundle;
+}
+
+static void ValidateOpening(StandaloneSession& session, const StandaloneStartOptions& options)
+{
+    if (session.HasDeferredInitialization() || !session.Runtime().CanCaptureOpening())
+        throw std::runtime_error("Incomplete prepared world for opening");
+    if (!options.worldClock) return;
+    const auto& clock = *options.worldClock;
+    WorldClockReading reading;
+    std::string message;
+    if (!ReadWorldClock(session.Runtime(), clock.binding, reading, message))
+        throw std::runtime_error("Cannot validate prepared world clock: " + message);
+    if (reading.tick != 0 || reading.date.year != clock.initialDate.year || reading.date.month != clock.initialDate.month
+        || reading.date.day != clock.initialDate.day || reading.date.unit != clock.initialDate.unit)
+        throw std::runtime_error("Prepared world clock does not match opening");
+}
+
+StandaloneSession::Prepared StandaloneSession::Prepare(
+    const StandaloneSessionConfig& config, StandaloneSessionReport& report)
+{
+    auto prepared = PrepareContent(config, report);
+    if (prepared && config.preparation == SessionPreparation::ContentOnly)
+    {
+        prepared->openings.emplace();
+        return prepared;
+    }
+    if (!prepared || !config.openings) return prepared;
+    const auto fail = [&](const std::string& message) -> Prepared {
+        report.status = StandaloneSessionStatus::WorldBuildFailed;
+        report.message = message;
+        return {};
+    };
+    const bool exporting = config.preparation == SessionPreparation::ExportOpenings;
+    if (config.eventRetention != runtime::WorldEventRetention::DispatchOnly
+        || (exporting && !prepared->products.Enabled()))
+        return fail("Opening preparation requires dispatch-only worlds and a persistent store for export");
+    const auto& source = *config.openings;
+    const auto type = kernel::StableStaticDefinitionTypeId(source.definitionType);
+    std::set<std::array<std::uint32_t, 3>> dates;
+    for (const auto& definition : prepared->content->data->staticDefinitions.All())
+    {
+        if (definition.type != type) continue;
+        const auto field = definition.fields.find(source.dateField);
+        const auto* value = field == definition.fields.end() ? nullptr : std::get_if<std::string>(&field->second.data);
+        parser::NativeStateDate date;
+        if (!value || !parser::ParseNativeStateDate(*value, date) || !parser::IsValidNativeStateDate(date))
+            return fail("Invalid opening date in " + definition.canonicalName + "." + source.dateField);
+        dates.insert({date.year, date.month, date.day});
+    }
+    if (dates.empty()) return fail("No opening definitions of type " + source.definitionType);
+    const auto progress = [&](const std::string& stage) { if (config.progress) config.progress(stage); };
+    std::map<std::string, runtime::KernelRuntime::Opening> openings;
+    StandaloneSession staging;
+    StandaloneStartOptions options;
+    options.worldClock = config.worldClock;
+    options.progress = config.progress;
+    options.workerThreads = config.workerThreads;
+    options.eventRetention = config.eventRetention;
+    options.memoryProfile = config.memoryProfile;
+    options.memoryProfileProgram = config.memoryProfileProgram;
+    for (const auto& [year, month, day] : dates)
+    {
+        const auto label = std::to_string(year) + "." + std::to_string(month) + "." + std::to_string(day);
+        options.nativeStateDate = parser::NativeStateDate{year, month, day};
+        if (options.worldClock) options.worldClock->initialDate = {year, month, day, 0};
+        const auto key = initialization::BookmarkProduct(options);
+        progress("prepare_opening: " + label);
+        StandaloneSessionReport openingReport;
+        if (!staging.StartPrepared(prepared, options, openingReport))
+        {
+            report = std::move(openingReport);
+            report.message = label + ": " + report.message;
+            return {};
+        }
+        if (!prepared->products.Enabled())
+        {
+            try { ValidateOpening(staging, options); }
+            catch (const std::exception& error) { return fail(label + ": " + error.what()); }
+        }
+        if (exporting)
+        {
+            if (!staging.Runtime().CanCaptureOpening() || !prepared->products.Contains(key))
+                return fail("Incomplete prepared world for opening " + label);
+        }
+        else
+        {
+            auto opening = staging.Runtime().CaptureOpening();
+            if (!opening) return fail("Cannot capture opening " + label);
+            openings.emplace(key, std::move(*opening));
+        }
+        staging.Reset();
+        progress((exporting ? "opening_verified: " : "opening_ready: ") + label);
+    }
+    prepared->history.reset();
+    prepared->openings.emplace(std::move(openings));
+    report.message = "Prepared openings: " + std::to_string(dates.size());
+    progress("openings_sealed: " + std::to_string(dates.size()));
+    return prepared;
 }
 
 bool StandaloneSession::RestorePrepared(Prepared prepared, const std::vector<std::uint8_t>& bytes,
@@ -692,6 +794,32 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
         return false;
     }
     const auto progress = [&](const std::string& phase) { if (options.progress) options.progress(phase); };
+    if (prepared->openings)
+    {
+        const auto entry = prepared->openings->find(initialization::BookmarkProduct(options));
+        if (entry == prepared->openings->end() || !options.pauseAfterInitialProgram.empty())
+        {
+            report.status = StandaloneSessionStatus::InvalidConfiguration;
+            report.message = "Selected opening was not prepared; rebuild the declared openings";
+            return false;
+        }
+        const auto workerThreads = ConfiguredWorkerThreads(options.workerThreads);
+        if (!workers_ || workers_->Threads() != workerThreads)
+            workers_ = std::make_unique<kernel::WorkerPool>(workerThreads);
+        content_ = prepared->content;
+        runtime_ = runtime::KernelRuntime::FromOpening(world_, content_->data->catalog, entry->second);
+        if (!runtime_)
+        {
+            Reset();
+            report.status = StandaloneSessionStatus::WorldBuildFailed;
+            report.message = "Opening and prepared catalog do not match";
+            return false;
+        }
+        runtime_->SetWorkerPool(workers_.get());
+        report.message = "Selected prepared opening";
+        progress("opening_activated");
+        return true;
+    }
     const auto& programs = prepared->content->initialWorldPrograms;
     std::size_t stop = programs.size();
     if (!options.pauseAfterInitialProgram.empty())
@@ -724,6 +852,7 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
             {
                 if (!RestorePrepared(prepared, bytes, options.eventRetention, report.message))
                     throw std::runtime_error("Invalid prepared bookmark: " + report.message);
+                ValidateOpening(*this, options);
                 progress("bookmark_hit");
                 return true;
             }
@@ -843,6 +972,7 @@ bool StandaloneSession::StartPrepared(Prepared prepared, const StandaloneStartOp
     {
         try
         {
+            ValidateOpening(*this, options);
             std::vector<std::uint8_t> bytes;
             const auto saved = persistence::RuntimePersistenceService{}.Save(*runtime_, bytes);
             if (!saved) throw std::runtime_error("Cannot capture prepared world: " + saved.message);

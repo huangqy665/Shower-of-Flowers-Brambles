@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -45,6 +46,21 @@ struct ContextBatchResult
 class KernelRuntime
 {
 public:
+    class Opening
+    {
+        friend class KernelRuntime;
+        Opening() = default;
+        const kernel::FrozenRuntimeCatalog* catalog = nullptr;
+        world::AuthoritativeWorld world;
+        kernel::WorldCommandQueue commands;
+        std::uint64_t nextFactSequence = 0;
+    };
+
+    bool CanCaptureOpening() const noexcept;
+    std::optional<Opening> CaptureOpening() const;
+    static std::unique_ptr<KernelRuntime> FromOpening(world::AuthoritativeWorld& target,
+        const kernel::FrozenRuntimeCatalog& catalog, const Opening& opening);
+
     KernelRuntime(
         world::AuthoritativeWorld& world,
         const kernel::FrozenRuntimeCatalog& catalog,
@@ -234,6 +250,7 @@ private:
     std::uint64_t lastAlgorithmEventSequence_ = 0;
     WorldEventRetention eventRetention_ = WorldEventRetention::Retained;
     bool hasEventAlgorithms_ = false;
+    bool defaultExecutors_ = false;
 };
 
 }

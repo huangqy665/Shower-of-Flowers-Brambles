@@ -43,7 +43,9 @@ std::function<void(const std::string&)> InitializationTrace()
 ProductStore::ProductStore(const host::StandaloneSessionConfig& config)
 {
     const auto policy = Setting("DILLEN_INITIALIZATION_MODE");
-    required_ = policy == "required";
+    required_ = policy == "required" || config.preparation == host::SessionPreparation::Frozen;
+    if (required_ && (policy == "refresh" || policy == "memory"))
+        throw std::runtime_error("Frozen sessions cannot compile or refresh initialization products");
     if (!config.prepareProducts)
     {
         if (required_) throw std::runtime_error("Prepared-only mode requires a cacheable session declaration");
@@ -51,7 +53,7 @@ ProductStore::ProductStore(const host::StandaloneSessionConfig& config)
     }
     refresh_ = policy == "refresh";
     if (policy == "memory") return;
-    if (!policy.empty() && policy != "auto" && !required_ && !refresh_)
+    if (!policy.empty() && policy != "auto" && policy != "required" && !refresh_)
         throw std::runtime_error("Invalid DILLEN_INITIALIZATION_MODE");
     if (config.nativeSourceRetention != host::NativeSourceRetention::Interactions || config.requireNativeSemanticBinding)
         throw std::runtime_error("Persistent initialization requires detached native sources");

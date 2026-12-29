@@ -64,7 +64,7 @@ void CountStateLayout(const parser::NativeStateLayout& layout, SourceMemory& mem
     for (const auto& relation : layout.relations)
         for (const auto* value : {&relation.sourceName, &relation.relationName, &relation.direction,
             &relation.operation, &relation.entityType, &relation.identityComponent, &relation.identityField,
-            &relation.transitionComponent, &relation.transitionField})
+            &relation.transitionComponent, &relation.transitionField, &relation.setBefore})
             memory.stateLayoutBytes += StringStorage(*value);
 }
 
