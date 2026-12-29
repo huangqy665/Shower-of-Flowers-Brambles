@@ -208,16 +208,83 @@ class FactionActions(unittest.TestCase):
         roles = {one(layout, "item_path"): [one(role, "name") for role in values(layout, "context_role")]
                  for layout in values(self.binding, "interaction")}
         self.assertEqual(roles["selector"], ["recipient"])
+        self.assertEqual(roles["admission"], ["recipient", "faction"])
+        self.assertEqual(roles["sweep_terms"], ["recipient", "sender"])
+        self.assertEqual(roles["war_pair"], ["recipient"])
         self.assertEqual(roles["proposal"], ["recipient", "faction"])
         self.assertEqual(roles["start"], roles["proposal"])
         self.assertEqual(roles["stop"], ["recipient", "faction", "pact"])
         self.assertEqual(roles["response"], ["offer"])
         self.assertEqual([one(option, "option_id") for option in values(one(self.commands, "response"), "option")], ["accept", "reject"])
 
+    def check_program_calls(self):
+        programs = {}
+
+        def register(binding, commands):
+            for layout in values(binding, "interaction"):
+                for command in values(commands, one(layout, "item_path")):
+                    program = (one(layout, "namespace"), one(command, "id"))
+                    self.assertNotIn(program, programs)
+                    programs[program] = (layout, command)
+
+        register(self.binding, self.commands)
+        for root, name in ((NATIVE, "war_actions"), (NATIVE, "commands"),
+                           (GAME / "country/native", "allied_objectives"),
+                           (GAME / "assembly/government", "law_source_layout"),
+                           (GAME / "units", "native/theatre_partition")):
+            binding = one(one(document(root / (name + ".dsource")), "source_layout"), "binding")
+            register(binding, document(root / one(binding, "pattern")))
+
+        external = []
+        for caller, operation in self.operators.items():
+            for kind in ("context_condition", "invoke_context"):
+                for call in nodes(operation, kind):
+                    program = (one(call, "namespace"), one(call, "identity"))
+                    self.assertIn(program, programs, caller)
+                    layout, command = programs[program]
+                    self.assertEqual(one(layout, "identity"), "field:id")
+                    roles = [binding for bound in values(call, "roles") for binding in bound]
+                    declared = values(layout, "context_role")
+                    self.assertCountEqual([key for key, _ in roles], [one(role, "name") for role in declared], program)
+                    if kind == "context_condition":
+                        predicate = one(call, "predicate")
+                        self.assertIn(predicate, values(layout, "predicate"), program)
+                        self.assertTrue(one(command, predicate), program)
+                    elif values(call, "entry"):
+                        self.assertEqual(one(layout, "choice_identity"), "field:option_id")
+                        choices = values(command, one(layout, "choice"))
+                        self.assertIn(one(call, "entry"), [one(option, "option_id") for option in choices], program)
+                    else:
+                        self.assertTrue(one(command, one(layout, "effect")), program)
+                    if program[0] == "dillen.diplomacy.faction":
+                        continue
+                    self.assertFalse(values(call, "entry"), program)
+                    subject = one(one(call, "subject"), "scope_value") if kind == "context_condition" else one(call, "target")
+                    war_command = program[0] == "dillen.war.commands"
+                    self.assertEqual(one(layout, "subject_type"), "dillen.war" if war_command else "dillen.country", program)
+                    for role in declared:
+                        self.assertEqual(one(role, "entity_type"), "dillen.country", program)
+                        self.assertEqual((one(role, "cardinality"), one(role, "missing")),
+                                         ("zero_or_one", "missing") if war_command else ("exactly_one", "fault"), program)
+                    external.append((caller, kind, "::".join(program), tuple(values(call, "predicate")), subject,
+                                     tuple((key, one(expression, "scope_value")) for key, expression in roles)))
+        self.assertCountEqual(external, [
+            ("enemy_impact_known", "context_condition", "dillen.diplomacy.war_actions::pair_facts",
+             ("pair_routes_known",), "actor", (("recipient", "other"),)),
+            ("inherit_leader_wars", "invoke_context", "dillen.war.commands::join_attacker",
+             (), "conflict", (("participant", "entrant"),)),
+            ("inherit_leader_wars", "invoke_context", "dillen.war.commands::join_defender",
+             (), "conflict", (("participant", "entrant"),)),
+            ("join_patron_faction", "invoke_context", "dillen.allied_objectives::clear", (), "dependent", ()),
+            ("enter_camp", "invoke_context", "dillen.allied_objectives::clear", (), "entrant", ()),
+            ("join_patron_faction", "invoke_context", "dillen.force.theatre::admit", (), "dependent", ()),
+            ("enter_camp", "invoke_context", "dillen.force.theatre::admit", (), "entrant", ()),
+            ("admit_letter", "invoke_context", "dillen.assembly.law::diplomacy_changed", (), "joiner", ()),
+            ("admit_letter", "invoke_context", "dillen.assembly.law::diplomacy_changed", (), "puppet", ()),
+        ])
+
     def test_referenced_contract_fields_and_program_roles(self):
-        layouts = {one(layout, "item_path"): layout for layout in values(self.binding, "interaction")}
-        roles = {one(command, "id"): {one(role, "name") for role in values(layouts[item], "context_role")}
-                 for item, command in self.commands}
+        self.check_program_calls()
         components = {}
         relations = set()
         for area in ("common", "country", "diplomacy", "units", "history", "map", "events"):
@@ -238,15 +305,6 @@ class FactionActions(unittest.TestCase):
                 else:
                     kinds = values(relation, "type") or [kind for _, kind in one(relation, "types")]
                     self.assertTrue(set(kinds) <= relations)
-            for call in (*nodes(operation, "context_condition"), *nodes(operation, "invoke_context")):
-                actual = {key for bound in values(call, "roles") for key, _ in bound}
-                namespace, identity = one(call, "namespace"), one(call, "identity")
-                if namespace == "dillen.diplomacy.faction":
-                    self.assertEqual(actual, roles[identity])
-                else:
-                    self.assertEqual(namespace, "dillen.war.commands")
-                    self.assertIn(identity, ("join_attacker", "join_defender"))
-                    self.assertEqual(actual, {"participant"})
 
     def test_costs_and_lifetimes_match_local_defines(self):
         defines = dict(re.findall(r"(?m)^\s*(\w+)\s*=\s*(-?[\d.]+),", (GAME / "common/defines.lua").read_text(encoding="utf-8-sig")))

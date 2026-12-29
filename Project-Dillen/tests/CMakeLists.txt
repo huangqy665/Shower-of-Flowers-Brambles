@@ -222,6 +222,9 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             dillen::interaction_adapter
             dillen::presentation
         )
+        if(MSVC)
+            target_compile_options(native_interaction_panel_probe PRIVATE /bigobj)
+        endif()
         dillen_add_probe(
             gui_query_publisher_probe
             dillen::interaction_adapter

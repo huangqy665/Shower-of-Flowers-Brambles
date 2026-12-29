@@ -292,6 +292,36 @@ void CheckSituationalPolicies(Invoke& invoke)
     test(invoke("government_mobilization_estimate", advance, Kind::Object)
         == object({{"tag", Value("FRA")}, {"own", Value(4.5)}, {"perceived", Value(2.25)}}),
         "government_mobilization_estimate");
+    const auto releaseCandidate = [&](const char* tag, int unsafe) {
+        return object({{"tag", Value(tag)}, {"continents", list({Value("europe")})}, {"unsafe", number(unsafe)}});
+    };
+    const auto approved = call("government_sovereignty", {{"actor", Value("FRA")}, {"action", Value("liberate")},
+        {"candidates", list({releaseCandidate("BEL", 1), releaseCandidate("LUX", 0)})},
+        {"attackers", empty}, {"defenders", empty}});
+    test(approved == object({{"LUX", Value(true)}}), "government_sovereignty safe capital");
+    const auto frontierCountry = [&](const char* tag, List enemies) {
+        return object({{"tag", Value(tag)}, {"attackers", list(std::move(enemies))}, {"defenders", empty},
+                       {"factions", empty}, {"masters", empty}});
+    };
+    const auto frontier = call("agents_theatre_frontiers", {{"actor", Value("FRA")},
+        {"peers", list({frontierCountry("FRA", {Value("GER")}), frontierCountry("GER", {}), frontierCountry("BEL", {})})},
+        {"neighbors", list({object({{"tag", Value("GER")}}), object({{"tag", Value("BEL")}})})},
+        {"allies", list({Value("BEL")})}, {"fellows", empty}, {"partners", empty}, {"master_allies", empty},
+        {"access", empty}, {"preparing", empty}});
+    test(field(frontier, "at_war") == Value(true) && field(field(frontier, "worthy"), "GER") == Value(true)
+        && field(field(frontier, "worthy"), "BEL") == Value(false), "agents_theatre_frontiers enemy and ally");
+    const auto monthDue = [&](int hour) {
+        const auto longMonth = number(31);
+        const auto shortMonth = number(30);
+        const auto holdings = object({{"first", object({{"units", zero}, {"month", number(12)}})},
+                                     {"second", object({{"units", number(31 * 24)}, {"month", one}})}});
+        return call("rebels_month_due", {{"holdings", holdings}, {"candidates", list({Value("second"), Value("first")})},
+            {"delay", number(2)}, {"now", number(hour)}, {"units_per_day", number(24)},
+            {"month_lengths", list({longMonth, number(28), longMonth, shortMonth, longMonth, shortMonth,
+                                    longMonth, longMonth, shortMonth, longMonth, shortMonth, longMonth})}}, Kind::Boolean);
+    };
+    test(monthDue(62 * 24 - 1) == Value(false) && monthDue(62 * 24) == Value(true),
+        "rebels_month_due earliest holding across year boundary");
     const auto deploy = [&](int site) {
         const auto area = object({{"branch", Value("land")}, {"places", list({one})}, {"best", list({number(site)})}});
         const auto order = object({{"id", Value("order")}, {"branch", Value("land")}, {"count", number(2)}});
@@ -300,6 +330,18 @@ void CheckSituationalPolicies(Invoke& invoke)
     };
     const auto command = object({{"project", Value("order")}, {"province", one}, {"recipient", zero}, {"attach", Value(true)}});
     test(field(deploy(1), "commands") == list({command}) && field(deploy(2), "commands") == empty, "production_deploy");
+    const auto candidateOfficer = [&](int skill) {
+        return object({{"state", object({{"rank", one}, {"skill", number(skill)}})}, {"traits", empty}, {"service", empty}});
+    };
+    const auto appointment = [&](List officers) {
+        const auto part = object({{"base", object({{"combat_width", one}})}, {"paid", object({})}});
+        return call("production_commander", {{"kind", Value("land")}, {"tag", Value("FRA")},
+            {"parts", list({part})}, {"traits", empty}, {"officers", list(std::move(officers))}});
+    };
+    test(appointment({candidateOfficer(1), candidateOfficer(3)}) == object({{"status", Value("ready")}, {"index", number(2)}})
+        && field(appointment({}), "status") == Value("idle")
+        && field(appointment({candidateOfficer(2), candidateOfficer(2)}), "status") == Value("missing_inputs"),
+        "production_commander skill, vacancy and unresolved seniority");
     const auto declaration = [&](int last) {
         const auto facts = object({{"tag", Value("GER")}, {"owned", one}, {"kind", Value("country")},
             {"clear", Value(true)}, {"diplomat", Value(true)}, {"master_at_peace", zero}, {"overlords", empty},
@@ -322,11 +364,226 @@ void CheckSituationalPolicies(Invoke& invoke)
 }
 
 template<class Invoke>
+void CheckInvasionPolicies(Invoke&& invoke)
+{
+    using Value = kernel::MechanismValue;
+    using Kind = kernel::MechanismValueKind;
+    using Object = Value::Object;
+    using List = Value::List;
+    const auto number = [](std::int64_t amount) { return Value(amount); };
+    const auto list = [](List items) { return Value(std::move(items)); };
+    const auto read = [&](const char* entry, Object fields) {
+        return invoke(entry, Value(std::move(fields)), Kind::Object);
+    };
+    const auto field = [](const Value& value, const char* key) { return std::get<Object>(value.data).at(key); };
+    const auto zero = number(0);
+    const auto one = number(1);
+    const auto two = number(2);
+    const auto empty = list({});
+    const auto peer = [&](const char* tag, int id, const char* opponent) {
+        return Value(Object{{"tag", Value(tag)}, {"position", number(id)}, {"capital", list({number(id)})},
+            {"legal", list({number(id)})}, {"owns", one}, {"major", Value(id == 1)}, {"ic", number(100)},
+            {"attackers", list({Value(opponent)})}, {"defenders", empty}, {"fellows", empty}, {"partners", empty},
+            {"masters", empty}, {"factions", empty}, {"base", empty}, {"surrender", empty}, {"manpower", empty}});
+    };
+    const auto peers = read("invasion_participants", {{"actor", Value("ENG")}, {"allies", empty}, {"asked", empty},
+        {"preparing", empty}, {"peers", list({peer("GER", 2, "ENG"), peer("ENG", 1, "GER")})}});
+    const auto sector = [&](const char* tag, int id) {
+        const auto port = Value(Object{{"owner", Value(tag)}, {"area", one}, {"level", number(3000)},
+            {"outlet", number(13197)}, {"naval_raw", number(3000)}, {"capacity", number(15000)}});
+        Object territory{{std::to_string(id), port}};
+        if (id == 1) territory.emplace("6", Value(Object{{"owner", Value(tag)}, {"area", one}}));
+        return read("invasion_sector", {{"tag", Value(tag)}, {"territory", Value(std::move(territory))},
+            {"capital", list({number(id)})}, {"lent", empty}, {"regions", empty}, {"roster", Value(Object{})}, {"undeclared", empty}});
+    };
+    const auto project = [&](const char* brigade, double width) {
+        const auto design = Value(Object{{"type", Value("land")}, {"source_key", Value(brigade)},
+            {"combat_width", Value(width)}, {"softness", Value(1.0)}, {"maximum_speed", Value(4.0)},
+            {"max_strength", Value(1.0)}, {"default_organisation", Value(30.0)},
+            {"transport_weight", Value(1.0)}, {"supply_consumption", Value(0.25)}});
+        const auto header = Value(Object{{"key", Value("division")}, {"position", Value("1")}, {"kind", Value("division")},
+            {"locations", list({one})}, {"parents", list({Value("head")})}, {"lender", Value("FRA")},
+            {"active", Value(false)}, {"skill", zero}, {"entries", zero}, {"count", two}});
+        const auto head = Value(Object{{"key", Value("head")}, {"position", Value("2")}, {"kind", Value("theatre")},
+            {"locations", list({one})}, {"parents", empty}, {"lender", Value("")}, {"active", Value(true)},
+            {"skill", zero}, {"entries", zero}, {"count", zero}});
+        const auto layout = read("ai_invasion_prepare", {{"actor", Value("ENG")}, {"types", list({design})},
+            {"technologies", Value(Object{})}, {"units", list({header, head})}});
+        const auto page = std::get<List>(field(layout, "pages").data).at(0);
+        const auto part = Value(Object{{"type", Value(brigade)}, {"width", Value(width)}, {"strength", Value(0.9)},
+            {"organisation", Value(27.0)}, {"levels", Value(Object{})}});
+        const auto data = Value(Object{{"route", empty}, {"mission", Value("none")}, {"land_order", Value("none")},
+            {"target", zero}, {"carriers", empty}, {"parts", list({part, part})}});
+        const auto figures = [&](const char* tag, double ratio) {
+            const auto modifiers = Value(Object{{"land_organisation", empty}, {"naval_organisation", empty},
+                {"reserves_penalty_size", empty}});
+            return Value(Object{{"tag", Value(tag)}, {"modifiers", modifiers}, {"penalty", empty},
+                {"officers", list({Value(ratio)})}, {"unmobilized", zero}});
+        };
+        const auto projected = invoke("ai_invasion_units", Value(Object{{"actor", Value("ENG")},
+            {"catalog", field(layout, "catalog")}, {"page", list({std::get<List>(page.data).at(0)})},
+            {"data", list({data})}, {"countries", list({figures("ENG", 2.0), figures("FRA", 1.0)})}}), Kind::List);
+        const auto& units = std::get<List>(projected.data);
+        if (units.size() != 1 || field(units.front(), "owner") != Value("ENG")
+            || field(units.front(), "organisation") != number(900) || field(units.front(), "canLand") != Value(width > 0)) {
+            throw std::runtime_error("national invasion: host command, lender figures or landing clearance");
+        }
+        return units.front();
+    };
+    const auto division = project("marine_brigade", 1.0);
+    const auto support = project("artillery_brigade", 0.0);
+    const auto fleet = [&](const char* key, bool transport) {
+        return Value(Object{{"key", Value(key)}, {"kind", Value("navy")}, {"location", one}, {"fit", Value(true)},
+            {"base", one}, {"cargo", empty},
+            {"moving", Value(false)}, {"order", Value("none")}, {"capacity", transport ? number(8) : zero},
+            {"power", transport ? zero : number(3000)}, {"transports", transport ? one : zero},
+            {"subs", zero}, {"carriers", zero}, {"capitals", transport ? zero : one}, {"passengers", zero}});
+    };
+    const auto roster = [&](int lift, List fleets) {
+        return Value(Object{{"lift", number(lift)}, {"infantry", one}, {"fleets", list(std::move(fleets))},
+            {"divisions", list({division})}});
+    };
+    const auto transport = fleet("transport", true);
+    const auto escort = fleet("escort", false);
+    const auto sectors = list({sector("ENG", 1), sector("GER", 2)});
+    const auto need = list({Value(Object{{"id", one}, {"need", zero}})});
+    const auto heads = list({Value(Object{{"key", Value("head")}, {"lift", Value(Object{{"regions", need}})}})});
+    const auto perform = [&](const Value& prior, bool rank, const Value& units) {
+        const auto frame = Value(Object{{"rank", Value(rank)}, {"prior", prior}, {"roster", units}, {"heads", heads},
+            {"sectors", sectors}, {"participants", peers}, {"hour", number(24)}, {"year", number(1941)},
+            {"position", one}, {"seed", zero}, {"player", Value("FRA")}, {"rebels", empty}});
+        const auto requests = invoke("invasion_batches", frame, Kind::List);
+        List charts;
+        for (const auto& group : std::get<List>(requests.data)) {
+            const auto origins = invoke("agents_sea_requests", group, Kind::Object);
+            Object routes;
+            const auto destinations = field(group, "targets");
+            const auto& targets = std::get<List>(destinations.data);
+            for (const auto& [key, request] : std::get<Object>(origins.data)) {
+                auto row = invoke("invasion_route_row", request, Kind::String);
+                const auto& text = std::get<std::string>(row.data);
+                const auto links = invoke("agents_sea_links", request, Kind::Object);
+                if (text.size() != targets.size() * 4) throw std::runtime_error("national invasion: route row width");
+                for (std::size_t column = 0; column < targets.size(); ++column) {
+                    const auto port = std::to_string(std::get<std::int64_t>(targets[column].data));
+                    const auto token = text.substr(4 * column, 4);
+                    const auto* distance = std::get<Object>(links.data).get(port);
+                    if (distance ? token == "----" || std::stoll(token, nullptr, 16) != std::get<std::int64_t>(distance->data)
+                                 : token != "----")
+                        throw std::runtime_error("national invasion: route column does not match the sea graph");
+                }
+                routes.emplace(key, std::move(row));
+            }
+            charts.emplace_back(Object{{"routes", Value(std::move(routes))}, {"targets", destinations}});
+        }
+        return read("invasion_orders", {{"frame", frame}, {"charts", list(std::move(charts))}});
+    };
+    const auto both = roster(8, {transport, escort});
+    const auto state = field(perform(Value(Object{}), true, both), "state");
+    const auto planned = field(state, "plans");
+    const auto& plans = std::get<List>(planned.data);
+    const auto repeated = field(perform(state, true, both), "state");
+    if (plans.size() != 1 || field(plans.front(), "objective") != two
+        || field(plans.front(), "land") != list({Value("division")})
+        || field(plans.front(), "fleets") != list({Value("transport"), Value("escort")})
+        || field(state, "taken") != Value(Object{{"division", Value(true)}, {"transport", Value(true)}, {"escort", Value(true)}})
+        || field(repeated, "plans") != planned || field(state, "replan") != Value(true)
+        || field(repeated, "replan") != Value(false)
+        || field(field(perform(Value(Object{}), true, roster(3, {transport})), "state"), "active") != Value(false)) {
+        throw std::runtime_error("national invasion: landing score, escort, ownership or lift threshold");
+    }
+    const auto next = perform(state, false, both);
+    const auto has = [&](const Value& result, const char* verb) {
+        const auto actions = field(result, "orders");
+        for (const auto& order : std::get<List>(actions.data)) {
+            if (field(order, "action") == Value(verb)) return true;
+        }
+        return false;
+    };
+    const auto joined = perform(field(next, "state"), false, roster(8, {transport}));
+    const auto lost = perform(field(next, "state"), false, roster(0, {}));
+    if (!has(next, "join") || !has(next, "stage") || !has(joined, "load") || !has(lost, "release")
+        || field(field(lost, "state"), "taken") != Value(Object{})
+        || field(field(lost, "state"), "replan") != Value(true)
+        || field(field(lost, "state"), "active") != Value(false)) {
+        throw std::runtime_error("national invasion: stage, join, embark and release");
+    }
+    const auto single = field(joined, "state");
+    const auto replace = [](const Value& value, const char* key, Value replacement) {
+        auto fields = std::get<Object>(value.data);
+        fields.insert_or_assign(key, std::move(replacement));
+        return Value(std::move(fields));
+    };
+    const auto idle = roster(8, {transport});
+    const auto unranked = replace(single, "ranked", empty);
+    const auto cancelled = perform(unranked, false, idle);
+    if (has(cancelled, "stage") || has(cancelled, "load") || !has(cancelled, "release")
+        || !has(cancelled, "rebase") || field(field(cancelled, "state"), "taken") != Value(Object{})) {
+        throw std::runtime_error("national invasion: pruned plan issued new work");
+    }
+    const auto foreign = replace(division, "owner", Value("FRA"));
+    const auto departed = perform(single, false, replace(idle, "divisions", list({foreign})));
+    if (has(departed, "load") || field(field(departed, "state"), "active") != Value(false)) {
+        throw std::runtime_error("national invasion: lost host still commands the division");
+    }
+    const auto unsupported = replace(idle, "divisions", list({support}));
+    if (field(field(perform(Value(Object{}), true, unsupported), "state"), "active") != Value(false)
+        || has(perform(single, false, unsupported), "load")) {
+        throw std::runtime_error("national invasion: support-only landing selected");
+    }
+    const auto loaded = replace(replace(transport, "passengers", one), "cargo", list({Value("division")}));
+    const auto aboard = [&](const Value& passenger) { return replace(passenger, "carrier", Value("transport")); };
+    const auto atPort = [&](List land) { return replace(roster(8, {loaded}), "divisions", list(std::move(land))); };
+    const auto dropped = perform(unranked, false, atPort({aboard(division)}));
+    const auto stranded = perform(single, false, atPort({aboard(support)}));
+    for (const auto* result : {&dropped, &stranded}) {
+        if (!has(*result, "unload") || has(*result, "invasion") || field(field(*result, "state"), "active") != Value(false)) {
+            throw std::runtime_error("national invasion: cancelled cargo is still assigned");
+        }
+    }
+    const auto plan = std::get<List>(field(single, "plans").data).at(0);
+    const auto pair = replace(plan, "land", list({Value("division"), Value("late")}));
+    const auto prior = replace(replace(single, "plans", list({pair})), "taken",
+        replace(field(single, "taken"), "late", Value(true)));
+    const auto combined = replace(replace(loaded, "passengers", two), "cargo", field(pair, "land"));
+    const auto ready = replace(roster(8, {combined}), "divisions",
+        list({aboard(support), aboard(replace(division, "key", Value("late")))}));
+    const auto mixedLanding = perform(prior, false, ready);
+    if (!has(mixedLanding, "invasion") || has(mixedLanding, "unload") || has(mixedLanding, "release")) {
+        throw std::runtime_error("national invasion: mixed landing rejected despite an embarked fighter");
+    }
+    const auto late = replace(replace(replace(division, "key", Value("late")), "location", number(6)), "destination", number(6));
+    const auto resolve = [&](const Value& proposal, const Value& accepted) {
+        return read("invasion_departures", {{"state", field(proposal, "state")}, {"marches", field(proposal, "marches")},
+            {"departures", field(proposal, "departures")}, {"accepted", accepted}});
+    };
+    const auto pending = perform(prior, false, atPort({aboard(division), late}));
+    if (!has(pending, "march") || has(pending, "invasion")
+        || field(field(field(pending, "marches"), "late"), "fleet") != Value("transport")) {
+        throw std::runtime_error("national invasion: departure not bound to the proposed march");
+    }
+    const auto waiting = resolve(pending, list({Value("late")}));
+    const auto sailing = resolve(pending, empty);
+    if (field(waiting, "orders") != empty || field(waiting, "state") != field(pending, "state") || !has(sailing, "invasion")
+        || std::get<List>(field(sailing, "orders").data).size() != 1 || field(field(sailing, "state"), "replan") != Value(true)) {
+        throw std::runtime_error("national invasion: rejected march still tied up a loaded fleet");
+    }
+    const auto mixed = perform(prior, false, atPort({aboard(support), late}));
+    const auto abandoned = resolve(mixed, empty);
+    if (field(resolve(mixed, list({Value("late")})), "orders") != empty
+        || !has(abandoned, "unload") || !has(abandoned, "release") || has(abandoned, "invasion")
+        || field(field(abandoned, "state"), "taken") != Value(Object{})) {
+        throw std::runtime_error("national invasion: support convoy needs an actual inbound fighter");
+    }
+}
+
+template<class Invoke>
 void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& months)
 {
     CheckStrategicResources(invoke);
     CheckAgentAndProductionPolicies(invoke);
     CheckSituationalPolicies(invoke);
+    CheckInvasionPolicies(invoke);
     using Value = kernel::MechanismValue;
     using Kind = kernel::MechanismValueKind;
     using Object = Value::Object;
@@ -350,6 +607,18 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
     const auto one = number(1);
     const auto zero = number(0);
     const auto full = number(100);
+    const auto openingCountry = [&](const char* tag, int owned, Object history) {
+        return object({{"tag", Value(tag)}, {"owns", number(owned)}, {"history", object(std::move(history))},
+            {"allies", object({})}, {"opponents", object({})}, {"last_war", object({})},
+            {"factions", list({})}, {"governments", list({})}});
+    };
+    const auto relations = read("opening_relations", {{"origin", zero}, {"countries", list({
+        openingCountry("AAA", 1, {{"BBB", zero}}), openingCountry("BBB", 0, {}),
+        openingCountry("CCC", 0, {{"BBB", number(-6)}})})}});
+    check(field(field(relations, "AAA"), "BBB") == zero && field(field(relations, "AAA"), "CCC") == number(25000)
+        && field(field(relations, "BBB"), "AAA") == zero && field(field(relations, "BBB"), "CCC") == zero
+        && field(field(relations, "CCC"), "BBB") == number(-6000),
+        "opening_relations: registered directions, explicit zero and unowned holder");
     gate("airsea_target_ids", {{"ids", list({one, number(2)})}}, {{"ids", list({one, one})}});
     gate("airsea_flight_allowed", {{"cloud", number(799)}}, {{"cloud", number(800)}});
     const auto area = [&](const char* shape, int target, int radius, int angle) {
@@ -430,6 +699,48 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
         const auto chart = read("agents_sea_chart", {{"id", water}, {"convoy", Value(false)}});
         check(field(chart, "1") == number(84) && field(chart, "2") == number(122) &&
             invoke("agents_sea_blocker", object({}), Kind::Integer) == number(1482), "agents_sea_chart: sea to port and blocker");
+        {
+            const auto outlet = object({{"id", water}});
+            const auto ports = row({{"id", one}, {"edges", list({outlet, outlet})}});
+            const auto ships = row({{"location", water}});
+            const auto routes = row({{"path", list({outlet, outlet})}});
+            const auto requests = invoke("agents_sea_batches", object({{"ports", ports},
+                {"fleets", row({{"base", number(2)}, {"location", one}})}, {"raided", list({list({outlet})})},
+                {"enemies", row({{"ships", ships}, {"convoys", routes}})}}), Kind::List);
+            const auto& groups = std::get<List>(requests.data);
+            check(groups.size() == 1, "agents_sea_batches: repeated observations share one chart");
+            const auto origins = invoke("agents_sea_requests", groups.front(), Kind::Object);
+            const auto request = field(origins, "13197");
+            check(std::get<Object>(origins.data).size() == 1 && field(request, "limit") == number(2999)
+                && field(request, "targets") == list({one, number(2)}), "agents_sea_requests: widest range, unique ports");
+            const auto links = invoke("agents_sea_links", request, Kind::Object);
+            check(links == object({{"1", field(chart, "1")}, {"2", field(chart, "2")}}),
+                "agents_sea_links: preserve source distances, discard unrelated ports");
+            List edges;
+            for (int site = 10735; site < 10865; ++site) edges.push_back(object({{"id", number(site)}}));
+            List observations = edges;
+            observations.push_back(outlet);
+            const auto dense = invoke("agents_sea_batches", object({{"enemies", list({})},
+                {"ports", row({{"id", one}, {"edges", list(std::move(observations))}})}}), Kind::List);
+            const auto& compact = std::get<List>(dense.data);
+            check(compact.size() == 1 && field(compact.front(), "reverse") == Value(true),
+                "agents_sea_batches: reversible chart starts at the smaller set");
+            const auto fromPort = invoke("agents_sea_requests", compact.front(), Kind::Object);
+            const auto portRequest = field(fromPort, "port:1");
+            check(std::get<Object>(fromPort.data).size() == 1 && field(portRequest, "limit") == number(999)
+                && std::get<List>(field(portRequest, "targets").data).size() == 131
+                && field(invoke("agents_sea_links", portRequest, Kind::Object), "13197") == field(chart, "1"),
+                "agents_sea_links: reversed port distances match directed charts");
+            List coast;
+            for (int site = 1; site <= 1000; ++site) coast.push_back(object({{"id", number(site)}}));
+            const auto split = invoke("agents_sea_batches", object({{"enemies", list({})},
+                {"heads", row({{"ports", list(std::move(coast))}})},
+                {"ports", row({{"id", one}, {"edges", list(std::move(edges))}})}}), Kind::List);
+            const auto& batches = std::get<List>(split.data);
+            check(batches.size() == 3 && std::get<List>(field(batches[0], "origins").data).size() == 64
+                && std::get<List>(field(batches[1], "origins").data).size() == 64
+                && std::get<List>(field(batches[2], "origins").data).size() == 2, "agents_sea_batches: bounded origins");
+        }
         const auto vessel = [&](const char* name, Value location, int strength, bool transport = false) {
             return Object{{"key", Value(name)}, {"base", one}, {"location", std::move(location)}, {"status", Value("idle")},
                 {"mission", Value("none")}, {"order", Value("none")}, {"phase", Value("idle")}, {"enabled", Value(false)},
@@ -447,11 +758,27 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
                                   List raided = {}, List obstacles = {}) {
             const auto outletFrame = row({{"id", outlet}, {"distances", chart}});
             const auto ports = row({{"id", one}, {"level", number(4)}, {"load", one}, {"area", one}, {"edges", outletFrame}, {"sea", outlet}});
-            return read("agents_fleets", {{"war", one}, {"embark", zero}, {"stance", number(stance)},
+            const Object survey{{"war", one}, {"embark", zero}, {"stance", number(stance)},
                 {"raided", list(std::move(raided))}, {"obstacles", list(std::move(obstacles))},
                 {"ports", ports}, {"fleets", list(std::move(units))},
                 {"enemies", row({{"convoys", list({})}, {"ships", list(std::move(enemies))}})},
-                {"british", one}, {"blocker", number(blocked)}, {"position", one}, {"seed", zero}, {"hour", one}});
+                {"british", one}, {"blocker", number(blocked)}, {"position", one}, {"seed", zero}, {"hour", one}};
+            const auto direct = read("agents_fleets", survey);
+            if (outlet == water && std::get<List>(field(object(survey), "raided").data).empty()) {
+                const auto requests = invoke("agents_sea_batches", object(survey), Kind::List);
+                List charts;
+                for (const auto& group : std::get<List>(requests.data)) {
+                    const auto origins = invoke("agents_sea_requests", group, Kind::Object);
+                    Object links;
+                    for (const auto& [key, request] : std::get<Object>(origins.data)) {
+                        links.emplace(key, invoke("agents_sea_links", request, Kind::Object));
+                    }
+                    charts.push_back(object(std::move(links)));
+                }
+                check(read("agents_fleets", {{"survey", object(survey)}, {"charts", list(std::move(charts))}}) == direct,
+                    "agents_fleets: shared chart changed patrol or pursuit");
+            }
+            return direct;
         };
         const auto patrol = field(missions({home}, {}, water, 2, false), "screen");
         check(field(patrol, "kind") == Value("naval_patrol") && field(patrol, "hours") == number(168)
@@ -460,6 +787,30 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
             "agents_fleets: patrol, Baltic ban and rest threshold");
         const List hotSpots{row({{"id", water}, {"distances", chart}})};
         const auto harbour = number(10593);
+        {
+            const auto submarine = [&](const char* key, int radius) {
+                auto fleet = vessel(key, one, 100);
+                fleet.at("ships") = row({{"strength", full}, {"full", full}, {"organisation", full}, {"most", full},
+                    {"attack", one}, {"defence", one}, {"hull", one}, {"range", number(radius)}, {"sub", Value(true)}});
+                return object(std::move(fleet));
+            };
+            const auto port = [&](int id) {
+                return object({{"id", number(id)}, {"level", number(4)}, {"load", one}, {"area", one}, {"edges", list({})}});
+            };
+            const auto outer = object({{"id", harbour}, {"distances", object({{"2", number(50)}})}});
+            const auto inner = object({{"id", water}, {"distances", object({{"1", number(84)}})}});
+            const auto convoy = object({{"ships", one}, {"path", list({outer, outer, inner, outer, outer})}});
+            const auto raiders = read("agents_fleets", {{"war", one}, {"embark", zero}, {"stance", number(2)},
+                {"ports", list({port(1), port(2)})},
+                {"fleets", list({submarine("first", 110), submarine("second", 110), submarine("short", 50)})},
+                {"enemies", row({{"convoys", list({convoy})}, {"ships", list({})}})},
+                {"position", one}, {"seed", zero}, {"hour", one}});
+            for (const auto* key : {"first", "second"})
+                check(field(field(raiders, key), "kind") == Value("naval_rebase")
+                    && field(field(raiders, key), "province") == number(2),
+                    "agents_fleets: count repeated convoy traffic when relocating submarines");
+            check(std::get<Object>(raiders.data).size() == 2, "agents_fleets: port tonnage depends on exact fleet range");
+        }
         const auto open = field(missions({home}, {}, harbour, 2, false, hotSpots), "screen");
         const auto closed = field(missions({home}, {}, harbour, 2, false, hotSpots, {number(4503)}), "screen");
         check(field(open, "province") == water && field(closed, "province") == harbour,
@@ -682,6 +1033,15 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
     check(invoke("airsea_worth", object({{"parts", row({{"strength", Value(1.0)}, {"organisation", Value(50.0)},
         {"attack", Value(0.8)}, {"defence", Value(0.75)}})}}), Kind::Integer) == number(30000),
         "airsea_worth: both attack and defence affect combat share");
+    const auto leaderBonus = [&](const char* kind, int rank, int skill, int count) {
+        return invoke("airsea_command_bonus", object({{"kind", Value(kind)}, {"rank", number(rank)},
+            {"skill", number(skill)}, {"count", number(count)}}), Kind::Decimal);
+    };
+    check(leaderBonus("navy", 0, 1, 6) == Value(0.05) && leaderBonus("navy", 0, 1, 7) == Value(0.0)
+        && leaderBonus("navy", 2, 1, 12) == Value(0.05) && leaderBonus("navy", 4, 0, 30) == Value(0.0)
+        && leaderBonus("air", 0, 2, 4) == Value(0.1) && leaderBonus("air", 5, 2, 5) == Value(0.0)
+        && leaderBonus("air", 3, 2, 12) == Value(0.1) && leaderBonus("air", 3, 2, 13) == Value(0.0),
+        "airsea_command_bonus: first tier without a current rank, exact command limits, positive skill");
     const auto skills = row({{"spotting_chance", Value(0.1)}, {"submarine_attack", Value(0.2)}});
     const auto commanded = read("airsea_command", {{"chain", row({{"leaders", list({skills})}})}});
     check(field(command, "spotting") == number(1000) && field(commanded, "spotting") == number(1100)
@@ -691,6 +1051,14 @@ void CheckMissionPolicies(Invoke&& invoke, const kernel::MechanismValue::List& m
             {"reports", row({{"level", number(8)}, {"expires_day", number(101)}})}});
     };
     check(field(watch(100), "steps") == number(8) && field(watch(101), "steps") == one, "airsea_watch");
+    const auto spotted = [&](const char* threshold) {
+        return read("airsea_watch", {{"day", number(100)}, {"last_day", number(-1)}, {threshold, Value(true)}});
+    };
+    check(field(spotted("level_2"), "presence") == number(1250)
+        && field(spotted("level_6"), "steps") == number(2)
+        && field(spotted("level_7"), "steps") == number(4)
+        && field(spotted("level_8"), "steps") == number(8)
+        && field(spotted("level_9"), "full") == Value(true), "airsea_watch: province intelligence");
     const auto exchange = [&](int strength) {
         const auto parts = row({{"key", Value("wing")}, {"model", Value("model")}, {"strength", number(strength)}, {"full", full}});
         return invoke("airsea_exchange", object({{"kind", Value("air")},

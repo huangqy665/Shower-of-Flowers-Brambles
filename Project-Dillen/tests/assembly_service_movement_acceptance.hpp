@@ -255,7 +255,9 @@ struct Scenario
         return true;
     }
 
-    Deployment Select(const std::map<std::string, Entity>& countries, bool naval, bool surface = false) const
+    enum class Route { SingleLeg, SurfaceSortie, NavalRebase };
+
+    Deployment Select(const std::map<std::string, Entity>& countries, bool naval, Route route = Route::SingleLeg) const
     {
         SelectionTrace trace;
         Deployment best;
@@ -295,7 +297,7 @@ struct Scenario
                 }
                 Deployment candidate{country, unit, origin};
                 const bool ready = trace.Pass("parts_ready", ReadParts(candidate, naval, trace), unit);
-                if (surface && (!ready || !SurfaceFleet(unit))) continue;
+                if (route == Route::SurfaceSortie && (!ready || !SurfaceFleet(unit))) continue;
                 if (!trace.Pass(naval ? "port_outlet" : "adjacent", !neighbors.empty(), unit)) continue;
                 for (const auto destination : neighbors)
                 {
@@ -303,6 +305,23 @@ struct Scenario
                         || !trace.Pass("target_position", Field<bool>(destination, geography, "has_position"), unit)
                         || !trace.Pass("target_is_sea", Field<Integer>(destination, geography, "is_sea") == (naval ? 1 : 0), unit)
                         || !ready) continue;
+                    if (route == Route::NavalRebase)
+                    {
+                        for (const auto port : Related(destination, "dillen.map.port_sea", true))
+                        {
+                            if (port == origin || !Field<bool>(port, geography, "has_position") || !Built(port, "naval_base")
+                                || Related(port, control, true) != std::vector<Entity>{country}
+                                || Related(port, "dillen.country.owns_region", true) != std::vector<Entity>{country}) continue;
+                            candidate.destination = port;
+                            candidate.distance = Distance(origin, destination) + Distance(destination, port);
+                            if (candidate.distance <= 0.0 || std::floor(candidate.distance * 4.0) > candidate.range
+                                || (best.unit.value && candidate.distance / candidate.speed >= best.distance / best.speed)) continue;
+                            const auto arguments = Arguments(unit, {country, port});
+                            if (Predicate("dillen.force.missions::naval_move", arguments)
+                                && Predicate("dillen.force.missions::naval_rebase", arguments)) best = candidate;
+                        }
+                        continue;
+                    }
                     if (!naval && !trace.Pass("target_friendly", Related(destination, control, true) == std::vector<Entity>{country}
                             && Related(destination, "dillen.country.owns_region", true) == std::vector<Entity>{country}, unit)) continue;
                     candidate.destination = destination;
@@ -326,6 +345,7 @@ struct Scenario
             }
         }
         Report(trace, naval, false);
+        if (route == Route::NavalRebase) Require(best.unit.value != 0, "no opening fleet with two friendly ports on one sea");
         Require(best.unit.value != 0, naval ? "no short opening fleet sortie" : "no short opening air rebase");
         return best;
     }
@@ -553,10 +573,10 @@ struct Scenario
 
     void NavalContact(const std::map<std::string, Entity>& countries, Entity world) const
     {
-        const auto sortie = Select(countries, true, true);
+        const auto sortie = Select(countries, true, Route::SurfaceSortie);
         auto opponents = countries;
         opponents.erase(Field<std::string>(sortie.country, "dillen.country.identity", "source_tag"));
-        const auto enemy = Select(opponents, true, true);
+        const auto enemy = Select(opponents, true, Route::SurfaceSortie);
         Require(enemy.country != sortie.country, "naval contact needs two countries");
         const auto zone = sortie.destination;
         const auto ships = Related(sortie.unit, "dillen.force.parent", true);
@@ -745,6 +765,66 @@ struct Scenario
                 - (watchOrg - organisation(watch.wing))) < 0.001, "battle totals disagree with air receipts");
     }
 
+    void NavalRebase(const std::map<std::string, Entity>& countries) const
+    {
+        const auto regionType = kernel::StableEntityTypeId("dillen.map.region");
+        std::size_t ports = 0;
+        for (const auto& [region, record] : engine.Query().Entities().All())
+        {
+            if (record.type != regionType || !Built(region, "naval_base")) continue;
+            const auto outlets = Related(region, "dillen.map.port_sea");
+            Require(outlets.size() == 1 && Field<Integer>(outlets.front(), geography, "is_sea") == 1,
+                "naval base without a sea outlet at " + std::to_string(Field<Integer>(region, geography, "source_id")));
+            ++ports;
+        }
+        const auto choice = Select(countries, true, Route::NavalRebase);
+        const auto unit = choice.unit;
+        const auto ships = Related(unit, "dillen.force.parent", true);
+        const std::vector<Entity> origin{choice.origin};
+        const std::vector<Entity> destination{choice.destination};
+        const auto order = [&] { return Field<std::string>(unit, transport, "mission"); };
+        const auto status = [&] { return Field<std::string>(unit, movement, "status"); };
+        Apply("dillen.force.missions::naval_move", Arguments(unit, {choice.country, choice.destination}));
+        Require(order() == "naval_move" && Related(unit, base) == origin, "explicit move must retain the old port");
+        const auto group = Arguments(choice.country, {unit, choice.destination});
+        Predicate("dillen.force.group::move", group, true);
+        Apply("dillen.force.group::move", group);
+        Require(order() == "naval_rebase" && status() == "moving"
+            && Field<kernel::MechanismReference>(unit, transport, "destination") == Reference(choice.destination)
+            && Related(unit, location) == origin && Related(unit, base) == origin,
+            "friendly port order did not queue a rebase from the original station");
+        {
+            const auto& route = Field<Value::List>(unit, movement, "route");
+            Require(route.size() == 2 && std::get<Value::Object>(route.back().data).at("province") == Value(Reference(choice.destination)),
+                "rebase must sail via the outlet to the selected port");
+            const auto& outlet = std::get<Value::Object>(route.front().data).at("province");
+            const auto opensTo = [&](Entity port) {
+                for (const auto sea : Related(port, "dillen.map.port_sea"))
+                    if (outlet == Value(Reference(sea))) return true;
+                return false;
+            };
+            Require(opensTo(choice.origin) && opensTo(choice.destination), "route did not use the ports' shared sea");
+        }
+        int hours = 0;
+        const auto limit = static_cast<int>(std::ceil(choice.distance / choice.speed)) + 2;
+        while (status() == "moving" && hours < limit)
+        {
+            AdvanceHour();
+            ++hours;
+            Require(Related(unit, base) == destination && order() == "naval_rebase", "wrong home port or premature order cleanup");
+            for (const auto ship : ships) Require(Related(ship, base) == destination, "ship did not adopt the fleet base");
+        }
+        Require(status() == "arrived" && Related(unit, location) == destination
+            && Field<Value::List>(unit, movement, "route").empty(), "fleet did not enter the selected port");
+        for (const auto ship : ships) Require(Related(ship, location) == destination, "ship left behind on fleet arrival");
+        AdvanceHour();
+        Require(order() == "none" && Related(unit, base) == destination && Related(unit, location) == destination,
+            "arrived rebase did not clear on the following hour");
+        std::cout << "ASSEMBLY_SERVICE_NAVAL_REBASE from=" << Field<Integer>(choice.origin, geography, "source_id")
+            << " to=" << Field<Integer>(choice.destination, geography, "source_id") << " hours=" << hours
+            << " checked_ports=" << ports << std::endl;
+    }
+
     void Run(const std::map<std::string, Entity>& countries, bool naval) const
     {
         const auto choice = Select(countries, naval);
@@ -824,8 +904,8 @@ inline bool Check(host::StandaloneSession& session, const std::map<std::string, 
     const Scenario scenario{session.Runtime(), policy, commandPolicy};
     const persistence::RuntimePersistenceService storage;
     bool complete = true;
-    enum class Case { NavalMove, AirRebase, AirContact, NavalContact };
-    for (const auto scenarioCase : {Case::NavalMove, Case::AirRebase, Case::AirContact, Case::NavalContact})
+    enum class Case { NavalMove, NavalRebase, AirRebase, AirContact, NavalContact };
+    for (const auto scenarioCase : {Case::NavalMove, Case::NavalRebase, Case::AirRebase, Case::AirContact, Case::NavalContact})
     {
         bool passed = false;
         try
@@ -833,6 +913,7 @@ inline bool Check(host::StandaloneSession& session, const std::map<std::string, 
             scenario.CheckClock(Entity{worldId});
             if (scenarioCase == Case::AirContact) scenario.Contact(countries, Entity{worldId});
             else if (scenarioCase == Case::NavalContact) scenario.NavalContact(countries, Entity{worldId});
+            else if (scenarioCase == Case::NavalRebase) scenario.NavalRebase(countries);
             else scenario.Run(countries, scenarioCase == Case::NavalMove);
             passed = true;
         }

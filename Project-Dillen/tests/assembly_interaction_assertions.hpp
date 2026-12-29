@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include "assembly_event_branches.hpp"
 #include "dds_image.hpp"
 #include "file_catalog.hpp"
 #include "gui_condition_binding.hpp"
@@ -356,7 +357,7 @@ struct Check
                 return Fail(message, std::string("1000002 incorrect role: ") + name);
         }
         const auto decision = kernel::StableContextProgramId("dillen.decisions::introduction_chi");
-        if (!binding.Publish(authority, subjects, data, policy, localize, message)) return false;
+        if (!binding.Publish(authority, subjects, data, policy, localize, message, true)) return false;
         const auto* row = FindRow(data, "player.decisions.rows", decision, "introduction_chi");
         if (row) return Fail(message, "spent decision is still published");
         std::string issue;
@@ -370,7 +371,7 @@ struct Check
             runtime::PendingContextCall pending;
             std::string issue;
             if (read(current) != before || current.FindContextCall(sequence, pending)
-                || !binding.Publish(current, subjects, data, policy, localize, issue)) return false;
+                || !binding.Publish(current, subjects, data, policy, localize, issue, true)) return false;
             const auto* available = FindRow(data, "player.decisions.rows", decision, "introduction_chi");
             if (!available || !RowState(*available, true, true)) return false;
             if (Captions(*available, "introduction_chi_title", "introduction_chi_desc", issue) && DecisionDirectory(issue)) return true;
@@ -403,6 +404,27 @@ struct Check
                 return Fail(message, std::string(identity) + " unexpected catalog source: " + (source ? *source : "(missing)"));
             if (!Captions(*row, event ? "EVTNAME1001" : "introduction_chi_title",
                     event ? "EVTDESC1001" : "introduction_chi_desc", issue)) display = issue + ";";
+            if (event && tag == "SOV")
+            {
+                const auto verify = [&](const char* label, auto test) {
+                    try
+                    {
+                        auto copy = authority.Query().ForkWorld(authority.RngSnapshot(), authority.Query().Tick());
+                        runtime::KernelRuntime sandbox(copy, authority.Catalog(), runtime::WorldEventRetention::DispatchOnly);
+                        const EventBranches branches{sandbox, policy, {subjects.at("world").id}, {subjects.at("subject").id}};
+                        (branches.*test)();
+                    }
+                    catch (const std::exception& error)
+                    {
+                        display += std::string(" ") + label + ": " + error.what() + ";";
+                    }
+                };
+                verify("Africa_first", &EventBranches::Italy);
+                verify("203121", &EventBranches::Ultimatums);
+                verify("80017", &EventBranches::Japan);
+                verify("SF_Beginning", &EventBranches::OpeningIntroductions);
+                verify("290000", &EventBranches::MassProduction);
+            }
             if (event && tag != "ENG") return display.empty() || Fail(message, display);
         }
         const bool eligible = event || tag == "CHI";

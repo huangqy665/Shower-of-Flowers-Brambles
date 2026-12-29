@@ -84,7 +84,7 @@ bool CheckPendingAudience(const std::shared_ptr<const parser::NativeSourceDocume
     };
     adapter::NativeInteractionBinding binding;
     std::string message;
-    if (!binding.Bind(asset, {document}, message)) return false;
+    if (!binding.Bind(asset, {document}, authority.Catalog(), message)) return false;
     runtime::PendingContextCall call;
     call.sequence = 1;
     call.dueTick = authority.Query().Tick();
@@ -95,15 +95,15 @@ bool CheckPendingAudience(const std::shared_ptr<const parser::NativeSourceDocume
     if (binding.AcceptsPending(call, authority)) return false;
     --call.dueTick;
     asset.properties["pending_recipient_component"] = "sample.missing_session";
-    if (binding.Bind(asset, {document}, message)) return false;
+    if (binding.Bind(asset, {document}, authority.Catalog(), message)) return false;
     asset.properties["pending_recipient_type"] = interaction.layout.subjectEntityType;
     asset.properties["pending_recipient_guard"] = "ready";
     asset.properties["pending_recipient_field"] = "recipient";
     asset.properties["pending_subject_type"] = "sample.location";
     asset.properties["pending_relation"] = "sample.owns";
-    if (binding.Bind(asset, {document}, message)) return false;
+    if (binding.Bind(asset, {document}, authority.Catalog(), message)) return false;
     asset.properties["pending_direction"] = "incoming";
-    if (!binding.Bind(asset, {document}, message) || binding.AcceptsPending(call, authority)) return false;
+    if (!binding.Bind(asset, {document}, authority.Catalog(), message) || binding.AcceptsPending(call, authority)) return false;
     adapter::NativeInteractionPanel panel;
     adapter::NativeInteractionBinding::Subjects subjects{{"actor", *arguments.subject}};
     return !binding.Open(call.program.value, subjects, panel, message, call.sequence)
@@ -111,7 +111,8 @@ bool CheckPendingAudience(const std::shared_ptr<const parser::NativeSourceDocume
         && !panel.Data().Find("sample.identity");
 }
 
-bool CheckAlternateLayout(const parser::NativeSourceDocument& original, const runtime::SemanticScopeSubject& actor)
+bool CheckAlternateLayout(const parser::NativeSourceDocument& original, const runtime::SemanticScopeSubject& actor,
+    const kernel::FrozenRuntimeCatalog& catalog)
 {
     auto source = std::make_shared<parser::NativeSourceDocument>();
     source->structured = true;
@@ -129,7 +130,7 @@ bool CheckAlternateLayout(const parser::NativeSourceDocument& original, const ru
     };
     std::string message;
     std::map<std::string, Binding> bindings;
-    if (!bindings["site"].Bind(asset, {source}, message)) return false;
+    if (!bindings["site"].Bind(asset, {source}, catalog, message)) return false;
     asset.properties["list"] = "actors";
     asset.properties["window"] = "actor_window";
     asset.properties["choice_list"] = "actor_buttons";
@@ -138,11 +139,11 @@ bool CheckAlternateLayout(const parser::NativeSourceDocument& original, const ru
     asset.properties["role.site"] = "location";
     asset.properties["layout_binding"] = "site";
     auto& binding = bindings["actor"];
-    if (binding.Bind(asset, {source}, message)) return false;
+    if (binding.Bind(asset, {source}, catalog, message)) return false;
     asset.properties["layout_role"] = "absent";
-    if (binding.Bind(asset, {source}, message)) return false;
+    if (binding.Bind(asset, {source}, catalog, message)) return false;
     asset.properties["layout_role"] = "site";
-    if (!binding.Bind(asset, {source}, message) || binding.LinkLayout({}, message)
+    if (!binding.Bind(asset, {source}, catalog, message) || binding.LinkLayout({}, message)
         || !binding.LinkLayout(bindings, message)) return false;
     adapter::NativeInteractionPanel panel;
     Binding::Subjects subjects{{"actor", actor}};
@@ -203,7 +204,7 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
         {"directory_order", "eligible_reverse_then_disabled"}, {"directory_refresh", "disable_only"}
     };
     adapter::NativeInteractionBinding binding;
-    if (!binding.Bind(asset, {source}, message)) return false;
+    if (!binding.Bind(asset, {source}, session.Catalog(), message)) return false;
     adapter::NativeInteractionBinding::Subjects subjects{
         {"actor", *arguments.subject},
         {"world", {kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, world.value, {}}}
@@ -217,6 +218,32 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
         return inspect && *inspect && binding.CanSubmit(*row) == expected;
     };
     Check(checkDirectory(false, true), "eligible row is not executable on opening");
+    auto liveAsset = asset;
+    liveAsset.properties["inspection_list"] = "sample.inspection";
+    liveAsset.properties["inspection_open"] = "sample.open";
+    adapter::NativeInteractionBinding live;
+    Check(!live.Bind(liveAsset, {source}, session.Catalog(), message), "inspection accepts a disable-only directory");
+    liveAsset.properties.erase("directory_refresh");
+    if (!live.Bind(liveAsset, {source}, session.Catalog(), message)) return false;
+    gui::GuiDataRegistry inspected;
+    const auto refreshInspection = [&] {
+        return live.Publish(session.Runtime(), subjects, inspected, policy, {}, message, true);
+    };
+    if (!refreshInspection()) return false;
+    const auto* inspectedRow = inspected.FindStableListItem(live.ListName(), rowId);
+    if (!inspectedRow) return false;
+    gui::GuiListModel selection;
+    selection.items.push_back(*inspectedRow);
+    inspected.SetList("sample.inspection", selection);
+    inspected.Set("sample.open", true);
+    Check(refreshInspection() && inspected.ResolveBool("sample.open"), "live inspection lost its visible row");
+    ++selection.items.front().id;
+    inspected.SetList("sample.inspection", selection);
+    Check(refreshInspection() && !inspected.ResolveBool("sample.open") && !inspected.FindList("sample.inspection"),
+        "inspection matched the title rather than the stable row identity");
+    --selection.items.front().id;
+    inspected.SetList("sample.inspection", std::move(selection));
+    inspected.Set("sample.open", true);
     const auto* rows = panel.Data().FindList("event.options");
     if (!rows || rows->size() != 1) return false;
     gui::GuiActionContext action;
@@ -228,6 +255,9 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
     action.listItemId = rows->items.front().id;
     if (!write(baseline)) return false;
     Check(checkDirectory(true, false), "a stale directory row remained executable");
+    Check(refreshInspection() && !inspected.FindStableListItem(live.ListName(), rowId)
+        && !inspected.ResolveBool("sample.open") && !inspected.FindList("sample.inspection"),
+        "inspection remained open after losing visibility");
     const auto rejectedRevision = session.World().Revision();
     Check(panel.Submit(action, session.Runtime(), 0, policy).status == runtime::SemanticTransactionStatus::PreconditionRejected
         && session.World().Revision() == rejectedRevision && read() == baseline,
@@ -235,6 +265,8 @@ bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEf
     if (!write(kernel::MechanismValue(enabled))) return false;
     Check(checkDirectory(true, false) && checkDirectory(false, true),
         "disabled row did not stay inspectable and locked until reopening");
+    Check(refreshInspection() && inspected.FindStableListItem(live.ListName(), rowId)
+        && !inspected.ResolveBool("sample.open"), "returning row reopened dismissed inspection");
     Check(panel.Open(source, 0, spec, arguments, message) && panel.Refresh(session.Runtime(), policy),
         "direct interaction failed to reopen");
     const auto reopenedRevision = session.World().Revision();
@@ -395,7 +427,7 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
     const auto duplicateGroups = std::count_if(occurrences.begin(), occurrences.end(),
         [](const auto& entry) { return entry.second > 1; });
     Check(documents == 105 && interactions == 1321 && countries == 747 && provinces == 574
-        && choices == 1961 && damaged == 0 && occurrences.size() == 1308 && duplicateGroups == 12,
+        && choices == 1961 && damaged == 0 && occurrences.size() == interactions && duplicateGroups == 0,
         "native Event corpus coverage changed: files=" + std::to_string(documents)
         + " events=" + std::to_string(interactions) + " countries=" + std::to_string(countries)
         + " provinces=" + std::to_string(provinces) + " choices=" + std::to_string(choices)
@@ -414,9 +446,51 @@ int main(int argumentCount, char** argumentsText)
     if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly")
         return dillen::tests::CheckAssemblySession();
     if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-bind")
-        return dillen::tests::CheckAssemblySession(true);
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Bindings);
     if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-countries")
-        return dillen::tests::CheckAssemblySession(false, true);
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Countries);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-operations")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::MilitaryOperations);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-funded-operations")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::FundedOperations);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-exile")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Exile);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-exile-delivery")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::ExileDelivery);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-settlement")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Settlement);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-intel")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::ProvinceIntel);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-auto-resources")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::AutoResources);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-patrol")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Patrol);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-plan-powers")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::PlanPowers);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-delegated")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Delegated);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-services")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Services);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-victory")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Victory);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-raid")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Raid);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-interfaces")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Interfaces);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-models")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Models);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-expedition")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Expedition);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-income")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Income);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-payment")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::Payment);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-trade-channel")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::TradeChannel);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-air-supply")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::AirSupply);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-air-return")
+        return dillen::tests::CheckAssemblySession(dillen::tests::AssemblyCheck::AirReturn);
     host::StandaloneSessionConfig config;
     config.sources = {
         {"country_contracts", "Dillen-Game/country/contracts", 0, {}, "", {}},
@@ -483,7 +557,7 @@ int main(int argumentCount, char** argumentsText)
     arguments.subject = runtime::SemanticScopeSubject{
         kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, entity.value, {}};
     Check(CheckPendingAudience(original, session.Runtime(), arguments), "pending recipient or sequence guard failed");
-    Check(CheckAlternateLayout(*original, *arguments.subject), "optional role did not select an isolated choice layout");
+    Check(CheckAlternateLayout(*original, *arguments.subject, session.Catalog()), "optional role did not select an isolated choice layout");
     kernel::AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 512;
     adapter::NativeInteractionPanel panel;

@@ -678,6 +678,8 @@ struct Scenario
             set("satisfaction", Value(std::move(amounts)));
             Require(static_cast<bool>(engine.ApplyImmediate(update, engine.Query().Tick())), "supply scenario setup failed");
         };
+        const auto openingSettled = Field<bool>(unit, "dillen.supply.unit", "settled");
+        const auto openingDemandDay = Field<Integer>(unit, "dillen.supply.unit", "demand_day");
         const auto amounts = Field<Object>(unit, "dillen.supply.unit", "satisfaction");
         configure(true, 0, {{"supplies", Value(0.0)}});
         Require(!Eligible("dillen.combat::land", contact), "zero receipt admitted forward contact");
@@ -685,7 +687,8 @@ struct Scenario
         Require(!Eligible("dillen.combat::land", contact), "unfinished receipt treated as opening supply");
         configure(true, 0, {{"supplies", Value(0.001)}});
         Require(Eligible("dillen.combat::land", contact), "smallest positive receipt blocked contact");
-        configure(false, -1, amounts);
+        configure(openingSettled, openingDemandDay, amounts);
+        Require(Eligible("dillen.combat::land", contact), "opening supply receipt not restored after gate checks");
         separated();
         MarchHour();
         const auto covered = Field<double>(unit, movement, "progress");

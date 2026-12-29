@@ -19,8 +19,59 @@
 #include "assembly_declaration_projection_cases.hpp"
 #include "assembly_combat_acceptance.hpp"
 #include "assembly_diplomacy_acceptance.hpp"
+#include "assembly_rebel_succession.hpp"
+#include "assembly_resistance_intel_cases.hpp"
+#include "assembly_province_intel_cases.hpp"
+#include "assembly_intel_view_cases.hpp"
+#include "assembly_battle_view_cases.hpp"
+#include "assembly_patrol_cases.hpp"
+#include "assembly_airborne_commitment_cases.hpp"
+#include "assembly_paradrop_plan_cases.hpp"
+#include "assembly_plan_armies_cases.hpp"
+#include "assembly_plan_power_cases.hpp"
+#include "assembly_ai_sealift_gather_cases.hpp"
+#include "assembly_ai_theatre_balance_cases.hpp"
+#include "assembly_ai_sealift_board_cases.hpp"
+#include "assembly_plan_frontier_cases.hpp"
+#include "assembly_plan_aircraft_cases.hpp"
+#include "assembly_ai_commander_pass_cases.hpp"
+#include "assembly_ai_plan_stance_cases.hpp"
+#include "assembly_scripted_war_cases.hpp"
+#include "assembly_annex_cleanup_cases.hpp"
+#include "assembly_exile_cases.hpp"
+#include "assembly_division_template_cases.hpp"
+#include "assembly_map_plan_cases.hpp"
+#include "assembly_map_plan_icon_cases.hpp"
+#include "assembly_theatre_front_cases.hpp"
+#include "assembly_military_operations_cases.hpp"
+#include "assembly_victory_cases.hpp"
 #include "assembly_service_movement_acceptance.hpp"
+#include "assembly_raid_cases.hpp"
+#include "assembly_leader_growth_cases.hpp"
+#include "assembly_repayment_cases.hpp"
+#include "assembly_scoring_cases.hpp"
+#include "assembly_faction_cases.hpp"
+#include "assembly_air_conditions_cases.hpp"
+#include "assembly_automation_cases.hpp"
+#include "assembly_delegated_cases.hpp"
+#include "assembly_delegated_services_cases.hpp"
+#include "assembly_minister_identity_cases.hpp"
+#include "assembly_economic_ai_cases.hpp"
+#include "assembly_auto_resources_cases.hpp"
+#include "assembly_convoy_income_cases.hpp"
+#include "assembly_income_cases.hpp"
+#include "assembly_model_cases.hpp"
+#include "assembly_order_payment_cases.hpp"
+#include "assembly_trade_channel_cases.hpp"
+#include "assembly_air_supply_cases.hpp"
+#include "assembly_air_return_cases.hpp"
+#include "assembly_start_technology_cases.hpp"
+#include "assembly_ai_event_cases.hpp"
+#include "assembly_conquest_cases.hpp"
+#include "assembly_theatre_rebuild_cases.hpp"
+#include "assembly_lobby_victory_cases.hpp"
 #include "assembly_interaction_assertions.hpp"
+#include "assembly_event_options_cases.hpp"
 #include "assembly_projection_assertions.hpp"
 
 namespace dillen::tests {
@@ -96,10 +147,12 @@ inline bool CheckAssemblyBuildingDelivery(host::StandaloneSession& session, kern
         for (const auto& invocation : engine.LastTickAlgorithms().invocations)
         {
             if (invocation.algorithm != daily) continue;
+            const auto* source = session.Catalog().SourceProvenance().FindDocument(invocation.sourceSpan.begin.source);
             std::cout << "ASSEMBLY_DAY day=" << day << " tick=" << engine.Query().Tick()
                       << " instructions=" << invocation.budget.instructionsConsumed
                       << " elapsed_us=" << invocation.budget.elapsedMicroseconds
                       << " fault=" << static_cast<int>(invocation.faultCode)
+                      << " source=" << (source ? source->canonicalPath : std::to_string(invocation.sourceSpan.begin.source))
                       << " line=" << invocation.sourceSpan.begin.line << ' ' << invocation.message << std::endl;
             if (!invocation) return false;
             const auto* instance = engine.Query().Mechanisms().Find(invocation.target);
@@ -128,8 +181,17 @@ inline bool CheckAssemblyBuildingDelivery(host::StandaloneSession& session, kern
     return finishDay(2) && industry() == initial + 1;
 }
 
-inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = false)
+enum class AssemblyCheck
 {
+    Full, Bindings, Countries, MilitaryOperations, Exile, ExileDelivery, Settlement, Victory, Raid, Interfaces,
+    Models, Expedition, Income, Payment, TradeChannel, AirSupply, AirReturn, ProvinceIntel, AutoResources, Patrol,
+    PlanPowers, Delegated, Services, FundedOperations
+};
+
+inline int CheckAssemblySession(AssemblyCheck mode = AssemblyCheck::Full)
+{
+    const bool bindOnly = mode == AssemblyCheck::Bindings;
+    const bool countriesOnly = mode == AssemblyCheck::Countries;
     const auto started = std::chrono::steady_clock::now();
     const auto elapsed = [&]() {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
@@ -144,14 +206,25 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         return 20;
     };
     if (!host::LoadSessionDeclaration("Dillen-Game/assembly/game.dsession", declaration, config, report)) return failed();
+    const bool directDelivery = mode == AssemblyCheck::ExileDelivery;
+    if (directDelivery) assembly_exile_pool::ConfigureDelivery(config);
     config.progress = [&](const std::string& phase) { std::cout << "ASSEMBLY_PHASE " << phase << " seconds=" << elapsed() << std::endl; };
     const auto prepared = host::StandaloneSession::Prepare(config, report);
     if (!prepared) return failed();
     host::StandaloneSession session;
     host::StandaloneStartOptions options;
-    options.nativeStateDate = parser::NativeStateDate{1936, 1, 1};
+    const bool verifyExile = mode == AssemblyCheck::Exile || directDelivery;
+    const bool expedition = mode == AssemblyCheck::Expedition;
+    const auto openingDate = verifyExile ? parser::NativeStateDate{1946, 5, 1}
+        : mode == AssemblyCheck::AirReturn ? parser::NativeStateDate{1944, 6, 22}
+        : expedition || mode == AssemblyCheck::AirSupply ? parser::NativeStateDate{1941, 12, 7}
+        : parser::NativeStateDate{1936, 1, 1};
+    options.nativeStateDate = openingDate;
     options.worldClock = config.worldClock;
-    if (options.worldClock) options.worldClock->initialDate = {1936, 1, 1, 0};
+    if (options.worldClock)
+    {
+        options.worldClock->initialDate = {openingDate.year, openingDate.month, openingDate.day, 0};
+    }
     options.eventRetention = runtime::WorldEventRetention::DispatchOnly;
     options.workerThreads = config.workerThreads;
     options.progress = config.progress;
@@ -195,9 +268,13 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         == presentation::GuiAssetCatalogStatus::Ok);
     presentation::LocalisationCsvCatalog localisation;
     checkedBinding("localisation", localisation.LoadDeclared(session.PresentationAssets(), "Dillen-Game", message));
-    const adapter::NativeInteractionBinding::Localize localize = [&](std::string_view key) {
+    const auto lookup = [&](std::string_view key) -> std::optional<std::string> {
         const auto* entry = localisation.Find(key);
-        return entry && entry->valid ? presentation::ExpandLocalisationNewlines(entry->text) : std::string(key);
+        if (!entry || !entry->valid) return {};
+        return presentation::ExpandLocalisationNewlines(entry->text);
+    };
+    const adapter::NativeInteractionBinding::Localize localize = [&](std::string_view key) {
+        return lookup(key).value_or(std::string(key));
     };
     for (const auto* key : {"EVTNAME1001", "EVTDESC1001", "introduction_chi_title", "introduction_chi_desc",
                             "FE_SELECT_NATION", "FE_HEAD_OF_STATE", "MICRO_ERROR_TITLE"})
@@ -214,11 +291,6 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         const std::string diagnostic = "internal-probe-diagnostic";
         for (const auto* source : {"start.status", "start.country_status", "desktop.status"})
             menu.Set(source, diagnostic);
-        const auto lookup = [&](std::string_view key) -> std::optional<std::string> {
-            const auto* entry = localisation.Find(key);
-            if (!entry || !entry->valid) return {};
-            return presentation::ExpandLocalisationNewlines(entry->text);
-        };
         text.Publish(menu, lookup);
         auto context = menu.MakeLayoutContext();
         context.localizeStaticText = true;
@@ -244,7 +316,7 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         if (asset.kind != "gui_interaction_binding") continue;
         auto [binding, inserted] = interactions.try_emplace(asset.canonicalName);
         if (!inserted) message = "duplicate interaction binding";
-        checkedBinding(asset.canonicalName.c_str(), inserted && binding->second.Bind(asset, session.NativeSources(), message));
+        checkedBinding(asset.canonicalName.c_str(), inserted && binding->second.Bind(asset, session.NativeSources(), session.Catalog(), message));
     }
     for (const auto* name : {assembly_interaction::Events, assembly_interaction::Decisions})
         if (!interactions.count(name)) { message = "missing interaction binding"; checkedBinding(name, false); }
@@ -301,7 +373,7 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         "dillen.assembly.research.queries", "dillen.assembly.research.leadership",
         "dillen.assembly.government.home_values", "dillen.assembly.government.country_values",
         "dillen.assembly.government.mobilization",
-        "dillen.assembly.government.cabinet", "dillen.assembly.government.parties",
+        "dillen.assembly.government.parties",
         "dillen.assembly.statistics.force_identity", "dillen.assembly.diplomacy.victory"};
     for (const auto& asset : session.PresentationAssets())
     {
@@ -311,6 +383,8 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
             if (asset.kind == "gui_query_binding") basicAssets.push_back(asset);
         }
         if (asset.canonicalName == "dillen.assembly.session.queries"
+            || asset.canonicalName == "dillen.assembly.government.cabinet"
+            || asset.canonicalName == "dillen.assembly.government.cabinet_views"
             || asset.canonicalName == "dillen.assembly.government.sovereignty"
             || asset.canonicalName == "dillen.assembly.session.clock"
             || asset.canonicalName == "dillen.assembly.session.selection"
@@ -325,6 +399,22 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
             || asset.canonicalName == "dillen.presentation.player_province.values")
             basicAssets.push_back(asset);
         if (asset.kind == "gui_query_binding") selectQueries(asset, designerQuery, designerAssets);
+        if (asset.canonicalName == "dillen.assembly.government.modifier_rows")
+            selectQueries(asset, [](const auto& query) {
+                return query.name == "gov.minister_modifier_fields" || query.name == "gov.cabinet_modifier_rows"
+                    || query.name == "gov.candidate_modifier_rows";
+            }, basicAssets);
+        if (asset.canonicalName == "dillen.assembly.government.list_views")
+        {
+            auto ministerLists = asset;
+            ministerLists.content.erase(std::remove_if(ministerLists.content.begin(), ministerLists.content.end(),
+                [](const auto& node) {
+                    return std::none_of(node.children.begin(), node.children.end(), [](const auto& property) {
+                        return property.key == "name" && property.value.rfind("gov.ministers.", 0) == 0;
+                    });
+                }), ministerLists.content.end());
+            provinceAssets.push_back(std::move(ministerLists));
+        }
         if (asset.canonicalName == "dillen.assembly.military.leaders") leaderAssets.push_back(asset);
         if (asset.canonicalName == "dillen.assembly.diplomacy.outliner_units")
             selectQueries(asset, [](const auto& query) {
@@ -348,7 +438,6 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
     if (bindOnly) return 0;
     if (!session.FinishInitialization(report)) return failed();
     std::cout << "ASSEMBLY_INITIALIZED seconds=" << elapsed() << std::endl;
-    if (!countriesOnly && !CheckAssemblyCombat(session, guiAssets, localisation)) return 51;
     const auto countryType = kernel::StableEntityTypeId("dillen.country");
     const auto identityType = kernel::StableComponentTypeId("dillen.country.identity");
     const auto tagSlot = session.Catalog().ResolveComponentFieldSlot(identityType, 1, "source_tag");
@@ -365,6 +454,44 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
             worldId = entity.first.value;
         }
     if (!worldId) return 24;
+    const auto componentField = [&](kernel::EntityId entity, const char* type, const char* field) -> const kernel::MechanismValue* {
+        const auto schema = kernel::StableComponentTypeId(type);
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(schema, 1, field);
+        const auto* component = session.Runtime().Query().Components().Find(entity, schema);
+        return slot && component && slot->value < component->values.size() ? &component->values[slot->value] : nullptr;
+    };
+    const auto supplyOpening = [&]() {
+        using Value = kernel::MechanismValue;
+        const auto worldField = [&](const char* name) { return componentField({worldId}, "dillen.supply.world", name); };
+        const auto* status = worldField("warmup_status");
+        const auto* receipt = worldField("warmup_receipt");
+        const auto* iteration = worldField("warmup_iteration");
+        if (!status || !receipt || !iteration) return false;
+        const auto* counts = std::get_if<Value::Object>(&receipt->data);
+        if (!counts || !counts->count("unresolved_count")) return false;
+        const auto unresolved = std::get<std::int64_t>(counts->at("unresolved_count").data);
+        std::cout << "ASSEMBLY_SUPPLY_OPENING " << std::get<std::string>(status->data)
+                  << " iterations=" << std::get<std::int64_t>(iteration->data) << " unresolved=" << unresolved << std::endl;
+        std::int64_t missing = 0;
+        for (const auto& entry : session.Runtime().Query().Entities().All())
+        {
+            if (entry.second.type != kernel::StableEntityTypeId("dillen.map.region")) continue;
+            const auto* sea = componentField(entry.first, "dillen.map.geography", "is_sea");
+            if (!sea) return false;
+            if (std::get<std::int64_t>(sea->data)) continue;
+            const auto* valid = componentField(entry.first, "dillen.supply.province", "distance_known");
+            if (!valid) return false;
+            if (std::get<bool>(valid->data)) continue;
+            const auto* source = componentField(entry.first, "dillen.map.geography", "source_id");
+            const auto* reason = componentField(entry.first, "dillen.supply.province", "status");
+            if (!source || !reason) return false;
+            if (++missing <= 12) std::cout << "ASSEMBLY_SUPPLY_MISSING province=" << std::get<std::int64_t>(source->data)
+                << " id=" << entry.first.value << " status=" << std::get<std::string>(reason->data) << std::endl;
+        }
+        return missing == unresolved;
+    };
+    if (!supplyOpening()) return 58;
+    if (mode == AssemblyCheck::Full && !CheckAssemblyCombat(session, guiAssets, localisation)) return 51;
     kernel::AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 5000000;
     auto commandPolicy = policy;
@@ -378,6 +505,9 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
     if (!activeSlot || !exileSlot) return 23;
     std::set<std::string> politicsVerified;
     std::size_t activeCount = 0;
+    std::size_t missingHistory = 0, missingOob = 0, noOobSelector = 0, skippedOob = 0;
+    std::size_t vacantPosts = 0, occupiedPosts = 0, replacements = 0;
+    std::size_t inactivePosts = 0, inactiveCabinets = 0;
     std::map<std::string, std::vector<std::string>> missingByField;
     std::size_t verified = 0;
     std::size_t validationFailures = 0;
@@ -393,15 +523,191 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
     }
     for (const auto& tag : commandSamples)
         if (!countriesToCheck.count(tag)) return 29;
+    try
+    {
+        assembly_conquest::CheckAmbiguousCalls(session);
+        assembly_minister_identity::CheckOpeningTerms({session.Runtime(), policy, commandPolicy}, countriesToCheck, openingDate);
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "ASSEMBLY_SOURCE_IDENTITY_FAILED " << error.what() << std::endl;
+        return 89;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::Models || expedition)
+    {
+        if (!assembly_start_technology::Check(session, countriesToCheck, worldId, policy, commandPolicy)) return 75;
+        if (expedition) return assembly_model::CheckExpedition1941(session, countriesToCheck, worldId, policy, commandPolicy) ? 0 : 76;
+        if (!assembly_model::Check(session, countriesToCheck, worldId, policy, commandPolicy)) return 73;
+        if (mode == AssemblyCheck::Models) return 0;
+    }
+    if (verifyExile)
+    {
+        try
+        {
+            const assembly_military_operations::Scenario state{session, countriesToCheck.at("SOV"), kernel::EntityId{worldId}, policy, commandPolicy};
+            assembly_exile_pool::CheckOpening(state, true);
+            if (directDelivery) assembly_exile_pool::CheckDelivery(state);
+            else state.Day(true);
+            return 0;
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "ASSEMBLY_EXILE_POOL_FAILED " << error.what() << std::endl;
+            return 59;
+        }
+    }
     std::vector<std::uint8_t> opening;
     if (!persistence::RuntimePersistenceService{}.Save(session.Runtime(), opening)) return 32;
-    if (!countriesOnly)
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::Services)
+    {
+        if (!assembly_battle_view::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 88;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::Patrol
+        || mode == AssemblyCheck::PlanPowers)
+    {
+        if (!assembly_airborne_commitment::Check(session.Runtime().Catalog())) return 86;
+        if (!assembly_paradrop_plan::Check(session.Runtime().Catalog())) return 90;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::PlanPowers)
+    {
+        const bool frontiers = assembly_plan_frontier::Check(session.Runtime().Catalog());
+        const bool armies = assembly_plan_armies::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool power = assembly_plan_power::Check(session, countriesToCheck, kernel::EntityId{worldId}, policy, commandPolicy);
+        const bool aircraft = assembly_plan_aircraft::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool commanders = assembly_ai_commander_pass::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool stances = assembly_ai_plan_stance::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool gather = assembly_ai_sealift_gather::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool balance = assembly_ai_theatre_balance::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool boarding = assembly_ai_sealift_board::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        if (!frontiers || !armies || !power || !aircraft) return 87;
+        if (!commanders) return 89;
+        if (!stances) return 91;
+        if (!gather || !boarding || !balance) return 92;
+        if (mode == AssemblyCheck::PlanPowers) return 0;
+    }
+    if (mode == AssemblyCheck::AirSupply)
+        return assembly_air_supply::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening) ? 0 : 80;
+    if (mode == AssemblyCheck::AirReturn)
+        return assembly_air_return::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening) ? 0 : 81;
+    if ((mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces)
+        && !assembly_air_return::CheckReturn(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 81;
+    if (mode == AssemblyCheck::AutoResources)
+        return assembly_auto_resources::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening) ? 0 : 72;
+    if (mode == AssemblyCheck::Income || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::Full)
+    {
+        const bool producedPassed = assembly_income::Check(session, countriesToCheck, kernel::EntityId{worldId}, policy, commandPolicy);
+        const bool incomePassed = assembly_convoy_income::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        if (!producedPassed) return 77;
+        if (!incomePassed) return 74;
+        if (mode == AssemblyCheck::Income) return 0;
+    }
+    if (mode == AssemblyCheck::Payment || mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces)
+    {
+        if (!assembly_order_payment::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 78;
+        if (mode == AssemblyCheck::Payment) return 0;
+    }
+    if (mode == AssemblyCheck::TradeChannel || mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces)
+    {
+        if (!assembly_trade_channel::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 79;
+        if (mode == AssemblyCheck::TradeChannel) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Victory)
+    {
+        const assembly_military_operations::Scenario leader{session, countriesToCheck.at("ENG"), kernel::EntityId{worldId}, policy, commandPolicy};
+        if (!assembly_victory::Check(leader, countriesToCheck.at("FRA"), opening)) return 60;
+        if (mode == AssemblyCheck::Victory) return 0;
+    }
+    const auto preparedExpressions = guiAssets.PrepareBindingConditions(session.PresentationAssets());
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Interfaces || mode == AssemblyCheck::Delegated)
+    {
+        if (!assembly_delegated::Check(session, countriesToCheck, worldId, guiAssets, localisation, commands,
+                policy, commandPolicy, opening, selectQueries, preparedExpressions)) return 82;
+        if (!assembly_delegated_services::Check(session, countriesToCheck, worldId, guiAssets, localisation, commands,
+                policy, commandPolicy, opening, selectQueries, preparedExpressions)) return 83;
+        if (mode == AssemblyCheck::Delegated) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Raid || mode == AssemblyCheck::Interfaces)
+    {
+        const bool raidPassed = assembly_raid::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        if (mode == AssemblyCheck::Raid) return raidPassed ? 0 : 61;
+        if (!raidPassed && !persistence::RuntimePersistenceService{}.Load(session.Runtime(), opening)) return 61;
+        const bool growthPassed = assembly_leader_growth::Check(session, countriesToCheck, worldId, policy, commandPolicy,
+            opening, guiAssets, localisation);
+        if (!growthPassed && !persistence::RuntimePersistenceService{}.Load(session.Runtime(), opening)) return 63;
+        const bool repaymentPassed = assembly_repayment::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool scoringPassed = assembly_scoring::Check(session.Runtime(), countriesToCheck, worldId, policy, commandPolicy);
+        const bool conditionsPassed = assembly_air_conditions::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool automationPassed = assembly_automation::Check(session, countriesToCheck, worldId, guiAssets, localisation,
+            commands, policy, commandPolicy, opening, selectQueries, preparedExpressions);
+        const bool rebuildPassed = assembly_theatre_rebuild::Check(session, countriesToCheck, {worldId}, policy, commandPolicy);
+        const bool identityPassed = assembly_minister_identity::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool economicPassed = assembly_economic_ai::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool eventPassed = assembly_ai_event::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool resourcesPassed = assembly_auto_resources::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        if (!raidPassed) return 61;
+        if (!growthPassed) return 63;
+        if (!repaymentPassed) return 64;
+        if (!scoringPassed) return 65;
+        if (!conditionsPassed) return 66;
+        if (!automationPassed) return 67;
+        if (!rebuildPassed) return 68;
+        if (!identityPassed) return 69;
+        if (!economicPassed) return 70;
+        if (!eventPassed) return 71;
+        if (!resourcesPassed) return 72;
+        if (mode == AssemblyCheck::Interfaces) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Settlement || mode == AssemblyCheck::ProvinceIntel)
+    {
+        if (!assembly_province_intel::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 83;
+        if (!assembly_intel_view::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 84;
+        if (mode == AssemblyCheck::ProvinceIntel) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Settlement || mode == AssemblyCheck::Patrol)
+    {
+        if (!assembly_patrol::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 85;
+        if (mode == AssemblyCheck::Patrol) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Settlement)
+    {
+        const bool successionPassed = assembly_rebel_succession::Check(session.Runtime(), worldId, commandPolicy, true);
+        const bool warPassed = assembly_scripted_war_cases::Check(session.Runtime(), worldId, commandPolicy);
+        const bool annexPassed = assembly_annex_cleanup::Check(session.Runtime(), countriesToCheck, worldId, policy, commandPolicy);
+        const bool exilePassed = assembly_exile::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool resistancePassed = assembly_resistance_intel::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool factionPassed = assembly_faction::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
+        const bool conquestPassed = assembly_conquest::Check(session, countriesToCheck, worldId, policy, commandPolicy,
+            interactions, localize);
+        if (!successionPassed || !warPassed || !annexPassed || !exilePassed || !resistancePassed || !factionPassed
+            || !conquestPassed) return 58;
+        if (mode == AssemblyCheck::Settlement) return 0;
+    }
+    if (mode == AssemblyCheck::Full || mode == AssemblyCheck::Services)
     {
         const bool servicePassed = assembly_service::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening);
         if (!assembly_diplomacy::Check(session, countriesToCheck, worldId, policy, commandPolicy, opening)) return 50;
         if (!servicePassed) return 52;
+        if (mode == AssemblyCheck::Services) return 0;
     }
-    const auto preparedExpressions = guiAssets.PrepareBindingConditions(session.PresentationAssets());
+    const auto checkOperations = [&]() {
+        return assembly_military_operations::Check(session, countriesToCheck, worldId, guiAssets, localisation, commands,
+            policy, commandPolicy, opening, selectQueries, preparedExpressions, mode == AssemblyCheck::FundedOperations);
+    };
+    if (mode == AssemblyCheck::MilitaryOperations || mode == AssemblyCheck::FundedOperations)
+        return checkOperations() ? 0 : 57;
+    const bool lobbyPassed = assembly_lobby_victory::Check(session, countriesToCheck, guiAssets, localisation, commands,
+        policy, commandPolicy, preparedExpressions);
+    const bool plansPassed = assembly_map_plan::Check(session, countriesToCheck, guiAssets, localisation, commands,
+        policy, commandPolicy, preparedExpressions);
+    const bool iconsPassed = assembly_map_plan_icons::Check(session, countriesToCheck, guiAssets, localisation, commands,
+        policy, commandPolicy, selectQueries, preparedExpressions);
+    const bool frontsPassed = assembly_theatre_fronts::Check(session, countriesToCheck, guiAssets, localisation, commands,
+        policy, commandPolicy, selectQueries, preparedExpressions);
+    const bool templatePassed = assembly_division_template::Check(session, countriesToCheck, guiAssets, localisation, commands,
+        policy, commandPolicy, opening, selectQueries, preparedExpressions);
+    if (!templatePassed && !persistence::RuntimePersistenceService{}.Load(session.Runtime(), opening)) return 55;
+    const bool operationsPassed = countriesOnly || checkOperations();
+    if (!operationsPassed && !persistence::RuntimePersistenceService{}.Load(session.Runtime(), opening)) return 57;
     for (const auto& [tag, country] : countriesToCheck)
     try
     {
@@ -433,12 +739,6 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         const std::map<std::string, runtime::QuerySubject> aliases{
             {"selected", {kernel::QuerySubjectKind::Entity, country.value}},
             {"government_country", {kernel::QuerySubjectKind::Entity, country.value}}};
-        const auto componentField = [&](kernel::EntityId entity, const char* type, const char* field) -> const kernel::MechanismValue* {
-            const auto schema = kernel::StableComponentTypeId(type);
-            const auto slot = session.Catalog().ResolveComponentFieldSlot(schema, 1, field);
-            const auto* component = session.Runtime().Query().Components().Find(entity, schema);
-            return slot && component && slot->value < component->values.size() ? &component->values[slot->value] : nullptr;
-        };
         data.Set("host.preview", true);
         data.Set("host.preview_date", std::string{"1936.1.1"});
         readings.Publish(session.Runtime().Query(), session.Catalog(), aliases, data, policy, {}, &session.StaticDefinitions());
@@ -447,6 +747,46 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         { std::cerr << "ASSEMBLY_SELECTION_FAILED " << tag << '\n'; ++validationFailures; }
         if (!*active)
         {
+            std::size_t occupied = 0;
+            for (const std::string post : {"head_of_state", "head_of_government", "foreign_minister", "armament_minister",
+                "minister_of_security", "minister_of_intelligence", "chief_of_staff", "chief_of_army", "chief_of_navy", "chief_of_air"})
+            {
+                const auto& links = session.Runtime().Query().Relations().Outgoing(
+                    kernel::StableRelationTypeId("dillen.country." + post), country);
+                if (links.size() > 1) return 54;
+                occupied += links.size();
+            }
+            if (occupied) ++inactiveCabinets;
+            inactivePosts += occupied;
+            if (tag == "ICL" || tag == "IND")
+            {
+                const auto* government = componentField(country, "dillen.country.government", "identifier");
+                if (!government || *government != kernel::MechanismValue("") || occupied != 10)
+                { std::cerr << "ASSEMBLY_INACTIVE_CABINET " << tag << " posts=" << occupied << '\n'; return 54; }
+            }
+            if (tag != "REB")
+            {
+                if (!session.Runtime().Query().Relations().Outgoing(
+                        kernel::StableRelationTypeId("dillen.country.force_node"), country).empty())
+                { std::cerr << "ASSEMBLY_INACTIVE_FORCE " << tag << '\n'; return 29; }
+                using Object = kernel::MechanismValue::Object;
+                const auto* history = componentField(country, "dillen.source.initialization", "history");
+                const auto* origins = history ? std::get_if<Object>(&history->data) : nullptr;
+                if (origins && origins->count("fields"))
+                {
+                    const auto& fields = std::get<Object>(origins->at("fields").data);
+                    if (const auto* selection = fields.get("oob"))
+                    {
+                        const auto& record = std::get<Object>(selection->data);
+                        if (!record.count("assembly_status") || record.at("assembly_status") != kernel::MechanismValue("ineligible_subject"))
+                        { std::cerr << "ASSEMBLY_INACTIVE_SELECTOR " << tag << '\n'; return 29; }
+                        const auto* empty = componentField(country, "dillen.country.officers", "empty_opening_verified");
+                        if (!empty || *empty != kernel::MechanismValue(true))
+                        { std::cerr << "ASSEMBLY_INACTIVE_ROSTER " << tag << '\n'; return 29; }
+                        ++skippedOob;
+                    }
+                }
+            }
             std::cout << "ASSEMBLY_COUNTRY " << tag << " inactive" << std::endl;
             continue;
         }
@@ -467,7 +807,8 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
             if (definition && definition->fields.count("picture"))
                 if (const auto* picture = std::get_if<std::string>(&definition->fields.at("picture").data)) expectedPicture = *picture;
         }
-        if (!governmentKey || governmentKey->empty()) missingByField["government"].push_back(tag);
+        if (!governmentKey) { std::cerr << "ASSEMBLY_GOVERNMENT_UNINITIALIZED " << tag << '\n'; return 29; }
+        if (governmentKey->empty()) missingByField["government"].push_back(tag);
         if (expectedHead.empty()) missingByField["head_of_state"].push_back(tag);
         if ((governmentKey && !governmentKey->empty() && data.ResolveText("start.government_key") != *governmentKey)
             || data.ResolveText("start.head_of_state") != expectedHead
@@ -535,6 +876,41 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         const auto* officerStatus = componentField(country, "dillen.country.officers", "status");
         const auto* sourceStatus = officerStatus ? std::get_if<std::string>(&officerStatus->data) : nullptr;
         if (!sourceStatus) return 29;
+        const auto* empty = componentField(country, "dillen.country.officers", "empty_opening_verified");
+        if (!empty || *empty != kernel::MechanismValue(*sourceStatus == "ready_missing_history" || *sourceStatus == "ready_missing_oob"))
+        { std::cerr << "ASSEMBLY_OPENING_ROSTER " << tag << '\n'; return 29; }
+        if (*sourceStatus == "ready_missing_history" || *sourceStatus == "ready_missing_oob")
+        {
+            const auto* historyField = componentField(country, "dillen.source.initialization", "history");
+            const auto* history = historyField ? std::get_if<kernel::MechanismValue::Object>(&historyField->data) : nullptr;
+            const bool absent = *sourceStatus == "ready_missing_history";
+            if (!history || (history->count("path") != 0) == absent || (absent && !governmentKey->empty()))
+            { std::cerr << "ASSEMBLY_OPENING_SOURCE_FAILED " << tag << '\n'; return 29; }
+            if (absent) ++missingHistory;
+            else
+            {
+                ++missingOob;
+                const auto* fields = history->get("fields");
+                const auto* records = fields ? std::get_if<kernel::MechanismValue::Object>(&fields->data) : nullptr;
+                if (!records || !records->count("oob")) ++noOobSelector;
+            }
+            const auto& relations = session.Runtime().Query().Relations();
+            const auto& nodes = relations.Outgoing(kernel::StableRelationTypeId("dillen.country.force_node"), country);
+            kernel::EntityId theatre{}, brigade{};
+            for (const auto link : nodes)
+            {
+                const auto member = relations.Find(link)->target;
+                const auto* key = componentField(member, "dillen.force.node", "key");
+                if (key && *key == kernel::MechanismValue(std::string{"startup_theatre"})) theatre = member;
+                if (key && *key == kernel::MechanismValue(std::string{"startup_theatre_brigade"})) brigade = member;
+            }
+            const auto& chain = relations.Outgoing(kernel::StableRelationTypeId("dillen.force.parent"), brigade);
+            if (!*exiled && (nodes.size() != 2 || !theatre.value || !brigade.value || chain.size() != 1
+                || relations.Find(chain.front())->target != theatre))
+            { std::cerr << "ASSEMBLY_OPENING_HQ_FAILED " << tag << " nodes=" << nodes.size() << '\n'; return 29; }
+        }
+        else if (*sourceStatus != "ready")
+        { std::cerr << "ASSEMBLY_OPENING_OOB_FAILED " << tag << ' ' << *sourceStatus << '\n'; return 29; }
         {
             const auto& relations = session.Runtime().Query().Relations();
             const auto owner = kernel::StableRelationTypeId("dillen.country.force_node");
@@ -714,7 +1090,9 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
             {
                 const auto* targets = data.FindList(rows);
                 if (!targets || row >= targets->items.size()) return false;
-                event.listName = "select_list";
+                event.listName = rows == "gov.ministers.candidates" ? "minister_list_select_new"
+                    : rows == "gov.ministers.first" ? "minister_list1"
+                    : rows == "gov.ministers.second" ? "minister_list2" : "select_list";
                 event.listDataBinding = event.listDataSource = rows;
                 event.hasListItemId = true;
                 event.listIndex = static_cast<int>(row);
@@ -737,6 +1115,79 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         };
         data.Set("app.panel", std::string{"politics"});
         data.Set("gov.page", std::string{"politics"});
+        const auto refreshCabinet = [&]() {
+            adapter::GuiQueryPublisher::BatchBudget budget(policy, {}, true);
+            readings.Publish(session.Runtime().Query(), session.Catalog(), aliases, data, budget, {}, &session.StaticDefinitions());
+            if (!budget.FirstFailure().empty())
+            { std::cerr << "ASSEMBLY_CABINET_LIMIT " << tag << ' ' << budget.FirstFailure() << '\n'; return false; }
+            for (const auto& [key, result] : readings.Results())
+                if (result.status == runtime::QueryEvaluationStatus::Fault || result.status == runtime::QueryEvaluationStatus::BudgetExceeded)
+                { std::cerr << "ASSEMBLY_CABINET_QUERY_FAILED " << tag << ' ' << key << ' ' << result.message << '\n'; return false; }
+            text.Publish(data, lookup);
+            if (!provinceLists.Publish(data, message))
+            { std::cerr << "ASSEMBLY_CABINET_LIST_FAILED " << tag << ' ' << message << '\n'; return false; }
+            return true;
+        };
+        if (!refreshCabinet()) return 54;
+        std::string replaceList, replacePost;
+        std::size_t replaceIndex = 0;
+        std::set<std::string> displayedPosts;
+        for (const char* list : {"gov.ministers.first", "gov.ministers.second"})
+        {
+            const auto* rows = data.FindList(list);
+            if (!rows || rows->size() != 5)
+            { std::cerr << "ASSEMBLY_CABINET_SIZE_FAILED " << tag << ' ' << list << '\n'; return 54; }
+            for (std::size_t index = 0; index < rows->size(); ++index)
+            {
+                const auto& item = rows->items[index];
+                const auto* key = std::get_if<std::string>(item.Find("gov.title_key"));
+                const auto* held = std::get_if<bool>(item.Find("gov.has_holder"));
+                const auto* name = std::get_if<std::string>(item.Find("gov.name"));
+                const auto* choices = std::get_if<std::int64_t>(item.Find("gov.replacements"));
+                if (!key || !held || !name || !choices || !displayedPosts.insert(*key).second)
+                { std::cerr << "ASSEMBLY_CABINET_ROW_FAILED " << tag << ' ' << list << ' ' << index << '\n'; return 54; }
+                const auto& links = session.Runtime().Query().Relations().Outgoing(
+                    kernel::StableRelationTypeId("dillen.country." + *key), country);
+                if (links.size() != (*held ? 1u : 0u) || (!*held && *name != "???")
+                    || (governmentKey->empty() && *choices != 0))
+                { std::cerr << "ASSEMBLY_CABINET_SOURCE_FAILED " << tag << ' ' << *key << '\n'; return 54; }
+                if (*held) ++occupiedPosts;
+                else ++vacantPosts;
+                if (replaceList.empty() && *choices > 0 && commandSamples.count(tag))
+                { replaceList = list; replaceIndex = index; replacePost = *key; }
+            }
+        }
+        if (!replaceList.empty())
+        {
+            if (!politicalAction("cabinet", "replace_minister", replaceList, replaceIndex)
+                || data.ResolveText("gov.choice_post") != replacePost || !refreshCabinet()) return 54;
+            const auto* choices = data.FindList("gov.ministers.candidates");
+            if (!choices || choices->empty())
+            { std::cerr << "ASSEMBLY_CABINET_NO_CHOICES " << tag << ' ' << replacePost << '\n'; return 54; }
+            const auto postType = kernel::StableRelationTypeId("dillen.country." + replacePost);
+            const auto& relations = session.Runtime().Query().Relations();
+            const auto& current = relations.Outgoing(postType, country);
+            const auto incumbent = current.empty() ? 0 : relations.Find(current.front())->target.value;
+            std::size_t chosen = choices->size();
+            for (std::size_t index = 0; index < choices->size(); ++index)
+            {
+                const auto& row = choices->items[index];
+                const auto* enabled = std::get_if<bool>(row.Find("gov.can_appoint"));
+                if (!enabled || *enabled == (incumbent == row.id)) return 54;
+                if (!*enabled && !politicalAction("choose_minister", "replace_minister", "gov.ministers.candidates", index, false)) return 54;
+                if (*enabled && chosen == choices->size()) chosen = index;
+            }
+            if (chosen == choices->size()) return 54;
+            const auto expected = choices->items[chosen].id;
+            if (!politicalAction("choose_minister", "replace_minister", "gov.ministers.candidates", chosen)
+                || data.ResolveText("gov.popup") != "none") return 54;
+            const auto& after = session.Runtime().Query().Relations();
+            const auto& appointed = after.Outgoing(postType, country);
+            if (appointed.size() != 1 || after.Find(appointed.front())->target.value != expected) return 54;
+            ++replacements;
+            std::cout << "ASSEMBLY_CABINET_COMMITTED " << tag << ' ' << replacePost << std::endl;
+            if (!persistence::RuntimePersistenceService{}.Load(session.Runtime(), opening) || !refreshCabinet()) return 35;
+        }
         if ((!canMobilize && !politicalAction("mobilize", "mobilize", {}, 0, false))
             || (!canDemobilize && !politicalAction("demobilize", "demobilize", {}, 0, false))
             || (!releaseRows && !politicalAction("choose_release", "create_puppet", {}, 0, false))
@@ -888,7 +1339,7 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
                               << " infantry=" << infantry << " officers=" << (rosterStatus ? *rosterStatus : "missing") << " heads="
                               << relations.Outgoing(kernel::StableRelationTypeId("dillen.country.head_of_state"), recipient).size()
                               << std::endl;
-                    if (infantry && rosterStatus && *rosterStatus == "ready" && raised != industrialSites) return 49;
+                    if (infantry && (!rosterStatus || rosterStatus->find("ready") != 0 || raised != industrialSites)) return 49;
                     if (!liberateRows && !politicsVerified.count("liberate"))
                     {
                         const auto& seats = relations.Outgoing(capitals, recipient);
@@ -1007,6 +1458,12 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         const auto submitStarted = elapsed();
         assembly_interaction::ReloadCheck interactionRestored;
         assembly_interaction::Check check{session.Runtime(), policy, data, subjects, guiAssets.Interpreter(), conditions, localize, text};
+        if (tag == "SOV")
+        {
+            if (!assembly_interaction::CheckEventOptions(check, interactions, commandPolicy, message))
+            { std::cerr << "ASSEMBLY_EVENT_OPTIONS_FAILED " << tag << ": " << message << '\n'; ++validationFailures; }
+            else std::cout << "ASSEMBLY_EVENT_OPTIONS scope=ok last_row=ok pending_reload=ok mismatch=blocked" << std::endl;
+        }
         for (const auto& name : publishedInteractions)
             if (!check.Published(name, interactions.at(name), tag, interactionRestored, message))
             { std::cerr << "ASSEMBLY_INTERACTION_FAILED " << tag << ' ' << name << ": " << message << '\n'; ++validationFailures; }
@@ -1030,6 +1487,18 @@ inline int CheckAssemblySession(bool bindOnly = false, bool countriesOnly = fals
         std::cerr << "ASSEMBLY_COUNTRY_FAILED " << tag << ": " << error.what() << std::endl;
         return 53;
     }
+    std::cout << "ASSEMBLY_OPENING_DEFAULTS missing_history=" << missingHistory << " missing_oob=" << missingOob
+              << " missing_file=" << missingOob - noOobSelector << " no_selector=" << noOobSelector
+              << " excluded_by_ownership=" << skippedOob
+              << " inactive_cabinets=" << inactiveCabinets << " inactive_posts=" << inactivePosts
+        << " occupied=" << occupiedPosts << " vacant=" << vacantPosts << " changes=" << replacements << std::endl;
+    if (occupiedPosts + vacantPosts != 10 * activeCount || !replacements) return 54;
+    if (!lobbyPassed) return 62;
+    if (!plansPassed) return 56;
+    if (!iconsPassed) return 59;
+    if (!frontsPassed) return 60;
+    if (!templatePassed) return 55;
+    if (!operationsPassed) return 57;
     std::cout << "ASSEMBLY_COVERAGE registered=" << countriesToCheck.size() << " active=" << activeCount
         << " inactive=" << countriesToCheck.size() - activeCount << " command_samples=" << verified << std::endl;
     for (const auto& [key, missing] : missingByField)

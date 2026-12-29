@@ -79,6 +79,27 @@ struct Scenario
                 + " -> " + std::to_string(second.value));
     }
 
+    bool PendingDirection(Entity entity) const
+    {
+        constexpr auto window = "dillen.diplomacy.dispatch_window";
+        const auto& standing = std::get<Value::Object>(Field(entity, window, "standing").data);
+        const auto held = standing.count("pending_sender") + standing.count("pending_receiver");
+        if (!held) return false;
+        Require(held == 1 && standing.size() == 1
+            && Field(entity, window, "verified_units") == Value(std::int64_t{-1})
+            && Field(entity, window, "enroute_until") == Value(std::int64_t{-1})
+            && Field(world, "dillen.ai.session", "initialized") == Value(false), "active or ambiguous reserved direction");
+        const auto component = kernel::StableComponentTypeId(window);
+        for (const auto* name : {"sender", "receiver"})
+        {
+            const auto slot = engine.Catalog().ResolveComponentFieldSlot(component, 1, name);
+            const auto* value = slot ? engine.Query().Components().FindField(entity, component, *slot) : nullptr;
+            Require(slot && (!value || std::holds_alternative<std::monostate>(value->data)),
+                "reserved dispatch slot already has a party");
+        }
+        return true;
+    }
+
     Value::Object Standing(Entity sender, Entity receiver) const
     {
         const auto type = kernel::StableEntityTypeId("dillen.diplomacy.dispatch_pair");
@@ -89,7 +110,7 @@ struct Scenario
         bool found = false;
         for (const auto& [entity, record] : engine.Query().Entities().All())
         {
-            if (record.type != type || Field(entity, component, "sender") != from
+            if (record.type != type || PendingDirection(entity) || Field(entity, component, "sender") != from
                 || Field(entity, component, "receiver") != to) continue;
             Require(!found, "ambiguous directed standing");
             result = std::get<Value::Object>(Field(entity, component, "standing").data);
@@ -195,6 +216,70 @@ struct Scenario
         directed(germany, italy, 200.0);
         directed(soviets, china, 100.0);
         return conflict;
+    }
+
+    void ManifestAccess() const
+    {
+        const auto actor = countries.at("CHC"), first = countries.at("CJC"), second = countries.at("CHN");
+        const auto* access = "dillen.diplomacy.military_access";
+        const auto* node = "dillen.force.node";
+        const auto link = kernel::StableRelationTypeId(access);
+        const auto reinforcements = [&]() {
+            Apply("dillen.events::390024", actor, {countries.at("CHI"), actor, world}, "$index:0");
+        };
+        Pair(actor, first, access, false, false);
+        Pair(actor, second, access, false, false);
+        reinforcements();
+        const auto rules = kernel::StableStaticDefinitionId(kernel::StableStaticDefinitionTypeId("dillen.supply.rules"), "dillen.supply.native");
+        const auto slot = engine.Catalog().ResolveStaticDefinitionFieldSlot(rules, "minimum_unit_supplies");
+        const auto* minimum = slot ? engine.Catalog().FindStaticDefinitionValue(rules, *slot) : nullptr;
+        Require(minimum && *minimum == Value(0.05), "missing minimum unit supply rule");
+        Entity manifest{};
+        std::size_t regiments = 0;
+        const auto& relations = engine.Query().Relations();
+        for (const auto edge : relations.Outgoing(kernel::StableRelationTypeId("dillen.country.force_node"), actor))
+        {
+            const auto part = relations.Find(edge)->target;
+            const auto& path = std::get<std::string>(Field(part, node, "key").data);
+            if (path.find("chc_14.txt:assembly_node_") == std::string::npos) continue;
+            const auto& kind = Field(part, node, "kind");
+            if (kind == Value("manifest")) manifest = part;
+            if (kind != Value("regiment")) continue;
+            const auto& inputs = std::get<Value::Object>(Field(part, "dillen.supply.unit", "inputs").data);
+            Require(inputs.at("base_supplies") == *minimum && inputs.at("base_fuel") == Value(0.0)
+                && inputs.at("max_strength") == Value(20.0), "event OOB lost supply attributes before first settlement");
+            ++regiments;
+        }
+        Require(manifest.value != 0 && regiments == 6, "390024 did not assemble CHC_14");
+        auto values = std::get<Value::Object>(Field(manifest, node, "values").data);
+        Require(!values.count("access_applied"), "manifest without access marked as processed");
+        values["access_by_tag"] = Value(Value::Object{{"CJC", Value(true)}, {"CHN", Value(false)}});
+        kernel::WorldTransaction setup;
+        TradeField(setup, manifest, node, "values", Value(std::move(values)));
+        setup.commands.push_back(kernel::WorldCommand::AddRelation(link, actor, second));
+        Require(static_cast<bool>(engine.ApplyImmediate(setup, engine.Query().Tick())), "pending access manifest");
+        Reload(Checkpoint());
+        reinforcements();
+        Pair(actor, first, access, true, false);
+        Pair(actor, second, access, false, false);
+        const auto& history = std::get<Value::Object>(Field(actor, "dillen.source.initialization", "history").data);
+        const auto& receipts = std::get<Value::Object>(history.at("military_access").data);
+        for (const char* tag : {"CJC", "CHN"})
+        {
+            const auto& row = std::get<Value::Object>(receipts.at(tag).data);
+            Require(row.at("source") == Value(Reference(manifest)) && row.at("holder") == Value(Reference(actor))
+                && row.at("grantor") == Value(Reference(countries.at(tag))) && row.at("value") == Value(countries.at(tag) == first),
+                "runtime manifest lost access provenance");
+        }
+        kernel::WorldTransaction revoke;
+        const auto& current = engine.Query().Relations();
+        for (const auto edge : current.Outgoing(link, actor))
+            if (current.Find(edge)->target == first) revoke.commands.push_back(kernel::WorldCommand::RemoveRelation(edge));
+        Require(static_cast<bool>(engine.ApplyImmediate(revoke, engine.Query().Tick())), "revoke imported access");
+        Reload(Checkpoint());
+        reinforcements();
+        Pair(actor, first, access, false, false);
+        std::cout << "ASSEMBLY_RUNTIME_ACCESS event=390024 manifest=CHC_14 fixture=grant,revoke reload=ok stale=ignored" << std::endl;
     }
 
     void Prepare(std::initializer_list<const char*> alliancePartners, const char* player = "SOV", double neutrality = 20.0) const
@@ -1272,6 +1357,8 @@ inline bool Check(host::StandaloneSession& session, const Countries& countries, 
         Require(primaryAims.size() == 3 && primaryAims.at("axis") == 15 && primaryAims.at("allies") == 15
             && primaryAims.at("comintern") == 15 && provinces && areas && targets, "victory aim selection lost native targets");
         const auto conflict = scenario.History();
+        scenario.ManifestAccess();
+        scenario.Reload(opening);
         scenario.Prepare({"GER", "ITA"});
         const auto observer = countries.at("GER"), target = countries.at("ITA");
         const auto strategy = "dillen.diplomacy.offer_ai::strategy_pair";

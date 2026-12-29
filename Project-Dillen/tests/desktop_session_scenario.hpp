@@ -30,6 +30,7 @@
 #include "file_catalog.hpp"
 #include "fixed_point.hpp"
 #include "gui_data.hpp"
+#include "initialization_test_setting.hpp"
 #include "native_interaction_panel.hpp"
 #include "native_source_layout.hpp"
 #include "package_content_digest.hpp"
@@ -75,6 +76,12 @@ inline void CheckDesktopProfile(const fs::path& sessionFile)
 {
     using Asset = presentation_contract::PresentationAsset;
     Asset view;
+    const std::map<std::string, std::string> routes{{"secondary_action", "plain"}, {"secondary_group_action", "batch"},
+        {"secondary_ctrl_action", "alt"}, {"secondary_shift_action", "extend"}};
+    const auto route = [&](bool group, std::uint32_t flags) { return routes.at(map_native::SecondaryActionKey(routes, group, flags)); };
+    Require(route(false, 0) == "plain" && route(false, DILLEN_POINTER_SHIFT) == "extend"
+        && route(true, DILLEN_POINTER_SHIFT) == "batch" && route(false, DILLEN_POINTER_MODIFIERS) == "alt"
+        && route(true, DILLEN_POINTER_CONTROL) == "alt", "secondary map action modifier precedence");
     view.kind = "desktop_view";
     view.canonicalName = "probe.desktop";
     view.properties = {{"title", "Probe"}, {"width", "640"}, {"height", "480"},
@@ -476,7 +483,7 @@ inline void CheckProvinceAnswers(const host::StandaloneSession& session, const k
     adapter::NativeInteractionPanel panel;
     std::string message;
     Require(asset != assets.end(), "missing province event binding");
-    const bool bound = binding.Bind(*asset, session.NativeSources(), message);
+    const bool bound = binding.Bind(*asset, session.NativeSources(), session.Catalog(), message);
     Require(bound, "province event binding: " + message);
     runtime::PendingContextCall current;
     transfer(player);
@@ -742,40 +749,35 @@ inline void CheckEventActions(host::StandaloneSession& session, Choose&& choose)
     send(false, "on_coup_success");
     answer("dillen.events::5057", recipient);
     Require(government(recipient) == government(opponent), "coup effect did not resolve FROM");
-    const auto& relations = engine.Query().Relations();
-    const auto& owned = relations.Outgoing(kernel::StableRelationTypeId("dillen.country.owns_region"), {player.value});
-    Require(!owned.empty(), "missing controlled test subject for mixed event");
-    province.value = relations.Find(*owned.begin())->target.value;
-    const auto site = std::to_string(std::get<std::int64_t>(read(province, "dillen.map.geography", "source_id").data));
-    const auto& titles = relations.Incoming(kernel::StableRelationTypeId("dillen.country.owns_region"), {province.value});
-    Require(titles.size() == 1, "encirclement fixture needs a unique owner");
-    const auto holder = relations.Find(*titles.begin())->source;
-    const Ref owner{kernel::MechanismReferenceKind::Entity, recipient.type, holder.value};
-    const auto wars = [&] {
-        return engine.Query().Relations().Incoming(kernel::StableRelationTypeId("dillen.war.attacker"), holder).size();
-    };
-    const auto initialWars = wars();
     send(true, "on_encirclement", true);
-    const auto* national = "dillen.events::6501.occurrence.2";
-    const auto open = find(national);
-    Require(find("dillen.events::6501").empty() && open.size() == 1, "action did not pick the last declaration across subject types");
-    const auto& roles = open.front().arguments.roles;
-    const auto& schema = catalog.FindContextProgram(open.front().program)->entries.front().transaction.effects.subject.roles;
-    Require(roles.size() == schema.size(), "incomplete encirclement roles");
-    for (std::size_t index = 0; index < schema.size(); ++index)
-    {
-        const auto& name = schema[index].schema.name;
-        if (name == "action_province")
-            Require(roles[index] && roles[index]->size() == 1 && roles[index]->front().value == province.value, "lost action province");
-        if (name == "action_recipient" || name == "action_source")
-            Require(!roles[index] || roles[index]->empty(), "invented active country for province-only action");
-    }
-    Require(open.front().arguments.subject && open.front().arguments.subject->id == owner.value
-        && owner.value == player.value, "mixed event lost its answering country");
-    choose("6501.occurrence.2", tag(owner), "", site);
-    Require(find(national).empty(), "mixed event choice did not consume the addressed call");
-    Require(wars() == initialWars, "province-only decision declared war for the answering owner");
-    std::cout << "desktop session: actions guard, duplicate, recipient, fire_once and FROM passed" << std::endl;
+    Require(find("dillen.events::6501").empty() && find("dillen.events::65012").empty(),
+        "encirclement outside Warsaw selected a siege or a national settlement");
+    province = entity("dillen.map.region", "dillen.map.region_1928");
+    const auto owns = kernel::StableRelationTypeId("dillen.country.owns_region");
+    const auto transfer = [&](Ref target) {
+        const auto& relations = engine.Query().Relations();
+        const auto& titles = relations.Incoming(owns, {province.value});
+        Require(titles.size() == 1, "Warsaw needs a unique owner");
+        const auto owner = relations.Find(titles.front())->source;
+        if (owner.value != target.value)
+        {
+            const kernel::WorldTransaction change{{
+                kernel::WorldCommand::RemoveRelation(titles.front()),
+                kernel::WorldCommand::AddRelation(owns, {target.value}, {province.value})}};
+            Require(static_cast<bool>(engine.ApplyImmediate(change, engine.Query().Tick())), "Warsaw ownership fixture rejected");
+        }
+        return Ref{kernel::MechanismReferenceKind::Entity, target.type, owner.value};
+    };
+    const auto owner = transfer(player);
+    send(true, "on_encirclement", true);
+    const auto open = find("dillen.events::6501");
+    Require(open.size() == 1 && open.front().arguments.subject && open.front().arguments.subject->id == province.value
+        && find("dillen.events::65012").empty(), "on_encirclement must select the Warsaw province event");
+    choose("6501", tag(player), "", "1928");
+    Require(find("dillen.events::6501").empty() && !rewarded(player, "warszawa_siege"),
+        "province-only event was not consumed or invented an acting country");
+    transfer(owner);
+    std::cout << "desktop session: actions guard, siege, recipient, fire_once and FROM passed" << std::endl;
 }
 
 inline void CheckUnknownWindow()
@@ -817,6 +819,8 @@ inline void CheckUnknownWindow()
     std::string message;
     try
     {
+        const InitializationTestSetting fixtureMode{"DILLEN_INITIALIZATION_MODE"};
+        Require(fixtureMode.Set("memory"), "cannot isolate invalid desktop fixture");
         host::DeclaredSession declared;
         map_native::GuiSession candidate;
         OpenSession(declared, candidate, fixture / "invalid.dsession", root);
@@ -1154,6 +1158,188 @@ private:
         return milliseconds / 1000.0;
     }
 
+    void CheckOfficerSources(const std::string& phase)
+    {
+        if (!SmokeOption("DILLEN_SMOKE_OFFICER_SOURCES")) return;
+        using Value = kernel::MechanismValue;
+        const auto& session = *declared_.Session();
+        const auto& query = session.Runtime().Query();
+        const auto countryType = kernel::StableEntityTypeId("dillen.country");
+        const auto nodeType = kernel::StableEntityTypeId("dillen.force.node");
+        const auto component = kernel::StableComponentTypeId("dillen.country.officers");
+        const auto parent = kernel::StableRelationTypeId("dillen.force.parent");
+        const auto& relations = query.Relations();
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(component, 1, "sources");
+        Require(slot.has_value(), "officer sources unavailable");
+        std::size_t count = 0;
+        for (const auto& [country, entity] : query.Entities().All())
+        {
+            if (entity.type != countryType) continue;
+            const auto* sources = query.Components().FindField(country, component, *slot);
+            if (!sources) continue;
+            std::set<std::uint64_t> counted;
+            for (const auto& row : std::get<Value::List>(sources->data))
+            {
+                ++count;
+                const auto& item = std::get<Value::Object>(row.data);
+                for (const auto* key : {"part", "formation"})
+                {
+                    const auto id = std::get<kernel::MechanismReference>(item.at(key).data).value;
+                    const auto* current = query.Entities().Find({id});
+                    if (!current || current->type != nodeType)
+                        throw std::runtime_error("dangling officer source " + phase + " tick=" + std::to_string(Tick())
+                            + " owner=" + std::to_string(country.value) + " " + key + "=" + std::to_string(id)
+                            + " last=" + officerKeys_[id]);
+                    if (!officerKeys_.count(id))
+                        officerKeys_.emplace(id, MilitaryState<std::string>(id, "dillen.force.node", "key"));
+                }
+                const auto part = std::get<kernel::MechanismReference>(item.at("part").data).value;
+                const auto formation = std::get<kernel::MechanismReference>(item.at("formation").data).value;
+                const auto& parents = relations.Outgoing(parent, {part});
+                if (!counted.insert(part).second || parents.size() != 1
+                    || relations.Find(parents.front())->target.value != formation)
+                    throw std::runtime_error("duplicate or misassigned officer source " + phase
+                        + " tick=" + std::to_string(Tick()) + " owner=" + std::to_string(country.value)
+                        + " part=" + officerKeys_[part] + " formation=" + officerKeys_[formation]);
+            }
+        }
+        Require(count > 0, "missing officer roster on full world");
+        std::cout << "desktop session: officer sources=" << count << " phase=" << phase << " tick=" << Tick() << std::endl;
+    }
+
+    void CheckSupplyReceipts() const
+    {
+        if (!SmokeOption("DILLEN_SMOKE_SUPPLY_RECEIPTS")) return;
+        using Object = kernel::MechanismValue::Object;
+        const auto& catalog = declared_.Session()->Catalog();
+        const auto rules = kernel::StableStaticDefinitionId(kernel::StableStaticDefinitionTypeId("dillen.supply.rules"), "dillen.supply.native");
+        const auto slot = catalog.ResolveStaticDefinitionFieldSlot(rules, "minimum_unit_supplies");
+        const auto* minimum = slot ? catalog.FindStaticDefinitionValue(rules, *slot) : nullptr;
+        Require(minimum && std::get<double>(minimum->data) > 0.0, "missing minimum unit supply rule");
+        const auto floor = std::get<double>(minimum->data);
+        const auto world = kernel::StableEntityId(kernel::StableEntityDefinitionId(
+            kernel::StableEntityTypeId("dillen.world.state"), "dillen.world.initial_state"));
+        const auto field = [&](const char* name) {
+            return MilitaryState<std::int64_t>(world.value, "dillen.supply.world", name);
+        };
+        const auto day = field("last_network_day");
+        Require(MilitaryState<bool>(world.value, "dillen.supply.world", "warmup_completed")
+            && day == field("warmup_day") + static_cast<std::int64_t>(Tick() / 24)
+            && !field("unit_gaps") && !field("province_gaps"),
+            "incomplete daily supply settlement: units=" + std::to_string(field("unit_gaps"))
+                + " provinces=" + std::to_string(field("province_gaps")));
+        const auto nodeType = kernel::StableEntityTypeId("dillen.force.node");
+        const auto& query = declared_.Session()->Runtime().Query();
+        const auto reference = [](const Object& record, const char* key) {
+            return std::get<kernel::MechanismReference>(record.at(key).data).value;
+        };
+        const auto raw = [](const Object& record, const char* key) {
+            return std::get<std::int64_t>(record.at(key).data);
+        };
+        struct Payment
+        {
+            std::int64_t charged = 0;
+            std::int64_t paid = 0;
+            std::int64_t received = 0;
+        };
+        std::map<std::uint64_t, std::map<std::string, Payment>> payments;
+        std::size_t carriers = 0, borrowed = 0, rebels = 0, occupied = 0;
+        for (const auto& [entity, record] : query.Entities().All())
+        {
+            if (record.type != nodeType) continue;
+            const auto& inputs = MilitaryState<Object>(entity.value, "dillen.supply.unit", "inputs");
+            const auto carrier = MilitaryState<bool>(entity.value, "dillen.supply.unit", "carrier");
+            if (const auto* base = inputs.get("base_supplies"))
+            {
+                Require(std::get<double>(base->data) >= floor, "below minimum base supplies: " + std::to_string(entity.value));
+                if (MilitaryState<bool>(entity.value, "dillen.supply.unit", "demand_known"))
+                {
+                    const auto& demand = MilitaryState<Object>(entity.value, "dillen.supply.unit", "demand");
+                    Require(std::get<double>(demand.at("supplies").data) >= floor
+                        && std::get<double>(demand.at("fuel").data) >= 0.0,
+                        "invalid unit supply demand: " + std::to_string(entity.value));
+                }
+            }
+            const auto* receipt = inputs.get("draw_receipt");
+            Require(carrier == (receipt != nullptr), "carrier/receipt mismatch: " + std::to_string(entity.value));
+            if (!receipt) continue;
+            const auto& goods = std::get<Object>(receipt->data);
+            const auto& draw = std::get<Object>(inputs.at("draw").data);
+            const auto owner = reference(draw, "owner");
+            Require(MilitaryState<bool>(entity.value, "dillen.supply.unit", "settled")
+                && MilitaryState<std::int64_t>(entity.value, "dillen.supply.unit", "demand_day") == day,
+                "unsettled or stale supply receipt: " + std::to_string(entity.value));
+            if (inputs.get("figures_rebel"))
+            {
+                ++rebels;
+                Require(!inputs.get("draw_country") && !inputs.get("figures_country")
+                    && owner == reference(inputs, "figures_rebel") && !std::get<bool>(draw.at("pays").data),
+                    "rebel drew from a national treasury: " + std::to_string(entity.value));
+                continue;
+            }
+            ++carriers;
+            const auto figures = reference(inputs, "figures_country");
+            const auto commander = reference(draw, "commander");
+            Require(owner == figures && owner == reference(inputs, "draw_country"),
+                "daily draw did not use the figures owner: " + std::to_string(entity.value));
+            const auto& values = MilitaryState<Object>(entity.value, "dillen.force.node", "values");
+            if (const auto* tag = values.get("expeditionary_owner"))
+                Require(MilitaryState<std::string>(figures, "dillen.country.identity", "source_tag")
+                    == std::get<std::string>(tag->data), "expeditionary modifiers taken from the wrong country");
+            if (commander != owner) ++borrowed;
+            if (!std::get<bool>(draw.at("authorized").data))
+            {
+                Require(!goods.get("supplies") && !goods.get("fuel"), "unauthorized supply receipt");
+                continue;
+            }
+            const bool pays = std::get<bool>(draw.at("pays").data);
+            Require(!draw.get("occupied_stockpile") || !draw.get("stockpile_country"), "ambiguous draw pool");
+            bool requested = false;
+            for (const char* good : {"supplies", "fuel"})
+            {
+                const auto& line = std::get<Object>(goods.at(good).data);
+                const auto asked = raw(line, "asked_raw");
+                const auto charged = raw(line, "charged_raw");
+                const auto paid = raw(line, "paid_raw");
+                const auto received = raw(line, "traded_for_raw");
+                const bool billable = pays && asked > 0;
+                requested = requested || billable;
+                Require(billable || (!charged && !paid && !received), "nonpaying supply draw posted a trade");
+                Require(!draw.get("stockpile_absent") || (!paid && !received), "absent supply pool transferred goods");
+                Require(received == (draw.get("depot_holder") ? paid : 0), "unbalanced allied supply payment");
+                payments[owner][good].charged += charged;
+                payments[owner][good].paid += paid;
+                if (billable && draw.get("depot_holder") && !draw.get("stockpile_absent"))
+                {
+                    const auto recipient = reference(draw, "depot_holder");
+                    Require(line.get("demand_holder") && recipient == reference(line, "demand_holder")
+                        && raw(line, "unit_demand_raw") == received, "wrong allied supply recipient");
+                    payments[recipient][good].received += received;
+                }
+            }
+            if (requested && draw.get("occupied_stockpile")) ++occupied;
+        }
+        for (const auto& [country, goods] : payments)
+        {
+            const auto& inputs = MilitaryState<Object>(country, "dillen.country.supply", "inputs");
+            const auto& counts = std::get<Object>(inputs.at("daily_counts").data);
+            Require(raw(counts, "day") == day, "stale supply payment ledger");
+            for (const auto& [good, expected] : goods)
+            {
+                const auto booked = [&counts, &raw, item = good.c_str()](const char* key) {
+                    return raw(std::get<Object>(counts.at(key).data), item);
+                };
+                Require(booked("paid_raw") == expected.paid
+                    && booked("traded_away_raw") - booked("traded_away_sans_allied_supply_raw") == expected.charged
+                    && booked("traded_for_raw") - booked("traded_for_sans_allied_supply_raw") == expected.received,
+                    "supply payment mismatch: " + std::to_string(country) + "/" + good);
+            }
+        }
+        Require(carriers && (!SmokeOption("DILLEN_SMOKE_MANUAL_RISE") || borrowed), "no supply receipt sample");
+        std::cout << "desktop session: supply day=" << day << " carriers=" << carriers
+                  << " borrowed=" << borrowed << " rebels=" << rebels << " occupied=" << occupied << std::endl;
+    }
+
     void ResolveScheduledChoices()
     {
         const auto tick = Tick();
@@ -1174,6 +1360,7 @@ private:
                     || declared_.Session()->Runtime().Query().Revision() > revision);
             });
             Require(Tick() == tick && Flag("host.paused") == paused, "event changed the clock state");
+            CheckOfficerSources("event:" + identity);
             std::cout << "desktop session: chose scheduled " << identity << " tick=" << tick << std::endl;
         }
     }
@@ -1312,6 +1499,7 @@ private:
         Click(pause);
         Until("clock unpaused", [&] { return Flag("host.paused", false) && Flag("app.paused", false); });
         stage_ = "advance the declared clock from " + day;
+        CheckOfficerSources("before-clock");
         Frame(interval / 2);
         Require(Tick() == initial, "clock advanced before the first full interval");
         for (unsigned hour = 1; hour <= 24; ++hour)
@@ -1402,6 +1590,7 @@ private:
                     Frame();
                 }
             }
+            CheckOfficerSources("hour");
             if (hour == 24)
             {
                 const auto daily = kernel::StableAlgorithmId("dillen.world.daily_update");
@@ -1409,6 +1598,7 @@ private:
                     [&](const auto& entry) { return entry.algorithm == daily; });
                 Require(result != report.invocations.end(), "calendar advanced without a daily update");
                 Require(static_cast<bool>(*result), "daily update failed: " + result->message);
+                CheckSupplyReceipts();
             }
             if ((!battleWatches_.empty() || airEncounter_ || seaEncounter_ || landing_) && hour == 24 && Flag("event.open"))
             {
@@ -1523,6 +1713,27 @@ private:
     {
         const auto* decisions = Data().FindList("player.decisions.rows");
         Require(decisions && !decisions->empty(), "opening diplomacy has no decision");
+        const auto findDecision = [](const auto& rows, std::string_view identity) {
+            return std::find_if(rows.items.begin(), rows.items.end(), [&](const auto& item) {
+                const auto* key = std::get_if<std::string>(item.Find("identity"));
+                return key && *key == identity;
+            });
+        };
+        for (const auto& item : decisions->items)
+        {
+            const auto* potential = item.Find("visible");
+            Require(potential && presentation::gui::GuiDataValueToBool(*potential),
+                "diplomacy published a row outside its potential");
+        }
+        const auto early = findDecision(*decisions, "NanChang_war_JiangXi_Commist");
+        Require(findDecision(*decisions, "China_CivilWar3") == decisions->items.end(),
+            "civil-war stage offered before its global flag");
+        if (SecondBookmark())
+            Require(early == decisions->items.end(), "expired pre-1935 decision still shown");
+        else
+            Require(early != decisions->items.end() && early->Find("eligible")
+                && !presentation::gui::GuiDataValueToBool(*early->Find("eligible")),
+                "expected visible decision with unmet allow: NanChang_war_JiangXi_Commist");
         const auto visible = std::find_if(decisions->items.begin(), decisions->items.end(), [](const auto& row) {
             const auto* value = row.Find("visible");
             return value && presentation::gui::GuiDataValueToBool(*value);
@@ -1532,17 +1743,13 @@ private:
         Require(identity && !identity->empty(), "decision has no stable identity");
         const auto decision = *identity;
         const auto rowIndex = static_cast<int>(visible - decisions->items.begin());
-        const auto* eligible = visible->Find("eligible");
-        Require(eligible != nullptr, "decision lacks eligibility");
-        const bool canAgree = presentation::gui::GuiDataValueToBool(*eligible);
         const auto title = visible->text;
         const auto beforeManpower = Text("player.manpower");
         const Control dismiss{"DecisionPreview", "EventOptionButton", "decision_preview_controls", 0};
-        for (const auto* widget : {"name", "info_icon", "select_button"})
+        for (const auto* widget : {"name", "info_icon"})
         {
-            if (canAgree && std::string_view(widget) == "select_button") continue;
             std::cout << "desktop session: inspecting decision=" << decision << " control=" << widget
-                      << " row=" << rowIndex << " eligible=" << canAgree << std::endl;
+                      << " row=" << rowIndex << std::endl;
             Click({"country_diplomacy", widget, "decisions_listbox", rowIndex});
             Until("inspect decision " + decision, [&] {
                 return !Busy() && Flag("decisions.preview.open") && Text("decisions.preview.title") == title
@@ -1780,6 +1987,9 @@ private:
             "opening decision did not publish its actual event fields and effects");
         Click(acknowledge);
         Until("acknowledge decision event", [&] { return !Busy() && !Flag("event.open") && !Visible(acknowledge); });
+        const auto* refreshed = Data().FindList("player.decisions.rows");
+        Require(refreshed && findDecision(*refreshed, introduction) == refreshed->items.end(),
+            "spent introduction remained visible in the open decision directory");
         std::cout << "desktop session: decision " << introduction << " event=" << eventId << " picture=" << picture
                   << " manpower=" << Text("player.manpower") << std::endl;
     }
@@ -2063,7 +2273,6 @@ private:
                           << " MP=" << Text("division.cost_mp") << " time=" << Text("division.cost_time")
                           << " available=" << Text("division.cost.available_mp") << std::endl;
                 const bool enough = Data().EvaluateCondition("division.cost.available_mp >= division.cost.total_mp");
-                const auto days = Data().ResolveNumber("division.cost.duration");
                 Click({"division_designer", "accept"});
                 if (!enough)
                 {
@@ -2080,7 +2289,16 @@ private:
                 if (SecondBookmark() && SmokeOption("DILLEN_SMOKE_DEPLOY"))
                 {
                     deliveryOrder_ = orders.begin()->first;
-                    deliveryDays_ = days;
+                    const auto* rows = Data().FindList("build_queue");
+                    const auto pending = std::find_if(rows->items.begin(), rows->items.end(),
+                        [&](const auto& row) { return row.id == deliveryOrder_; });
+                    Require(pending != rows->items.end(), "new division not in the published queue");
+                    if (pending != rows->items.begin())
+                        Click({"country_production", "max_prio", "build_queue", static_cast<int>(pending - rows->items.begin())});
+                    Until("prioritize designed division", [&] {
+                        const auto* queue = Data().FindList("build_queue");
+                        return !Busy() && queue && !queue->empty() && queue->items.front().id == deliveryOrder_;
+                    });
                 }
                 std::cout << "desktop session: division order=" << orders.begin()->first << " kind=" << orders.begin()->second << std::endl;
             }
@@ -2265,7 +2483,7 @@ private:
         using Value = kernel::MechanismValue;
         auto& world = *declared_.Session();
         const auto* player = gui_.Model().PublishedValue("session.player");
-        Require(player && deliveryDays_ > 1, "missing player or duration for delivery");
+        Require(player != nullptr, "missing player for delivery");
         const kernel::EntityId actor{std::get<kernel::MechanismReference>(player->data).value};
         const auto projects = kernel::StableComponentTypeId("dillen.country.projects");
         const auto slot = world.Catalog().ResolveComponentFieldSlot(projects, 1, "production");
@@ -2273,19 +2491,19 @@ private:
         auto& runtime = world.Runtime();
         const auto* lines = runtime.Query().Components().FindField(actor, projects, *slot);
         Require(lines != nullptr, "no production queue");
-        const auto& queue = std::get<Value::List>(lines->data);
-        const auto current = std::find_if(queue.begin(), queue.end(), [&](const Value& entry) {
-            const auto& row = std::get<Value::Object>(entry.data);
-            return std::get<std::int64_t>(row.at("id").data) == static_cast<std::int64_t>(deliveryOrder_);
-        });
-        Require(current != queue.end(), "division order vanished");
-        Value::List ordered;
-        ordered.push_back(*current);
-        for (auto entry = queue.begin(); entry != queue.end(); ++entry)
-            if (entry != current) ordered.push_back(*entry);
-        auto& fields = std::get<Value::Object>(ordered[0].data);
+        auto ordered = std::get<Value::List>(lines->data);
+        Require(!ordered.empty(), "division order vanished");
+        auto& fields = std::get<Value::Object>(ordered.front().data);
+        Require(std::get<std::int64_t>(fields.at("id").data) == static_cast<std::int64_t>(deliveryOrder_),
+                "production did not preserve the prioritized division");
         Require(std::get<Value::List>(fields.at("parts").data).size() == 2, "wrong division design");
-        fields["progress"] = Value(deliveryDays_ - 0.001);
+        const auto duration = std::get<double>(fields.at("duration").data);
+        const auto progress = std::get<double>(fields.at("progress").data);
+        std::cout << "desktop session: funded division=" << deliveryOrder_ << " tick=" << Tick()
+                  << " progress=" << progress << " duration=" << duration << std::endl;
+        Require(duration > progress && progress > 0.0, "division received no industrial investment");
+        if (progress >= duration - 0.001) return;
+        fields["progress"] = Value(duration - 0.001);
         kernel::WorldTransaction nearCompletion;
         nearCompletion.commands.push_back(kernel::WorldCommand::SetComponentField(actor, projects, *slot, Value(std::move(ordered))));
         Require(static_cast<bool>(runtime.ApplyImmediate(nearCompletion, Tick())), "could not prepare near-completion case");
@@ -2296,8 +2514,26 @@ private:
     void CheckDelivery()
     {
         stage_ = "place completed division from the desktop queue";
+        using Value = kernel::MechanismValue;
+        const auto* player = gui_.Model().PublishedValue("session.player");
+        Require(player != nullptr, "missing deployment country");
+        const auto actor = std::get<kernel::MechanismReference>(player->data).value;
+        const auto& completed = MilitaryState<Value::List>(actor, "dillen.country.projects", "completed");
+        const auto project = Value(static_cast<std::int64_t>(deliveryOrder_));
+        const auto ready = std::find_if(completed.begin(), completed.end(), [&](const Value& entry) {
+            const auto& fields = std::get<Value::Object>(entry.data);
+            return fields.count("project_id") && fields.at("project_id") == project;
+        });
+        Require(ready != completed.end(), "production did not finish the funded division");
+        const auto& row = std::get<Value::Object>(ready->data);
+        Require(row.at("kind") == Value("military") && row.at("state") == Value("ready_military")
+                && row.at("id") != project, "completed order is not a new deployable unit");
+        const auto* placements = Data().FindList("production.placement.entries");
+        Require(placements && placements->size() == 1 && Data().ResolveNumber("production.placement.count") == 1
+                && Value(static_cast<std::int64_t>(placements->items.front().id)) == row.at("id"),
+                "deployment list did not publish the completed division");
         const auto* roster = Data().FindList("military.roster");
-        Require(roster && Data().ResolveNumber("production.placement.count") == 1, "missing completed division");
+        Require(roster != nullptr, "missing roster before deployment");
         const auto before = roster->size();
         Click({"building_deploy_alert", "button_viewdeploy"});
         Click({"sidebar_deploy", "select", "deployment_queue", 0});
@@ -2359,6 +2595,20 @@ private:
         const auto* value = row.Find(key);
         Require(value != nullptr, "missing " + std::string(key) + " on military row " + std::to_string(row.id));
         return presentation::gui::GuiDataValueToText(*value);
+    }
+
+    void CheckPathStyle(const std::string& formation, std::string_view expected) const
+    {
+        std::size_t steps = 0;
+        for (const auto& row : MilitaryRows("military.paths").items)
+        {
+            if (MilitaryField(row, "unit_id") != formation) continue;
+            const auto style = MilitaryField(row, "style");
+            Require(style == expected, "path style " + style + " instead of " + std::string(expected) + " for " + formation);
+            ++steps;
+        }
+        Require(steps > 0, "missing path for moving formation " + formation);
+        std::cout << "desktop session: path style=" << expected << " steps=" << steps << std::endl;
     }
 
     void ChooseOrder(std::string_view window, const std::string& kind)
@@ -2579,11 +2829,14 @@ private:
             Require(Text(key) == "0", name + " wrong left-arrow step");
             Click(track);
             verify("track midpoint");
-            Require(Text(key) == "0" && Text("air.orders.drag_delta") == "0", name + " track press jumped without a drag");
+            const auto middle = Data().ResolveNumber(key);
+            Require(middle >= 480 && middle <= 520 && Text(key) == Text(taken),
+                name + " track press did not centre its slider: " + Text(key));
+            endpoint(false);
             DragSlider(track, track, 28);
             verify("track drag");
-            Require(Data().ResolveNumber(key) > 0 && Data().ResolveNumber(key) < 1000
-                && Text(key) == Text("air.orders.draft.track"), name + " track did not follow its drag delta");
+            Require(Data().ResolveNumber(key) > middle && Data().ResolveNumber(key) < 1000
+                && Text(key) == Text(taken), name + " track did not drag from its pressed value");
             endpoint(true);
             endpoint(false);
             if (name != "range") DragSlider(thumb, track);
@@ -3106,7 +3359,8 @@ private:
 
     void IssueBorderOrder()
     {
-        for (const auto& [source, target] : {std::pair{5653u, 5623u}, std::pair{5622u, 5640u}})
+        for (const auto& [source, target] : {std::pair{5653u, 5623u}, std::pair{5622u, 5640u},
+            std::pair{7514u, 7511u}, std::pair{7493u, 5661u}, std::pair{7517u, 5681u}})
         {
             if (SmokeOption("DILLEN_SMOKE_SUPPORT") && source != 5622) continue;
             BattleWatch land{FormationAt("division", source), target, false};
@@ -3136,6 +3390,7 @@ private:
             if (SmokeOption("DILLEN_SMOKE_WAIT")) PrepareLandCooldown(land.unit, now + 3);
             const auto& route = MilitaryState<kernel::MechanismValue::List>(land.unit, "dillen.force.movement", "route");
             Require(route.size() == 1, "B02 expected a direct border crossing");
+        CheckPathStyle(std::to_string(land.unit), "1");
             const auto& leg = std::get<kernel::MechanismValue::Object>(route.front().data);
             const auto destination = std::get<kernel::MechanismReference>(leg.at("province").data).value;
             const auto distance = std::get<double>(leg.at("length").data);
@@ -3151,7 +3406,7 @@ private:
             battleWatches_.push_back(land);
             return;
         }
-        throw std::runtime_error("B02 neither historical border pair has an enabled tactical move");
+        throw std::runtime_error("B02 no historical border pair has an enabled tactical move");
     }
 
     void CheckBattleOrders(bool bombingOnly)
@@ -3842,11 +4097,13 @@ private:
             for (const auto& entry : lines)
             {
                 const auto text = scene.MilitaryField(entry, "message");
+                const auto province = scene.MilitaryField(entry, "province");
                 const auto published = std::count_if(journal.begin(), journal.end(), [&](const auto& line) {
-                    return scene.MilitaryField(line, "text").find(text) != std::string::npos;
+                    return scene.MilitaryField(line, "text").find(text) != std::string::npos
+                        && scene.MilitaryField(line, "target") == province;
                 });
                 const auto expected = std::count_if(lines.begin(), lines.end(), [&](const auto& line) {
-                    return scene.MilitaryField(line, "message") == text;
+                    return scene.MilitaryField(line, "message") == text && scene.MilitaryField(line, "province") == province;
                 });
                 Require(published == expected, "repeated or dropped journal report");
             }
@@ -4138,7 +4395,25 @@ private:
                 scene.Click({"province_view", "close_button"});
                 scene.Until("close underground", [&] { return !scene.Busy() && scene.Flag("province.open", false)
                     && scene.Flag("province.covert_open", false) && scene.Text("province.cooperation.source_id") == "0"; });
-                if (SmokeOption("DILLEN_SMOKE_MANUAL_RISE")) RaiseFromExile();
+                if (SmokeOption("DILLEN_SMOKE_MANUAL_RISE"))
+                {
+                    const auto& reports = scene.MilitaryRows("map.resistance").items;
+                    Require(!reports.empty(), "no report to locate");
+                    const auto province = scene.MilitaryField(reports.back(), "province");
+                    const auto& journal = scene.MilitaryRows("map.log_entries").items;
+                    const auto line = std::find_if(journal.begin(), journal.end(), [&](const auto& row) {
+                        return row.Find("target") && scene.MilitaryField(row, "target") == province;
+                    });
+                    Require(line != journal.end() && scene.Text("map.focus_source_id") != province, "missing or already focused report");
+                    const auto revision = engine.Query().Revision();
+                    scene.Click({"menubar", "messagelogbutton", "messagelog", static_cast<int>(line - journal.begin())});
+                    scene.Until("journal report map position", [&] {
+                        return !scene.Busy() && scene.Text("map.focus_source_id") == province;
+                    });
+                    Require(engine.Query().Revision() == revision, "journal navigation changed the world");
+                    std::cout << "desktop session: report map target=" << province << " unchanged=yes" << std::endl;
+                    RaiseFromExile();
+                }
                 return;
             }
             throw std::runtime_error("unexercised network expansion after 12 manual clicks");
@@ -4256,6 +4531,7 @@ private:
         bool verified = false;
         bool leaving = false;
         bool comparedStances = false;
+        bool patrolLocated = false;
         Entities embarked;
         std::uint64_t earliestExit = 0;
         std::int64_t firstHour = -1;
@@ -4359,9 +4635,50 @@ private:
                       << " patrol sea=" << source << std::endl;
         }
 
+        void LocatePatrol()
+        {
+            const auto* track = scene.Data().FindStableListItem("map.patrol_tracks", player.unit.value);
+            if (!track) return;
+            const auto enemy = Reference(opponent.unit);
+            const auto key = std::to_string(static_cast<unsigned>(enemy.kind)) + ":"
+                + std::to_string(enemy.type) + ":" + std::to_string(enemy.value);
+            const auto province = std::to_string(source);
+            const auto message = MilitaryField(*track, "patrol_message");
+            Require(source && MilitaryField(*track, "province") == province
+                && MilitaryField(*track, "recipient") == scene.Text("session.player_tag")
+                && MilitaryField(*track, "target_key") == key, "B04 wrong patrol contact");
+            for (const auto field : {"our_fleet", "other_fleet", "patrol_place"})
+            {
+                const auto token = MilitaryField(*track, field);
+                Require(!token.empty() && message.find(token) != std::string::npos
+                    && message.find('$') == std::string::npos, "B04 incomplete patrol message: " + message);
+            }
+            const auto& journal = scene.MilitaryRows("map.log_entries").items;
+            int index = -1;
+            for (std::size_t row = 0; row < journal.size(); ++row)
+            {
+                const auto& line = journal[row];
+                if (!line.Find("target") || MilitaryField(line, "target") != province
+                    || MilitaryField(line, "text").find(message) == std::string::npos) continue;
+                Require(index < 0, "B04 duplicate patrol log entry");
+                index = static_cast<int>(row);
+            }
+            Require(index >= 0 && scene.Text("map.focus_source_id") != province, "B04 missing or already focused patrol log");
+            const auto revision = engine.Query().Revision();
+            scene.Click({"menubar", "messagelogbutton", "messagelog", index});
+            scene.Until("B04 patrol log map position", [&] {
+                return !scene.Busy() && scene.Text("map.focus_source_id") == province;
+            });
+            Require(engine.Query().Revision() == revision, "B04 patrol navigation changed the world");
+            patrolLocated = true;
+            std::cout << "desktop session: B04 patrol log tick=" << scene.Tick() << " row=" << index
+                      << " target=" << province << " unchanged=yes" << std::endl;
+        }
+
         void Inspect()
         {
             scene.stage_ = "B04 contact tick=" + std::to_string(scene.Tick());
+            if (SmokeOption("DILLEN_SMOKE_PATROL_LOG") && !patrolLocated) LocatePatrol();
             const auto battles = Links(player.unit, member, true);
             if (leaving)
             {
@@ -4925,9 +5242,11 @@ private:
             && !Visible({"naval_unit_order", "hour_up"}), "non-naval schedule leaked into naval orders");
     }
 
-    void CheckNavalMove(std::uint64_t fleet, std::uint32_t sea, std::uint64_t actor, bool patrol) const
+    void CheckNavalMove(std::uint64_t fleet, std::uint32_t sea, std::uint64_t actor,
+        std::optional<std::uint32_t> patrolCentre = std::nullopt) const
     {
         const auto target = std::to_string(sea);
+        const bool patrol = patrolCentre.has_value();
         Require(!Flag("military.tactical.open") && !Visible({"naval_unit_order", "accept"})
             && Text("military.selected") == std::to_string(fleet) && Text("military.detail.order") == "moving"
             && Text("military.detail.mission") == "naval_move" && Text("military.destination") == target
@@ -4949,14 +5268,31 @@ private:
         constexpr auto mission = "dillen.force.sea_air_mission";
         Require(MilitaryState<bool>(fleet, mission, "enabled") == patrol, "wrong naval mission state at " + target);
         if (patrol)
+        {
+            const auto centre = MilitaryState<kernel::MechanismReference>(fleet, mission, "outbound").value;
             Require(Text("military.detail.mission_mode") == "naval_patrol"
                 && MilitaryState<std::string>(fleet, mission, "mode") == "naval_patrol"
                 && MilitaryState<std::string>(fleet, mission, "phase") == "cruise"
                 && MilitaryState<kernel::MechanismReference>(fleet, mission, "issuer").value == actor
-                && MilitaryState<kernel::MechanismReference>(fleet, mission, "outbound").value == destination
+                && MilitaryState<std::int64_t>(centre, "dillen.map.geography", "source_id") == *patrolCentre
                 && MilitaryState<std::int64_t>(fleet, mission, "stance") == 2
                 && MilitaryState<std::int64_t>(fleet, mission, "priority") == 1,
                 "patrol lost its issuer, target, stance or priority at " + target);
+            if (*patrolCentre == sea) Require(centre == destination, "patrol did not approach its ordered centre");
+            else
+            {
+                const auto& station = MilitaryState<kernel::MechanismValue::Object>(fleet, mission, "station");
+                const auto& relations = declared_.Session()->Runtime().Query().Relations();
+                const auto adjacent = [&](const char* key) {
+                    const auto type = kernel::StableRelationTypeId(key);
+                    return relations.Find(kernel::StableRelationId(type, {centre}, {destination}))
+                        || relations.Find(kernel::StableRelationId(type, {destination}, {centre}));
+                };
+                Require(station.at("cursor") == kernel::MechanismValue(std::int64_t{1})
+                    && (adjacent("dillen.map.borders") || adjacent("dillen.map.connection")),
+                    "nearby patrol did not enter the first sector of its ordered round");
+            }
+        }
         std::cout << "desktop session: " << Text("session.player_tag") << " fleet=" << fleet << (patrol ? " patrol" : " direct move")
                   << " sea=" << sea << " legs=" << route.size() << " tick=" << Tick() << std::endl;
     }
@@ -5008,8 +5344,7 @@ private:
         if (!enabled("secondary_when")) return false;
         Require(!enabled("secondary_retarget_when"), "fleet routed to air retarget action");
         gui_.SetSelectedSource(sea);
-        gui_.Action(bindings.at(control ? (group ? "secondary_ctrl_group_action" : "secondary_ctrl_action")
-                                        : (group ? "secondary_group_action" : "secondary_action")));
+        gui_.Action(bindings.at(map_native::SecondaryActionKey(bindings, group, control ? DILLEN_POINTER_CONTROL : 0u)));
         Frame();
         Require(gui_.SelectedSource() == sea && Text("province.selected_source_id") == std::to_string(sea),
                 "wrong selected sea " + Text("province.selected_source_id"));
@@ -5039,6 +5374,7 @@ private:
             return fleet;
         };
         const auto submarines = selectFleet(1572, {{"submarine", 2}});
+        CheckSubunitDetails(std::to_string(submarines));
         if (SmokeOption("DILLEN_SMOKE_WEATHER_FLEET"))
         {
             WeatherMode(true);
@@ -5066,7 +5402,19 @@ private:
             WeatherMode(false);
         }
         Require(FleetRightClick(10518, false), "Kiel direct move blocked");
-        CheckNavalMove(submarines, 10518, actor, false);
+        CheckNavalMove(submarines, 10518, actor);
+        Require(FleetRightClick(1527, false), "friendly port click blocked");
+        const auto& transfer = MilitaryState<kernel::MechanismValue::List>(submarines, "dillen.force.movement", "route");
+        Require(!Flag("military.tactical.open") && !Visible({"naval_unit_order", "accept"})
+            && MilitaryState<std::string>(submarines, "dillen.force.transport", "mission") == "naval_rebase"
+            && MilitaryState<std::string>(submarines, "dillen.force.movement", "status") == "moving"
+            && !transfer.empty(), "port click did not replace sea move with rebase: " + Text("military.detail.mission"));
+        const auto& last = std::get<kernel::MechanismValue::Object>(transfer.back().data);
+        const auto destination = std::get<kernel::MechanismReference>(last.at("province").data);
+        Require(MilitaryState<std::int64_t>(destination.value, "dillen.map.geography", "source_id") == 1527
+            && MilitaryState<kernel::MechanismReference>(submarines, "dillen.force.transport", "destination") == destination,
+            "fleet was sent to an outlet instead of the selected port");
+        std::cout << "desktop session: GER 1572 -> sea -> port 1527 direct naval_rebase legs=" << transfer.size() << std::endl;
         Click({"single_unitpanel", "remove_unit_from_selection_button"});
 
         const auto baltic = selectFleet(1527, {{"battlecruiser", 2}, {"destroyer", 3}});
@@ -5098,7 +5446,7 @@ private:
         ChooseOrder("naval_unit_order", "naval_patrol");
         CheckNavalDraft(baltic, 10514, "naval_patrol", 2, 1);
         Click({"naval_unit_order", "accept"});
-        CheckNavalMove(baltic, 10514, actor, true);
+        CheckNavalMove(baltic, 10513, actor, 10514);
         Click({"single_unitpanel", "remove_unit_from_selection_button"});
         openingTick_.reset();
     }
@@ -5173,6 +5521,20 @@ private:
         {
             Require(probe.Links(cargo, carried).empty() && probe.Links(cargo, site) == beach
                     && probe.State<std::string>(cargo, mission, "reason") == "ashore", "cargo missing at Nagoya");
+            const auto& goods = probe.State<Value::Object>(cargo, "dillen.supply.unit", "carried");
+            Require(!probe.State<bool>(cargo, "dillen.force.transport", "arrival_pending")
+                    && probe.Links(cargo, "dillen.force.arrival_carrier").empty()
+                    && probe.State<std::string>(cargo, "dillen.supply.unit", "arrival_status") == "settled_port_delivery"
+                    && goods.get("discharged") && goods.get("supplies") && goods.get("fuel"),
+                    "landing did not settle both supply transfers: " + std::to_string(cargo.value)
+                        + " status=" + probe.State<std::string>(cargo, "dillen.supply.unit", "arrival_status")
+                        + " demand=" + std::to_string(probe.State<bool>(cargo, "dillen.supply.unit", "demand_known"))
+                        + " pending=" + std::to_string(probe.State<bool>(cargo, "dillen.force.transport", "arrival_pending"))
+                        + " discharge=" + std::to_string(goods.get("discharged") != nullptr));
+            const auto& discharged = std::get<Value::Object>(goods.at("discharged").data);
+            for (const auto* resource : {"supplies", "fuel"})
+                Require(std::get<double>(discharged.at(resource).data) >= 0.0 && std::get<double>(goods.at(resource).data) >= 0.0,
+                    "negative transfer at landing: " + std::to_string(cargo.value) + " " + resource);
             for (const auto part : probe.Links(cargo, "dillen.force.parent", true))
                 if (probe.State<std::string>(part, "dillen.force.node", "kind") == "regiment")
                     Require(probe.State<std::string>(part, movement, "status") != "embarked"
@@ -5241,6 +5603,8 @@ private:
         const auto checkAshore = [&](Entity unit, Entity fleet) {
             Require(status(unit) == "idle" && probe.Links(unit, carried).empty()
                 && probe.Links(unit, "dillen.force.location") == Entities{port}
+                && !probe.State<bool>(unit, transport, "arrival_pending")
+                && probe.Links(unit, "dillen.force.arrival_carrier").empty()
                 && !probe.Allows("dillen.force.transport::disembark", probe.Arguments(unit, {actor, fleet}))
                 && read(fleet, "used") == 0, "unload left a passenger or capacity debt: unit=" + std::to_string(unit.value)
                 + " " + status(unit) + " aboard=" + std::to_string(probe.Links(unit, carried).size())
@@ -5344,7 +5708,8 @@ private:
             for (const auto fleet : fleets)
             {
                 SelectOrderMarkers({fleet});
-                CheckNavalMove(fleet, 11773, actor, patrol);
+                if (patrol) CheckNavalMove(fleet, 11728, actor, 11773);
+                else CheckNavalMove(fleet, 11773, actor);
                 if (!patrol)
                 {
                     Click({"single_unitpanel", "cancel_order_button"});
@@ -5885,6 +6250,14 @@ private:
             if (std::to_string(tree->items[index].id) == division) selected = static_cast<int>(index);
         Require(selected >= 0 && Visible({"oobbrowser", "drag_button", "military.oob.tree", selected}),
                 "command tree did not reveal the selected formation");
+        Click({"oobbrowser", "split_button"});
+        Click({"oobbrowser", "match_views_button"});
+        Require(Flag("military.oob.split") && Visible({"oobbrowser", "drag_button", "military.oob.peer", selected})
+                && Visible({"oobbrowser", "drag_button", "military.oob.tree", selected}),
+                "split command tree clipped one of the selected formation rows to the other window");
+        Click({"oobbrowser", "drag_button", "military.oob.peer", selected});
+        Require(Text("military.selected") == division, "split command tree selected a different formation");
+        Click({"oobbrowser", "split_button"});
         Click({"single_unitpanel", "oob_button"});
         Click({"single_unitpanel", "leader_photo"});
         const auto* roster = Data().FindList("leaderlist");
@@ -5947,6 +6320,7 @@ private:
         }
         Require(!air.empty(), "missing opening air unit");
         select(air);
+        CheckSubunitDetails(air);
         const bool commitAir = SmokeOption("DILLEN_SMOKE_AIR_COMMIT");
         const auto initialPlan = commitAir
             ? MilitaryState<kernel::MechanismValue::Object>(std::stoull(air), "dillen.force.sea_air_mission", "air_plan")
@@ -6047,6 +6421,72 @@ private:
         std::cout << "desktop session: air controls and cancel passed" << std::endl;
     }
 
+    void CheckSubunitDetails(const std::string& formation)
+    {
+        const auto count = MilitaryRows("military.brigades").size();
+        Require(count > 0, "missing native subunit rows");
+        for (std::size_t index = 0; index < std::min<std::size_t>(count, 2); ++index)
+        {
+            const auto& item = MilitaryRows("military.brigades").items.at(index);
+            const auto selected = std::to_string(item.id);
+            const auto tip = MilitaryField(item, "readiness_text");
+            const auto kit = MilitaryField(item, "equipment");
+            const auto title = MilitaryField(item, "card_title");
+            const auto level = MilitaryField(item, "model_level");
+            const auto kind = MilitaryField(item, "kind");
+            Require(!level.empty() && level.find_first_not_of("IVXLCDM") == std::string::npos
+                && Visible({"single_unitpanel", "subunit_level", "military.brigades", static_cast<int>(index)})
+                && Visible({"single_unitpanel", "counter_size", "military.brigades", static_cast<int>(index)}),
+                "subunit level or echelon graphic missing for " + kind + " " + selected);
+            Require(!title.empty() && !kit.empty() && tip.find(kit) != std::string::npos
+                && MilitaryField(item, "echelon") != "0", "subunit identity or equipment missing for " + selected);
+            for (const auto* key : {"strength_line", "org_line", "exp_line"})
+            {
+                const auto line = MilitaryField(item, key);
+                Require(!line.empty() && tip.find(line) != std::string::npos, "incomplete readiness: " + std::string(key));
+            }
+            const Control row{"single_unitpanel", "select", "military.brigades", static_cast<int>(index)};
+            Hover(row);
+            Until("subunit equipment tooltip", [&] { return gui_.Frontend().TooltipText() == tip; });
+            Click(row);
+            Until("brigade view and statistics", [&] {
+                return !Busy() && Text("military.card.selected") == selected && Visible({"brigade_view", "close"});
+            });
+            const auto& details = MilitaryRows("military.card.rows").items;
+            Require(Text("military.selected") == formation && Text("military.card.name") == title
+                && Text("military.card.tip") == tip && !Text("military.card.label").empty() && !details.empty(),
+                "native subunit popup mismatched the inspected row");
+            Require(Visible({"brigade_view", "label", "military.card.rows", 0}),
+                "new subunit card inherited an old scroll position");
+            std::size_t statistics = 0, models = 0;
+            for (const auto& detail : details)
+            {
+                Require(MilitaryField(detail, "unit") == selected, "subunit detail leaked from another row");
+                if (detail.Find("technology")) ++models;
+                else if (detail.Find("reading")) ++statistics;
+            }
+            Require(statistics > 0 && models > 0, "subunit card missing statistics or technology");
+            std::cout << "desktop session: brigade_view kind=" << kind << " level=" << level << " unit=" << selected << " statistics=" << statistics
+                      << " equipment=" << models << " tooltip=" << tip.size() << std::endl;
+            if (index == 0 && details.size() > 25)
+            {
+                int pixelX = 0, pixelY = 0;
+                Require(gui_.Frontend().Locate("brigade_view", "label", "military.card.rows", 1, pixelX, pixelY),
+                    "no visible brigade statistics");
+                Require(Visible({"brigade_view", "listboxSliderButton"}), "missing native subunit scrollbar");
+                std::uint32_t consumed = 0;
+                gui_.Pointer(pixelX, pixelY, 0, -4, consumed);
+                Frame();
+                Require(consumed && !Visible({"brigade_view", "label", "military.card.rows", 0}),
+                    "subunit details did not scroll: consumed=" + std::to_string(consumed)
+                    + " at " + std::to_string(pixelX) + "," + std::to_string(pixelY));
+            }
+            Click({"brigade_view", "close"});
+            Require(!Visible({"brigade_view", "close"}) && Visible(row) && Text("military.selected") == formation
+                && Text("military.card.selected") == "0", "subunit close lost selection");
+        }
+    }
+
     void CheckFormationOrders()
     {
         stage_ = "open formation and verify command chain";
@@ -6124,6 +6564,7 @@ private:
             CheckCommandAggression(headquarters, division);
             CheckLandSchedule(std::stoull(division));
         }
+        CheckSubunitDetails(division);
         stage_ = "move selected formation and stop";
         gui_.SetSelectedSource(5539);
         gui_.Action("military.move");
@@ -6132,6 +6573,7 @@ private:
         std::cout << "desktop session: order=" << Text("military.detail.order") << " waypoints="
                   << (route ? route->size() : 0) << " speed=" << Text("military.detail.speed") << std::endl;
         Require(Text("military.detail.order") == "moving" && route && !route->empty(), "formation order did not produce a route");
+        CheckPathStyle(division, "0");
         Click({"single_unitpanel", "cancel_order_button"});
         Require(Text("military.detail.order") != "moving", "stop did not clear the movement order");
         Click({"single_unitpanel", "remove_unit_from_selection_button"});
@@ -6496,6 +6938,206 @@ private:
                   << " filters, periods, 14 empty chart tooltips and reopen verified" << std::endl;
     }
 
+    void CheckProductionNeeds()
+    {
+        const auto* player = gui_.Model().PublishedValue("session.player");
+        Require(player != nullptr, "no player for IC demand");
+        const auto country = std::get<kernel::MechanismReference>(player->data).value;
+        using Object = kernel::MechanismValue::Object;
+        const auto& journal = MilitaryState<Object>(country, "dillen.country.daily", "production_spending");
+        Require(journal.count("upkeep"), "opening production spending has no maintenance journal");
+        const auto& book = std::get<Object>(journal.at("upkeep").data);
+        const auto& rows = MilitaryRows("production.ic.sorted").items;
+        Require(rows.size() == 6, "incomplete production IC allocation list");
+        const std::string categories[]{"upgrade", "reinforcement", "supply"};
+        for (std::size_t index = 0; index < 3; ++index)
+        {
+            const auto key = categories[index] + "_need_raw";
+            Require(book.count(key), "opening IC quote missing: " + key);
+            const auto amount = std::get<std::int64_t>(book.at(key).data);
+            const auto& row = rows[index];
+            const auto label = MilitaryField(row, "production.ic.need_text");
+            Require(amount >= 0 && MilitaryField(row, "slot") == std::to_string(5 - index)
+                && MilitaryField(row, "need") == std::to_string(amount)
+                && !label.empty() && MilitaryField(row, "economy.ic_need").find(label) != std::string::npos,
+                "production IC row does not match opening journal: " + key);
+            std::cout << "desktop session: IC " << categories[index] << " raw=" << amount << " label=" << label << std::endl;
+        }
+        Require(MilitaryField(rows.back(), "need_label_key") == "DISTRIBUTE"
+            && !rows.back().Find("need") && !MilitaryField(rows.back(), "economy.ic_need").empty(),
+            "industrial aid row must be a distribution control, not a domestic IC need");
+    }
+
+    void CheckProductionLocks()
+    {
+        constexpr auto window = "country_production";
+        constexpr auto list = "production_ic";
+        const auto* player = gui_.Model().PublishedValue("session.player");
+        Require(player, "IC slider test has no player");
+        const auto country = std::get<kernel::MechanismReference>(player->data).value;
+        const auto mask = [&]() -> std::int64_t {
+            const auto& allocation = MilitaryState<kernel::MechanismValue::Object>(country, "dillen.country.supply", "allocation");
+            const auto locks = allocation.find("ic_slider_locks");
+            return locks == allocation.end() ? 0 : std::get<std::int64_t>(locks->second.data);
+        };
+        const auto shares = [&] {
+            const auto& rows = MilitaryRows("production.ic.sorted").items;
+            Require(rows.size() == 6, "IC gesture lost allocation rows");
+            std::vector<std::string> values;
+            for (const auto& row : rows) values.push_back(MilitaryField(row, "share"));
+            return values;
+        };
+        const auto awaitMask = [&](std::int64_t expected) {
+            Until("IC slider mask " + std::to_string(expected), [&] {
+                if (Busy() || mask() != expected || Text("production.ic.moving") != "-1") return false;
+                const auto& rows = MilitaryRows("production.ic.sorted").items;
+                Require(rows.size() == 6, "locking filtered the allocation list");
+                for (std::size_t index = 0; index < rows.size(); ++index)
+                {
+                    if (MilitaryField(rows[index], "baseline_locks") != std::to_string(expected)) return false;
+                    const auto* unlock = rows[index].Find("economy.ic_can_unlock");
+                    if (!unlock || presentation::gui::GuiDataValueToBool(*unlock) != bool(expected & (std::int64_t{1} << index))) return false;
+                }
+                return true;
+            });
+        };
+        const auto toggle = [&](int row, const char* widget) {
+            const auto before = shares();
+            const auto prior = MilitaryRows("production.ic.sorted").items;
+            const auto expected = mask() ^ (std::int64_t{1} << row);
+            const Control control{window, widget, list, row};
+            Hover(control);
+            int pixelX = 0, pixelY = 0;
+            Require(gui_.Frontend().Locate(window, widget, list, row, pixelX, pixelY), "IC lock target not found");
+            Pointer(pixelX, pixelY, DILLEN_GUI_SECONDARY_PRESS);
+            Frame();
+            Pointer(pixelX, pixelY, DILLEN_GUI_SECONDARY_RELEASE);
+            Frame();
+            awaitMask(expected);
+            Require(shares() == before, "right-click changed the IC split");
+            const auto& current = MilitaryRows("production.ic.sorted").items;
+            for (std::size_t index = 0; index < current.size(); ++index)
+            {
+                for (const auto* key : {"amount", "amount_display", "fraction", "encoded"})
+                    Require(MilitaryField(prior[index], key) == MilitaryField(current[index], key),
+                        "IC lock change moved row " + std::to_string(index) + " field " + key);
+            }
+        };
+        const Control thumb{window, "ds_SliderButton", list, 0}, track{window, "ds_TrackButton", list, 0};
+        Require(mask() == 0, "expected manual sliders at the opening");
+        Click({window, "ic_need_button", list, 0});
+        awaitMask(1);
+        const auto pinned = shares();
+        const auto* fraction = MilitaryRows("production.ic.sorted").items.front().Find("fraction");
+        Require(fraction, "pinned IC allocation has no slider position");
+        const int offset = presentation::gui::GuiDataValueToNumber(*fraction) > 0.5 ? -40 : 40;
+        DragSlider(thumb, track, offset);
+        awaitMask(1);
+        Require(shares() == pinned, "a locked IC allocation accepted a drag");
+        toggle(0, "ds_SliderButton");
+        DragSlider(thumb, track, offset);
+        Until("drag after unlocking demand", [&] { return !Busy() && shares() != pinned; });
+        Click({window, "ic_need_button", list, 1});
+        awaitMask(2);
+        toggle(1, "ds_TrackButton");
+        for (int row = 0; row != 6; ++row) toggle(row, "ds_SliderButton");
+        Require(mask() == 63, "six IC sliders did not lock independently");
+        for (int row = 5; row >= 0; --row) toggle(row, "ds_SliderButton");
+        Require(mask() == 0, "full IC lock could not be reversed");
+        std::cout << "desktop session: IC demand pin, thumb/track unlock, drag and six-row release passed" << std::endl;
+    }
+
+    void CheckAidDistribution()
+    {
+        BattleFixture fixture(*this);
+        const auto donor = fixture.Named("dillen.country", "dillen.country.jap");
+        const auto post = [&](const char* command, const BattleFixture::Args& arguments, bool accept) {
+            const auto program = kernel::StableContextProgramId(command);
+            std::optional<kernel::ContextEntryId> choice;
+            if (accept) choice = kernel::StableContextEntryId(program, "accept");
+            const auto result = fixture.engine.ApplyContextProgram(program, choice, arguments, Tick(), fixture.commandPolicy);
+            Require(static_cast<bool>(result), std::string(command) + ": " + result.precondition.message + result.effects.message);
+        };
+        std::map<std::string, kernel::EntityId> agreements;
+        for (const auto* tag : {"man", "meb"})
+        {
+            const auto recipient = fixture.Named("dillen.country", std::string("dillen.country.") + tag);
+            post("dillen.diplomacy.lend_lease::offer_lend_lease", fixture.Arguments(donor, {recipient}), false);
+            for (const auto offer : fixture.Links(donor, "dillen.diplomacy.offer_sender", true))
+            {
+                if (fixture.Links(offer, "dillen.diplomacy.offer_recipient") != std::vector<kernel::EntityId>{recipient}
+                    || fixture.State<std::string>(offer, "dillen.diplomacy.offer_state", "kind") != "offer_lend_lease"
+                    || fixture.State<std::string>(offer, "dillen.diplomacy.offer_state", "status") != "pending") continue;
+                const auto key = fixture.State<std::string>(recipient, "dillen.country.identity", "source_tag");
+                Require(agreements.emplace(key, offer).second, "ambiguous industrial aid offer");
+                post("dillen.diplomacy.lend_lease::respond", fixture.Arguments(recipient, {offer}), true);
+                break;
+            }
+        }
+        Require(agreements.size() == 2, "missing bilateral industrial aid agreements");
+        gui_.Invalidate();
+        Frame();
+        InPanel("production", "topbarbutton_prod", "country_production", [&] {
+            CheckProductionNeeds();
+            constexpr auto window = "lendlease_distribution_window";
+            const Control close{window, "close"};
+            Click({"country_production", "ic_need_button", "production_ic", 5});
+            Until("industrial aid distribution", [&] { return !Busy() && Visible(close); });
+            const auto& rows = MilitaryRows("production.aid.sorted").items;
+            Require(rows.size() == agreements.size(), "distribution list does not match signed agreements");
+            const auto first = agreements.at(MilitaryField(rows.front(), "tag"));
+            const auto second = agreements.at(MilitaryField(rows.back(), "tag"));
+            const auto weight = [&](kernel::EntityId gift) {
+                return fixture.State<std::int64_t>(gift, "dillen.diplomacy.lend_lease_terms", "weight");
+            };
+            Require(first != second && weight(first) == weight(second), "expected two equally weighted beneficiaries");
+            Click({window, "ds_downButton", "country_list", 0});
+            Until("beneficiary weight increase", [&] { return !Busy() && weight(first) > weight(second); });
+            const auto increased = weight(first);
+            Require(increased == 50010 && weight(second) == 49990, "industrial aid increase changed the wrong shares");
+            Click({window, "ds_upButton", "country_list", 0});
+            Until("beneficiary weight decrease", [&] { return !Busy() && weight(first) == 50000 && weight(second) == 50000; });
+            DragSlider({window, "ds_SliderButton", "country_list", 0}, {window, "ds_TrackButton", "country_list", 0}, -24);
+            Until("beneficiary weight drag", [&] { return !Busy() && weight(first) < weight(second); });
+            Require(weight(first) + weight(second) == 100000, "industrial aid drag lost distribution shares");
+            const auto dragged = weight(first);
+            for (const bool expected : {false, true})
+            {
+                int pixelX = 0, pixelY = 0;
+                Require(gui_.Frontend().Locate(window, "ds_TrackButton", "country_list", 0, pixelX, pixelY),
+                    "beneficiary track not found");
+                stage_ = expected ? "unlock beneficiary" : "lock beneficiary";
+                Pointer(pixelX, pixelY, DILLEN_GUI_SECONDARY_PRESS);
+                Frame();
+                Pointer(pixelX, pixelY, DILLEN_GUI_SECONDARY_RELEASE);
+                Frame();
+                Until(expected ? "beneficiary unlocked" : "beneficiary locked", [&] {
+                    if (Busy()) return false;
+                    const auto& current = MilitaryRows("production.aid.sorted").items;
+                    const auto editable = [](const auto& entry) {
+                        const auto* value = entry.Find("editable");
+                        Require(value, "missing beneficiary editability");
+                        return presentation::gui::GuiDataValueToBool(*value);
+                    };
+                    return current.size() == 2 && editable(current.front()) == expected && editable(current.back());
+                });
+                Require(weight(first) == dragged && weight(second) == 100000 - dragged, "lock changed aid proportions");
+            }
+            Click({window, "cancel", "country_list", 0});
+            Until("stop first beneficiary only", [&] {
+                if (Busy()) return false;
+                const auto& remaining = MilitaryRows("production.aid.sorted").items;
+                return remaining.size() == 1 && agreements.at(MilitaryField(remaining.front(), "tag")) == second
+                    && !fixture.State<bool>(first, "dillen.diplomacy.lend_lease_terms", "active")
+                    && fixture.State<bool>(second, "dillen.diplomacy.lend_lease_terms", "active");
+            });
+            Click(close);
+            Until("close industrial aid", [&] { return !Busy() && !Visible(close); });
+            std::cout << "desktop session: industrial aid two agreements increase=" << increased
+                << " drag=" << dragged << "+" << 100000 - dragged << " lock=ok stop=ok" << std::endl;
+        });
+    }
+
     void CheckOpeningPanels()
     {
         openingTick_ = Tick();
@@ -6512,12 +7154,14 @@ private:
         });
         if (mailSender_) CheckIncomingMail();
         InPanel("production", "topbarbutton_prod", "country_production", [&] {
+            CheckProductionNeeds();
             CheckDelegation("country_production", "production", 1);
             BuildQueue();
             CheckBuilders();
             CheckAllocationSlider("country_production", "production_ic", "production.ic.sorted", "production.ic.sorted",
                                   "amount", "economy.ic_can_move", "economy.ic_can_move", 1.0, "baseline_capacity");
             Require(Text("production.ic.moving") == "-1", "production slider did not finish its press/release adjustment");
+            CheckProductionLocks();
         });
         InPanel("research", "topbarbutton_tech", "country_technology", [&] {
             CheckDelegation("country_technology", "technology", 3);
@@ -6884,7 +7528,7 @@ private:
     std::uint64_t mailSender_ = 0;
     std::vector<std::string> activeCountries_;
     std::uint64_t deliveryOrder_ = 0;
-    double deliveryDays_ = 0;
+    std::map<std::uint64_t, std::string> officerKeys_;
     host::DeclaredSession& declared_;
     map_native::GuiSession& gui_;
     int width_, height_;
@@ -6925,6 +7569,26 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
     const auto initialBookmark = Bookmark(initialDate);
     std::cout << "desktop session: bookmarks=" << bookmarks->size() << " visible initial " << initialBookmark.value
               << " row=" << initialBookmark.control.index << " id=" << initialBookmark.id << std::endl;
+    if (SmokeOption("DILLEN_SMOKE_BOOKMARK_SWEEP"))
+    {
+        const auto* catalog = &declared_.Session()->Catalog();
+        const auto revision = declared_.Session()->Runtime().Query().Revision();
+        const auto previewTick = Tick();
+        for (const auto* date : {"1936.1.1", "1941.12.7", "1944.6.22", "1946.5.1", "1949.10.1", "1933.1.1"})
+        {
+            const auto target = Bookmark(date);
+            Click(target.control);
+            Until("activate " + target.value, [&] {
+                return !Busy() && Text("start.bookmark") == target.id && Text("start.date") == target.value
+                    && Text("host.preview_date") == target.value && Flag("start.display.preview_ready");
+            });
+            const auto* active = declared_.Session();
+            Require(active && &active->Catalog() == catalog && !active->HasDeferredInitialization()
+                && Tick() == previewTick && !Flag("host.begun"), "bookmark rebuilt content or left pending work: " + target.value);
+            std::cout << "desktop session: opening activated " << target.value << " without deferred work" << std::endl;
+        }
+        Require(declared_.Session()->Runtime().Query().Revision() == revision, "repeated bookmark changed opening revision");
+    }
     const bool combinedBattle = openingCountry && SmokeOption("DILLEN_SMOKE_BATTLE");
     const bool bombingOnly = openingCountry && !combinedBattle && SmokeOption("DILLEN_SMOKE_B06");
     const bool battleSmoke = combinedBattle || bombingOnly;
@@ -6934,6 +7598,8 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
     Require(!weatherWar || (openingCountry && !battleSmoke && !encounterSmoke && !SmokeOption("DILLEN_SMOKE_ORDERS")
         && !SmokeOption("DILLEN_SMOKE_AIR_COMMIT")), "run DILLEN_SMOKE_WEATHER_WAR alone with --opening-country");
     const bool seaEncounter = openingCountry && SmokeOption("DILLEN_SMOKE_NAVAL_BATTLE");
+    Require(!SmokeOption("DILLEN_SMOKE_PATROL_LOG") || seaEncounter,
+        "run PATROL_LOG with DILLEN_SMOKE_NAVAL_BATTLE and --opening-country");
     const bool raid = openingCountry && SmokeOption("DILLEN_SMOKE_RAID");
     Require(!raid || !(battleSmoke || encounterSmoke || weatherWar || seaEncounter), "run RAID separately");
     Require(!seaEncounter || !(battleSmoke || encounterSmoke || weatherWar), "run naval encounter alone");
@@ -6947,8 +7613,10 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
             "run NAVAL or CARRIER separately from the other military scenarios");
     const bool airborne = openingCountry && SmokeOption("DILLEN_SMOKE_AIRBORNE");
     Require(!airborne || !(navalSmoke || carrierSmoke || combatBookmark), "run AIRBORNE separately");
-    const bool changeBookmark = airborne || navalSmoke || carrierSmoke || combatBookmark || !openingCountry || SecondBookmark();
-    const auto bookmark = changeBookmark ? Bookmark(airborne ? "1944.6.22" : combatBookmark ? "1941.12.7" : "1936.1.1") : initialBookmark;
+    const bool aidSmoke = openingCountry && SmokeOption("DILLEN_SMOKE_AID");
+    Require(!aidSmoke || !(airborne || navalSmoke || carrierSmoke || combatBookmark), "run AID separately");
+    const bool changeBookmark = aidSmoke || airborne || navalSmoke || carrierSmoke || combatBookmark || !openingCountry || SecondBookmark();
+    const auto bookmark = changeBookmark ? Bookmark(airborne ? "1944.6.22" : (combatBookmark || aidSmoke) ? "1941.12.7" : "1936.1.1") : initialBookmark;
     if (changeBookmark)
     {
         Require(initialBookmark.id != bookmark.id, "1933 and " + bookmark.value + " bookmarks share an ID: " + bookmark.id);
@@ -6962,7 +7630,7 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
     }
     std::cout << "desktop session: host.preview_date " << initialDate << " -> " << Text("host.preview_date") << std::endl;
     const auto previewTick = Tick();
-    const bool japanese = carrierSmoke || seaEncounter || raid;
+    const bool japanese = aidSmoke || carrierSmoke || seaEncounter || raid;
     const auto player = ChoosePlayer(bookmark.value, openingCountry, navalSmoke, japanese);
     Require(player == (airborne ? "ENG" : japanese ? "JAP" : openingCountry && !navalSmoke ? "CHI" : "GER"), "unexpected map selection: " + player);
     Require(Flag("app.start_page") && !Visible(menu) && Visible(play) && Tick() == previewTick,
@@ -7006,9 +7674,9 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
         openingTick_.reset();
     }
     else if (!openingCountry) InProduction(begun, [&] { convoyId = OrderConvoy(); CheckBuildingSeries(); });
+    else if (aidSmoke) CheckAidDistribution();
     else if (!navalSmoke) CheckOpeningPanels();
 
-    if (deliveryOrder_) PrepareDelivery();
     auto saved = AdvanceAndPause(pause, weatherWar, network && SmokeOption("DILLEN_SMOKE_NETWORK_HOURS") ? &*network : nullptr);
     if (weatherWar)
     {
@@ -7049,6 +7717,8 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
         Require(landing_->ashore, "standard transport did not complete its landing within fourteen days");
     }
     if (seaEncounter) Require(seaEncounter_->verified, "B04 naval encounter did not advance");
+    if (SmokeOption("DILLEN_SMOKE_PATROL_LOG"))
+        Require(seaEncounter_->patrolLocated, "B04 no patrol log located during the encounter");
     if (encounterSmoke) Require(airEncounter_->withdrawn, "B05 no live CHI/JAP encounter and retreat within 24 hours");
     if (battleSmoke)
     {
@@ -7059,7 +7729,13 @@ inline fs::path Scenario::Run(const fs::path& saveRoot, bool openingCountry)
         }
         FinishBattleChecks(bombingOnly);
     }
-    if (deliveryOrder_) CheckDelivery();
+    if (deliveryOrder_)
+    {
+        PrepareDelivery();
+        Click({"topbar", "button_speeddown"});
+        saved = AdvanceAndPause(pause);
+        CheckDelivery();
+    }
     const std::string savedDate = Text("app.date");
     Require(saved > begun && !savedDate.empty(), "no later, dated snapshot to save");
     Click(menu);

@@ -5,11 +5,12 @@ import re
 import struct
 from collections import Counter, defaultdict, deque
 from copy import copy
+from itertools import chain
 from pathlib import Path
 
 
 GAME = Path(__file__).resolve().parents[2] / "Dillen-Game"
-VERSION = "2.2"
+VERSION = "2.3"
 SESSION = Path("assembly/game.dsession")
 TOKEN = re.compile(r'#[^\n]*|"(?:\\.|[^"\\])*"|[{}=]|[^\s{}="#;]+|"')
 WINDOW = {"windowtype", "eu3dialogtype"}
@@ -189,7 +190,7 @@ class Audit:
         self.image_candidates = []
         self.choice_paths = defaultdict(set)
         self.registry = defaultdict(list)
-        self.repeat_names = {}
+        self.repeat_lists = defaultdict(list)
 
     def read(self, path):
         raw = (GAME / path).read_bytes()
@@ -289,6 +290,8 @@ class Audit:
                     self.record("issues", "group-asset?", name, group.loc)
 
     def layout(self, node, path, parent=None, variant=""):
+        if node.tag == "spritetypes":
+            return
         if node.tag == "bg_event_temp":
             variant = node.name or node.get("visible")
         if node.tag in WIDGET:
@@ -352,6 +355,8 @@ class Audit:
             for child in window.walk():
                 if child in self.paths:
                     index[child.name].append(child)
+            for slot in self.repeat_lists[window]:
+                index[slot.name].append(slot)
             for rule in declaration.children:
                 if rule.tag in ("repeatbinding", "mountbinding"):
                     reference = rule.get("template")
@@ -369,12 +374,18 @@ class Audit:
                         if anchors[0].tag == "icontype":
                             anchors[0].fields["visible"] = "no"
                             self.bound[anchors[0]].append(rule.loc)
-                    else:
-                        index[rule.name].append(rule)
-                        self.paths[rule] = self.paths[window] + "/" + rule.name
+                    elif index[rule.name]:
+                        self.record("issues", "repeat-name?", name, rule.name, rule.loc)
+                        continue
                     instance = self.clone(targets[0], window, rule, rule.tag)
                     if rule.tag == "repeatbinding":
-                        self.repeat_names[instance] = rule.name
+                        slot = Block("listboxtype", rule.loc)
+                        slot.fields.update(name=rule.name, itemtemplate=instance.name,
+                                           datasource=instance.get("datasource"))
+                        self.repeat_lists[window].append(slot)
+                        self.parents[slot] = window
+                        self.paths[slot] = self.paths[window] + "/" + slot.name
+                        index[slot.name].append(slot)
                     for child in instance.walk():
                         index[child.name].append(child)
                     self.record("edges", rule.tag, name, self.variants[window], reference,
@@ -389,10 +400,13 @@ class Audit:
                                 rule.get("path"), len(targets), rule.loc)
                     continue
                 target, = targets
+                slot = rule.get("slotname")
+                if slot and (target.tag != "listboxtype" or index[slot]):
+                    self.record("issues", "slot-name?", name, rule.name, slot, rule.loc)
+                    continue
                 target.fields.update(rule.fields)
                 self.bound[target].append(rule.loc)
-                if rule.get("slotname"):
-                    slot = rule.get("slotname")
+                if slot:
                     index[rule.name].remove(target)
                     index[slot].append(target)
                     target.fields["name"] = slot
@@ -550,6 +564,17 @@ class Audit:
         for key in self.buildings:
             self.record("issues", "extra-building-row?", key, self.buildings[key])
 
+    def choice_slots(self, row):
+        window = self.parents[row]
+        for slot in chain(self.repeat_lists[window], window.walk()):
+            if slot.tag != "listboxtype" or slot.get("itemtemplate") != row.name:
+                continue
+            ancestor = slot
+            while ancestor and not off(ancestor, "visible"):
+                ancestor = self.parents[ancestor]
+            if not ancestor:
+                yield slot
+
     def bindings(self, node, source):
         for key, value in node.fields.items():
             if not value:
@@ -562,15 +587,25 @@ class Audit:
                     self.record("issues", "action?", value, key, source, node.loc, *self.bound[node])
                 self.record("actions", status, value, key, source, node.loc, *self.bound[node],
                             *[action.loc + ":" + action.get("list") for action in matches])
-                if node in self.repeat_names and any(action.get("choice_action") for action in matches):
+                if self.copies.get(node) == "repeatbinding" and any(action.get("choice_action") for action in matches):
                     window = source.split("/")[0]
-                    route = (window, self.repeat_names[node], node.get("datasource"), value)
+                    slots = list(self.choice_slots(node))
+                    slot = slots[0] if len(slots) == 1 else None
+                    route = (window, slot.name if slot else "-", slot.get("datasource") if slot else "-", value)
                     candidates = [action for action in matches if route == tuple(action.get(field) for field in
                                   ("window", "choice_list", "choice_source", "choice_action"))]
-                    result = "unique" if len(candidates) == 1 else "ambiguous" if candidates else "absent"
+                    if len(slots) > 1 or len(candidates) > 1:
+                        result = "ambiguous"
+                    elif slot and candidates:
+                        result = "unique"
+                    else:
+                        result = "absent"
+                    consumers = [self.paths[item] + "@" + item.loc for item in slots]
+                    if result != "unique":
+                        self.record("issues", "choice-route?", result, *route, self.variants[node], node.loc, *consumers)
                     self.counts["choice-routes"][result] += 1
                     self.record("choices", result, *route, self.variants[node], node.loc, *self.bound[node],
-                                *[action.loc + ":" + action.get("subject_type") for action in candidates])
+                                *[action.loc + ":" + action.get("subject_type") for action in candidates], *consumers)
             if key in DATA:
                 matches = self.producers.get(value, [])
                 dynamic = value.startswith("item.") or "{" in value or any(
