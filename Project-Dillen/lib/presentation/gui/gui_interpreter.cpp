@@ -3033,6 +3033,9 @@ WidgetDefinition BuildWidgetDefinition(
 	);
 	widget.transform.rotationDegrees = GetFloat(object, "rotation", 0.0f);
 	widget.rotationSource = GetScalar(object, "rotationSource");
+	widget.nativeIconRotation = widget.transform.rotationDegrees != 0.0f
+		&& widget.rotationSource.empty() && ToLower(typeName) == "icontype"
+		&& !FindValue(object, "pivot");
 	ReadFloatPair(
 		object,
 		"pivot",
@@ -5864,8 +5867,11 @@ std::vector<GuiInterpreter::LayoutNode> GuiInterpreter::PrepareLayout(const Wind
 		};
 		node.prototype = reference(widget.templateName);
 		const auto bar = reference(widget.scrollBarName);
+		auto scope = node.lexicalParent;
+		while (scope && nodes[scope].definition->type != WidgetType::Window)
+			scope = nodes[scope].lexicalParent;
 		const GuiListDefinitionParts parts{&widget, node.prototype ? nodes[*node.prototype].definition : nullptr,
-			bar ? nodes[*bar].definition : nullptr};
+			bar ? nodes[*bar].definition : nullptr, scope};
 		index.lists.emplace(&widget, PreparedList{&window, parts});
 		if (!widget.templateName.empty() || names.at(widget.name).back() == position)
 		{
@@ -5976,6 +5982,20 @@ const GuiEffectResource* GuiInterpreter::FindEffect(
 	return iterator == effects_.end() ? nullptr : &iterator->second;
 }
 
+static void ApplyLayoutOffset(GuiRect& rect, const WidgetDefinition& definition, const GuiLayoutContext& context)
+{
+    if (!context.valueResolver) return;
+    const auto offset = [&](int& coordinate, const std::string& source) {
+        if (source.empty()) return;
+        const double shifted = coordinate + context.valueResolver(source);
+        if (!(shifted >= std::numeric_limits<int>::min() && shifted <= std::numeric_limits<int>::max()))
+            throw std::overflow_error("GUI offset outside coordinate range");
+        coordinate = static_cast<int>(std::round(shifted));
+    };
+    offset(rect.x, definition.xOffsetSource);
+    offset(rect.y, definition.yOffsetSource);
+}
+
 GuiRect GuiInterpreter::ResolveRootRect(
 	const std::string& name,
 	const GuiLayoutContext& context
@@ -5995,6 +6015,7 @@ GuiRect GuiInterpreter::ResolveRootRect(
         auto rect = ResolveChildRect(context.rootClientRect, *window, true);
         rect.x += context.windowOffsetX;
         rect.y += context.windowOffsetY;
+        ApplyLayoutOffset(rect, *window, context);
         return rect;
     }
 	GuiRect rect = window->rect;
@@ -6009,6 +6030,7 @@ GuiRect GuiInterpreter::ResolveRootRect(
 			rect.y += position->y;
 		}
 	}
+    ApplyLayoutOffset(rect, *window, context);
 	return rect;
 }
 
@@ -6313,18 +6335,7 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
                     entry.resolved.rect = ResolveChildRect(parent.rect, sized, context.orientationUsesParentOrigin);
 				}
 			}
-			if (context.valueResolver)
-			{
-				const auto offset = [&](int& coordinate, const std::string& source) {
-					if (source.empty()) return;
-					const double shifted = coordinate + context.valueResolver(source);
-					if (!(shifted >= std::numeric_limits<int>::min() && shifted <= std::numeric_limits<int>::max()))
-						throw std::overflow_error("GUI offset outside coordinate range");
-					coordinate = static_cast<int>(std::round(shifted));
-				};
-				offset(entry.resolved.rect.x, definition.xOffsetSource);
-				offset(entry.resolved.rect.y, definition.yOffsetSource);
-			}
+			ApplyLayoutOffset(entry.resolved.rect, definition, context);
 			if (definition.listBoxFrame && definition.listBoxFrame->fitRows)
 			{
 				const auto* rows = context.listResolver
@@ -6356,6 +6367,16 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
                 1.0f
                 );
 			entry.resolved.transform = definition.transform;
+			if (definition.nativeIconRotation && entry.resolved.rect.width > 0 && entry.resolved.rect.height > 0
+				&& FindProgressBar(entry.resolved.spriteName.empty() ? definition.spriteName : entry.resolved.spriteName))
+			{
+				auto& transform = entry.resolved.transform;
+				transform.rotationDegrees *= -180.0f / 3.14159265358979323846f;
+				const auto quarter = std::round(transform.rotationDegrees / 90.0f) * 90.0f;
+				if (std::abs(transform.rotationDegrees - quarter) < 0.001f) transform.rotationDegrees = quarter;
+				transform.pivotX = 0.5f / entry.resolved.rect.width;
+				transform.pivotY = 1.0f - 0.5f / entry.resolved.rect.height;
+			}
 			entry.resolved.depth = parent.depth + 1;
 			entry.resolved.zOrder =
 				parent.zOrder + definition.zOrder;
@@ -6407,11 +6428,13 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 		}
 		else if (name == bar.trackName)
 		{
+			widget.scrollbarOwner = &bar;
 			rect.x = bounds.x + cap;
 			rect.width = bounds.width - 2 * cap;
 		}
 		else if (name == bar.sliderName)
 		{
+			widget.scrollbarOwner = &bar;
 			rect.x = bounds.x + cap;
 			if (widget.zOrder < std::numeric_limits<int>::max()) ++widget.zOrder;
 		}

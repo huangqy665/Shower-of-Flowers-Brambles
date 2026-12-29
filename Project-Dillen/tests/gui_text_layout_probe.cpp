@@ -551,6 +551,70 @@ int main()
     }
 
     {
+        gui::WidgetDefinition definition;
+        definition.textPlacement = gui::GuiTextPlacement::Instant;
+        definition.textBorderX = 4;
+        definition.textBorderY = 4;
+        definition.truncateText = true;
+        gui::GuiTextCommand command;
+        command.definition = &definition;
+        command.font = "probe_face";
+        command.alignment = gui::GuiTextAlignment::Right;
+        command.rect = {10, 20, 44, 10};
+        command.text = "国国国国";
+        auto fullWidthSource = source;
+        const gui::GuiGlyphBox fullWidth{0, 0, kAdvance, kGlyphHeight, 0, kBearingY, kAdvance};
+        fullWidthSource.glyph = [&](std::string_view face, char32_t codepoint) {
+            return codepoint == U'国' ? &fullWidth : source.glyph(face, codepoint);
+        };
+        gui::GuiTextLayoutReport instantReport;
+        auto placed = gui::BuildGuiTextQuads({command}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 4 && placed.front().destination.x == 14
+            && placed.back().destination.x + placed.back().destination.width == 54
+            && placed.back().destination.y == 24 + kAscender - kBearingY,
+            "bordered right-aligned instant text lost its final glyph or moved its native anchor");
+
+        definition.orientation = "upper_right";
+        command.text = "A国国国国";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 4 && placed.front().destination.x == 18
+            && placed.back().destination.x + placed.back().destination.width == 58,
+            "upper-right instant truncation did not retain the aligned suffix");
+
+        definition.orientation = "upper_left";
+        command.rect = {-120, 0, 300, 10};
+        command.text = std::string(32, 'A') + "国";
+        command.clipRect = {0, 0, 307, 38};
+        command.hasClipRect = true;
+        auto adjacent = command;
+        adjacent.rect = {31, -2, 255, 10};
+        adjacent.text = std::string(10, 'B');
+        placed = gui::BuildGuiTextQuads({command, adjacent}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 28 && placed.front().hasClip && placed.front().destination.x == kBearingX
+            && placed[17].destination.x + placed[17].destination.width == 180
+            && placed[18].destination.x == 186 + kBearingX,
+            "long instant text escaped its ancestor clip or crossed into the next right-aligned column");
+
+        command.text = "国国国国国国国国国国国国国国国国国国";
+        command.clipRect = {3, 0, 172, 38};
+        placed = gui::BuildGuiTextQuads({command}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 16 && placed.front().destination.x == 10 && placed.back().destination.x == 160,
+            "instant text emitted a partially clipped glyph at an ancestor edge");
+
+        command.hasClipRect = false;
+        command.alignment = gui::GuiTextAlignment::Center;
+        command.rect = {10, 20, 48, 10};
+        command.text = "国国国国";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 4 && placed.front().destination.x == 18 && placed.back().destination.x == 48,
+            "centred instant text lost the final glyph at the border");
+        definition.orientation = "center";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, fullWidthSource, instantReport);
+        Check(placed.size() == 4 && placed.front().destination.x == -2 && placed.back().destination.x == 28,
+            "centre-origin text did not shift its clipping range with its anchor");
+    }
+
+    {
         auto command = commands.front();
         command.rect = {10, 20, 30, 80};
         command.wrap = true;

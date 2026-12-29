@@ -68,6 +68,7 @@ public:
         {
             gui::GuiDrawQuad quad;
             quad.texture = glyph.texture;
+            quad.effect.sampler = gui::GuiSampler::PointClamp;
             quad.source = glyph.source;
             quad.colour = 0xffffffffu;
             quad.destination = {static_cast<int>(std::lround(glyph.centreX - glyph.source.width * 0.5)),
@@ -188,6 +189,7 @@ public:
                     pixel(baseline + glyph.top + box.height * glyph.face->scale) - vertical};
                 if (!Area(Intersect(quad.destination, screen))) continue;
                 quad.texture = glyph.face->key;
+                quad.effect.sampler = gui::GuiSampler::PointClamp;
                 quad.source = {box.atlasX, box.atlasY, box.width, box.height};
                 quad.colour = tint;
                 quad.hasClip = true;

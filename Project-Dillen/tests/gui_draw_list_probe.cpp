@@ -424,6 +424,8 @@ int main()
         Check(widgets.size() == 2, "missing progress bar");
         if (widgets.size() == 2)
         {
+            Check(widgets[1].transform.rotationDegrees == -90 && widgets[1].transform.pivotX == 0
+                && widgets[1].transform.pivotY == 1, "explicit degree transform changed");
             widgets[1].clipRect = {40, 20, 20, 30};
             widgets[1].hasClipRect = true;
             gui::GuiDrawListContext draw;
@@ -438,6 +440,41 @@ int main()
                 && bars[1].destination.width == 18 && bars[1].source.x == 12 && bars[1].source.width == 36
                 && bars[0].hasClip && bars[0].clip.x == 40 && bars[1].clip.width == 20,
                 "rotated progress must crop the local fill, not scissor it before turning");
+        }
+    }
+
+    {
+        gui::GuiInterpreter battle;
+        const fs::path content = "Dillen-Game";
+        const auto native = content / "presentation/interface";
+        if (!battle.LoadFile(native / "combat.gfx", error) || !battle.LoadFile(native / "combat.gui", error)
+            || !battle.LoadFile(content / "assembly/statistics/battle_panel.gui", error))
+        {
+            std::cerr << "combat panel refused: " << error << '\n';
+            return 3;
+        }
+        gui::GuiLayoutContext layout;
+        layout.textResolver = [](std::string_view key) {
+            return std::string(key == "item.org_share" ? "0.25" : key == "item.strength_share" ? "0.75" : "");
+        };
+        for (const std::string window : {"division_option", "ship_l_option", "ship_r_option", "wing_option"})
+        {
+            const auto row = battle.ResolveWindowLayout(window, layout);
+            const auto bar = [&](std::string_view name) {
+                return std::find_if(row.begin(), row.end(), [&](const auto& widget) {
+                    return widget.definition && widget.definition->name == name;
+                });
+            };
+            const auto org = bar("org_bar"), strength = bar("str_bar");
+            Check(org != row.end() && strength != row.end() && org->progressValue == 0.25 && strength->progressValue == 0.75
+                && org->transform.rotationDegrees == -90 && strength->transform.rotationDegrees == -90
+                && org->rect.x == strength->rect.x + 6 && org->rect.y == strength->rect.y
+                && gui::PointInsideTransformedWidget(*org, org->rect.x - 3, org->rect.y - 14)
+                && !gui::PointInsideTransformedWidget(*strength, org->rect.x - 3, org->rect.y - 14)
+                && gui::PointInsideTransformedWidget(*strength, strength->rect.x - 3, strength->rect.y - 14)
+                && !gui::PointInsideTransformedWidget(*org, strength->rect.x - 3, strength->rect.y - 14)
+                && !gui::PointInsideTransformedWidget(*org, org->rect.x + 10, org->rect.y + 2),
+                window + ": native combat bars must be upright and individually addressable");
         }
     }
 

@@ -95,11 +95,10 @@ public:
         const auto mode = asset.properties.find("raster_mode");
         if (mode != asset.properties.end() && mode->second != "monochrome" && mode->second != "grayscale")
             throw std::runtime_error("invalid raster_mode: " + asset.canonicalName);
-        monochrome_ = mode != asset.properties.end() && mode->second == "monochrome";
         LOGFONTW request{};
         request.lfHeight = -style.height;
         request.lfWeight = FW_NORMAL;
-        request.lfQuality = monochrome_ ? NONANTIALIASED_QUALITY : ANTIALIASED_QUALITY;
+        request.lfQuality = NONANTIALIASED_QUALITY;
         request.lfCharSet = style.charset == "GB2312" ? GB2312_CHARSET : ANSI_CHARSET;
         if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, style.fontName.c_str(), -1, request.lfFaceName, LF_FACESIZE))
             throw std::runtime_error("invalid native font family: " + style.fontName);
@@ -132,13 +131,12 @@ public:
         MAT2 identity{};
         identity.eM11.value = identity.eM22.value = 1;
         GLYPHMETRICS glyph{};
-        const auto flags = GGO_GLYPH_INDEX | (monochrome_ ? GGO_BITMAP : GGO_GRAY8_BITMAP);
+        const auto flags = GGO_GLYPH_INDEX | GGO_BITMAP;
         const DWORD size = GetGlyphOutlineW(device_, index, flags, &glyph, 0, nullptr, &identity);
         if (size == GDI_ERROR) throw std::runtime_error("cannot rasterize native glyph");
         const int width = size ? static_cast<int>(glyph.gmBlackBoxX) : 0;
         const int height = size ? static_cast<int>(glyph.gmBlackBoxY) : 0;
-        const int rowBytes = monochrome_ ? (width + 7) / 8 : width;
-        const int stride = (rowBytes + 3) & ~3;
+        const int stride = ((width + 31) / 32) * 4;
         if (width < 0 || height < 0 || width + 2 > Width || static_cast<std::uint64_t>(stride) * height > size)
             throw std::runtime_error("invalid native glyph dimensions");
         if (penX_ + width + 1 > Width) { penX_ = 1; penY_ += shelf_ + 1; shelf_ = 0; }
@@ -153,9 +151,7 @@ public:
             {
                 auto* pixel = &rgba_[(static_cast<std::size_t>(penY_ + row) * Width + penX_ + column) * 4];
                 pixel[0] = pixel[1] = pixel[2] = 255;
-                pixel[3] = monochrome_
-                    ? ((coverage[row * stride + column / 8] & (0x80 >> (column % 8))) ? 255 : 0)
-                    : static_cast<std::uint8_t>(std::min(255, coverage[row * stride + column] * 255 / 64));
+                pixel[3] = (coverage[row * stride + column / 8] & (0x80u >> (column % 8))) ? 255 : 0;
             }
         box = {static_cast<std::uint16_t>(penX_), static_cast<std::uint16_t>(penY_),
             static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height),
@@ -183,7 +179,6 @@ private:
     }
     static constexpr int Width = 1024;
     HDC device_ = nullptr;
-    bool monochrome_ = false;
     HFONT font_ = nullptr;
     HGDIOBJ previous_ = nullptr;
     int height_ = 64, penX_ = 1, penY_ = 1, shelf_ = 0;

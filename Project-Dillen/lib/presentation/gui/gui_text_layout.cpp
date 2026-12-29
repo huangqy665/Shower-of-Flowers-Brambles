@@ -40,7 +40,8 @@ GuiTextAnchor AnchorOf(GuiTextAlignment alignment)
 	}
 }
 
-int LineStart(const GuiTextCommand& command, const GuiRect& area, int boxWidth, int lineWidth, int widest)
+int LineStart(const GuiTextCommand& command, const GuiRect& area, int boxWidth, int lineWidth, int widest,
+	int& truncateLeft, int& truncateRight)
 {
 	const auto& widget = *command.definition;
 	switch (widget.textPlacement)
@@ -50,9 +51,16 @@ int LineStart(const GuiTextCommand& command, const GuiRect& area, int boxWidth, 
 		const bool centeredOrigin = widget.orientation == "center" || widget.orientation == "centre";
 		const int origin = command.rect.x + (widget.orientation == "upper_right" ? widget.textBorderX : 0);
 		if (command.alignment == GuiTextAlignment::Center)
-			return origin + widget.textBorderX + command.rect.width / 2 - lineWidth / 2 - (centeredOrigin ? widest / 2 : 0);
+		{
+			truncateLeft = origin + widget.textBorderX - (centeredOrigin ? widest / 2 : 0);
+			truncateRight = truncateLeft + command.rect.width;
+			return truncateLeft + command.rect.width / 2 - lineWidth / 2;
+		}
 		if (command.alignment == GuiTextAlignment::Right && !centeredOrigin)
-			return origin + command.rect.width - lineWidth;
+		{
+			truncateRight = origin + command.rect.width;
+			return truncateRight - lineWidth;
+		}
 		return origin + widget.textBorderX;
 	}
 	case GuiTextPlacement::CenteredBox:
@@ -440,6 +448,7 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 							rowY + metrics.ascender - glyph->bearingY, glyph->width, glyph->height};
 						quad.source = {glyph->atlasX, glyph->atlasY, glyph->width, glyph->height};
 						quad.texture = face;
+						quad.effect.sampler = GuiSampler::PointClamp;
 						quad.colour = placed.colour;
 						quad.zOrder = command.zOrder;
 						quad.hasClip = true;
@@ -503,7 +512,14 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 		for (std::size_t lineIndex = 0; lineIndex < lines.size(); ++lineIndex)
 		{
 			const auto& line = lines[lineIndex];
-			std::int32_t penX = LineStart(command, area, boxWidth, line.width, widest);
+			int truncateLeft = area.x;
+			int truncateRight = area.x + area.width;
+			std::int32_t penX = LineStart(command, area, boxWidth, line.width, widest, truncateLeft, truncateRight);
+			if (command.definition->truncateText && hasClip && placement == GuiTextPlacement::Instant)
+			{
+				truncateLeft = std::max(truncateLeft, clip.x);
+				truncateRight = std::min(truncateRight, clip.x + clip.width);
+			}
 			const auto baseline = lineTop + static_cast<std::int32_t>(lineIndex) * lineAdvance + metrics.ascender;
 			if (control && hasClip && baseline - metrics.ascender >= clip.y + clip.height) break;
 			for (std::size_t glyphIndex = line.begin; glyphIndex < line.end; ++glyphIndex)
@@ -524,8 +540,8 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 				};
 				if (command.definition->truncateText)
 				{
-					if (quad.destination.x + quad.destination.width > area.x + area.width) break;
-					if (quad.destination.x < area.x)
+					if (quad.destination.x + quad.destination.width > truncateRight) break;
+					if (quad.destination.x < truncateLeft)
 					{
 						penX += placed.advance;
 						continue;
@@ -538,6 +554,7 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 					static_cast<int>(glyph->height)
 				};
 				quad.texture = face;
+				quad.effect.sampler = GuiSampler::PointClamp;
 				quad.colour = placed.colour;
 				quad.zOrder = command.zOrder;
 				quad.hasClip = hasClip;

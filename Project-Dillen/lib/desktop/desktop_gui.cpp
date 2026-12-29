@@ -687,14 +687,16 @@ struct DesktopGui::Impl
         if (input.released) { capture.clear(); captured = false; }
         if (active && input.wheel && std::isfinite(input.wheel))
         {
+            const auto* wheelTarget = hit.cover && (hit.cover->listSlot || hit.cover->definition->type == Type::ListBox)
+                ? hit.cover : front;
             for (auto slot = active->lists.rbegin(); slot != active->lists.rend(); ++slot)
             {
                 const bool onBar = Inside(slot->scrollbar, x, y);
                 if (!Inside(slot->area, x, y) && !onBar) continue;
-                if (front && front->listSlot && front->listSlot != slot->definition) continue;
-                if (front && front->definition->type == Type::ListBox && front->definition != slot->definition) continue;
-                if (front && front->definition->type == Type::ScrollBar && front->definition != slot->scrollbarDefinition) continue;
-                if (!onBar && front && !front->listSlot && front->definition != slot->definition) break;
+                if (wheelTarget && wheelTarget->listSlot && wheelTarget->listSlot != slot->definition) continue;
+                if (wheelTarget && wheelTarget->definition->type == Type::ListBox && wheelTarget->definition != slot->definition) continue;
+                if (wheelTarget && wheelTarget->definition->type == Type::ScrollBar && wheelTarget->definition != slot->scrollbarDefinition) continue;
+                if (!onBar && wheelTarget && !wheelTarget->listSlot && wheelTarget->definition != slot->definition) break;
                 if (!slot->enabled) break;
                 auto& state = active->state->lists.at(slot->definition);
                 const double amount = std::clamp(state.wheelRemainder - input.wheel * slot->step, -double(slot->maximum), double(slot->maximum));

@@ -252,7 +252,9 @@ std::shared_ptr<const gui::GuiConditions> GuiAssetCatalog::PrepareBindingConditi
                 predicates->Prepare(node.value);
         }
         for (const auto& [key, value] : asset.properties)
-            if (key == "when" || (key.size() >= 5 && key.compare(key.size() - 5, 5, "_when") == 0)) predicates->Prepare(value);
+            if (key == "when" || (key.size() >= 5 && key.compare(key.size() - 5, 5, "_when") == 0)
+                || (asset.kind == "desktop_map" && key.find("_when.") != std::string::npos))
+                predicates->Prepare(value);
     }
     return predicates;
 }

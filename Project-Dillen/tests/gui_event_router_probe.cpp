@@ -83,6 +83,73 @@ constexpr int kSliderY = 110 + 10;
 constexpr int kEmptyX = 180;
 constexpr int kEmptyY = 180;
 
+void CheckScrollbarTrack()
+{
+    gui::GuiInterpreter interpreter;
+    std::string error;
+    const bool loaded = interpreter.LoadSource("track.gui", R"(
+guiTypes = {
+    windowType = {
+        name = "track_window"
+        size = { x = 420 y = 240 }
+        scrollbarType = {
+            name = bar position = { x = 184 y = 120 } size = { x = 180 y = 16 }
+            horizontal = 1 borderSize = { x = 16 y = 16 } slider = thumb track = track
+            guiButtonType = {
+                name = track size = { x = 148 y = 16 }
+                draggable = yes dragAxis = x dragMinimum = 0 dragMaximum = 1000 dragStep = 10
+                onDrag = seek onDragEnd = end_seek
+            }
+            guiButtonType = {
+                name = thumb size = { x = 24 y = 16 }
+                draggable = yes dragAxis = x dragTrack = track dragValueSource = value
+                dragMinimum = 0 dragMaximum = 1000 dragStep = 10
+                onDragStart = begin_slide onDrag = slide onDragEnd = end_slide
+            }
+        }
+    }
+}
+)", error);
+    Check(loaded, "scrollbar fixture was refused: " + error);
+    if (!loaded) return;
+    gui::GuiLayoutContext context;
+    context.valueResolver = [](std::string_view) { return 0.0; };
+    const auto value = [](const auto& events, std::string_view action, std::string_view expected) {
+        return std::any_of(events.begin(), events.end(), [&](const auto& event) {
+            const auto field = event.parameters.find("value");
+            return event.action == action && field != event.parameters.end() && field->second == expected;
+        });
+    };
+    gui::GuiEventRouter router;
+    for (const int scale : {1, 2})
+    {
+        auto widgets = interpreter.ResolveWindowLayout("track_window", context);
+        for (auto& widget : widgets)
+        {
+            widget.rect.x = 53 + scale * widget.rect.x;
+            widget.rect.y = 31 + scale * widget.rect.y;
+            widget.rect.width *= scale;
+            widget.rect.height *= scale;
+        }
+        const auto horizontal = [scale](int column) { return 53 + scale * column; };
+        for (const int row : {31 + scale * 120, 31 + scale * 136 - 1})
+        {
+            gui::GuiRuntimeInputState state;
+            Check(value(router.ProcessPress(widgets, state, horizontal(274), row), "seek", "500"),
+                "rail press did not centre the thumb at the pointer");
+            Check(value(router.ProcessDragMove(widgets, state, horizontal(305), row), "seek", "750"),
+                "rail drag used the full track instead of the available thumb travel");
+            Check(value(router.ProcessRelease(widgets, state, horizontal(362), row), "end_seek", "1000"),
+                "rail release did not clamp at the upper stop");
+            router.ProcessPress(widgets, state, horizontal(203), row);
+            Check(value(router.ProcessDragMove(widgets, state, horizontal(235), row), "slide", "250"),
+                "thumb lost its grab offset or rounded to a different step than the rail");
+            Check(value(router.ProcessRelease(widgets, state, horizontal(161), row), "end_slide", "0"),
+                "thumb release did not clamp at the lower stop");
+        }
+    }
+}
+
 void CheckKeyboardInput()
 {
     gui::GuiInterpreter interpreter;
@@ -591,6 +658,7 @@ int main()
             "a press event is not tagged as a press");
     }
 
+    CheckScrollbarTrack();
     CheckKeyboardInput();
 
     if (failures != 0)

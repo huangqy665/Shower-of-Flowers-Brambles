@@ -304,6 +304,38 @@ int main()
         "the CJK atlas interpreted a Unicode scalar as an encoded glyph identifier"
     );
     Check(cjk.CharacterSet() == "GB2312" && !cjk.UsesUnicodeGlyphIds(), "encoded atlas metadata was lost");
+    Check(std::all_of(cjk.Bitmap().begin(), cjk.Bitmap().end(),
+        [](std::uint8_t alpha) { return alpha == 0 || alpha == 255; }),
+        "bitmap font retained fractional glyph coverage");
+
+    presentation::TextAtlas thin;
+    Check(thin.Load(MakeAsset(fonts, "Courier.fnt", "Courier.tga"), message) == presentation::TextAtlasStatus::Ok,
+        "thin bitmap glyph page failed to load");
+    const auto* underline = thin.Glyph(U'_');
+    bool underlineInk = false;
+    if (underline)
+        for (int row = 0; row < underline->height; ++row)
+            for (int column = 0; column < underline->width; ++column)
+                underlineInk |= thin.Bitmap()[static_cast<std::size_t>(underline->atlasY + row)
+                    * thin.Width() + underline->atlasX + column] == 255;
+    Check(underlineInk, "binary coverage erased the thin underline");
+
+    const auto latinAsset = MakeAsset(fonts, "Arial12.fnt", "Arial12.tga");
+    const auto reject = [&](const std::string& property, const std::string& value) {
+        auto invalid = latinAsset;
+        invalid.properties["ink_threshold"] = "128";
+        invalid.properties[property] = value;
+        presentation::TextAtlas refused;
+        Check(refused.Load(invalid, message) == presentation::TextAtlasStatus::AssetInvalid
+            && !refused.IsLoaded(), "invalid bitmap setting accepted: " + property + "=" + value);
+    };
+    reject("ink_threshold", "0");
+    reject("ink_threshold", "256");
+    reject("ink_threshold_first_row", "128");
+    reject("glyph_origin_65", "122,59");
+    reject("glyph_origin_65", "18,121");
+    reject("glyph_origin_65", "18,59x");
+    reject("glyph_origin_65535", "0,0");
 
     presentation::TextAtlas colored;
     std::vector<std::uint8_t> pixels;
@@ -315,7 +347,7 @@ int main()
     for (std::size_t pixel = 0; pixel < coverage.size() && pixel * 4 + 3 < pixels.size(); ++pixel)
     {
         const auto* rgba = pixels.data() + pixel * 4;
-        if (rgba[3] != coverage[pixel])
+        if (rgba[3] != coverage[pixel] || (rgba[3] != 0 && rgba[3] != 255))
         {
             Check(false, "bitmap color changed glyph coverage");
             break;

@@ -107,12 +107,22 @@ in vec4 vColour;
 in float vTextured;
 layout(location = 0) out vec4 oColour;
 uniform sampler2D uTexture;
+uniform bool uPointClamp;
 uniform vec4 uAdditive;
 uniform vec4 uGrayscale;
 void main()
 {
-    vec4 sampled = vTextured > 0.5 ? texture(uTexture, vTexture)
-                                   : vec4(1.0, 1.0, 1.0, 1.0);
+    vec4 sampled = vec4(1.0);
+    if (vTextured > 0.5)
+    {
+        if (uPointClamp)
+        {
+            ivec2 extent = textureSize(uTexture, 0);
+            ivec2 pixel = ivec2(floor(vTexture * vec2(extent)));
+            sampled = texelFetch(uTexture, clamp(pixel, ivec2(0), extent - ivec2(1)), 0);
+        }
+        else sampled = texture(uTexture, vTexture);
+    }
     if (uGrayscale.a > 0.5) sampled.rgb = vec3(dot(sampled.rgb, uGrayscale.rgb));
     oColour = (sampled + uAdditive) * vColour;
 }
@@ -130,6 +140,7 @@ struct GuiRenderer::Impl
     GLuint linearWrapSampler = 0;
     GLint viewportUniform = -1;
     GLint textureUniform = -1;
+    GLint pointClampUniform = -1;
     GLint additiveUniform = -1;
     GLint grayscaleUniform = -1;
     struct Page
@@ -287,6 +298,7 @@ bool GuiRenderer::Open(std::string& message)
         api.GetUniformLocation(impl_->program, "uViewport");
     impl_->textureUniform =
         api.GetUniformLocation(impl_->program, "uTexture");
+    impl_->pointClampUniform = api.GetUniformLocation(impl_->program, "uPointClamp");
     impl_->additiveUniform = api.GetUniformLocation(impl_->program, "uAdditive");
     impl_->grayscaleUniform = api.GetUniformLocation(impl_->program, "uGrayscale");
 
@@ -512,6 +524,7 @@ void GuiRenderer::Impl::DrawBatch(GLuint texture, const gui::GuiVertexBatch& bat
     const GLuint sampler = effect.sampler == gui::GuiSampler::PointWrap ? pointWrapSampler
         : effect.sampler == gui::GuiSampler::LinearWrap ? linearWrapSampler : 0;
     api.BindSampler(0, sampler);
+    api.Uniform1i(pointClampUniform, effect.sampler == gui::GuiSampler::PointClamp);
     api.Uniform4f(additiveUniform, effect.additive[0], effect.additive[1],
         effect.additive[2], effect.additive[3]);
     api.Uniform4f(grayscaleUniform, effect.grayscaleWeights[0], effect.grayscaleWeights[1],

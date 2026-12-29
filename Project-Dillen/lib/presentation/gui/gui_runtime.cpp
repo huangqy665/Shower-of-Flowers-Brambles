@@ -1139,14 +1139,30 @@ bool AttachDragParameters(
 	const gui::WidgetDefinition& definition = *widget.definition;
 	SetActionSource(event, widget);
 	gui::GuiRect track = widget.rect;
-	if (!definition.dragTrackName.empty())
+	const auto* bar = widget.scrollbarOwner;
+	const bool onTrack = bar && definition.name == bar->trackName && !bar->sliderName.empty();
+	const auto sameRow = [&](const GuiResolvedWidget& candidate) {
+		return candidate.listName == widget.listName && candidate.listSlot == widget.listSlot
+			&& (widget.listItemId ? candidate.listItemId == widget.listItemId : candidate.listIndex == widget.listIndex);
+	};
+	const auto* thumb = &widget;
+	if (onTrack)
+	{
+		const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& candidate) {
+			return candidate.visible && candidate.definition && candidate.scrollbarOwner == bar
+				&& candidate.definition->name == bar->sliderName && sameRow(candidate);
+		});
+		if (found == widgets.end()) return false;
+		thumb = &*found;
+	}
+	else if (!definition.dragTrackName.empty())
 	{
 		const auto named = [&](const GuiResolvedWidget& candidate) {
-			return candidate.visible && candidate.definition && candidate.definition->name == definition.dragTrackName;
+			return candidate.visible && candidate.definition && candidate.definition->name == definition.dragTrackName
+				&& (!bar || candidate.scrollbarOwner == bar);
 		};
 		auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& candidate) {
-			return named(candidate) && candidate.listName == widget.listName && candidate.listSlot == widget.listSlot
-				&& (widget.listItemId ? candidate.listItemId == widget.listItemId : candidate.listIndex == widget.listIndex);
+			return named(candidate) && sameRow(candidate);
 		});
 		if (found == widgets.end() && !widget.listName.empty())
 			found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& candidate) {
@@ -1157,21 +1173,13 @@ bool AttachDragParameters(
 	}
 	const std::string axis = Lower(definition.dragAxis);
 	const bool vertical = axis == "vertical" || axis == "y";
-	const double mousePosition = vertical
-		? mouseY - state.dragGrabOffsetY
-		: mouseX - state.dragGrabOffsetX;
+	const double thumbLength = vertical ? thumb->rect.height : thumb->rect.width;
+	const double grab = onTrack ? thumbLength / 2.0 : (vertical ? state.dragGrabOffsetY : state.dragGrabOffsetX);
+	const double mousePosition = (vertical ? mouseY : mouseX) - grab;
 	const double trackStart = vertical ? track.y : track.x;
-	const double trackLength = std::max(
-		1,
-		vertical
-			? track.height - widget.rect.height
-			: track.width - widget.rect.width
-	);
-	double normalized = std::clamp(
-		(mousePosition - trackStart) / trackLength,
-		0.0,
-		1.0
-	);
+	const double trackLength = (vertical ? track.height : track.width) - thumbLength;
+	double normalized = trackLength > 0 ? std::clamp((mousePosition - trackStart) / trackLength, 0.0, 1.0)
+		: bar ? 0.0 : std::clamp(mousePosition - trackStart, 0.0, 1.0);
 	if (definition.dragInverted)
 	{
 		normalized = 1.0 - normalized;
@@ -1185,9 +1193,10 @@ bool AttachDragParameters(
 	double value = minimum + normalized * (maximum - minimum);
 	if (definition.dragStep > 0.0f)
 	{
-		value = minimum + std::round(
-			(value - minimum) / definition.dragStep
-		) * definition.dragStep;
+		const double steps = bar && std::floor(definition.dragStep) == definition.dragStep
+			? std::floor(std::nearbyint(value - minimum) / definition.dragStep)
+			: std::round((value - minimum) / definition.dragStep);
+		value = minimum + steps * definition.dragStep;
 		value = std::clamp(value, minimum, maximum);
 		normalized = maximum > minimum
 			? (value - minimum) / (maximum - minimum)

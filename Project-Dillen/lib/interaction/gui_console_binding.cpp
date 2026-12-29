@@ -1,4 +1,5 @@
 #include "gui_console_binding.hpp"
+#include "native_source_layout.hpp"
 
 #include <algorithm>
 #include <set>
@@ -37,10 +38,10 @@ bool GuiConsoleBinding::Bind(const std::vector<presentation_contract::Presentati
         if (asset.kind != "gui_console_binding") continue;
         for (const auto& node : asset.content)
         {
-            if (node.key != "command" || !Shape(node, {"name", "action", "output_source"}, "argument"))
+            if (node.key != "command" || !Shape(node, {"name", "action", "output_source", "disabled_by"}, "argument"))
             { message = "invalid console command declaration"; return false; }
             const auto name = Property(node, "name");
-            Command command{Property(node, "action"), Property(node, "output_source"), {}};
+            Command command{Property(node, "action"), Property(node, "output_source"), Property(node, "disabled_by"), {}};
             if (name.empty() || name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") != std::string::npos
                 || command.action.empty() == command.output.empty())
             { message = "console command requires a lowercase identity and one action/output_source"; return false; }
@@ -51,7 +52,7 @@ bool GuiConsoleBinding::Bind(const std::vector<presentation_contract::Presentati
                 Argument value{Property(argument, "name"), Property(argument, "target"), Property(argument, "type")};
                 if (!Shape(argument, {"name", "target", "type"}, {}) || value.name.empty() || value.target.empty()
                     || !names.insert(value.name).second || !targets.insert(value.target).second
-                    || (value.type != "string" && value.type != "integer" && value.type != "number" && value.type != "bool")
+                    || (value.type != "string" && value.type != "integer" && value.type != "number" && value.type != "bool" && value.type != "date")
                     || command.arguments.size() == 32)
                 { message = "invalid console argument binding"; return false; }
                 command.arguments.push_back(std::move(value));
@@ -72,12 +73,26 @@ bool GuiConsoleBinding::Execute(const std::string& name, const std::vector<std::
     if (found == commands_.end()) { message = "unknown declared console command: " + name; return false; }
     const auto& command = found->second;
     if (arguments.size() != command.arguments.size()) { message = "console argument count differs from declaration"; return false; }
+    if (!command.disabledBy.empty())
+    {
+        const auto* disabled = local.Registry()->Find(command.disabledBy);
+        if (!disabled || !std::holds_alternative<bool>(*disabled) || std::get<bool>(*disabled))
+        { message = "console command unavailable: " + name; return false; }
+    }
     presentation::gui::GuiDeclarativeDataStore staged;
     staged.SetRegistry(std::make_shared<presentation::gui::GuiDataRegistry>(*local.Registry()));
     for (std::size_t index = 0; index < arguments.size(); ++index)
     {
         const auto& schema = command.arguments[index];
-        if (arguments[index].size() > 4096 || !staged.SetFromText(schema.target, arguments[index], schema.type))
+        if (schema.type == "date")
+        {
+            parser::NativeStateDate date;
+            if (arguments[index].size() > 4096 || !parser::ParseNativeStateDate(arguments[index], date))
+            { message = "invalid console date: " + schema.name; return false; }
+            staged.Registry()->Set(schema.target, std::to_string(date.year) + "." +
+                std::to_string(date.month) + "." + std::to_string(date.day));
+        }
+        else if (arguments[index].size() > 4096 || !staged.SetFromText(schema.target, arguments[index], schema.type))
         { message = "invalid console argument: " + schema.name; return false; }
     }
     if (!command.action.empty() && !dispatch) { message = "console action dispatcher is unavailable"; return false; }

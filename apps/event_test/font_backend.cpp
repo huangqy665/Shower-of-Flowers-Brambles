@@ -102,7 +102,7 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
     family.resize(length);
     HDC device = CreateCompatibleDC(nullptr);
     HFONT font = CreateFontW(-declaration.height, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, family.c_str());
+        charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, DEFAULT_PITCH, family.c_str());
     if (!device || !font)
     {
         if (font) DeleteObject(font);
@@ -138,16 +138,17 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
             if (GetGlyphIndicesW(device, &character, 1, &index, GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR || index == 0xffff)
                 throw std::runtime_error("declared system font has no requested glyph: " + declaration.fontName + " / " + std::to_string(codepoint));
             GLYPHMETRICS glyph{};
-            const DWORD size = GetGlyphOutlineW(device, index, GGO_GLYPH_INDEX | GGO_GRAY8_BITMAP, &glyph, 0, nullptr, &identity);
+            const auto flags = GGO_GLYPH_INDEX | GGO_BITMAP;
+            const DWORD size = GetGlyphOutlineW(device, index, flags, &glyph, 0, nullptr, &identity);
             if (size == GDI_ERROR) throw std::runtime_error("system glyph rasterization failed");
             std::vector<std::uint8_t> coverage(size);
-            if (size && GetGlyphOutlineW(device, index, GGO_GLYPH_INDEX | GGO_GRAY8_BITMAP, &glyph, size, coverage.data(), &identity) == GDI_ERROR)
+            if (size && GetGlyphOutlineW(device, index, flags, &glyph, size, coverage.data(), &identity) == GDI_ERROR)
                 throw std::runtime_error("system glyph bitmap is unavailable");
             const int width = size ? static_cast<int>(glyph.gmBlackBoxX) : 0;
             const int height = size ? static_cast<int>(glyph.gmBlackBoxY) : 0;
             if (horizontal + width + 1 > page.width) { horizontal = 1; vertical += shelfHeight + 1; shelfHeight = 0; }
             if (vertical + height + 1 > page.height) throw std::runtime_error("declared system font repertoire exceeds the atlas");
-            const int stride = (width + 3) & ~3;
+            const int stride = ((width + 31) / 32) * 4;
             if (coverage.size() < static_cast<std::size_t>(stride) * height)
                 throw std::runtime_error("system glyph bitmap dimensions exceed its payload");
             for (int row = 0; row < height; ++row)
@@ -155,7 +156,8 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
                 {
                     const auto pixel = (static_cast<std::size_t>(vertical + row) * page.width + horizontal + column) * 4;
                     page.rgba[pixel] = page.rgba[pixel + 1] = page.rgba[pixel + 2] = 255;
-                    page.rgba[pixel + 3] = static_cast<std::uint8_t>(std::min(255u, coverage[static_cast<std::size_t>(row) * stride + column] * 255u / 64u));
+                    const auto packed = coverage[static_cast<std::size_t>(row) * stride + column / 8];
+                    page.rgba[pixel + 3] = (packed & (0x80u >> (column % 8))) ? 255 : 0;
                 }
             page.glyphs[codepoint] = {static_cast<std::uint16_t>(horizontal), static_cast<std::uint16_t>(vertical),
                 static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height),

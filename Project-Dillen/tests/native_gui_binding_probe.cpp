@@ -1474,7 +1474,11 @@ void CheckNativeOrientationAndText()
         }
         guiTypes = {
             windowType = { name = centered position = { x = -256 y = -206 }
-                size = { x = 512 y = 512 } orientation = CENTER }
+                size = { x = 512 y = 512 } orientation = CENTER
+                xOffsetSource = shift_x yOffsetSource = shift_y
+                guiButtonType = { name = nested_button position = { x = 4 y = 10 } size = { x = 40 y = 18 }
+                    xOffsetSource = shift_y }
+            }
             windowType = { name = bottom_right position = { x = -140 y = -90 }
                 size = { x = 100 y = 60 } orientation = LOWER_RIGHT }
             windowType = { name = fullscreen fullScreen = yes size = { x = 320 y = 960 }
@@ -1527,6 +1531,16 @@ void CheckNativeOrientationAndText()
     withoutClient.hasRootClientRect = false;
     requireRect(interpreter.ResolveRootRect("centered", withoutClient), {-249, -197, 512, 512},
         "native root invented a parent rectangle when none was supplied");
+    auto shifted = native;
+    shifted.valueResolver = [](std::string_view key) { return key == "shift_x" ? 20.0 : -5.0; };
+    requireRect(interpreter.ResolveRootRect("centered", shifted), {671, 448, 512, 512},
+        "dynamic window position lost its parent anchor or drag offsets");
+    const auto shiftedWidgets = interpreter.ResolveWindowLayout("centered", shifted);
+    Require(shiftedWidgets.size() == 2, "shifted window lost its child button");
+    requireRect(shiftedWidgets.back().rect, {670, 458, 40, 18}, "root and child offsets must each apply once");
+    shifted.hasRootClientRect = false;
+    requireRect(interpreter.ResolveRootRect("centered", shifted), {-229, -202, 512, 512},
+        "root offset requires a client rectangle");
     native.textureSize = [](std::string_view name, int& width, int& height) {
         if (name == "backdrop") { width = 1600; height = 1200; return true; }
         if (name == "framed") { width = 240; height = 90; return true; }

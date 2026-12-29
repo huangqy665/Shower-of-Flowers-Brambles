@@ -15,7 +15,7 @@ namespace dillen::presentation::gui {
 struct GuiRuntimeInputState;
 
 enum class GuiVisualState { Up, Over, Down, Disabled };
-enum class GuiSampler { TextureDefault, PointWrap, LinearWrap };
+enum class GuiSampler { TextureDefault, PointWrap, LinearWrap, PointClamp };
 
 struct GuiColourEffect
 {

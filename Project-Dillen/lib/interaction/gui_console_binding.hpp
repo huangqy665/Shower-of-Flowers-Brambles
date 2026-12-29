@@ -21,7 +21,7 @@ public:
 
 private:
     struct Argument { std::string name, target, type; };
-    struct Command { std::string action, output; std::vector<Argument> arguments; };
+    struct Command { std::string action, output, disabledBy; std::vector<Argument> arguments; };
     std::map<std::string, Command> commands_;
 };
 

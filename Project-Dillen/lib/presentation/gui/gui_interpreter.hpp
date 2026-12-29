@@ -352,6 +352,7 @@ struct WidgetDefinition
 	std::string leftButtonName;
 	std::string rightButtonName;
 	bool horizontalScroll = false;
+	bool nativeIconRotation = false;
 	std::string progressResourceName;
 	std::string indexedMapResourceName;
 	std::string effectResourceName;
@@ -591,6 +592,7 @@ struct GuiResolvedWidget
     const WidgetDefinition* listSlot = nullptr;
     std::optional<std::string> initialEditText;
     std::uint32_t imageTint = 0xffffffffu;
+    const WidgetDefinition* scrollbarOwner = nullptr;
 };
 
 struct GuiListDefinitionParts
@@ -598,6 +600,7 @@ struct GuiListDefinitionParts
     const WidgetDefinition* slot = nullptr;
     const WidgetDefinition* localTemplate = nullptr;
     const WidgetDefinition* scrollbar = nullptr;
+    std::size_t windowOrder = 0;
 };
 
 GuiListDefinitionParts ResolveGuiListDefinition(const WidgetDefinition& owner,

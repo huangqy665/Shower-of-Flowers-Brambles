@@ -157,14 +157,17 @@ int main()
     // Every glyph must be rasterised somewhere in the bitmap. A packer that
     // wrote metrics but never blitted would pass everything above.
     std::size_t coveredPixels = 0;
+    std::size_t fractionalPixels = 0;
     for (const std::uint8_t value : atlas.Bitmap())
     {
         if (value != 0)
         {
             ++coveredPixels;
+            if (value != 255) ++fractionalPixels;
         }
     }
     Check(coveredPixels > 0, "the atlas bitmap is entirely blank");
+    Check(fractionalPixels == 0, "outline glyphs retained fractional coverage");
     {
         const presentation::GlyphMetrics* wide = atlas.Glyph('W');
         std::size_t insideW = 0;

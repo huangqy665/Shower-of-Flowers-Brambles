@@ -1,4 +1,5 @@
 #include "native_interaction_panel.hpp"
+#include "gui_binding_value.hpp"
 #include "gui_query_publisher.hpp"
 
 #include <algorithm>
@@ -522,6 +523,11 @@ bool NativeInteractionPanel::Open(
         message = message_ = "panel requires a structured interaction and explicit GUI bindings";
         return false;
     }
+    if (spec.contextQueries && !spec.contextPlan)
+    {
+        message = message_ = "missing prepared interaction queries";
+        return false;
+    }
     const auto& interaction = document->interactions[interactionIndex];
     if ((spec.submitWithoutChoice && !interaction.choices.empty())
         || (!spec.directSubmitWidget.empty() && !spec.submitWithoutChoice))
@@ -684,7 +690,9 @@ bool NativeInteractionPanel::Refresh(
             ? "interaction eligibility check rejected the invocation" : eligibility_.message;
     }
     if (spec_.hideIneligible && !enabled) visible_ = false;
-    if (enabled && spec_.contextQueries) PublishContext(runtime, policy);
+    const bool inspectable = visible_ && spec_.submitWithoutChoice
+        && eligibility_.outcome == kernel::AlgorithmSemanticPredicateOutcome::NoMatch;
+    if (spec_.contextQueries && (enabled || inspectable)) PublishContext(runtime, policy);
     PublishChoices(enabled);
     return enabled;
 }
@@ -693,15 +701,23 @@ void NativeInteractionPanel::PublishContext(const runtime::KernelRuntime& runtim
     const kernel::AlgorithmExecutionPolicy& policy)
 {
     const auto& asset = *spec_.contextQueries;
-    if (!contextQueries_)
+    kernel::MechanismValue::Object inputs;
+    if (spec_.submitWithoutChoice && spec_.rowFields)
     {
-        contextQueries_ = std::make_shared<GuiQueryPublisher>();
-        if (!contextQueries_->Bind({asset}, runtime.Catalog(), message_))
+        presentation::gui::GuiListItem projected;
+        const auto* interaction = Interaction();
+        spec_.rowFields->Publish(interaction->entry, interaction->layout.caseInsensitive, projected);
+        bool independent = false;
+        for (const auto& query : asset.queries)
         {
-            contextQueries_.reset();
-            return;
+            if (query.binding.inputs.empty()) independent = true;
+            for (const auto& input : query.binding.inputs)
+                if (const auto* value = projected.Find("projected." + input.name))
+                    inputs.emplace(input.name, GuiBindingValue(*value));
         }
+        if (!independent && inputs.empty()) return;
     }
+    if (!contextQueries_) contextQueries_ = std::make_shared<GuiQueryPublisher>(*spec_.contextPlan);
     std::map<std::string, runtime::QuerySubject> subjects;
     if (arguments_.subject && arguments_.subject->kind == kernel::AlgorithmSemanticScopeSubjectKind::Entity)
         subjects.emplace(asset.properties.at("subject_role"),
@@ -714,7 +730,7 @@ void NativeInteractionPanel::PublishContext(const runtime::KernelRuntime& runtim
             subjects.emplace(roles[index].schema.name,
                 runtime::QuerySubject{kernel::QuerySubjectKind::Entity, members->front().value});
     }
-    contextQueries_->Publish(runtime.Query(), runtime.Catalog(), subjects, data_, policy);
+    contextQueries_->Publish(runtime.Query(), runtime.Catalog(), subjects, data_, policy, inputs);
 }
 
 void NativeInteractionPanel::PublishChoices(bool enabled)
@@ -1005,7 +1021,7 @@ const std::string& NativeInteractionPanel::Message() const noexcept
 
 bool NativeInteractionBinding::Bind(const presentation_contract::PresentationAsset& asset,
     const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>& documents,
-    std::string& message)
+    const kernel::FrozenRuntimeCatalog& catalog, std::string& message)
 {
     message.clear();
     if (asset.kind != "gui_interaction_binding")
@@ -1022,6 +1038,7 @@ bool NativeInteractionBinding::Bind(const presentation_contract::PresentationAss
         "pending_recipient_role", "pending_subject_type", "pending_relation", "pending_direction",
         "choice_list", "choice_source", "choice_action", "visibility_predicate",
         "direct_submit_widget", "submit_without_choice", "title_field", "description_field",
+        "inspection_list", "inspection_open",
         "title_suffix", "description_suffix", "inspect_disabled", "hide_ineligible", "directory_order", "directory_refresh"};
     auto projections = std::make_shared<NativeFieldProjection>();
     for (const auto& entry : asset.properties)
@@ -1124,6 +1141,9 @@ bool NativeInteractionBinding::Bind(const presentation_contract::PresentationAss
         auto queries = std::make_shared<presentation_contract::PresentationAsset>(asset);
         queries->kind = "gui_query_binding";
         queries->content.clear();
+        auto prepared = std::make_shared<GuiQueryPublisher>();
+        if (!prepared->Bind({*queries}, catalog, message)) return false;
+        candidate.spec_.contextPlan = std::move(prepared);
         candidate.spec_.contextQueries = std::move(queries);
     }
     candidate.spec_.visibilityPredicate = property("visibility_predicate");
@@ -1156,6 +1176,15 @@ bool NativeInteractionBinding::Bind(const presentation_contract::PresentationAss
     if (!refresh.empty() && refresh != "disable_only")
     { message = "unknown interaction directory refresh policy"; return false; }
     candidate.disableOnly_ = refresh == "disable_only";
+    if (asset.properties.count("inspection_list") || asset.properties.count("inspection_open"))
+    {
+        candidate.inspectionList_ = property("inspection_list");
+        candidate.inspectionOpen_ = property("inspection_open");
+        if (candidate.inspectionList_.empty() || candidate.inspectionOpen_.empty()
+            || candidate.inspectionList_ == candidate.listName_ || candidate.inspectionOpen_ == candidate.listName_
+            || candidate.inspectionList_ == candidate.inspectionOpen_ || candidate.disableOnly_)
+        { message = "Inspection requires distinct list and open keys with a live directory"; return false; }
+    }
     const auto contentType = property("content_type"), identityNamespace = property("namespace");
     if (contentType.empty() || identityNamespace.empty() || candidate.listName_.empty()
         || candidate.subject_.empty() || candidate.spec_.dataPrefix.empty() || candidate.spec_.windowName.empty()
@@ -1434,6 +1463,10 @@ bool NativeInteractionBinding::Publish(const runtime::KernelRuntime& runtime, co
         if (!visible && eligibleReverseFirst_) continue;
         if (visible && spec_.rowFields && spec_.submitWithoutChoice)
             spec_.rowFields->Publish(interaction.entry, interaction.layout.caseInsensitive, item);
+        if (visible && spec_.contextQueries && spec_.submitWithoutChoice)
+            for (const auto& query : spec_.contextQueries->queries)
+                if (panel.Data().ResolveBool(query.name + ".available"))
+                    if (const auto* value = panel.Data().Find(query.name)) item.fields[query.name] = *value;
         if (visible && outline_ && spec_.submitWithoutChoice)
             for (const auto& field : outline_->Project(interaction.fields, interaction.layout.caseInsensitive, localize, &data))
                 item.fields[field.first] = field.second;
@@ -1457,6 +1490,18 @@ bool NativeInteractionBinding::Publish(const runtime::KernelRuntime& runtime, co
     }
     model.revision = previous ? previous->revision + (model.items != previous->items ? 1 : 0) : 1;
     data.SetList(listName_, std::move(model));
+    if (!inspectionList_.empty() && data.ResolveBool(inspectionOpen_))
+    {
+        const auto* inspection = data.FindList(inspectionList_);
+        const auto* inspected = inspection && inspection->size() == 1
+            ? data.FindStableListItem(listName_, inspection->items.front().id) : nullptr;
+        const auto* visible = inspected ? std::get_if<bool>(inspected->Find("visible")) : nullptr;
+        if (!visible || !*visible)
+        {
+            data.RemoveList(inspectionList_);
+            data.Set(inspectionOpen_, false);
+        }
+    }
     message.clear();
     return true;
 }

@@ -141,7 +141,7 @@ struct DesktopModel::ReadOnly
     };
     struct JournalRule
     {
-        std::string source, list, action, when, caption, hidden;
+        std::string source, list, action, when, caption, hidden, targetField;
         std::int64_t category = 0;
     };
     presentation::GuiAssetCatalog guiCatalog;
@@ -253,6 +253,7 @@ bool DesktopModel::ReadOnly::Configure(const Assets& assets, std::string& messag
                 else if (field.key == "caption") rule.caption = field.value;
                 else if (field.key == "when") rule.when = field.value;
                 else if (field.key == "hidden") rule.hidden = field.value;
+                else if (field.key == "target_field") rule.targetField = field.value;
                 else if (field.key == "category")
                 {
                     const auto end = field.value.data() + field.value.size();
@@ -262,6 +263,8 @@ bool DesktopModel::ReadOnly::Configure(const Assets& assets, std::string& messag
                 }
                 else return Fail(message, "unknown journal property: " + field.key);
             }
+            if (!rule.targetField.empty() && (rule.list.empty() || !rule.action.empty()))
+                return Fail(message, "journal target_field requires a list source");
             if (rule.source.empty() || journalTarget.empty() || !journalLimit)
                 return Fail(message, "journal requires a target, a positive limit and a source");
             journalRules.push_back(std::move(rule));
@@ -320,7 +323,7 @@ bool DesktopModel::ReadOnly::Prepare(host::StandaloneSession& world, std::string
         {
             auto [it, inserted] = interactions.try_emplace(asset.canonicalName);
             if (!inserted) return Fail(message, "duplicate interaction binding: " + asset.canonicalName);
-            if (!it->second.Bind(asset, world.NativeSources(), message)) return Fail(message, asset.canonicalName + ": " + message);
+            if (!it->second.Bind(asset, world.NativeSources(), *catalog, message)) return Fail(message, asset.canonicalName + ": " + message);
             if (!listNames.insert(it->second.ListName()).second)
                 return Fail(message, asset.canonicalName + ": duplicate interaction list " + it->second.ListName());
             if (!guiCatalog.Interpreter().FindWindow(it->second.Spec().windowName))
@@ -366,6 +369,7 @@ struct DesktopModel::Impl
         std::uint64_t id;
         std::size_t rule;
         std::string text;
+        gui::GuiDataValue target;
     };
     std::vector<std::map<std::uint64_t, std::string>> previousJournal;
     std::vector<JournalLine> journal;
@@ -388,7 +392,7 @@ struct DesktopModel::Impl
         return text ? *text : std::string{};
     }
 
-    void Record(std::size_t index, std::string text)
+    void Record(std::size_t index, std::string text, const gui::GuiListItem* row = nullptr)
     {
         if (text.empty()) return;
         const auto& rule = display->journalRules[index];
@@ -397,7 +401,8 @@ struct DesktopModel::Impl
         const auto date = display->journalDate.empty() ? std::string{} : Data().ResolveText(display->journalDate);
         if (!date.empty()) text = date + "  " + text;
         if (journal.size() == display->journalLimit) journal.pop_back();
-        journal.insert(journal.begin(), {++journalId, index, std::move(text)});
+        const auto* target = row && !rule.targetField.empty() ? row->Find(rule.targetField) : nullptr;
+        journal.insert(journal.begin(), {++journalId, index, std::move(text), target ? *target : gui::GuiDataValue{}});
     }
 
     void PublishJournal()
@@ -412,7 +417,7 @@ struct DesktopModel::Impl
                 auto text = JournalText(rule, row);
                 if (text.empty()) return;
                 const auto old = previousJournal[index].find(id);
-                if (old == previousJournal[index].end() || old->second != text) Record(index, text);
+                if (old == previousJournal[index].end() || old->second != text) Record(index, text, row);
                 current.emplace(id, std::move(text));
             };
             if (rule.when.empty() || display->Evaluate(rule.when, Data()))
@@ -436,6 +441,8 @@ struct DesktopModel::Impl
         {
             if (rows.size() == visible.size() || visible[rows.size()] != line.id) continue;
             rows.items.push_back({line.id, line.text, {{"text", line.text}, {"category", display->journalRules[line.rule].category}}});
+            if (!std::holds_alternative<std::monostate>(line.target))
+                rows.items.back().fields.emplace("target", line.target);
         }
         journalVisible = std::move(visible);
         Data().SetList(display->journalTarget, std::move(rows));

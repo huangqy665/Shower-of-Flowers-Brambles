@@ -2941,6 +2941,24 @@ void CheckConsoleBindings()
     duplicate.content.front().children.push_back(Block("argument", {
         Property("name", "extra"), Property("target", "draft.amount"), Property("type", "integer")}));
     Check(!binding.Bind({duplicate}, message) && binding.Names() == names, "duplicate console argument target was accepted");
+
+    asset.content = {Block("command", {Property("name", "choose"), Property("action", "select"),
+        Property("disabled_by", "draft.busy"),
+        Block("argument", {Property("name", "date"), Property("target", "draft.date"), Property("type", "date")})})};
+    Require(binding.Bind({asset}, message), "console date binding refused: " + message);
+    const auto select = [&](const gui::GuiActionContext& action, std::string&) {
+        ++calls;
+        return action.action == "select";
+    };
+    registry->Set("draft.date", "before");
+    Check(!binding.Execute("choose", {"1936.01.01"}, local, select, message), "missing console guard ignored");
+    registry->Set("draft.busy", true);
+    Check(!binding.Execute("choose", {"1936.01.01"}, local, select, message), "guarded console command ran");
+    registry->Set("draft.busy", false);
+    Check(!binding.Execute("choose", {"bad"}, local, select, message) && calls == 1
+        && registry->ResolveText("draft.date") == "before", "rejected command wrote its date");
+    Check(binding.Execute("choose", {"1936.01.01"}, local, select, message) && calls == 2
+        && registry->ResolveText("draft.date") == "1936.1.1", "console did not normalize the date before dispatch");
 }
 
 void CheckConditionBindings()

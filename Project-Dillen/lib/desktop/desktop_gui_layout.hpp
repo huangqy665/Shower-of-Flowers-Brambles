@@ -337,7 +337,9 @@ inline gui::GuiTextCommand CaptionOf(const Widget& widget, const Layout& context
 {
     gui::GuiTextCommand text;
     const auto& definition = *widget.definition;
-    if (definition.type != Type::Text && definition.type != Type::Button && definition.type != Type::EditBox) return text;
+    const bool buttonCaption = definition.type == Type::Button || (definition.type == Type::Checkbox
+        && (!definition.text.empty() || !definition.textSource.empty() || !definition.localizationKey.empty()));
+    if (definition.type != Type::Text && definition.type != Type::EditBox && !buttonCaption) return text;
     text.definition = &definition;
     std::optional<std::string> rowValue;
     if (row && rowRoot && definition.textSource.empty() && definition.text.empty()) rowValue = row->text;
@@ -349,7 +351,7 @@ inline gui::GuiTextCommand CaptionOf(const Widget& widget, const Layout& context
     text.listName = widget.listName; text.listIndex = widget.listIndex; text.listItemId = widget.listItemId;
     std::copy_n(definition.textColor, 3, text.color);
     if (definition.alignment == "center" || definition.alignment == "centre"
-        || (definition.alignment.empty() && definition.type == Type::Button)) text.alignment = gui::GuiTextAlignment::Center;
+        || (definition.alignment.empty() && buttonCaption)) text.alignment = gui::GuiTextAlignment::Center;
     else if (definition.alignment == "right") text.alignment = gui::GuiTextAlignment::Right;
     return text;
 }
@@ -469,7 +471,7 @@ struct WindowFrame
         addPart(bar->sliderName, list.thumb);
     }
 
-    void AddList(const Widget& slot, const gui::GuiListDefinitionParts& parts, const Layout& context)
+    void AddList(const Widget& slot, const gui::GuiListDefinitionParts& parts, const Layout& context, const Rect& owner)
     {
         const auto& definition = *slot.definition;
         const auto& binding = definition.dataSource.empty() ? definition.name : definition.dataSource;
@@ -538,9 +540,8 @@ struct WindowFrame
         Rect clip = layout.clipRect;
         const bool nested = slot.listSlot && definition.layoutMode == "overlap";
         if (nested) clip = slot.hasClipRect ? Intersect(slot.rect, slot.clipRect) : slot.rect;
-        if (!definition.wholeRows && !definition.clipHorizontal && !logical.empty())
+        if (!definition.wholeRows && !definition.clipHorizontal && owner.width > 0)
         {
-            const auto& owner = logical.front().rect;
             clip.x = owner.x;
             clip.width = owner.width;
             if (slot.hasClipRect) clip = Intersect(clip, slot.clipRect);
@@ -642,7 +643,7 @@ struct WindowFrame
             if (prototypes.count(widget.definition) || !widget.visible || widget.opacity <= 0) continue;
             Add(widget, context);
             if (const auto found = parts.find(widget.definition); found != parts.end())
-                AddList(widget, found->second, context);
+                AddList(widget, found->second, context, base.at(found->second.windowOrder).rect);
         }
         const auto count = logical.size();
         for (std::size_t index = 0; index < count; ++index)
@@ -661,7 +662,7 @@ struct WindowFrame
                 return value ? gui::GuiDataValueToText(*value) : std::string{};
             };
             const auto found = parts.find(slot.definition);
-            if (found != parts.end()) AddList(slot, found->second, scoped);
+            if (found != parts.end()) AddList(slot, found->second, scoped, slot.hasClipRect ? slot.clipRect : slot.rect);
         }
         std::stable_sort(logical.begin(), logical.end(), [](const auto& first, const auto& second) {
             return first.zOrder < second.zOrder || (first.zOrder == second.zOrder && first.order < second.order);

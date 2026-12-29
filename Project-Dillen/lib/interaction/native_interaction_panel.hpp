@@ -37,6 +37,7 @@ struct NativeInteractionPanelSpec
     bool hideIneligible = false;
     std::shared_ptr<const NativePendingAudience> pendingAudience;
     std::shared_ptr<const presentation_contract::PresentationAsset> contextQueries;
+    std::shared_ptr<const GuiQueryPublisher> contextPlan;
     std::shared_ptr<const NativeFieldProjection> rowFields;
     std::int64_t choiceLastOffset = 0, choiceStride = 0;
     std::vector<std::map<std::string, std::string>> choiceText;
@@ -112,7 +113,7 @@ public:
     using Localize = std::function<std::string(std::string_view)>;
     bool Bind(const presentation_contract::PresentationAsset& asset,
         const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>& documents,
-        std::string& message);
+        const kernel::FrozenRuntimeCatalog& catalog, std::string& message);
     bool LinkLayout(const std::map<std::string, NativeInteractionBinding>& bindings, std::string& message);
     bool Publish(const runtime::KernelRuntime& runtime, const Subjects& subjects,
         presentation::gui::GuiDataRegistry& data, const kernel::AlgorithmExecutionPolicy& policy,
@@ -145,6 +146,7 @@ private:
         NativeInteractionPanelSpec spec, std::string& message) const;
     NativeInteractionPanelSpec spec_;
     std::string listName_, subject_;
+    std::string inspectionList_, inspectionOpen_;
     std::string layoutRole_, layoutBinding_;
     std::shared_ptr<const NativeInteractionPanelSpec> alternateLayout_;
     std::shared_ptr<const NativeInteractionOutline> outline_;

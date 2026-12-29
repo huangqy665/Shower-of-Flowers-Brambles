@@ -55,6 +55,22 @@ void Check(bool condition, const std::string& what)
     }
 }
 
+std::size_t GlyphInk(const presentation::TextAtlas& atlas, char32_t identifier)
+{
+    const auto* glyph = atlas.GlyphById(identifier);
+    if (!glyph || glyph->atlasX + glyph->width > atlas.Width()
+        || glyph->atlasY + glyph->height > atlas.Height()) return 0;
+    std::size_t count = 0;
+    for (std::size_t row = 0; row < glyph->height; ++row)
+        for (std::size_t column = 0; column < glyph->width; ++column)
+        {
+            const auto alpha = atlas.Bitmap()[(glyph->atlasY + row) * atlas.Width() + glyph->atlasX + column];
+            Check(alpha == 0 || alpha == 255, "bitmap ink has fractional coverage");
+            count += alpha == 255;
+        }
+    return count;
+}
+
 }
 
 int main()
@@ -143,6 +159,7 @@ int main()
     );
     std::map<std::string, std::string> systemSizes = {
         {"dillen.presentation.font.event_body", "13"},
+        {"dillen.presentation.font.event_province_title", "36"},
         {"dillen.presentation.font.event_title_vertical", "22"},
         {"dillen.presentation.font.leader_skill", "16"}
     };
@@ -309,6 +326,21 @@ int main()
                   " page do not belong together"
         );
 
+        if (asset->canonicalName == "dillen.presentation.font.arial16chi")
+        {
+            Check(GlyphInk(atlas, 0xa4b9) == 62 && GlyphInk(atlas, 0xfab9) == 107
+                && GlyphInk(atlas, 0xe5cf) == 105 && GlyphInk(atlas, 0xfdb2) == 100,
+                "title glyphs filled their counters or lost strokes");
+            Check(GlyphInk(atlas, U'6') == 48, "title ink cutoff leaked into the numeric rows");
+            Check(GlyphInk(atlas, U'.') == 4 && GlyphInk(atlas, 0x2e00) == 4,
+                "title decimal separator is not using the native ink");
+            Check(atlas.Measure("6.32") == 31, "decimal correction changed the original advances");
+        }
+        if (asset->canonicalName == "dillen.presentation.font.arial14chi")
+        {
+            Check(GlyphInk(atlas, 0xfab9) == 71 && GlyphInk(atlas, U'.') == 1,
+                "normal Chinese glyph or thin punctuation changed");
+        }
         totalGlyphs += atlas.GlyphCount();
         glyphCounts[asset->canonicalName] = atlas.GlyphCount();
     }

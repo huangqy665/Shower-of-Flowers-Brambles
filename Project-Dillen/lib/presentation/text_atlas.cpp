@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <cstdlib>
 #include <filesystem>
+#include <string_view>
 #include <utility>
 #include <fstream>
 #include <iterator>
@@ -22,6 +25,7 @@ namespace {
 // Padding between glyph boxes in the atlas. One pixel, so a backend sampling
 // with any filter cannot pull coverage from the neighbouring glyph.
 constexpr std::int32_t kGlyphPadding = 1;
+constexpr std::uint8_t kBitmapInkThreshold = 255 * 2 / 5;
 
 // The atlas is at most 4096 x 4096.
 //
@@ -156,6 +160,49 @@ bool ReadUnsigned(
         }
     }
     output = static_cast<std::int32_t>(value);
+    return true;
+}
+
+bool ApplyGlyphOrigins(
+    const presentation_contract::PresentationAsset& asset,
+    BitmapFont& font,
+    std::string& message
+)
+{
+    constexpr std::string_view prefix = "glyph_origin_";
+    const auto number = [](std::string_view text, auto& value) {
+        if (text.empty()) return false;
+        const auto end = text.data() + text.size();
+        const auto parsed = std::from_chars(text.data(), end, value);
+        return parsed.ec == std::errc{} && parsed.ptr == end;
+    };
+    for (const auto& [key, value] : asset.properties)
+    {
+        if (std::string_view(key).substr(0, prefix.size()) != prefix) continue;
+        const auto identifier = std::string_view(key).substr(prefix.size());
+        const std::string_view origin(value);
+        const auto comma = origin.find(',');
+        std::uint32_t glyphId = 0;
+        std::uint16_t left = 0;
+        std::uint16_t top = 0;
+        if (!number(identifier, glyphId) || (identifier.size() > 1 && identifier.front() == '0')
+            || comma == std::string_view::npos || !number(origin.substr(0, comma), left)
+            || !number(origin.substr(comma + 1), top))
+        {
+            message = "invalid bitmap glyph origin: " + key + " = " + value;
+            return false;
+        }
+        const auto glyph = std::lower_bound(font.glyphs.begin(), font.glyphs.end(), glyphId,
+            [](const BitmapFontGlyph& entry, std::uint32_t id) { return entry.codepoint < id; });
+        if (glyph == font.glyphs.end() || glyph->codepoint != glyphId
+            || left + glyph->width > font.pageWidth || top + glyph->height > font.pageHeight)
+        {
+            message = "unknown glyph or out-of-page bitmap origin: " + key;
+            return false;
+        }
+        glyph->x = left;
+        glyph->y = top;
+    }
     return true;
 }
 
@@ -401,7 +448,7 @@ TextAtlasStatus TextAtlas::Load(
             || FT_Load_Char(
                 face,
                 static_cast<FT_ULong>(codepoint),
-                FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL) != 0)
+                FT_LOAD_RENDER | FT_LOAD_TARGET_MONO) != 0)
         {
             FT_Done_Face(face);
             FT_Done_FreeType(library);
@@ -410,24 +457,40 @@ TextAtlasStatus TextAtlas::Load(
             return TextAtlasStatus::FontRejected;
         }
         const FT_GlyphSlot slot = face->glyph;
+        const auto& bitmap = slot->bitmap;
+        int bitsPerPixel = 0;
+        switch (bitmap.pixel_mode)
+        {
+        case FT_PIXEL_MODE_MONO: bitsPerPixel = 1; break;
+        case FT_PIXEL_MODE_GRAY2: bitsPerPixel = 2; break;
+        case FT_PIXEL_MODE_GRAY4: bitsPerPixel = 4; break;
+        case FT_PIXEL_MODE_GRAY: bitsPerPixel = 8; break;
+        default:
+            FT_Done_Face(face);
+            FT_Done_FreeType(library);
+            message = "unsupported glyph bitmap format";
+            return TextAtlasStatus::FontRejected;
+        }
         Raster& raster = rasters[index];
-        raster.width = static_cast<std::int32_t>(slot->bitmap.width);
-        raster.height = static_cast<std::int32_t>(slot->bitmap.rows);
+        raster.width = static_cast<std::int32_t>(bitmap.width);
+        raster.height = static_cast<std::int32_t>(bitmap.rows);
         raster.coverage.resize(
             static_cast<std::size_t>(raster.width) * raster.height
         );
-        for (std::int32_t row = 0; row < raster.height; ++row)
+        bool hasInk = false;
+        for (std::int32_t row = 0; row < raster.height && raster.width; ++row)
         {
-            const unsigned char* source =
-                slot->bitmap.buffer + static_cast<std::ptrdiff_t>(row)
-                    * slot->bitmap.pitch;
-            std::copy(
-                source,
-                source + raster.width,
-                raster.coverage.begin()
-                    + static_cast<std::ptrdiff_t>(row) * raster.width
-            );
+            const auto sourceRow = bitmap.pitch < 0 ? raster.height - 1 - row : row;
+            const auto* source = bitmap.buffer + static_cast<std::ptrdiff_t>(sourceRow) * std::abs(bitmap.pitch);
+            auto* target = raster.coverage.data() + static_cast<std::size_t>(row) * raster.width;
+            for (std::int32_t column = 0; column < raster.width; ++column)
+            {
+                const auto bit = column * bitsPerPixel;
+                target[column] = (source[bit / 8] & (0x80u >> (bit % 8))) ? 255 : 0;
+                hasInk |= target[column] != 0;
+            }
         }
+        if (!hasInk) raster.width = raster.height = 0;
 
         GlyphMetrics& metrics = glyphs_[index];
         metrics.width = static_cast<std::uint16_t>(raster.width);
@@ -632,12 +695,27 @@ TextAtlasStatus TextAtlas::LoadBitmap(
         return TextAtlasStatus::DigestMismatch;
     }
 
-    const BitmapFontResult parsed = ParseBitmapFont(descriptorBytes);
+    BitmapFontResult parsed = ParseBitmapFont(descriptorBytes);
     if (!parsed)
     {
         message = "the font descriptor was refused: " + parsed.message;
         return TextAtlasStatus::FontRejected;
     }
+    std::int32_t inkThreshold = kBitmapInkThreshold;
+    std::int32_t firstInkRow = 0;
+    if (asset.properties.count("ink_threshold") || asset.properties.count("ink_threshold_first_row"))
+    {
+        if (!ReadUnsigned(asset, "ink_threshold", inkThreshold, message)
+            || (asset.properties.count("ink_threshold_first_row")
+                && !ReadUnsigned(asset, "ink_threshold_first_row", firstInkRow, message)))
+            return TextAtlasStatus::AssetInvalid;
+        if (inkThreshold < 1 || inkThreshold > 255 || firstInkRow >= parsed.font.pageHeight)
+        {
+            message = "bitmap ink threshold must be 1..255 and start within the page";
+            return TextAtlasStatus::AssetInvalid;
+        }
+    }
+    if (!ApplyGlyphOrigins(asset, parsed.font, message)) return TextAtlasStatus::AssetInvalid;
     const BitmapFont& font = parsed.font;
     characterSet_ = font.characterSet;
     unicodeGlyphIds_ = font.unicodeGlyphIds;
@@ -731,9 +809,16 @@ TextAtlasStatus TextAtlas::LoadBitmap(
     width_ = static_cast<std::uint16_t>(pageWidth);
     height_ = static_cast<std::uint16_t>(pageHeight);
     bitmap_.resize(static_cast<std::size_t>(width_) * height_);
-    for (std::size_t at = 0; at < bitmap_.size(); ++at)
+    for (std::int32_t row = 0; row < height_; ++row)
     {
-        bitmap_[at] = rgba[at * 4u + 3u];
+        const auto threshold = row < firstInkRow ? kBitmapInkThreshold : inkThreshold;
+        const auto start = static_cast<std::size_t>(row) * width_;
+        for (std::size_t at = start; at < start + width_; ++at)
+        {
+            auto& alpha = rgba[at * 4u + 3u];
+            alpha = alpha >= threshold ? 255 : 0;
+            bitmap_[at] = alpha;
+        }
     }
 
     pixelSize_ = font.pixelSize;

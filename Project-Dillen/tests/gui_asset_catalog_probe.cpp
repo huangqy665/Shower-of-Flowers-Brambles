@@ -106,8 +106,17 @@ int main()
         "sources were not recorded in deterministic Package order");
 
     auto local = catalog.CreateDataStore();
+    presentation_contract::PresentationAsset map;
+    map.kind = "desktop_map";
+    map.properties["secondary_icon_when.sample"] = "test.setting == 7 && !test.blocked";
+    const auto conditions = catalog.PrepareBindingConditions({map});
+    const auto* iconCondition = conditions->Find(map.properties.at("secondary_icon_when.sample"));
+    Check(iconCondition && iconCondition->Evaluate(*local.Registry()),
+        "qualified icon condition was not prepared with the map");
     Check(local.Registry()->ResolveNumber("test.setting") == 7, "ordered guiData defaults were not loaded");
     local.Registry()->Set("test.setting", 12);
+    Check(iconCondition && !iconCondition->Evaluate(*local.Registry()),
+        "prepared icon condition did not read the current GUI state");
     Check(catalog.CreateDataStore().Registry()->ResolveNumber("test.setting") == 7,
         "a local write leaked into another instance or the frozen GUI defaults");
     const std::string bad = "guiData = { value = { name = test.setting type = integer value = invalid } }";
