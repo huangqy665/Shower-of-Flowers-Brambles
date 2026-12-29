@@ -16,44 +16,35 @@ presentation_asset = {
                         predicate = { compare = { left = { input = mode } op = eq right = air } }
                         predicate = { compare = { left = { input = mode } op = eq right = naval } } } }
                 }
-                scope = { root = component_owners type = dillen.world.clock name = clock }
-                scope = { root = collection
-                    collection = { list = {
-                        item = { floor = {
-                            binary = {
-                                left = { binary = { left = 1.0 op = mul
-                                    right = { calendar = { part = units
-                                        units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
-                                        units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
-                                        month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
-                                        initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
-                                        origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
-                                        origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } }
-                                } }
-                                op = div
-                                right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { or = {
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.intelligence name = retained context = cell } } key = { field = { source = component component = dillen.country.identity name = source_tag context = player } } } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.intelligence name = radar context = cell } } op = ne right = { object = {} } } }
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context = cell } } key = sponsor } } op = eq right = yes } }
+                        predicate = { exists = {
+                            scope = { root = named context = cell name = intel_unit steps = { relation = { type = dillen.force.location direction = incoming } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = intel_unit } } op = ne right = { object = {} } } }
                         } }
                     } }
-                    name = day }
-                scope = { root = component_owners type = dillen.force.intelligence name = unit }
-                scope = { root = collection
-                    collection = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } name = report
-                    where = { and = {
-                        predicate = { compare = { left = { object_get = { object = { scope_value = report } key = key value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = player } } } }
-                        predicate = { compare = {
-                            left = { object_get = { object = { object_get = { object = { scope_value = report } key = value value_kind = object } } key = observer value_kind = reference reference_kind = entity reference_type = dillen.country } }
-                            op = eq right = { scope_value = player } } }
-                        predicate = { compare = {
-                            left = { object_get = { object = { object_get = { object = { scope_value = report } key = value value_kind = object } } key = expires_day value_kind = integer } }
-                            op = gt right = { object_get = { object = { scope_value = day } key = value value_kind = integer } } } }
-                    } }
                 }
-                scope = { root = named context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } name = cell where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } } }
             }
             expression = { object = {
-                field = { name = id value = { scope_value = unit } }
+                field = { name = id value = { scope_value = cell } }
                 field = { name = cell value = { scope_value = cell } }
-                field = { name = level value = { binary = { left = 9 op = min right = { binary = { left = 0 op = max right = { object_get = { object = { object_get = { object = { scope_value = report } key = value value_kind = object } } key = level value_kind = integer } } } } } } }
+                field = { name = level value = { aggregate = {
+                    scope = { root = collection name = threshold collection = { list = {
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_1 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_2 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_3 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_4 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_5 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_6 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_7 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_8 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                        item = { context_condition = { namespace = dillen.intelligence.province identity = level_9 predicate = trigger subject = { scope_value = cell } roles = { observer = { scope_value = player } } } }
+                    } } where = { compare = { left = { object_get = { object = { scope_value = threshold } key = value value_kind = boolean } } op = eq right = yes } } }
+                    reduce = count missing = fault
+                } } }
             } }
         }
         query = {

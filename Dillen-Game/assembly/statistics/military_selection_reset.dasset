@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.military.selection_reset
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = military.unit }
+    content = {
+        reset = { target = military.card.selected type = string value = "0" }
+        reset = { target = military.refit.selected type = string value = "0" }
+        reset = { target = military.disband.open type = boolean value = no }
+        reset = { target = military.disband.target type = string value = "0" }
+        reset = { target = military.reorg.open type = boolean value = no }
+        reset = { target = military.reorg.snapshot type = list }
+    }
+}

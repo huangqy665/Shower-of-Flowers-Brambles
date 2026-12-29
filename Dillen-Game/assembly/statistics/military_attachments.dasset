@@ -43,6 +43,7 @@ presentation_asset = {
             }
             expression = { object = {
                 field = { name = id value = { scope_value = candidate } }
+                field = { name = oob_attach value = yes }
                 field = { name = rank value = { aggregate = {
                     scope = { root = static_definition_type definition_type = dillen.force.kind.definition name = level
                         where = { compare = { left = { field = { source = static_definition name = source_key context = level } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = candidate } } } }
@@ -75,6 +76,7 @@ presentation_asset = {
         role = { name = player source = player }
         input = { query = military.candidate_count name = candidates list = military.candidates }
         projection = { query = military.candidates rows = results row_key = id
+            field = { name = oob_attach path = oob_attach }
             field = { name = level_key path = level_key }
             field = { name = rank path = rank }
             field = { name = id path = id }

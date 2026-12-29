@@ -1,0 +1,99 @@
+presentation_asset = {
+    name = dillen.assembly.map.victory
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.vc.state subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = year kind = integer }
+            expression = { script_call = { entry = map_victory_window returns = object argument = { object = {
+                field = { name = player value = { field = { source = component component = dillen.country.identity name = source_tag } } }
+                field = { name = year value = { input = year } }
+                field = { name = ledger value = { aggregate = {
+                    scope = { root = component_owners name = authority type = dillen.world.victory }
+                    reduce = require_one missing = fault
+                    value = { field = { source = component component = dillen.world.victory name = state context = authority } }
+                } } }
+                field = { name = calendar value = { aggregate = {
+                    scope = { root = component_owners name = clock type = dillen.world.clock }
+                    reduce = require_one missing = fault value = { object = {
+                        field = { name = units_per_day value = { field = { source = static_definition name = units_per_day
+                            target = { field = { source = component component = dillen.world.clock name = calendar context = clock } }
+                        } } }
+                        field = { name = month_lengths value = { field = { source = static_definition name = month_lengths
+                            target = { field = { source = component component = dillen.world.clock name = calendar context = clock } }
+                        } } }
+                    } }
+                } } }
+                field = { name = countries value = { aggregate = {
+                    scope = { root = entity_type type = dillen.country name = nation }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                        field = { name = factions value = { aggregate = {
+                            scope = { root = named context = nation name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                            reduce = collect missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                        } } }
+                        field = { name = controlled value = { aggregate = {
+                            scope = { root = named context = nation name = province steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+                            reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                        } } }
+                    } }
+                } } }
+                field = { name = rebel_control value = { aggregate = {
+                    scope = { root = entity_type type = dillen.rebel name = rebel }
+                    reduce = collect missing = fault value = { aggregate = {
+                        scope = { root = named context = rebel name = province steps = { relation = { type = dillen.rebel.controls_region direction = outgoing } } }
+                        reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                    } }
+                } } }
+                field = { name = aims value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                    reduce = collect missing = fault value = { object_set = {
+                        object = { definition_fields = { target = { scope_value = aim } } }
+                        key = area_members value = { aggregate = {
+                            scope = { root = collection name = requested collection = { field = { source = static_definition name = areas context = aim } } }
+                            reduce = collect missing = fault value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.map.area.definition name = area
+                                    where = { compare = {
+                                        left = { field = { source = static_definition name = source_key context = area } }
+                                        op = eq right = { object_get = { object = { scope_value = requested } key = value value_kind = string } }
+                                    } }
+                                }
+                                reduce = require_one missing = fault value = { object = {
+                                    field = { name = key value = { field = { source = static_definition name = source_key context = area } } }
+                                    field = { name = members value = { field = { source = static_definition name = members context = area } } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } } }
+            } } } }
+        }
+        query = {
+            name = map.vc.rows subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = rows value_kind = list } }
+        }
+        query = {
+            name = map.vc.details subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = details value_kind = list } }
+        }
+    }
+    content = {
+        input = { query = map.vc.state name = year data = session.date.year }
+        projection = { query = map.vc.state
+            field = { name = faction path = faction }
+            field = { name = axis_count path = axis_count }
+            field = { name = axis_progress path = axis_progress }
+            field = { name = allies_count path = allies_count }
+            field = { name = allies_progress path = allies_progress }
+            field = { name = comintern_count path = comintern_count }
+            field = { name = comintern_progress path = comintern_progress }
+        }
+        input = { query = map.vc.rows name = state data = map.vc.state }
+        input = { query = map.vc.details name = state data = map.vc.state }
+        projection = { query = map.vc.rows rows = list row_key = id }
+        projection = { query = map.vc.details rows = list row_key = id }
+    }
+}

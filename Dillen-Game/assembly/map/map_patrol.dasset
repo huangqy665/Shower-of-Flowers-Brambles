@@ -1,0 +1,26 @@
+presentation_asset = {
+    name = dillen.assembly.map.patrol_reports kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = { name = map.patrol_tracks subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = observer }
+                scope = { root = component_owners type = dillen.world.clock name = world }
+                scope = { root = named context = observer name = patrol steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = patrol } } op = eq right = navy } }
+                    where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.sea_air_combat name = work context = patrol } } key = patrol_track } } op = eq right = yes } }
+                }
+                scope = { root = collection name = entry collection = { list = { item = { object_get = { object = { field = { source = component component = dillen.force.sea_air_combat name = work context = patrol } } key = patrol_track value_kind = object } } } }
+                    where = { and = {
+                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = shadow_changed_units value_kind = integer } } op = eq right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } } }
+                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = recipient value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = observer } } } }
+                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = our_fleet value_kind = string } } op = ne right = "" } }
+                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = other_fleet value_kind = string } } op = ne right = "" } }
+                    } }
+                }
+            }
+            expression = { object_set = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = id value = { scope_value = patrol } } }
+        }
+    }
+    content = { projection = { query = map.patrol_tracks rows = results row_key = id } }
+}

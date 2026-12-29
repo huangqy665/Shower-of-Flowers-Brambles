@@ -1,0 +1,26 @@
+headquarters = {
+    id = toggle
+    trigger = { owns_formation = yes OR = { managed_by = chain eligible_headquarters = yes } }
+    above = { managed_by = above }
+    under_ai = { managed_by = chain }
+    own = { owns_formation = yes managed_by = own NOT = { managed_by = above } }
+    fighting = { is_fighting = yes }
+    enemy_ready = { axis_enemy_ready = yes }
+    seen = { axis_observation = 2 }
+    can_toggle = {
+        owns_formation = yes
+        NOT = { managed_by = above }
+        OR = { managed_by = own eligible_headquarters = yes }
+    }
+    effect = { toggle_agent = yes }
+}
+target = {
+    id = objective
+    trigger = { plan_target = yes }
+    effect = { toggle_plan_objective = yes }
+}
+target = {
+    id = axis
+    trigger = { plan_target = yes NOT = { is_fighting = yes } axis_available = yes }
+    effect = { set_plan_axis = yes }
+}

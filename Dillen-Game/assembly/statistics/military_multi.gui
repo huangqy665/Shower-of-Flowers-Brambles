@@ -37,6 +37,11 @@ guiTypes = {
             enabledWhen = "app.command && military.fleet.available"
             onClick = military.multi_embark tooltipSource = military.multi_load_tip
         }
+        guiButtonType = {
+            name = reorganizebutton position = { x = 235 y = 26 } quadTextureSprite = GFX_unit_reorg_button2
+            enabledWhen = "app.command && !military.tactical.open && !military.reorg.open && military.selection_count == 2 && military.reorg.peer.available && military.reorg.counts.transferable > 0"
+            tooltipSource = military.reorg.tip onClick = military.reorg.organize
+        }
         listboxType = {
             name = military.selection position = { x = 0 y = 48 } size = { x = 322 y = 520 }
             dataSource = military.selection itemTemplate = multi_unit_entry
@@ -90,7 +95,8 @@ guiTypes = {
 guiBindings = {
     windowBinding = {
         name = multi_unitpanel
-        widgetBinding = { name = military.selection wholeRows = yes }
+        widgetBinding = { name = military.selection wholeRows = yes enabledWhen = "!military.reorg.open || !military.reorg.peer.available" }
+        mountBinding = { name = multi_unitpanel template = reorg_window }
     }
     windowBinding = {
         name = multi_unit_entry

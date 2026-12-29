@@ -1,0 +1,31 @@
+presentation_asset = {
+    name = dillen.assembly.map.victory_alert
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.vc.alert subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            expression = { script_call = { entry = map_victory_window returns = object argument = { object = {
+                field = { name = alert_only value = yes }
+                field = { name = factions value = { aggregate = {
+                    scope = { root = subject name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                    reduce = collect missing = fault
+                    value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                } } }
+                field = { name = ledger value = { aggregate = {
+                    scope = { root = component_owners name = authority type = dillen.world.victory }
+                    reduce = require_one missing = fault
+                    value = { field = { source = component component = dillen.world.victory name = state context = authority } }
+                } } }
+            } } } }
+        }
+    }
+    content = {
+        projection = { query = map.vc.alert
+            field = { name = danger path = danger }
+            field = { name = frame path = frame }
+            field = { name = faction path = faction }
+            field = { name = met path = met }
+        }
+    }
+}

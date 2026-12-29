@@ -1,0 +1,60 @@
+presentation_asset = {
+    name = dillen.assembly.map.goto
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = map.goto.state subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = typed kind = string }
+            context_input = { name = places kind = list }
+            scope = { root = component_owners type = dillen.world.province_effects name = registry }
+            expression = { script_call = { entry = map_goto_search returns = object argument = { object = {
+                field = { name = typed value = { input = typed } }
+                field = { name = places value = { aggregate = {
+                    scope = { root = collection name = row collection = { input = places } }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = id value = { object_get = {
+                            object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                            key = value value_kind = integer
+                        } } }
+                        field = { name = name value = { object_get = {
+                            object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                            key = label value_kind = string
+                        } } }
+                    } }
+                } } }
+                field = { name = renames value = { aggregate = {
+                    scope = { root = collection name = rename collection = {
+                        field = { source = component component = dillen.world.province_effects name = names context = registry }
+                    } }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = id value = { field = { source = component component = dillen.map.geography name = source_id
+                            target = { object_get = {
+                                object = { object_get = { object = { scope_value = rename } key = value value_kind = object } }
+                                key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region
+                            } }
+                        } } }
+                        field = { name = name value = { object_get = {
+                            object = { object_get = { object = { scope_value = rename } key = value value_kind = object } }
+                            key = name value_kind = string
+                        } } }
+                    } }
+                } } }
+            } } } }
+        }
+        query = {
+            name = map.goto.rows subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = rows value_kind = list } }
+        }
+    }
+    content = {
+        input = { query = map.goto.state name = typed data = map.goto.typed }
+        input = { query = map.goto.state name = places list = map.goto.index }
+        projection = { query = map.goto.state
+            field = { name = target path = target }
+            field = { name = may_go path = may_go }
+        }
+        input = { query = map.goto.rows name = state data = map.goto.state }
+        projection = { query = map.goto.rows rows = list row_key = id }
+    }
+}

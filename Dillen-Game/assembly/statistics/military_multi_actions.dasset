@@ -5,6 +5,8 @@ presentation_asset = {
         action = { name = military.multi_only phase = click list = military.selection event_source = list
             source_widget = only_unit_from_selection_button condition = military.multi local = set_values
             parameter = { name = set.military.selected value = "$list_item_id" }
+            parameter = { name = set.military.reorg.open value = no }
+            parameter = { name = set.military.refit.selected value = 0 }
             parameter = { name = set.military.tactical.open value = no }
             parameter = { name = set.military.attach_open value = no }
             parameter = { name = set.military.leader_open value = no }

@@ -1,0 +1,110 @@
+presentation_asset = {
+    name = dillen.assembly.military.reorganization_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = military.reorg.new_unit phase = click event_source = widget source_widget = newunitbutton
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && !military.reorg.open && military.reorg.counts.detachable > 0"
+            sequence = { step = military.reorg.show step = military.refresh }
+        }
+        action = { name = military.reorg.organize phase = click event_source = widget source_widget = reorganizebutton
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && military.reorg.peer.available && !military.reorg.open && military.selection_count == 2 && military.reorg.counts.transferable > 0"
+            sequence = { step = military.reorg.show step = military.refresh }
+        }
+        action = { name = military.reorg.show phase = click local = set_values
+            parameter = { name = set.military.reorg.open value = yes }
+            parameter = { name = set.military.oob.open value = no }
+            parameter = { name = set.military.oob.split value = no }
+            parameter = { name = set.military.refit.selected value = 0 }
+        }
+        action = { name = military.reorg.close phase = click local = clear_list
+            parameter = { name = target value = military.reorg.snapshot }
+            parameter = { name = set.military.reorg.open value = no }
+        }
+        action = { name = military.reorg.capture phase = click local = replace_list
+            parameter = { name = source value = military.reorg.left }
+            parameter = { name = target value = military.reorg.snapshot }
+            parameter = { name = max_items value = "$data:military.reorg.pair.size" }
+        }
+        action = { name = military.reorg.follow phase = click local = select_list_ids
+            parameter = { name = source value = military.reorg.created }
+            parameter = { name = target value = military.selection_ids }
+            parameter = { name = primary value = military.selected }
+            parameter = { name = many value = military.multi }
+            parameter = { name = count value = military.selection_count }
+            parameter = { name = match_field value = included }
+            parameter = { name = match_value value = 1 }
+        }
+        action = { name = military.reorg.release phase = click local = clear_list
+            parameter = { name = target value = military.reorg.snapshot }
+        }
+        action = { name = military.reorg.split phase = click event_source = widget source_widget = split_all
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open && military.reorg.pair.can_split"
+            sequence = {
+                step = military.reorg.capture step = military.reorg.split.submit step = military.refresh
+                step = military.reorg.follow step = military.reorg.close step = military.refresh
+            }
+        }
+        action = { name = military.reorg.split.submit phase = click event_source = widget source_widget = split_all
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open && military.reorg.pair.can_split"
+            program = dillen.assembly.reorg::split subject = military.unit
+            role = { name = actor source = player }
+        }
+        action = { name = military.reorg.move phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open"
+            dispatch = {
+                case = { when = "!military.multi && item.can_detach" step = military.reorg.detach }
+                case = { when = "military.multi && item.can_transfer" step = military.reorg.give }
+            }
+        }
+        action = { name = military.reorg.detach phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            sequence = { step = military.reorg.capture step = military.reorg.detach.submit step = military.reorg.anchor }
+        }
+        action = { name = military.reorg.anchor phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            dispatch = {
+                case = { when = military.unit.available step = military.reorg.track list = military.roster row_source = military.selected }
+            }
+        }
+        action = { name = military.reorg.track phase = click list = military.roster event_source = list source_widget = transferbutton
+            sequence = { step = military.refresh step = military.reorg.follow step = military.reorg.release step = military.refresh }
+        }
+        action = { name = military.reorg.detach.submit phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open"
+            program = dillen.assembly.reorg::detach subject = military.unit
+            role = { name = actor source = player }
+            role = { name = part query = military.reorg.left field = id row = item }
+        }
+        action = { name = military.reorg.move phase = click list = military.reorg.right event_source = list source_widget = transferbutton
+            requires_current = yes context_subject = military.reorg.peer
+            condition = "app.command && app.panel == 'none' && military.unit.available && military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open && military.selection_count == 2"
+            dispatch = { case = { when = item.can_transfer step = military.reorg.take } }
+        }
+        action = { name = military.reorg.give phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            sequence = { step = military.reorg.give.submit step = military.refresh }
+        }
+        action = { name = military.reorg.give.submit phase = click list = military.reorg.left event_source = list source_widget = transferbutton
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open && military.selection_count == 2"
+            program = dillen.assembly.reorg::transfer subject = military.unit
+            role = { name = actor source = player }
+            role = { name = part query = military.reorg.left field = id row = item }
+            role = { name = receiver source = military.reorg.peer }
+        }
+        action = { name = military.reorg.take phase = click list = military.reorg.right event_source = list source_widget = transferbutton
+            sequence = { step = military.reorg.take.submit step = military.refresh }
+        }
+        action = { name = military.reorg.take.submit phase = click list = military.reorg.right event_source = list source_widget = transferbutton
+            requires_current = yes context_subject = military.reorg.peer
+            condition = "app.command && app.panel == 'none' && military.unit.available && military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available && military.reorg.peer.available && military.reorg.open && military.selection_count == 2"
+            program = dillen.assembly.reorg::transfer subject = military.reorg.peer
+            role = { name = actor source = player }
+            role = { name = part query = military.reorg.right field = id row = item }
+            role = { name = receiver source = military.unit }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+support = {
+    id = set_support
+    trigger = { owns_formation = yes valid_support = yes }
+    effect = { write_support = yes }
+}
+higher = {
+    id = create_higher
+    trigger = { owns_formation = yes may_raise_headquarters = yes }
+    effect = { raise_headquarters = yes }
+}

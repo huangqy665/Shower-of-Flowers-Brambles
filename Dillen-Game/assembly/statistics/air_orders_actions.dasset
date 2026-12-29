@@ -43,8 +43,6 @@ presentation_asset = {
             parameter = { name = set.air.orders.cursor_bearing value = -1 }
             parameter = { name = set.air.orders.width value = 250 }
             parameter = { name = set.air.orders.taken_width value = 250 }
-            parameter = { name = set.air.orders.drag_origin value = 0 }
-            parameter = { name = set.air.orders.drag_delta value = 0 }
         }
         action = { name = air.orders.suggest phase = click
             dispatch = {
@@ -423,10 +421,6 @@ presentation_asset = {
         action = { name = air.orders.read_drag_range phase = drag_start local = set_values
             parameter = { name = set.air.orders.range value = "$drag_value" }
         }
-        action = { name = air.orders.track_range phase = press event_source = widget source_widget = range_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')" local = set_values
-            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.range" }
-            parameter = { name = set.air.orders.drag_delta value = 0 }
-        }
         action = { name = air.orders.drag_range phase = drag event_source = widget source_widget = range_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
             sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
         }
@@ -435,10 +429,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_range phase = drag event_source = widget source_widget = range_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_range step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_range phase = drag condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
         }
         action = { name = air.orders.drag_range phase = drag_end event_source = widget source_widget = range_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
             sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
@@ -448,10 +439,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_range phase = drag_end event_source = widget source_widget = range_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_range step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_range phase = drag_end condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.range value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_range step = air.orders.take_slider }
         }
         action = { name = air.orders.less_angle phase = click event_source = widget source_widget = angle_upButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
             sequence = { step = air.orders.read_less_angle step = air.orders.take_slider }
@@ -471,10 +459,6 @@ presentation_asset = {
         action = { name = air.orders.read_drag_angle phase = drag_start local = set_values
             parameter = { name = set.air.orders.angle value = "$drag_value" }
         }
-        action = { name = air.orders.track_angle phase = press event_source = widget source_widget = angle_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'" local = set_values
-            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.angle" }
-            parameter = { name = set.air.orders.drag_delta value = 0 }
-        }
         action = { name = air.orders.drag_angle phase = drag event_source = widget source_widget = angle_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
             sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
         }
@@ -483,10 +467,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_angle phase = drag event_source = widget source_widget = angle_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_angle step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_angle phase = drag condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
         }
         action = { name = air.orders.drag_angle phase = drag_end event_source = widget source_widget = angle_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
             sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
@@ -496,10 +477,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_angle phase = drag_end event_source = widget source_widget = angle_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_angle step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_angle phase = drag_end condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.angle value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_angle step = air.orders.take_slider }
         }
         action = { name = air.orders.less_width phase = click event_source = widget source_widget = width_upButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.shape == 'cone' && air.orders.draft.available"
             sequence = { step = air.orders.read_less_width step = air.orders.take_slider }
@@ -519,10 +497,6 @@ presentation_asset = {
         action = { name = air.orders.read_drag_width phase = drag_start local = set_values
             parameter = { name = set.air.orders.width value = "$drag_value" }
         }
-        action = { name = air.orders.track_width phase = press event_source = widget source_widget = width_TrackButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'" local = set_values
-            parameter = { name = set.air.orders.drag_origin value = "$data:air.orders.width" }
-            parameter = { name = set.air.orders.drag_delta value = 0 }
-        }
         action = { name = air.orders.drag_width phase = drag event_source = widget source_widget = width_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
             sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
         }
@@ -531,10 +505,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_width phase = drag event_source = widget source_widget = width_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_width step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_width phase = drag condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
         }
         action = { name = air.orders.drag_width phase = drag_end event_source = widget source_widget = width_SliderButton condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
             sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
@@ -544,10 +515,7 @@ presentation_asset = {
         }
         action = { name = air.orders.track_width phase = drag_end event_source = widget source_widget = width_TrackButton
             condition = "app.command && military.tactical.open && military.air.available && military.service.target.available && military.detail.battles == 0 && air.orders.draft.available && air.orders.shape == 'cone'"
-            sequence = { step = air.orders.read_delta step = air.orders.refresh step = air.orders.apply_width step = air.orders.take_slider }
-        }
-        action = { name = air.orders.apply_width phase = drag_end condition = air.orders.draft.available local = set_values
-            parameter = { name = set.air.orders.width value = "$data:air.orders.draft.track" }
+            sequence = { step = air.orders.read_drag_width step = air.orders.take_slider }
         }
         action = { name = air.orders.take_slider phase = click condition = air.orders.draft.available
             dispatch = {
@@ -657,13 +625,5 @@ presentation_asset = {
             parameter = { name = target value = air.orders.picks }
             parameter = { name = set.air.orders.taken_width value = "$data:air.orders.width" }
         }
-        action = { name = air.orders.read_delta phase = drag local = set_values
-            parameter = { name = set.air.orders.drag_delta value = "$drag_delta_x" }
-        }
-        action = { name = air.orders.refresh phase = drag host = refresh }
-        action = { name = air.orders.read_delta phase = drag_end local = set_values
-            parameter = { name = set.air.orders.drag_delta value = "$drag_delta_x" }
-        }
-        action = { name = air.orders.refresh phase = drag_end host = refresh }
     }
 }

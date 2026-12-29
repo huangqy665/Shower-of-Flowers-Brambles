@@ -1,0 +1,71 @@
+presentation_asset = {
+    name = dillen.assembly.military.refit_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = military.refit.open phase = click list = military.brigades event_source = list source_widget = upgrade_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available"
+            dispatch = { case = { when = item.can_refit step = military.refit.pick } }
+        }
+        action = { name = military.refit.pick phase = click list = military.brigades event_source = list
+            sequence = { step = military.refit.remember step = military.refresh }
+        }
+        action = { name = military.refit.remember phase = click local = set_values
+            parameter = { name = set.military.card.selected value = 0 }
+            parameter = { name = set.military.refit.selected value = "$list_item_id" }
+        }
+        action = { name = military.refit.close phase = click local = set_values
+            parameter = { name = set.military.refit.selected value = 0 }
+        }
+        action = { name = military.refit.choose phase = click list = military.refit.menu event_source = list source_widget = target
+            requires_current = yes context_subject = military.refit.part
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && military.refit.part.available"
+            dispatch = {
+                case = { when = item.cancel step = military.refit.close }
+                case = { when = "!item.cancel" step = military.refit.apply }
+            }
+        }
+        action = { name = military.refit.apply phase = click list = military.refit.menu event_source = list source_widget = target
+            sequence = { step = military.refit.submit step = military.refit.close step = military.refresh }
+        }
+        action = { name = military.refit.submit phase = click list = military.refit.menu event_source = list source_widget = target
+            requires_current = yes context_subject = military.refit.part
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && military.refit.part.available"
+            program = dillen.military.panel::refit subject = military.refit.part
+            role = { name = actor source = player }
+            role = { name = formation source = military.unit }
+            input = { name = target query = military.refit.entries field = key row = item }
+        }
+        action = { name = military.refit.cancel phase = click list = military.refit.lines event_source = list source_widget = cancel_line
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available"
+            dispatch = { case = { when = "item.ready == 0 && item.can_cancel" step = military.refit.cancel.apply } }
+        }
+        action = { name = military.refit.cancel.apply phase = click list = military.refit.lines event_source = list source_widget = cancel_line
+            sequence = { step = military.refit.cancel.submit step = military.refresh }
+        }
+        action = { name = military.refit.cancel.submit phase = click list = military.refit.lines event_source = list source_widget = cancel_line
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available"
+            program = dillen.military.panel::cancel_refit subject = military.unit
+            role = { name = actor source = player }
+            input = { name = project query = military.refit.lines field = project row = item }
+        }
+        action = { name = military.refit.deploy phase = click list = military.refit.lines event_source = list source_widget = deploy_line
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available"
+            dispatch = { case = { when = "item.ready == 1 && item.can_deploy" step = military.refit.deploy.apply } }
+        }
+        action = { name = military.refit.deploy.apply phase = click list = military.refit.lines event_source = list source_widget = deploy_line
+            sequence = { step = military.refit.deploy.submit step = military.refresh }
+        }
+        action = { name = military.refit.deploy.submit phase = click list = military.refit.lines event_source = list source_widget = deploy_line
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.refit.part.available"
+            program = dillen.military.panel::deploy_refit subject = military.unit
+            role = { name = actor source = player }
+            role = { name = world query = session.world }
+            input = { name = project query = military.refit.lines field = project row = item }
+        }
+    }
+}

@@ -92,20 +92,37 @@ presentation_asset = {
             context_input = { name = roster kind = list list_element_kind = object }
             scopes = {
                 scope = { root = subject name = fight where = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = fight } } op = eq right = active } } }
+                scope = { root = collection name = position collection = { integer_range = {
+                    begin = 0
+                    end = { binary = {
+                        left = { field = { source = component component = dillen.battle.resolution name = land_next_join context = fight } }
+                        op = max
+                        right = { binary = { left = 1 op = add right = { object_get = { object = { field = { source = component component = dillen.battle.resolution name = work context = fight } } key = front_sequence value_kind = integer default = 0 } } } }
+                    } }
+                } } }
                 scope = {
                     root = collection name = unit collection = { input = roster }
                     where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = battle_id value_kind = reference reference_kind = entity reference_type = dillen.battle } } op = eq right = { scope_value = fight } } }
                 }
                 scope = {
                     root = collection name = category collection = { list = {
-                        item = { object = { field = { name = key value = attacker_committed } field = { name = side value = attacker } field = { name = front value = yes } } }
-                        item = { object = { field = { name = key value = attacker_reserves } field = { name = side value = attacker } field = { name = front value = no } } }
-                        item = { object = { field = { name = key value = defender_committed } field = { name = side value = defender } field = { name = front value = yes } } }
-                        item = { object = { field = { name = key value = defender_reserves } field = { name = side value = defender } field = { name = front value = no } } }
+                        item = { object = { field = { name = key value = attacker_committed } field = { name = side value = attacker } field = { name = front value = yes } field = { name = sequence value = front_order } } }
+                        item = { object = { field = { name = key value = attacker_reserves } field = { name = side value = attacker } field = { name = front value = no } field = { name = sequence value = land_join_index } } }
+                        item = { object = { field = { name = key value = defender_committed } field = { name = side value = defender } field = { name = front value = yes } field = { name = sequence value = front_order } } }
+                        item = { object = { field = { name = key value = defender_reserves } field = { name = side value = defender } field = { name = front value = no } field = { name = sequence value = land_join_index } } }
                     } }
                     where = { and = {
                         predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = side value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = side value_kind = string } } } }
                         predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = front value_kind = boolean } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = frontline value_kind = boolean } } } }
+                        predicate = { compare = {
+                            left = { object_get = { object = { scope_value = position } key = value value_kind = integer } }
+                            op = eq
+                            right = { object_get = {
+                                object = { field = { source = component component = dillen.force.military name = combat_values target = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = sequence value_kind = string } }
+                                value_kind = integer default = 0
+                            } }
+                        } }
                     } }
                 }
             }
@@ -160,11 +177,21 @@ presentation_asset = {
             context_input = { name = roster kind = list list_element_kind = object }
             scopes = {
                 scope = { root = subject name = fight where = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = fight } } op = eq right = sea_air_active } } }
-                scope = { root = named context = fight name = formation steps = { relation = { types = { type = dillen.battle.attacker type = dillen.battle.defender } direction = outgoing } } }
-                scope = { root = collection name = record collection = { input = roster } where = { and = {
-                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = formation } } }
-                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = battle_id value_kind = reference reference_kind = entity reference_type = dillen.battle } } op = eq right = { scope_value = fight } } }
+                scope = { root = collection name = arrival collection = { list_append = {
+                    list = { field = { source = component component = dillen.battle.resolution name = participants context = fight } }
+                    value = { object = { field = { name = participant_index value = -1 } } }
                 } } }
+                scope = { root = collection name = record collection = { input = roster } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = battle_id value_kind = reference reference_kind = entity reference_type = dillen.battle } } op = eq right = { scope_value = fight } } }
+                    predicate = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = participant_index value_kind = integer default = -1 } }
+                        op = eq
+                        right = { object_get = { object = { object_get = { object = { scope_value = arrival } key = value value_kind = object } } key = participant_index value_kind = integer } }
+                    } }
+                } } }
+                scope = { root = named context = fight name = formation steps = { relation = { types = { type = dillen.battle.attacker type = dillen.battle.defender } direction = outgoing } }
+                    where = { compare = { left = { scope_value = formation } op = eq right = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } }
+                }
                 scope = { root = named context = formation name = part steps = { relation = { type = dillen.force.parent direction = incoming } }
                     where = { and = {
                         predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } } } }

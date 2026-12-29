@@ -228,7 +228,7 @@ presentation_asset = {
         }
         action = { name = military.group_route phase = click requires_current = yes context_subject = military.unit
             dispatch = {
-                case = { when = "(military.naval.available && military.naval.move) || (military.detail.battles > 0 && military.air.available && military.air.move)" step = military.group_submit }
+                case = { when = "(military.naval.available && (military.naval.move || military.naval.rebase)) || (military.detail.battles > 0 && military.air.available && military.air.move)" step = military.group_submit }
                 case = { when = "military.naval.available && military.detail.can_halt && military.detail.order == 'moving' && military.location.available && military.location >= province.selected_source_id && military.location <= province.selected_source_id" step = military.group_submit }
                 case = { when = "military.detail.kind == 'navy' || military.detail.kind == 'air'" step = military.move.route }
                 case = { when = military.land.available step = military.group_submit }

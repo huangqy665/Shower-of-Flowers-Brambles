@@ -277,7 +277,11 @@ source_layout = {
                             predicate = { compare = { left = { aggregate = { scope = { root = named name = owner context = headquarters steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
                             predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = headquarters } } key = plan value_kind = object default = { object = {} } } } key = active value_kind = boolean default = no } } op = eq right = yes } }
                             predicate = { all = { scope = { root = collection name = want collection = { object_get = { object = { input = request } key = min value_kind = object } } } predicate = { and = {
-                                predicate = { compare = { left = { object_get = { object = { scope_value = want } key = value value_kind = integer } } op = gte right = 0 } }
+                                predicate = { or = {
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = want } key = value value_kind = integer } } op = gte right = 0 } }
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = want } key = key value_kind = string } } op = eq right = naval_bomber } }
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = want } key = key value_kind = string } } op = eq right = multi_role } }
+                                } }
                                 predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.unit.definition name = equipment } predicate = { compare = { left = { field = { source = static_definition name = source_key context = equipment } } op = eq right = { object_get = { object = { scope_value = want } key = key value_kind = string } } } } } }
                             } } } }
                         } }

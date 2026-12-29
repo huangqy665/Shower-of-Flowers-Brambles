@@ -3,6 +3,92 @@ presentation_asset = {
     kind = gui_action_binding
     content = {
         action = {
+            name = map.log.locate phase = click event_source = list list = messagelog source_widget = messagelogbutton
+            condition = "app.world && map.log_open && app.panel == 'none' && !app.menu && !app.console && !event.open && !notices.current.available"
+            requires_current = yes local = set_values
+            parameter = { name = set.map.focus_source_id value = "$item:target" }
+        }
+        action = {
+            name = map.zoom_in phase = click event_source = widget source_widget = map_zoom_in
+            condition = "app.world && app.panel == 'none'" local = add_value
+            parameter = { name = target value = map.zoom_steps }
+            parameter = { name = amount value = 1 }
+        }
+        action = {
+            name = map.zoom_out phase = click event_source = widget source_widget = map_zoom_out
+            condition = "app.world && app.panel == 'none'" local = add_value
+            parameter = { name = target value = map.zoom_steps }
+            parameter = { name = amount value = -1 }
+        }
+        action = {
+            name = map.goto.show phase = click event_source = widget source_widget = button_goto
+            condition = "app.world && app.panel == 'none'" local = set_values
+            parameter = { name = set.map.goto.open value = yes }
+        }
+        action = {
+            name = map.goto.cancel phase = click event_source = widget source_widget = cancel
+            condition = map.goto.open local = set_values
+            parameter = { name = set.map.goto.open value = no }
+        }
+        action = {
+            name = map.goto.choose phase = click event_source = list list = provinces source_widget = game
+            condition = "map.goto.open && map.goto.rows.available" requires_current = yes local = set_values
+            parameter = { name = set.map.focus_source_id value = "$item:source_id" }
+            parameter = { name = set.map.goto.typed value = "" }
+            parameter = { name = set.map.goto.open value = no }
+        }
+        action = {
+            name = map.goto.go phase = click event_source = widget source_widget = goto
+            condition = "map.goto.open && map.goto.state.may_go && map.goto.state.target > 0"
+            requires_current = yes sequence = { step = map.goto.jump }
+        }
+        action = {
+            name = map.goto.enter phase = click event_source = widget source_widget = goto_edit
+            condition = map.goto.open requires_current = yes
+            sequence = { step = map.goto.capture step = map.goto.resolve }
+        }
+        action = {
+            name = map.goto.capture phase = click event_source = widget source_widget = goto_edit
+            local = set_values parameter = { name = set.map.goto.submission value = "$parameter:target" }
+        }
+        action = {
+            name = map.goto.resolve phase = click event_source = widget source_widget = goto_edit
+            dispatch = {
+                case = { when = "map.goto.submission != 'map.goto.typed'" step = map.goto.focus }
+                case = { when = "map.goto.state.target > 0" step = map.goto.jump }
+                otherwise = map.goto.clear
+            }
+        }
+        action = {
+            name = map.goto.focus phase = click event_source = widget source_widget = goto_edit
+            local = set_values parameter = { name = set.map.goto.open value = yes }
+        }
+        action = {
+            name = map.goto.jump phase = click event_source = widget
+            condition = "map.goto.open && map.goto.state.target > 0" local = set_values
+            parameter = { name = set.map.focus_source_id value = "$data:map.goto.state.target" }
+            parameter = { name = set.map.goto.typed value = "" }
+            parameter = { name = set.map.goto.open value = no }
+        }
+        action = {
+            name = map.goto.clear phase = click event_source = widget source_widget = goto_edit
+            local = set_values
+            parameter = { name = set.map.goto.typed value = "" }
+            parameter = { name = set.map.goto.open value = no }
+        }
+        action = {
+            name = map.effects.toggle phase = click event_source = widget source_widget = menubar_modifiers_button
+            requires_current = yes context_subject = player
+            condition = "app.world && app.panel == 'none'" local = toggle_value
+            parameter = { name = target value = map.effects.open }
+            parameter = { name = set.map.vc.open value = no }
+        }
+        action = {
+            name = map.effects.close phase = click event_source = widget source_widget = close_button
+            condition = map.effects.open local = set_values
+            parameter = { name = set.map.effects.open value = no }
+        }
+        action = {
             name = map.set_mode.weather phase = click event_source = widget source_widget = mapmode_3
             local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = weather } parameter = { name = type value = string }
         }

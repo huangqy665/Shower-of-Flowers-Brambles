@@ -11,6 +11,7 @@ presentation_asset = {
             context_input = { name = aggression_mode kind = string }
             context_input = { name = aggression_position kind = integer }
             context_input = { name = oob_open kind = boolean }
+            context_input = { name = oob_split kind = boolean }
             scopes = {
                 scope = { root = subject name = unit where = { or = {
                             predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } }
@@ -74,7 +75,10 @@ presentation_asset = {
                                         left = { binary = { left = { input = aggression_position } op = sub right = { binary = {
                                             left = 126 op = add right = { aggregate = {
                                                 scope = { root = named context = unit where = { compare = { left = { input = oob_open } op = eq right = yes } } }
-                                                reduce = sum missing = fault value = 373
+                                                reduce = sum missing = fault value = { binary = { left = 373 op = add right = { aggregate = {
+                                                    scope = { root = named context = unit where = { compare = { left = { input = oob_split } op = eq right = yes } } }
+                                                    reduce = sum missing = fault value = 373
+                                                } } } }
                                             } }
                                         } } } }
                                         op = mul right = { binary = { left = 2000.0 op = div right = 154.0 } }
@@ -101,6 +105,9 @@ presentation_asset = {
             expression = { object = {
                 field = { name = id value = { scope_value = unit } }
                 field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = name value_kind = string default = "" } } }
+                field = { name = generated_pattern value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = generated_name value_kind = object default = { object = { } } } } key = pattern value_kind = string default = "" } } }
+                field = { name = generated_number value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = generated_name value_kind = object default = { object = { } } } } key = number value_kind = integer default = 0 } } }
+                field = { name = generated_order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = generated_name value_kind = object default = { object = { } } } } key = order value_kind = string default = "" } } }
                 field = { name = rising_pattern value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = rising_name value_kind = object default = { object = { } } } } key = pattern value_kind = string default = "" } } }
                 field = { name = rising_number value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = rising_name value_kind = object default = { object = { } } } } key = number value_kind = integer default = 0 } } }
                 field = { name = rising_order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = rising_name value_kind = object default = { object = { } } } } key = order value_kind = string default = "" } } }
@@ -1102,6 +1109,7 @@ presentation_asset = {
         input = { name = aggression_mode data = military.aggression_mode }
         input = { name = aggression_position data = military.aggression_position }
         input = { name = oob_open data = military.oob.open }
+        input = { name = oob_split data = military.oob.split }
         projection = { query = military.aggression
             field = { name = own path = own }
             field = { name = captured path = captured }
@@ -1234,6 +1242,9 @@ presentation_asset = {
             field = { name = mission_mode path = mission_mode }
             field = { name = id path = id }
             field = { name = name path = name }
+            field = { name = generated_pattern path = generated_pattern }
+            field = { name = generated_number path = generated_number }
+            field = { name = generated_order path = generated_order }
             field = { name = rising_pattern path = rising_pattern }
             field = { name = rising_number path = rising_number }
             field = { name = rising_order path = rising_order }

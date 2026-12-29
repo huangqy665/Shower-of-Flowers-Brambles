@@ -1,0 +1,206 @@
+presentation_asset = {
+    name = dillen.assembly.map.plans_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = map.bp.toggle phase = click event_source = widget
+            requires_current = yes context_subject = player
+            condition = "app.world && app.panel == 'none' && !map.bp.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''"
+            local = toggle_value parameter = { name = target value = map.bp.show }
+        }
+        action = {
+            name = map.bp.manager phase = click event_source = widget source_widget = menubar_plans_open
+            requires_current = yes context_subject = player
+            condition = "app.world && app.panel == 'none'"
+            local = toggle_value parameter = { name = target value = map.bp.open }
+            parameter = { name = set.map.bp.object value = 0 }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+            parameter = { name = set.map.bp.edit value = none }
+            parameter = { name = set.map.bp.draft value = "" }
+        }
+        action = {
+            name = map.bp.close phase = click event_source = widget source_widget = close_button
+            condition = map.bp.open local = set_values
+            parameter = { name = set.map.bp.open value = no }
+            parameter = { name = set.map.bp.object value = 0 }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+            parameter = { name = set.map.bp.edit value = none }
+            parameter = { name = set.map.bp.draft value = "" }
+        }
+        action = {
+            name = map.bp.choose phase = click list = map.bp.rows event_source = list source_widget = background_button
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.edit == 'none'" local = select_item
+            parameter = { name = target value = map.bp.selected }
+            parameter = { name = set.map.bp.object value = 0 }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.bp.visibility phase = click list = map.bp.rows event_source = list source_widget = visibility
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.edit == 'none'"
+            local = update_list_item parameter = { name = target value = map.bp.book }
+            parameter = { name = field.visible value = "$item:next_visible" }
+            parameter = { name = set.map.bp.object value = "$item:keep_object" }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.bp.share phase = click list = map.bp.rows event_source = list source_widget = share_with_allies
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.edit == 'none'"
+            local = update_list_item parameter = { name = target value = map.bp.book }
+            parameter = { name = field.shared value = "$item:next_shared" }
+        }
+        action = {
+            name = map.bp.new phase = click event_source = widget source_widget = new_plan
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.edit == 'none' && map.bp.new_title.available"
+            dispatch = { case = { when = "map.bp.state.target > 0" step = map.bp.create list = map.bp.pending row_source = map.bp.state.target } }
+        }
+        action = {
+            name = map.bp.create phase = click list = map.bp.pending event_source = list source_widget = new_plan
+            local = upsert_list_item parameter = { name = target value = map.bp.book }
+            parameter = { name = reject_existing value = yes }
+            parameter = { name = field.title value = "$data:map.bp.new_title" }
+            parameter = { name = set.map.bp.serial value = "$list_item_id" }
+            parameter = { name = set.map.bp.selected value = "$list_item_id" }
+            parameter = { name = set.map.bp.object value = 0 }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+            parameter = { name = set.map.bp.edit value = rename }
+            parameter = { name = set.map.bp.draft value = "$data:map.bp.new_title" }
+        }
+        action = {
+            name = map.bp.rename phase = click event_source = widget source_widget = rename_plan
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.state.writable && map.bp.edit == 'none'"
+            local = set_values
+            parameter = { name = set.map.bp.selected value = "$data:map.bp.state.selected" }
+            parameter = { name = set.map.bp.edit value = rename }
+            parameter = { name = set.map.bp.draft value = "$data:map.bp.state.title" }
+        }
+        action = {
+            name = map.bp.remove phase = click event_source = widget source_widget = remove_plan
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.state.writable && map.bp.edit == 'none'"
+            local = set_values
+            parameter = { name = set.map.bp.selected value = "$data:map.bp.state.selected" }
+            parameter = { name = set.map.bp.edit value = remove }
+        }
+        action = {
+            name = map.bp.confirm phase = click event_source = widget source_widget = save_confirm
+            requires_current = yes context_subject = player
+            condition = "map.bp.open && map.bp.state.writable"
+            dispatch = {
+                case = { when = "map.bp.edit == 'rename' && map.bp.draft == ''" step = map.bp.cancel }
+                case = { when = "map.bp.edit == 'rename' && map.bp.state.target > 0" step = map.bp.apply_title list = map.bp.pending row_source = map.bp.state.target }
+                case = { when = "map.bp.edit == 'remove'" step = map.bp.delete list = map.bp.book row_source = map.bp.state.selected }
+            }
+        }
+        action = {
+            name = map.bp.apply_title phase = click list = map.bp.pending event_source = list source_widget = save_confirm
+            condition = "map.bp.open && map.bp.edit == 'rename' && map.bp.state.writable"
+            local = upsert_list_item parameter = { name = target value = map.bp.book }
+            parameter = { name = set.map.bp.edit value = none }
+            parameter = { name = set.map.bp.draft value = "" }
+        }
+        action = {
+            name = map.bp.delete phase = click list = map.bp.book event_source = list source_widget = save_confirm
+            condition = "map.bp.open && map.bp.edit == 'remove' && map.bp.state.writable"
+            sequence = { step = map.bp.keep_objects step = map.bp.delete_entry }
+        }
+        action = {
+            name = map.bp.delete_entry phase = click list = map.bp.book event_source = list source_widget = save_confirm
+            condition = "map.bp.open && map.bp.edit == 'remove' && map.bp.state.writable"
+            local = remove_list_item parameter = { name = target value = map.bp.book }
+            parameter = { name = set.map.bp.selected value = 0 }
+            parameter = { name = set.map.bp.edit value = none }
+        }
+        action = {
+            name = map.bp.cancel phase = click event_source = widget
+            condition = "map.bp.open && map.bp.edit != 'none'" local = set_values
+            parameter = { name = set.map.bp.edit value = none }
+            parameter = { name = set.map.bp.draft value = "" }
+        }
+        action = {
+            name = map.bp.select_tool phase = click event_source = widget source_widget = select
+            requires_current = yes context_subject = player
+            condition = map.bp.state.editing local = set_values
+            parameter = { name = set.map.bp.tool value = select }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.bp.icons_tool phase = click event_source = widget source_widget = icons
+            requires_current = yes context_subject = player
+            condition = map.bp.state.editing local = set_values
+            parameter = { name = set.map.bp.tool value = icons }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.bp.choose_icon phase = click list = map.bp.options event_source = list source_widget = battleplan_tool_option_entry
+            requires_current = yes context_subject = player
+            condition = map.bp.state.placing local = select_item
+            parameter = { name = target value = map.bp.option }
+        }
+        action = {
+            name = map.bp.place phase = click event_source = widget
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'none' && map.bp.state.placing"
+            dispatch = { case = { when = "map.bp.state.insert > 0" step = map.bp.add_icon list = map.bp.placement row_source = map.bp.state.insert } }
+        }
+        action = {
+            name = map.bp.add_icon phase = click list = map.bp.placement event_source = list
+            condition = map.bp.state.placing local = append_list_item
+            parameter = { name = target value = map.bp.objects }
+            parameter = { name = max_items value = "$data:map.bp.state.capacity" }
+            parameter = { name = set.map.bp.object_serial value = "$item:uid" }
+            parameter = { name = set.map.bp.object value = "$item:uid" }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.bp.select_pick phase = click event_source = widget
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'none' && map.bp.state.selecting"
+            sequence = { step = map.bp.select_here step = desktop.pick_province }
+        }
+        action = {
+            name = map.bp.select_here phase = click event_source = widget
+            condition = map.bp.state.selecting local = set_values
+            parameter = { name = set.map.bp.object value = "$data:map.bp.state.hit" }
+        }
+        action = {
+            name = map.bp.erase_key phase = click event_source = widget
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'none' && map.bp.state.can_erase"
+            sequence = { step = map.bp.keep_objects }
+        }
+        action = {
+            name = map.bp.keep_objects phase = click
+            condition = "map.bp.state.can_erase || (map.bp.open && map.bp.edit == 'remove' && map.bp.state.writable)"
+            local = replace_list
+            parameter = { name = source value = map.bp.retained }
+            parameter = { name = target value = map.bp.objects }
+            parameter = { name = max_items value = "$data:map.bp.state.capacity" }
+            parameter = { name = set.map.bp.object value = 0 }
+            parameter = { name = set.map.bp.pick_source value = 0 }
+        }
+        action = {
+            name = map.vc.toggle phase = click event_source = widget source_widget = menubar_goals_button
+            requires_current = yes context_subject = player
+            condition = "app.world && app.panel == 'none'"
+            local = toggle_value parameter = { name = target value = map.vc.open }
+            parameter = { name = set.map.effects.open value = no }
+        }
+        action = {
+            name = map.vc.alert_open phase = click event_source = widget source_widget = alerticon
+            requires_current = yes context_subject = player
+            condition = "app.world && app.panel == 'none' && map.vc.alert.danger && !map.vc.open"
+            local = set_values
+            parameter = { name = set.map.vc.open value = yes }
+            parameter = { name = set.map.effects.open value = no }
+        }
+        action = {
+            name = map.vc.close phase = click event_source = widget source_widget = close_button
+            condition = map.vc.open local = set_values parameter = { name = set.map.vc.open value = no }
+        }
+    }
+}

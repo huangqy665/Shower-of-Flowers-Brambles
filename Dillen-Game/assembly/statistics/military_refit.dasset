@@ -1,0 +1,110 @@
+presentation_asset = {
+    name = dillen.assembly.military.refit
+    kind = gui_query_binding
+    properties = { subject_role = military.unit }
+    queries = {
+        query = {
+            name = military.refit.parts subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_input = { name = parts kind = list }
+            context_input = { name = catalog kind = list }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = country }
+                scope = { root = static_definition_type definition_type = dillen.unit.refit_graph name = graph }
+                scope = { root = collection name = part collection = { input = parts }
+                    where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = regiment } }
+                    predicate = { exists = { scope = { root = collection name = possible collection = { field = { source = static_definition name = edges context = graph } }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = possible } key = value value_kind = object } } key = base value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = unit_type value_kind = string } } } } } } }
+                } } }
+                scope = { root = collection name = options collection = { list = { item = { aggregate = { scope = { root = collection name = choice collection = { input = catalog }
+                    where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = remaining value_kind = integer } } op = ne right = 0 } }
+                    predicate = { compare = { left = { context_condition = { namespace = dillen.military.panel identity = refit predicate = trigger subject = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } roles = { actor = { scope_value = country } formation = { scope_value = unit } } inputs = { target = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } } } } } op = eq right = yes } }
+                } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = group value = { binary = { left = 1 op = sub right = { aggregate = { scope = { root = collection name = direct collection = { field = { source = static_definition name = edges context = graph } }
+                        where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = direct } key = value value_kind = object } } key = base value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = unit_type value_kind = string } } } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = direct } key = value value_kind = object } } key = target value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } } } }
+                    } } } reduce = count missing = fault } } } } }
+                    field = { name = ordinal value = { aggregate = { scope = { root = collection name = match collection = { field = { source = static_definition name = edges context = graph } }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = match } key = value value_kind = object } } key = target value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } } } } } reduce = min missing = fault value = { object_get = { object = { scope_value = match } key = key value_kind = integer } } } } }
+                    field = { name = cancel value = no }
+                } } } } } }
+                    where = { exists = { scope = { root = collection name = option collection = { object_get = { object = { scope_value = options } key = value value_kind = list } } } } } }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } }
+                field = { name = can_refit value = yes }
+                field = { name = options value = { object_get = { object = { scope_value = options } key = value value_kind = list } } }
+            } }
+        }
+        query = {
+            name = military.refit.entries subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = picked reference_kind = entity reference_type = dillen.force.node minimum_count = 0 maximum_count = 1 }
+            context_input = { name = parts kind = list }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = picked name = part }
+                scope = { root = collection name = row collection = { input = parts }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = part } } } }
+                scope = { root = collection name = entry collection = { list_append = { list = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = options value_kind = list } } value = { object = {
+                    field = { name = key value = UPGRADE_CANCEL }
+                    field = { name = group value = 2 }
+                    field = { name = ordinal value = 0 }
+                    field = { name = cancel value = yes }
+                } } } } }
+            }
+            expression = { object_get = { object = { scope_value = entry } key = value value_kind = object } }
+        }
+        query = {
+            name = military.refit.lines subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = country }
+                scope = { root = entity_type type = dillen.world.state name = world }
+                scope = { root = collection name = queue collection = { list = { item = { field = { source = component component = dillen.country.projects name = production context = country } } item = { field = { source = component component = dillen.country.projects name = completed context = country } } } } }
+                scope = { root = collection name = line collection = { object_get = { object = { scope_value = queue } key = value value_kind = list } }
+                    where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string default = "" } } op = eq right = military } }
+                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = refit } } op = eq right = yes } }
+                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = refit value_kind = object default = { object = {} } } } key = original_parent } } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = refit value_kind = object default = { object = {} } } } key = original_parent value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } }
+                    predicate = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = queue } key = key value_kind = integer } } op = eq right = 0 } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = state value_kind = string default = "" } } op = eq right = ready_military } }
+                    } }
+                } } }
+                scope = { root = collection name = duration collection = { list = { item = { aggregate = { scope = { root = named context = unit } reduce = sum missing = skip value = { decimal_member = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = duration } } } } } } }
+            }
+            expression = { object = {
+                field = { name = id value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = id value_kind = integer } } op = mul right = 2 } } op = add right = { object_get = { object = { scope_value = queue } key = key value_kind = integer } } } } }
+                field = { name = project value = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = id value_kind = integer } } }
+                field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = key value_kind = string } } }
+                field = { name = source value = { object_get = { object = { definition_fields = { target = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = refit value_kind = object default = { object = {} } } } key = source_definition value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = source_key } } key = source_key value_kind = string } } }
+                field = { name = ready value = { object_get = { object = { scope_value = queue } key = key value_kind = integer } } }
+                field = { name = progress value = { floor = { binary = { left = 100.0 op = mul right = { binary = { left = 1.0 op = min right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = progress value_kind = decimal default = 0.0 } } op = div right = { binary = { left = 1.0 op = max right = { object_get = { object = { scope_value = duration } key = value value_kind = decimal } } } } } } } } } } } }
+                field = { name = can_cancel value = { context_condition = { namespace = dillen.military.panel identity = cancel_refit predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = country } } inputs = { project = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = id value_kind = integer } } } } } }
+                field = { name = can_deploy value = { context_condition = { namespace = dillen.military.panel identity = deploy_refit predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = country } world = { scope_value = world } } inputs = { project = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = id value_kind = integer } } } } } }
+            } }
+        }
+    }
+    content = {
+        role = { query = military.refit.parts name = player source = player }
+        input = { query = military.refit.parts name = parts list = military.subunits }
+        input = { query = military.refit.parts name = catalog list = division.catalog }
+        projection = { query = military.refit.parts rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = can_refit path = can_refit }
+            field = { name = options path = options }
+        }
+        role = { query = military.refit.entries name = picked source = military.refit.part }
+        input = { query = military.refit.entries name = parts list = military.refit.parts }
+        projection = { query = military.refit.entries rows = results row_key = key }
+        role = { query = military.refit.lines name = player source = player }
+        projection = { query = military.refit.lines rows = results row_key = id }
+    }
+}

@@ -1,0 +1,167 @@
+presentation_asset = {
+    name = dillen.assembly.map.plans
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.bp.state subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = book kind = list list_element_kind = object }
+            context_input = { name = serial kind = integer }
+            context_input = { name = selected kind = integer }
+            context_input = { name = show kind = boolean }
+            context_input = { name = open kind = boolean }
+            context_input = { name = edit kind = string }
+            context_input = { name = draft kind = string }
+            context_input = { name = objects kind = list list_element_kind = object }
+            context_input = { name = object kind = integer }
+            context_input = { name = object_serial kind = integer }
+            context_input = { name = tool kind = string }
+            context_input = { name = option kind = integer }
+            context_input = { name = pick kind = integer }
+            context_input = { name = province kind = integer }
+            context_input = { name = command kind = boolean }
+            context_input = { name = deploying kind = boolean }
+            context_input = { name = tactical kind = boolean }
+            context_input = { name = mode kind = string }
+            expression = { script_call = { entry = map_plan_book returns = object argument = { object = {
+                field = { name = player value = { field = { source = component component = dillen.country.identity name = source_tag } } }
+                field = { name = book value = { input = book } }
+                field = { name = serial value = { input = serial } }
+                field = { name = selected value = { input = selected } }
+                field = { name = show value = { input = show } }
+                field = { name = open value = { input = open } }
+                field = { name = edit value = { input = edit } }
+                field = { name = draft value = { input = draft } }
+                field = { name = objects value = { input = objects } }
+                field = { name = object value = { input = object } }
+                field = { name = object_serial value = { input = object_serial } }
+                field = { name = tool value = { input = tool } }
+                field = { name = option value = { input = option } }
+                field = { name = pick value = { input = pick } }
+                field = { name = province value = { input = province } }
+                field = { name = command value = { input = command } }
+                field = { name = deploying value = { input = deploying } }
+                field = { name = tactical value = { input = tactical } }
+                field = { name = mode value = { input = mode } }
+                field = { name = tools value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.assembly.plan.tool name = plan_tool }
+                    reduce = collect missing = fault
+                    value = { definition_fields = { target = { scope_value = plan_tool } numeric = preserve } }
+                } } }
+            } } } }
+        }
+        query = {
+            name = map.bp.rows subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = rows value_kind = list } }
+        }
+        query = {
+            name = map.bp.visible subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = visible value_kind = list } }
+        }
+        query = {
+            name = map.bp.pending subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = pending value_kind = list } }
+        }
+        query = {
+            name = map.bp.options subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = options value_kind = list } }
+        }
+        query = {
+            name = map.bp.placement subject = world result = expression cardinality = many missing = fault
+            context_input = { name = state kind = object }
+            scopes = {
+                scope = { root = collection name = pending_icon collection = {
+                    object_get = { object = { input = state } key = placement value_kind = list }
+                } }
+                scope = { root = entity_type type = dillen.map.region name = site filters = {
+                    compare = {
+                        left = { field = { source = component component = dillen.map.geography name = source_id context = site } }
+                        op = eq
+                        right = { object_get = { object = { object_get = { object = { scope_value = pending_icon } key = value value_kind = object } } key = source_id value_kind = integer } }
+                    }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = pending_icon } key = value value_kind = object } }
+        }
+        query = {
+            name = map.bp.retained subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = retained value_kind = list } }
+        }
+    }
+    content = {
+        input = { query = map.bp.state name = book list = map.bp.book }
+        input = { query = map.bp.state name = serial data = map.bp.serial }
+        input = { query = map.bp.state name = selected data = map.bp.selected }
+        input = { query = map.bp.state name = show data = map.bp.show }
+        input = { query = map.bp.state name = open data = map.bp.open }
+        input = { query = map.bp.state name = edit data = map.bp.edit }
+        input = { query = map.bp.state name = draft data = map.bp.draft }
+        input = { query = map.bp.state name = objects list = map.bp.objects }
+        input = { query = map.bp.state name = object data = map.bp.object }
+        input = { query = map.bp.state name = object_serial data = map.bp.object_serial }
+        input = { query = map.bp.state name = tool data = map.bp.tool }
+        input = { query = map.bp.state name = option data = map.bp.option }
+        input = { query = map.bp.state name = pick data = map.bp.pick_source }
+        input = { query = map.bp.state name = province data = province.selected_source_id }
+        input = { query = map.bp.state name = command data = app.command }
+        input = { query = map.bp.state name = deploying data = production.placement.open }
+        input = { query = map.bp.state name = tactical data = military.tactical.open }
+        input = { query = map.bp.state name = mode data = map.mode }
+        projection = { query = map.bp.state
+            field = { name = drawing path = drawing }
+            field = { name = visible_count path = visible_count }
+            field = { name = selected path = selected }
+            field = { name = title path = title }
+            field = { name = writable path = writable }
+            field = { name = target path = target }
+            field = { name = editing path = editing }
+            field = { name = placing path = placing }
+            field = { name = selecting path = selecting }
+            field = { name = can_erase path = can_erase }
+            field = { name = hit path = hit }
+            field = { name = insert path = insert }
+            field = { name = capacity path = capacity }
+            field = { name = tool_y path = tool_y }
+            field = { name = option_x path = option_x }
+            field = { name = option_y path = option_y }
+            field = { name = option_key path = option_key }
+            field = { name = selected_key path = selected_key }
+        }
+        input = { query = map.bp.rows name = state data = map.bp.state }
+        input = { query = map.bp.visible name = state data = map.bp.state }
+        input = { query = map.bp.pending name = state data = map.bp.state }
+        input = { query = map.bp.options name = state data = map.bp.state }
+        input = { query = map.bp.placement name = state data = map.bp.state }
+        input = { query = map.bp.retained name = state data = map.bp.state }
+        projection = { query = map.bp.options rows = list row_key = id }
+        projection = { query = map.bp.placement rows = results row_key = uid
+            field = { name = value path = uid }
+            field = { name = uid path = uid }
+            field = { name = plan path = plan }
+            field = { name = source_id path = source_id }
+            field = { name = graphic path = graphic }
+        }
+        projection = { query = map.bp.retained rows = list row_key = uid
+            field = { name = value path = uid }
+            field = { name = uid path = uid }
+            field = { name = plan path = plan }
+            field = { name = source_id path = source_id }
+            field = { name = graphic path = graphic }
+        }
+        projection = { query = map.bp.rows rows = list row_key = id }
+        projection = { query = map.bp.visible rows = list row_key = id }
+        projection = { query = map.bp.pending rows = list row_key = id
+            field = { name = value path = id }
+            field = { name = id path = id }
+            field = { name = owner path = owner }
+            field = { name = title path = title }
+            field = { name = visible path = visible }
+            field = { name = shared path = shared }
+        }
+    }
+}

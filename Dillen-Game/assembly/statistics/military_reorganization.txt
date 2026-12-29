@@ -1,0 +1,15 @@
+split = {
+    id = split
+    trigger = { may_release_part = yes may_create_formation = yes may_split_formation = yes }
+    effect = { split_formation = yes }
+}
+detach = {
+    id = detach
+    trigger = { may_release_part = yes may_create_formation = yes may_move_part = yes }
+    effect = { detach_part = yes }
+}
+transfer = {
+    id = transfer
+    trigger = { may_release_part = yes may_move_part = yes may_receive_part = yes }
+    effect = { transfer_part = yes }
+}

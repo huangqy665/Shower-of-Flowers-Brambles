@@ -1,6 +1,25 @@
 guiData = {
     value = { name = map.mode type = string value = political }
     value = { name = map.released_frame type = integer value = 1 }
+    value = { name = map.bp.open type = boolean value = no }
+    value = { name = map.bp.show type = boolean value = yes }
+    value = { name = map.bp.edit type = string value = none }
+    value = { name = map.bp.draft type = string value = "" }
+    value = { name = map.bp.selected type = integer value = 0 }
+    value = { name = map.bp.serial type = integer value = 0 }
+    list = { name = map.bp.book }
+    list = { name = map.bp.objects }
+    value = { name = map.bp.object type = integer value = 0 }
+    value = { name = map.bp.object_serial type = integer value = 0 }
+    value = { name = map.bp.pick_source type = integer value = 0 }
+    value = { name = map.bp.tool type = string value = select }
+    value = { name = map.bp.option type = integer value = 1 }
+    value = { name = map.vc.open type = boolean value = no }
+    value = { name = map.effects.open type = boolean value = no }
+    value = { name = map.goto.open type = boolean value = no }
+    value = { name = map.goto.typed type = string value = "" }
+    value = { name = map.goto.submission type = string value = "" }
+    value = { name = map.zoom_steps type = integer value = 0 }
     value = { name = map.log_open type = boolean value = yes }
     value = { name = map.log_hide.combat type = boolean value = no }
     value = { name = map.log_hide.diplomacy type = boolean value = no }
@@ -10,7 +29,225 @@ guiData = {
     value = { name = map.log_hide.others type = boolean value = no }
 }
 
+spriteTypes = {
+    spriteType = {
+        norefcount = yes
+        name = "GFX_modifier_bg"
+        texturefile = "gfx\\interface\\SemperFi\\modifier_bg.dds"
+    }
+    spriteType = {
+        norefcount = yes
+        name = "GFX_modifier_entry_bg"
+        texturefile = "gfx\\interface\\SemperFi\\modifier_entry_bg.dds"
+    }
+    spriteType = {
+        norefcount = yes
+        name = "GFX_modifier_strip"
+        texturefile = "gfx\\interface\\SemperFi\\modifier_strip.dds"
+        noOfFrames = 17
+    }
+    spriteType = {
+        norefcount = yes
+        name = "GFX_modifier_info"
+        texturefile = "gfx\\interface\\SemperFi\\modifier_info.dds"
+    }
+    progressbartype = {
+        name = "modifier_progress"
+        color = { 0.0 0.5 0.0 }
+        colortwo = { 1.0 0.0 0.0 }
+        textureFile1 = "gfx\\interface\\SemperFi\\modifier_progress1.dds"
+        textureFile2 = "gfx\\interface\\SemperFi\\modifier_progress2.dds"
+        size = { x = 51 y = 20 }
+        effectFile = "gfx\\FX\\progress.fx"
+    }
+    spriteType = {
+        norefcount = yes
+        name = "GFX_modifier_progress_overlay"
+        texturefile = "gfx\\interface\\SemperFi\\modifier_progress_overlay.dds"
+    }
+}
+
 guiTypes = {
+    positionType = { name = map_bp_option_origin position = { x = 0 y = 0 } }
+    windowType = {
+        name = map_bp_palette position = { x = -361 y = 3 } size = { x = 330 y = 231 }
+        moveable = no visibleWhen = map.bp.state.placing
+    }
+    windowType = {
+        name = goto_box backGround = goto_box orientation = LOWER_RIGHT
+        position = { x = -350 y = -550 } size = { x = 256 y = 370 } moveable = yes
+        visibleWhen = "app.world && app.panel == 'none' && map.goto.open"
+        listboxType = {
+            name = provinces position = { x = 20 y = 78 } size = { x = 240 y = 191 } zOrder = 1
+            spacing = 2 scrollbartype = standardlistbox_slider borderSize = { x = 10 y = 10 }
+            dataSource = map.goto.rows itemTemplate = save_game_entry
+        }
+        guiButtonType = {
+            name = goto_box position = { x = -4 y = 0 } quadTextureSprite = GFX_bg_find_province
+        }
+        guiButtonType = {
+            name = goto position = { x = 77 y = 292 } quadTextureSprite = GFX_button_128wide
+            buttonText = GOTO_GOTO buttonFont = Arial12_black
+            enabledWhen = "map.goto.state.available && map.goto.state.may_go" onClick = map.goto.go
+        }
+        guiButtonType = {
+            name = cancel position = { x = 77 y = 320 } quadTextureSprite = GFX_button_128wide
+            buttonText = GOTO_CANCEL buttonFont = Arial12_black onClick = map.goto.cancel
+        }
+        instantTextBoxType = {
+            name = goto_text position = { x = 45 y = 20 } font = Arial12 borderSize = { x = 8 y = 0 }
+            maxWidth = 188 maxHeight = 18 text = GOTO_LIST_BOX format = centre
+        }
+        editBoxType = {
+            name = goto_edit position = { x = 20 y = 30 } size = { x = 240 y = 32 }
+            textureFile = "gfx\\interface\\small_tiles_dialog.dds" font = Arial12 borderSize = { x = 8 y = 6 }
+            textSource = map.goto.typed localized = no onClick = map.goto.enter
+        }
+    }
+    windowType = {
+        name = modifier_window orientation = CENTER
+        position = { x = -380 y = -320 } size = { x = 1000 y = 1000 } moveable = no
+        visibleWhen = "app.world && app.panel == 'none' && map.effects.open"
+        iconType = { name = modifier_bg spriteType = GFX_modifier_bg position = { x = 0 y = 0 } }
+        instantTextBoxType = {
+            name = modifier_label position = { x = 140 y = 19 } font = Arial16
+            text = MODIFIERS_ACHIEVMENTS maxWidth = 500 maxHeight = 32 format = centre
+        }
+        listboxType = {
+            name = modifier_list position = { x = 33 y = 54 } size = { x = 716 y = 492 }
+            spacing = 2 scrollbartype = standardlistbox_slider
+            dataSource = map.effects.rows itemTemplate = modifier_entry
+        }
+        guiButtonType = {
+            name = close_button position = { x = 285 y = 546 } quadTextureSprite = GFX_button_212wide
+            buttonText = CLOSE buttonFont = Arial12_black shortcut = ESCAPE onClick = map.effects.close
+        }
+    }
+    windowType = {
+        name = modifier_entry position = { x = 0 y = 0 } size = { x = 500 y = 70 } moveable = no
+        iconType = {
+            name = modifier_entry_bg spriteType = GFX_modifier_entry_bg position = { x = 0 y = 0 }
+            enabledWhen = item.held
+        }
+        iconType = {
+            name = modifier_strip spriteType = GFX_modifier_strip position = { x = 7 y = 8 }
+            frameSource = item.frame enabledWhen = item.held
+        }
+        instantTextBoxType = {
+            name = modifier_name position = { x = 72 y = 6 } font = Arial12_black
+            maxWidth = 300 maxHeight = 32 fixedsize = yes format = left textSource = item.caption localized = no
+        }
+        instantTextBoxType = {
+            name = modifier_effect position = { x = 72 y = 25 } font = Arial12
+            maxWidth = 300 maxHeight = 100 format = left textSource = item.effects localized = no
+        }
+        iconType = {
+            name = modifier_info spriteType = GFX_modifier_info position = { x = 639 y = 12 }
+            tooltipSource = item.trigger_tip visibleWhen = item.has_details
+        }
+        iconType = {
+            name = modifier_progress spriteType = modifier_progress position = { x = 703 y = 42 }
+            rotation = 1.5708 valueSource = item.progress visibleWhen = item.has_details
+        }
+        iconType = {
+            name = modifier_progress_overlay spriteType = GFX_modifier_progress_overlay position = { x = 679 y = 6 }
+            visibleWhen = item.has_details
+        }
+        instantTextBoxType = {
+            name = modifier_status position = { x = 620 y = 46 } font = Arial12
+            maxWidth = 70 maxHeight = 32 format = centre localized = no
+            textSource = item.count visibleWhen = item.has_details
+        }
+    }
+    windowType = {
+        name = map_vc_alert_slot positionType = alerticon_startposition moveable = no
+        visibleWhen = map.vc.alert.danger
+    }
+    windowType = {
+        name = map_bp_legend orientation = LOWER_RIGHT
+        position = { x = -355 y = -204 } size = { x = 296 y = 38 } moveable = no
+        visibleWhen = "map.bp.state.drawing && map.bp.state.visible_count > 0"
+        iconType = { name = plan_background spriteType = GFX_bp_entry_bg position = { x = 0 y = 0 } }
+        instantTextBoxType = {
+            name = active_titles position = { x = 12 y = 10 } font = Arial12_black
+            maxWidth = 272 maxHeight = 18 format = center wrap = no truncateText = yes
+            localized = no textSource = map.bp.legend tooltipSource = map.bp.legend_tip
+        }
+    }
+    windowType = {
+        name = map_bp_confirmation position = { x = 20 y = 266 } size = { x = 300 y = 38 }
+        moveable = no visibleWhen = "map.bp.edit == 'remove'"
+        instantTextBoxType = {
+            name = remove_prompt position = { x = 0 y = 5 } font = Arial12
+            maxWidth = 300 maxHeight = 32 format = center text = BP_DELETE_CURRENT_PLAN_PROMPT
+            tooltipSource = map.bp.state.title
+        }
+    }
+    windowType = {
+        name = vc_window orientation = CENTER
+        position = { x = -392 y = -298 } size = { x = 784 y = 596 }
+        moveable = yes fullScreen = no backGround = vc_bg
+        visibleWhen = "app.world && app.panel == 'none' && map.vc.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''"
+        guiButtonType = { name = vc_bg quadTextureSprite = GFX_vc_bg position = { x = 0 y = 0 } }
+        instantTextBoxType = {
+            name = vc_title position = { x = 42 y = 12 } font = Arial12_bold
+            maxWidth = 700 maxHeight = 20 format = center text = VC_VICTORY_CONDITIONS
+        }
+        guiButtonType = {
+            name = close_button position = { x = 744 y = 7 }
+            quadTextureSprite = GFX_close_button onClick = map.vc.close
+        }
+        iconType = { name = vc_bg_axis position = { x = 14 y = 35 } spriteType = GFX_vc_bg_axis visibleWhen = "map.vc.state.faction == 'axis'" }
+        iconType = { name = vc_bg_allies position = { x = 14 y = 35 } spriteType = GFX_vc_bg_allies visibleWhen = "map.vc.state.faction == 'allies'" }
+        iconType = { name = vc_bg_com position = { x = 14 y = 35 } spriteType = GFX_vc_bg_com visibleWhen = "map.vc.state.faction == 'comintern'" }
+        instantTextBoxType = {
+            name = vc_nofaction_label position = { x = 36 y = 264 } font = Arial12
+            maxWidth = 712 maxHeight = 32 format = center text = VC_YOU_ARE_NOT_PART_OF_ANY_FACTION
+            visibleWhen = "map.vc.state.available && map.vc.state.faction != 'axis' && map.vc.state.faction != 'allies' && map.vc.state.faction != 'comintern'"
+        }
+        listboxType = {
+            name = vc_list position = { x = 28 y = 41 } size = { x = 732 y = 480 }
+            dataSource = map.vc.rows itemTemplate = vc_entry spacing = 0 wholeRows = yes
+            scrollbartype = standardlistbox_slider
+            visibleWhen = "map.vc.state.faction == 'axis' || map.vc.state.faction == 'allies' || map.vc.state.faction == 'comintern'"
+        }
+        iconType = {
+            name = vc_axis_progress position = { x = 14 y = 537 } spriteType = vc_axis_progress
+            valueSource = map.vc.state.axis_progress tooltipSource = map.vc.axis_tip
+        }
+        iconType = {
+            name = vc_allies_progress position = { x = 267 y = 537 } spriteType = vc_allies_progress
+            valueSource = map.vc.state.allies_progress tooltipSource = map.vc.allies_tip
+        }
+        iconType = {
+            name = vc_comintern_progress position = { x = 520 y = 537 } spriteType = vc_com_progress
+            valueSource = map.vc.state.comintern_progress tooltipSource = map.vc.comintern_tip
+        }
+        instantTextBoxType = {
+            name = vc_axis_progress_text position = { x = 14 y = 549 } font = Arial12_bold
+            maxWidth = 250 maxHeight = 18 format = center localized = no
+            textSource = map.vc.state.axis_count tooltipSource = map.vc.axis_tip
+        }
+        instantTextBoxType = {
+            name = vc_allies_progress_text position = { x = 267 y = 549 } font = Arial12_bold
+            maxWidth = 250 maxHeight = 18 format = center localized = no
+            textSource = map.vc.state.allies_count tooltipSource = map.vc.allies_tip
+        }
+        instantTextBoxType = {
+            name = vc_comintern_progress_text position = { x = 520 y = 549 } font = Arial12_bold
+            maxWidth = 250 maxHeight = 18 format = center localized = no
+            textSource = map.vc.state.comintern_count tooltipSource = map.vc.comintern_tip
+        }
+    }
+    windowType = {
+        name = vc_entry position = { x = 0 y = 0 } size = { x = 712 y = 32 } moveable = no
+        iconType = { name = vc_entry_bg position = { x = 0 y = 0 } spriteType = GFX_vc_entry_bg frameSource = item.frame tooltipSource = item.trigger_tip }
+        instantTextBoxType = {
+            name = vc_name position = { x = 12 y = 7 } font = Arial12
+            maxWidth = 688 maxHeight = 18 format = left wrap = no truncateText = yes
+            localized = no textSource = item.caption tooltipSource = item.trigger_tip
+        }
+    }
     windowType = {
         name = map_log_backdrop orientation = "LOWER_RIGHT"
         position = { x = -815 y = -143 } size = { x = 435 y = 143 }
@@ -25,23 +262,37 @@ guiTypes = {
             name = messagelogbutton position = { x = 10 y = 0 } size = { x = 401 y = 16 }
             buttonFont = "Arial12" format = left wrap = no localized = no
             textSource = item.text tooltipSource = item.text
+            enabledWhen = "item.target > 0"
+            onClick = map.log.locate
         }
     }
 }
 
 guiBindings = {
     windowBinding = {
+        name = save_game_entry
+        widgetBinding = { name = game textSource = item.name localized = no onClick = map.goto.choose }
+    }
+    windowBinding = {
+        name = map_vc_alert_slot
+        mountBinding = { name = map_vc_alert_slot template = alerticon_window }
+        widgetBinding = {
+            name = alerticon path = alerticon_window/alerticon
+            frameSource = map.vc.alert.frame tooltipSource = map.vc.alert_tip
+            enabledWhen = "!map.vc.open" onClick = map.vc.alert_open
+        }
+    }
+    windowBinding = {
         name = menubar
         visibleWhen = "app.world && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''"
         widgetBinding = { name = chat_window visibleWhen = no }
-        widgetBinding = { name = menubar_panel_bg visibleWhen = no }
-        widgetBinding = { name = button_goto visibleWhen = no }
-        widgetBinding = { name = menubar_plans_toggle visibleWhen = no }
-        widgetBinding = { name = menubar_plans_open visibleWhen = no }
-        widgetBinding = { name = menubar_goals_button visibleWhen = no }
-        widgetBinding = { name = menubar_modifiers_button visibleWhen = no }
-        widgetBinding = { name = map_zoom_in visibleWhen = no }
-        widgetBinding = { name = map_zoom_out visibleWhen = no }
+        widgetBinding = { name = button_goto onClick = map.goto.show }
+        widgetBinding = { name = menubar_plans_toggle enabledWhen = "!map.bp.open" frameSource = map.bp.show_frame tooltipSource = map.bp.toggle_tip onClick = map.bp.toggle }
+        widgetBinding = { name = menubar_plans_open tooltipSource = map.bp.manager_tip onClick = map.bp.manager }
+        widgetBinding = { name = menubar_goals_button tooltipSource = map.vc.tip onClick = map.vc.toggle }
+        widgetBinding = { name = menubar_modifiers_button tooltipSource = map.effects.tip onClick = map.effects.toggle }
+        widgetBinding = { name = map_zoom_in tooltipSource = map.zoom_in_tip onClick = map.zoom_in }
+        widgetBinding = { name = map_zoom_out tooltipSource = map.zoom_out_tip onClick = map.zoom_out }
         widgetBinding = { name = minimap_bg_shadow visibleWhen = no }
 
         widgetBinding = { name = mapmode_1 frameSource = map.mode_frame.terrain tooltipSource = map.mode_tip.terrain onClick = map.set_mode.terrain }
@@ -90,5 +341,64 @@ guiBindings = {
             name = messagecat_others path = messagelog_window/messagecat_others
             frameSource = map.log_frame.others tooltipSource = map.log_tip.others onClick = map.toggle_log.others
         }
+        mountBinding = { name = menubar template = map_bp_legend }
+        mountBinding = { name = menubar template = map_vc_alert_slot }
+    }
+    windowBinding = {
+        name = map_bp_palette
+        repeatBinding = {
+            name = map.bp.options template = battleplan_tool_option_entry dataSource = map.bp.options
+            startPosition = map_bp_option_origin markerXSource = left markerYSource = top
+            spriteSource = item.sprite frameSource = item.frame tooltipSource = item.option_tip onClick = map.bp.choose_icon
+        }
+    }
+    windowBinding = {
+        name = battleplans_window
+        visibleWhen = "app.world && app.panel == 'none' && map.bp.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''"
+        widgetBinding = { name = close_button onClick = map.bp.close }
+        widgetBinding = { name = tab_current visibleWhen = no }
+        widgetBinding = { name = tab_current_title tooltipSource = map.bp.current_tip }
+        widgetBinding = { name = tab_historical visibleWhen = no }
+        widgetBinding = { name = tab_historical_title visibleWhen = map.bp.state.can_erase textSource = map.bp.selected_title localized = no }
+        widgetBinding = { name = tab_saved visibleWhen = no }
+        widgetBinding = {
+            name = listbox_plans slotName = map.bp.rows dataSource = map.bp.rows itemTemplate = battleplan_entry
+            wholeRows = yes enabledWhen = "map.bp.edit == 'none'" revealItemSource = map.bp.state.selected
+        }
+        widgetBinding = { name = actions_list_current visibleWhen = "map.bp.edit == 'none'" }
+        widgetBinding = { name = new_plan path = actions_list_current/new_plan enabledWhen = "map.bp.new_title.available && map.bp.state.target > 0" tooltipSource = map.bp.new_tip onClick = map.bp.new }
+        widgetBinding = { name = remove_plan path = actions_list_current/remove_plan enabledWhen = map.bp.state.writable tooltipSource = map.bp.remove_tip onClick = map.bp.remove }
+        widgetBinding = { name = rename_plan path = actions_list_current/rename_plan enabledWhen = map.bp.state.writable tooltipSource = map.bp.rename_tip onClick = map.bp.rename }
+        widgetBinding = { name = share_plan path = actions_list_current/share_plan visibleWhen = no }
+        widgetBinding = { name = save_plan path = actions_list_current/save_plan visibleWhen = no }
+        widgetBinding = { name = actions_list_historical visibleWhen = no }
+        widgetBinding = { name = actions_list_saved visibleWhen = no }
+        widgetBinding = { name = tools visibleWhen = map.bp.state.editing }
+        widgetBinding = { name = select path = tools/select tooltipSource = map.bp.select_tip onClick = map.bp.select_tool }
+        widgetBinding = { name = arrows path = tools/arrows visibleWhen = no }
+        widgetBinding = { name = borders path = tools/borders visibleWhen = no }
+        widgetBinding = { name = icons path = tools/icons tooltipSource = map.bp.icon_tip onClick = map.bp.icons_tool }
+        widgetBinding = { name = colors path = tools/colors visibleWhen = no }
+        widgetBinding = { name = text path = tools/text visibleWhen = no }
+        widgetBinding = { name = erase path = tools/erase enabledWhen = map.bp.state.can_erase tooltipSource = map.bp.erase_tip onClick = map.bp.erase_key }
+        widgetBinding = { name = marker path = tools/marker yOffsetSource = map.bp.state.tool_y zOrder = 2 }
+        widgetBinding = { name = options_window path = tools/options_window visibleWhen = map.bp.state.placing }
+        widgetBinding = { name = marker path = tools/options_window/marker xOffsetSource = map.bp.state.option_x yOffsetSource = map.bp.state.option_y zOrder = 2 }
+        mountBinding = { name = battleplans_window template = map_bp_palette }
+        widgetBinding = { name = text_prompt_window visibleWhen = no }
+        widgetBinding = { name = save_editbox visibleWhen = "map.bp.edit == 'rename'" textSource = map.bp.draft localized = no }
+        widgetBinding = { name = save_confirm visibleWhen = "map.bp.edit != 'none'" enabledWhen = map.bp.state.writable textSource = map.bp.confirm_key localized = yes onClick = map.bp.confirm }
+        widgetBinding = { name = save_cancel visibleWhen = "map.bp.edit != 'none'" onClick = map.bp.cancel }
+        mountBinding = { name = battleplans_window template = map_bp_confirmation }
+    }
+    windowBinding = {
+        name = battleplan_entry
+        widgetBinding = { name = background_button frameSource = item.selection_frame tooltipSource = item.title onClick = map.bp.choose }
+        widgetBinding = { name = flag visibleWhen = player.topbar_flag_texture.available spriteSource = player.topbar_flag_texture }
+        widgetBinding = { name = title textSource = item.title localized = no wrap = no truncateText = yes tooltipSource = item.title }
+        widgetBinding = { name = file_path visibleWhen = no }
+        widgetBinding = { name = visibility frameSource = item.visibility_frame tooltipSource = map.bp.visibility_tip onClick = map.bp.visibility }
+        widgetBinding = { name = share_with_allies visibleWhen = no }
+        widgetBinding = { name = countries visibleWhen = no }
     }
 }

@@ -1,10 +1,8 @@
 guiData = {
     list = { name = air.orders.picks }
-    value = { name = air.orders.drag_origin type = integer value = 0 }
     value = { name = air.orders.cursor_distance type = integer value = -1 }
     value = { name = air.orders.cursor_bearing type = integer value = -1 }
     value = { name = air.orders.period_checked type = boolean value = yes }
-    value = { name = air.orders.drag_delta type = integer value = 0 }
     value = { name = air.orders.shape type = string value = point }
     value = { name = air.orders.stance type = integer value = 0 }
     value = { name = air.orders.priority type = integer value = 0 }
@@ -22,14 +20,14 @@ guiData = {
 }
 
 guiTypes = {
-    positionType = { name = mission_timewidget_start position = { x = 9 y = 442 } }
-    positionType = { name = mission_timewidget_stop position = { x = 191 y = 442 } }
+    positionType = { name = mission_timewidget_start position = { x = 9 y = 457 } }
+    positionType = { name = mission_timewidget_stop position = { x = 191 y = 457 } }
     positionType = { name = air_timewidget_step position = { x = 182 y = 0 } }
     windowType = {
         name = air_unit_order backGround = background
-        position = { x = 340 y = 115 } size = { x = 400 y = 400 } moveable = 1
+        position = { x = 340 y = 115 } size = { x = 382 y = 620 } moveable = 1
         guiButtonType = {
-            name = background quadTextureSprite = GFX_order_air_bg position = { x = -8 y = -12 }
+            name = background quadTextureSprite = GFX_order_air_bg position = { x = 0 y = 0 }
         }
         instantTextBoxType = {
             position = { x = 40 y = 16 } name = title font = Arial12_black borderSize = { x = 4 y = 2 } textSource = military.tactical.title localized = no maxWidth = 300 maxHeight = 10 format = centre
@@ -69,10 +67,10 @@ guiTypes = {
             slider = range_SliderButton track = range_TrackButton leftbutton = range_upButton rightbutton = range_downButton
             horizontal = 1 minValue = 0 maxValue = 1000 stepSize = 1 startValue = 0
             guiButtonType = {
-                name = range_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 }
+                name = range_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 } size = { x = 148 y = 16 }
                 draggable = yes dragAxis = x dragMinimum = 0 dragMaximum = 1000 dragStep = 1
                 enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && air.orders.draft.available && (air.orders.shape == 'circle' || air.orders.shape == 'cone')"
-                onPress = air.orders.track_range onDrag = air.orders.track_range onDragEnd = air.orders.track_range
+                onDrag = air.orders.track_range onDragEnd = air.orders.track_range
             }
             guiButtonType = {
                 name = range_SliderButton quadTextureSprite = yearslider_slider position = { x = 0 y = 0 }
@@ -102,10 +100,10 @@ guiTypes = {
             slider = angle_SliderButton track = angle_TrackButton leftbutton = angle_upButton rightbutton = angle_downButton
             horizontal = 1 minValue = 0 maxValue = 1000 stepSize = 10 startValue = 16
             guiButtonType = {
-                name = angle_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 }
+                name = angle_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 } size = { x = 148 y = 16 }
                 draggable = yes dragAxis = x dragMinimum = 0 dragMaximum = 1000 dragStep = 10
                 enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && air.orders.draft.available && air.orders.shape == 'cone'"
-                onPress = air.orders.track_angle onDrag = air.orders.track_angle onDragEnd = air.orders.track_angle
+                onDrag = air.orders.track_angle onDragEnd = air.orders.track_angle
             }
             guiButtonType = {
                 name = angle_SliderButton quadTextureSprite = yearslider_slider position = { x = 0 y = 0 }
@@ -135,10 +133,10 @@ guiTypes = {
             slider = width_SliderButton track = width_TrackButton leftbutton = width_upButton rightbutton = width_downButton
             horizontal = 1 minValue = 0 maxValue = 1000 stepSize = 10 startValue = 250
             guiButtonType = {
-                name = width_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 }
+                name = width_TrackButton quadTextureSprite = techslider_background position = { x = 0 y = 20 } size = { x = 148 y = 16 }
                 draggable = yes dragAxis = x dragMinimum = 0 dragMaximum = 1000 dragStep = 10
                 enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && air.orders.draft.available && air.orders.shape == 'cone'"
-                onPress = air.orders.track_width onDrag = air.orders.track_width onDragEnd = air.orders.track_width
+                onDrag = air.orders.track_width onDragEnd = air.orders.track_width
             }
             guiButtonType = {
                 name = width_SliderButton quadTextureSprite = yearslider_slider position = { x = 0 y = 0 }
@@ -157,14 +155,14 @@ guiTypes = {
             }
         }
         instantTextBoxType = {
-            name = second_target position = { x = 188 y = 240 } font = Arial12_black maxWidth = 172 maxHeight = 18 format = centre
+            name = second_target position = { x = 188 y = 240 } font = Arial12_black maxWidth = 172 maxHeight = 48 wrap = yes format = centre
             text = ORDER_NO_SECOND_TARGET visibleWhen = "military.service.ready == 0 || !air.orders.draft.available || air.orders.draft.supported == 0"
         }
         instantTextBoxType = {
-            position = { x = 47 y = 346 } name = stance_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 100 maxHeight = 18 text = ORDER_STANCE format = centre tooltipSource = air.orders.stance_tip
+            position = { x = 49 y = 346 } name = stance_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 96 maxHeight = 18 text = ORDER_STANCE format = centre tooltipSource = air.orders.stance_tip
         }
         instantTextBoxType = {
-            name = stance_value position = { x = 47 y = 371 } font = Arial12_headline maxWidth = 100 maxHeight = 18 format = centre
+            name = stance_value position = { x = 49 y = 371 } font = Arial12_headline maxWidth = 96 maxHeight = 18 format = centre
             textSource = air.orders.stance_text localized = no tooltipSource = air.orders.stance_tip
         }
         guiButtonType = {
@@ -176,10 +174,10 @@ guiTypes = {
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available" onClick = air.orders.increase_stance tooltipSource = air.orders.stance_tip
         }
         instantTextBoxType = {
-            position = { x = 235 y = 346 } name = priority_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 100 maxHeight = 18 text = ORDER_PRIO format = centre tooltipSource = air.orders.priority_tip
+            position = { x = 239 y = 346 } name = priority_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 96 maxHeight = 18 text = ORDER_PRIO format = centre tooltipSource = air.orders.priority_tip
         }
         instantTextBoxType = {
-            name = priority_value position = { x = 235 y = 371 } font = Arial12_headline maxWidth = 100 maxHeight = 18 format = centre
+            name = priority_value position = { x = 239 y = 371 } font = Arial12_headline maxWidth = 96 maxHeight = 18 format = centre
             textSource = air.orders.priority_text localized = no tooltipSource = air.orders.priority_tip
         }
         guiButtonType = {
@@ -218,30 +216,30 @@ guiTypes = {
             name = to_label position = { x = 232 y = 440 } font = Arial12 maxWidth = 100 maxHeight = 16 text = TO_LABEL format = centre
         }
         checkboxType = {
-            name = continous_checkbox position = { x = 235 y = 535 } quadTextureSprite = GFX_checkbox_default
+            name = continous_checkbox position = { x = 235 y = 543 } quadTextureSprite = GFX_checkbox_default
             frameSource = air.orders.continuous_frame onClick = air.orders.toggle_continuous enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available" tooltipSource = air.orders.continuous_tip
         }
         instantTextBoxType = {
-            name = continous_title position = { x = 261 y = 540 } font = Arial12_black text = ORDER_CONTINOUS maxWidth = 110 maxHeight = 24
+            name = continous_title position = { x = 261 y = 548 } font = Arial12_black text = ORDER_CONTINOUS maxWidth = 110 maxHeight = 24
         }
         instantTextBoxType = {
-            name = daytime_title position = { x = 50 y = 535 } font = Arial12_black maxWidth = 180 maxHeight = 16
+            name = daytime_title position = { x = 50 y = 538 } font = Arial12_black maxWidth = 180 maxHeight = 16
             textSource = military.tactical.daytime_title localized = no tooltipSource = air.orders.daytime_tip
         }
         iconType = {
-            name = daytime_icon position = { x = 70 y = 549 } spriteType = GFX_prov_daynight
+            name = daytime_icon position = { x = 70 y = 554 } spriteType = GFX_prov_daynight
             frameSource = air.orders.daytime_frame tooltipSource = air.orders.daytime_tip
         }
         instantTextBoxType = {
-            name = daytime_icondesc position = { x = 94 y = 551 } font = Arial12_black maxWidth = 132 maxHeight = 16
+            name = daytime_icondesc position = { x = 94 y = 556 } font = Arial12_black maxWidth = 132 maxHeight = 16
             textSource = air.orders.daytime_name localized = no tooltipSource = air.orders.daytime_tip
         }
         guiButtonType = {
-            name = cancel position = { x = 35 y = 567 } quadTextureSprite = GFX_button_128wide buttonText = CANCEL buttonFont = Arial12_black shortcut = ESCAPE
+            name = cancel position = { x = 35 y = 573 } quadTextureSprite = GFX_button_128wide buttonText = CANCEL buttonFont = Arial12_black shortcut = ESCAPE
             onClick = air.orders.cancel
         }
         guiButtonType = {
-            name = accept position = { x = 218 y = 567 } quadTextureSprite = GFX_button_128wide buttonText = ACCEPT buttonFont = Arial12_black shortcut = ENTER
+            name = accept position = { x = 218 y = 573 } quadTextureSprite = GFX_button_128wide buttonText = ACCEPT buttonFont = Arial12_black shortcut = ENTER
             onClick = air.orders.accept tooltipSource = air.orders.accept_tip
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0 && air.orders.draft.available && air.orders.draft.supported == 1"
         }
@@ -262,7 +260,7 @@ guiTypes = {
         iconType = { name = time_bg position = { x = 0 y = 0 } spriteType = GFX_time_bg }
         iconType = { name = time_overlay position = { x = 2 y = 28 } spriteType = GFX_time_overlay }
         instantTextBoxType = {
-            name = year position = { x = 2 y = 32 } maxWidth = 42 maxHeight = 18 font = Arial12 format = centre
+            name = year position = { x = 4 y = 32 } maxWidth = 40 maxHeight = 18 font = Arial12 format = centre
             textSource = item.year_text localized = no
         }
         guiButtonType = {
@@ -274,39 +272,39 @@ guiTypes = {
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.year_down < item.shown" onClick = air.orders.year_down
         }
         instantTextBoxType = {
-            name = month position = { x = 46 y = 32 } maxWidth = 42 maxHeight = 18 font = Arial12 format = centre
+            name = month position = { x = 49 y = 32 } maxWidth = 40 maxHeight = 18 font = Arial12 format = centre
             textSource = item.month_text localized = no
         }
         guiButtonType = {
-            name = month_up position = { x = 54 y = 2 } quadTextureSprite = GFX_selectdate_up
+            name = month_up position = { x = 55 y = 2 } quadTextureSprite = GFX_selectdate_up
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.month_up > item.shown" onClick = air.orders.month_up
         }
         guiButtonType = {
-            name = month_down position = { x = 54 y = 54 } quadTextureSprite = GFX_selectdate_down
+            name = month_down position = { x = 55 y = 54 } quadTextureSprite = GFX_selectdate_down
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.month_down < item.shown" onClick = air.orders.month_down
         }
         instantTextBoxType = {
-            name = day position = { x = 90 y = 32 } maxWidth = 42 maxHeight = 18 font = Arial12 format = centre
+            name = day position = { x = 94 y = 32 } maxWidth = 20 maxHeight = 18 font = Arial12 format = centre
             textSource = item.day_text localized = no
         }
         guiButtonType = {
-            name = day_up position = { x = 98 y = 2 } quadTextureSprite = GFX_selectdate_up
+            name = day_up position = { x = 90 y = 2 } quadTextureSprite = GFX_selectdate_up
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.day_up > item.shown" onClick = air.orders.day_up
         }
         guiButtonType = {
-            name = day_down position = { x = 98 y = 54 } quadTextureSprite = GFX_selectdate_down
+            name = day_down position = { x = 90 y = 54 } quadTextureSprite = GFX_selectdate_down
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.day_down < item.shown" onClick = air.orders.day_down
         }
         instantTextBoxType = {
-            name = hour position = { x = 134 y = 32 } maxWidth = 42 maxHeight = 18 font = Arial12 format = centre
+            name = hour position = { x = 124 y = 32 } maxWidth = 50 maxHeight = 18 font = Arial12 format = centre
             textSource = item.hour_text localized = no
         }
         guiButtonType = {
-            name = hour_up position = { x = 142 y = 2 } quadTextureSprite = GFX_selectdate_up
+            name = hour_up position = { x = 135 y = 2 } quadTextureSprite = GFX_selectdate_up
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.hour_up > item.shown" onClick = air.orders.hour_up
         }
         guiButtonType = {
-            name = hour_down position = { x = 142 y = 54 } quadTextureSprite = GFX_selectdate_down
+            name = hour_down position = { x = 135 y = 54 } quadTextureSprite = GFX_selectdate_down
             enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.air.available && military.service.target.available && military.detail.battles == 0 && province.available && !air.orders.continuous && item.hour_down < item.shown" onClick = air.orders.hour_down
         }
     }

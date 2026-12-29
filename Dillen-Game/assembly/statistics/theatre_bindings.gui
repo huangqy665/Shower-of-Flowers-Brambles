@@ -32,11 +32,13 @@ guiTypes = {
 guiBindings = {
     windowBinding = {
         name = country_theatres
+        widgetBinding = { name = my_theatres slotName = theatre.my_rows }
+        widgetBinding = { name = allied_theatres slotName = theatre.allied_rows }
         widgetBinding = { name = close_button onClick = theatre.dismiss }
         widgetBinding = { name = bg_countryskin spriteSource = theatre.skin }
         widgetBinding = { name = title path = selected_theatre/title textSource = theatre.display_name localized = no wrap = no truncateText = yes tooltipSource = theatre.name }
         widgetBinding = { name = country_icon path = selected_theatre/country_icon tooltipSource = theatre.country_name }
-        widgetBinding = { name = goto_button path = selected_theatre/goto_button visibleWhen = theatre.selected enabledWhen = "theatre.can_focus || !theatre.own_hq" localizationKey = GOTO_GOTO onClick = theatre.locate }
+        widgetBinding = { name = goto_button path = selected_theatre/goto_button visibleWhen = theatre.selected enabledWhen = "theatre.can_focus.available || !theatre.own_hq" localizationKey = GOTO_GOTO onClick = theatre.locate }
         widgetBinding = { name = forces_label path = selected_theatre/forces_label tooltipSource = theatre.forces }
         widgetBinding = { name = land_stance path = selected_theatre/land_stance visibleWhen = theatre.land_stance.available textSource = theatre.land_stance localized = no }
         widgetBinding = { name = air_stance path = selected_theatre/air_stance visibleWhen = theatre.air_stance.available textSource = theatre.air_stance localized = no }
@@ -55,7 +57,7 @@ guiBindings = {
         widgetBinding = { name = current_operation_label path = selected_theatre/current_operation_label visibleWhen = theatre.selected }
         widgetBinding = { name = current_operation path = selected_theatre/current_operation visibleWhen = theatre.selected textSource = theatre.operation_line localized = no wrap = no truncateText = yes tooltipSource = theatre.operation_line }
         widgetBinding = { name = areas_label path = selected_theatre/areas_label localizationKey = THEATRE_FRONT_PLANNING tooltipSource = theatre.power_text }
-        widgetBinding = { name = areas path = selected_theatre/areas dataSource = theatre.fronts itemTemplate = area_entry clipHorizontal = no }
+        widgetBinding = { name = areas path = selected_theatre/areas slotName = theatre.fronts dataSource = theatre.fronts itemTemplate = area_entry clipHorizontal = no }
     }
     windowBinding = {
         name = theatre_entry

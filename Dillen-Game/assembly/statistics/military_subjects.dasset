@@ -5,5 +5,8 @@ presentation_asset = {
         subject = { name = military.plane query = military.plane_pick }
         subject = { name = military.fleet query = military.fleet_pick field = id }
         subject = { name = military.unit query = military.roster field = id row_source = military.selected }
+        subject = { name = military.card.part query = military.subunits field = id row_source = military.card.selected }
+        subject = { name = military.refit.part query = military.refit.parts field = id row_source = military.refit.selected }
+        subject = { name = military.reorg.peer query = military.reorg.pair field = id }
     }
 }

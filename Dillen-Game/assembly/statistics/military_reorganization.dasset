@@ -1,0 +1,181 @@
+presentation_asset = {
+    name = dillen.assembly.military.reorganization
+    kind = gui_query_binding
+    properties = { subject_role = military.unit }
+    queries = {
+        query = {
+            name = military.reorg.pair subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = empty
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_input = { name = many kind = boolean }
+            context_input = { name = selection kind = list }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = country }
+                scope = { root = named context = unit name = site steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                scope = { root = named context = site name = peer steps = { relation = { type = dillen.force.location direction = incoming } }
+                    where = { or = {
+                    predicate = { and = {
+                        predicate = { compare = { left = { input = many } op = eq right = no } }
+                        predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = unit } } }
+                    } }
+                    predicate = { and = {
+                        predicate = { compare = { left = { input = many } op = eq right = yes } }
+                        predicate = { count = { scope = { root = collection name = selection_count collection = { input = selection } } minimum = 2 maximum = 2 } }
+                        predicate = { exists = {
+                            scope = { root = collection name = selection_row collection = { input = selection } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_row } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } }
+                        } }
+                        predicate = { exists = {
+                            scope = { root = collection name = selection_row collection = { input = selection } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_row } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = peer } } }
+                        } }
+                        predicate = { compare = { left = { scope_value = peer } op = ne right = { scope_value = unit } } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = peer } }
+                field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = peer } } key = name value_kind = string default = "" } } }
+                field = { name = can_split value = { context_condition = { namespace = dillen.assembly.reorg identity = split predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = country } } } } }
+                field = { name = size value = { aggregate = { scope = { root = named context = unit name = counted steps = { relation = { type = dillen.force.parent direction = incoming } } } reduce = count missing = fault } } }
+            } }
+        }
+        query = {
+            name = military.reorg.left subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_role = { name = peer reference_kind = entity reference_type = dillen.force.node minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = country }
+                scope = { root = role role = peer name = peer }
+                scope = { root = named context = unit name = part steps = { relation = { type = dillen.force.parent direction = incoming } }
+                    where = { and = {
+                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type } } op = eq right = yes } }
+                    predicate = { and = {
+                        predicate = { count = { scope = { root = named context = part steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        predicate = { exists = {
+                            scope = { root = named context = part name = holder steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } }
+                        } }
+                        predicate = { not = { predicate = { exists = { scope = { root = named context = part steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = part } }
+                field = { name = token value = { reference_key = { scope_value = part } } }
+                field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = name value_kind = string default = "" } } }
+                field = { name = unit_type value = { object_get = { object = { definition_fields = { target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = source_key } } key = source_key value_kind = string } } }
+                field = { name = can_transfer value = { context_condition = { namespace = dillen.assembly.reorg identity = transfer predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = country } part = { scope_value = part } receiver = { scope_value = peer } } } } }
+                field = { name = can_detach value = { context_condition = { namespace = dillen.assembly.reorg identity = detach predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = country } part = { scope_value = part } } } } }
+            } }
+        }
+        query = {
+            name = military.reorg.right subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_role = { name = peer reference_kind = entity reference_type = dillen.force.node minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = country }
+                scope = { root = role role = peer name = peer
+                    where = { compare = { left = { scope_value = peer } op = ne right = { scope_value = unit } } } }
+                scope = { root = named context = peer name = part steps = { relation = { type = dillen.force.parent direction = incoming } }
+                    where = { and = {
+                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type } } op = eq right = yes } }
+                    predicate = { and = {
+                        predicate = { count = { scope = { root = named context = part steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        predicate = { exists = {
+                            scope = { root = named context = part name = holder steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } }
+                        } }
+                        predicate = { not = { predicate = { exists = { scope = { root = named context = part steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = part } }
+                field = { name = token value = { reference_key = { scope_value = part } } }
+                field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = name value_kind = string default = "" } } }
+                field = { name = unit_type value = { object_get = { object = { definition_fields = { target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = source_key } } key = source_key value_kind = string } } }
+                field = { name = can_transfer value = { context_condition = { namespace = dillen.assembly.reorg identity = transfer predicate = trigger subject = { scope_value = peer } roles = { actor = { scope_value = country } part = { scope_value = part } receiver = { scope_value = unit } } } } }
+            } }
+        }
+        query = {
+            name = military.reorg.counts subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = left kind = list }
+            context_input = { name = right kind = list }
+            scopes = {
+                scope = { root = subject name = unit }
+            }
+            expression = { object = {
+                field = { name = detachable value = { aggregate = { scope = { root = collection name = entry collection = { input = left }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = can_detach value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } }
+                field = { name = transferable value = { binary = { left = { aggregate = { scope = { root = collection name = entry collection = { input = left }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = can_transfer value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = collection name = entry collection = { input = right }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = can_transfer value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } }
+            } }
+        }
+        query = {
+            name = military.reorg.result subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_input = { name = snapshot kind = list }
+            scopes = {
+                scope = { root = subject name = unit
+                    where = { exists = { scope = { root = collection name = saved collection = { input = snapshot } } } } }
+                scope = { root = role role = player name = country }
+                scope = { root = named context = unit name = site steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                scope = { root = named context = site name = formation steps = { relation = { type = dillen.force.location direction = incoming } }
+                    where = { and = {
+                    predicate = { and = {
+                        predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        predicate = { exists = {
+                            scope = { root = named context = formation name = holder steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } }
+                        } }
+                        predicate = { not = { predicate = { exists = { scope = { root = named context = formation steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+                    } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } }
+                    predicate = { exists = {
+                        scope = { root = named context = formation name = child steps = { relation = { type = dillen.force.parent direction = incoming } } }
+                        predicate = { exists = {
+                            scope = { root = collection name = old collection = { input = snapshot } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = old } key = value value_kind = object } } key = token value_kind = string } } op = eq right = { reference_key = { scope_value = child } } } }
+                        } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = formation } }
+                field = { name = primary value = { aggregate = { scope = { root = named context = unit
+                    where = { compare = { left = { scope_value = unit } op = eq right = { scope_value = formation } } } } reduce = count missing = fault } } }
+                field = { name = included value = 1 }
+            } }
+        }
+    }
+    content = {
+        role = { query = military.reorg.pair name = player source = player }
+        input = { query = military.reorg.pair name = many data = military.multi }
+        input = { query = military.reorg.pair name = selection list = military.counters selected_by = military.selection_ids }
+        projection = { query = military.reorg.pair
+            field = { name = id path = id }
+            field = { name = name path = name }
+            field = { name = can_split path = can_split }
+            field = { name = size path = size }
+        }
+        role = { query = military.reorg.left name = player source = player }
+        role = { query = military.reorg.left name = peer source = military.reorg.peer }
+        projection = { query = military.reorg.left rows = results row_key = id }
+        role = { query = military.reorg.right name = player source = player }
+        role = { query = military.reorg.right name = peer source = military.reorg.peer }
+        projection = { query = military.reorg.right rows = results row_key = id }
+        input = { query = military.reorg.counts name = left list = military.reorg.left }
+        input = { query = military.reorg.counts name = right list = military.reorg.right }
+        projection = { query = military.reorg.counts
+            field = { name = detachable path = detachable }
+            field = { name = transferable path = transferable }
+        }
+        role = { query = military.reorg.result name = player source = player }
+        input = { query = military.reorg.result name = snapshot list = military.reorg.snapshot }
+        projection = { query = military.reorg.result rows = results row_key = id }
+    }
+}

@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.map.goto_index
+    kind = gui_list_binding
+    content = {
+        view = { name = map.goto.index source = map_labels.province_ids
+            sort = { field = value direction = ascending }
+        }
+    }
+}

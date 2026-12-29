@@ -12,6 +12,13 @@ presentation_asset = {
         text = { name = holder_adjective list = map.resistance key_source = holder_key key_echo_missing = yes }
         text = { name = faction_title list = map.resistance key_source = family token = { name = COUNTRY source = sponsor_adjective } token = { name = INDEP source = independence_adjective } token = { name = EVIL source = holder_adjective } }
         text = { name = message list = map.resistance key_source = template token = { name = REBELS source = faction_title } token = { name = PROV source = place } }
+        format = { name = patrol_province_key list = map.patrol_tracks source = province precision = 0 prefix = PROV variant = { condition = "script_name != ''" prefix = "" text = "" } }
+        text = { name = patrol_place list = map.patrol_tracks key_source = patrol_province_key key_echo_missing = yes fallback_source = script_name }
+        text = { name = patrol_message list = map.patrol_tracks key = PATROLTRACK_LOG
+            token = { name = OUR_FLEET source = our_fleet }
+            token = { name = OTHERS source = other_fleet }
+            token = { name = PROV source = patrol_place }
+        }
         text = { name = map.mode_tip.terrain key = MAPMODE_1 }
         format = { name = map.mode_frame.terrain source = map.released_frame precision = 0
             variant = { condition = "map.mode == 'terrain'" text = "2" }

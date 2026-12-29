@@ -71,7 +71,12 @@ presentation_asset = {
             variant = { condition = military.tactical.sync text = "2" }
             variant = { condition = yes text = "1" }
         }
+        format = { name = military.oob.split_frame source = military.oob.folded
+            variant = { condition = military.oob.split text = "2" }
+            variant = { condition = yes text = "1" }
+        }
         format = { name = military.oob.offset source = military.oob.folded
+            variant = { condition = "military.oob.open && military.oob.split" text = "746" }
             variant = { condition = military.oob.open text = "373" }
             variant = { condition = yes text = "0" }
         }
@@ -79,8 +84,54 @@ presentation_asset = {
             variant = { condition = yes text = "" }
         }
         text = { name = military.oob.adjective key_source = military.oob.adjective_key key_echo_missing = yes fallback_source = app.player_name }
+        text = { name = military.oob.assign_tip key = THEATRE_ASSIGN_TROOPS_DESC }
         text = { name = military.oob.caption key = OOB_LABEL token_mode = first
             token = { name = COUNTRY_ADJ source = military.oob.adjective }
+        }
+        format = { name = indent list = military.oob.peer source = depth divisor = 0.0625 precision = 0 }
+        format = { name = expand_frame list = military.oob.peer source = collapsed
+            variant = { condition = "collapsed == 0" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = size_frame list = military.oob.peer source = pieces
+            variant = { condition = "unit_kind == 'theatre'" text = "6" }
+            variant = { condition = "unit_kind == 'armygroup'" text = "5" }
+            variant = { condition = "unit_kind == 'army'" text = "4" }
+            variant = { condition = "unit_kind == 'corps'" text = "3" }
+            variant = { condition = "unit_kind == 'navy' || (unit_kind == 'division' && pieces > 1)" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = level list = military.oob.peer key_source = type_key }
+        text = { name = rising_suffix list = military.oob.peer key_source = rising_order key_echo_missing = yes }
+        text = { name = rising_country list = military.oob.peer key_source = rising_adjective key_echo_missing = yes }
+        join = { name = generated_key list = military.oob.peer separator = "" part = { source = generated_pattern optional = yes } }
+        text = { name = generated_suffix list = military.oob.peer key_source = generated_order key_echo_missing = yes }
+        text = { name = generated_title list = military.oob.peer key_source = generated_key fallback_source = unit_name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
+        text = { name = rising_title list = military.oob.peer key_source = rising_pattern fallback_source = generated_title token = { name = COUNTRY source = rising_country } }
+        format = { name = rising_num list = military.oob.peer source = rising_number precision = 0 variant = { condition = "rising_number <= 0" text = "" } }
+        join = { name = rising_index list = military.oob.peer separator = "" part = { source = rising_suffix optional = yes } part = { source = rising_num optional = yes } }
+        join = { name = formation_name list = military.oob.peer separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
+        format = { name = unnamed_level list = military.oob.peer source = depth prefix_source = level
+            variant = { condition = "unit_name != ''" text = "" prefix = "" }
+            variant = { condition = yes text = "" }
+        }
+        join = { name = entry_name list = military.oob.peer separator = ""
+            part = { source = formation_name optional = yes }
+            part = { source = unnamed_level optional = yes }
+        }
+        format = { name = province_key list = military.oob.peer source = oob_province prefix = PROV precision = 0
+            variant = { condition = "oob_province <= 0" text = "" prefix = "" }
+        }
+        text = { name = province list = military.oob.peer key_source = province_key key_echo_missing = yes }
+        join = { name = unit_info list = military.oob.peer separator = " "
+            part = { source = commander optional = yes }
+            part = { source = province optional = yes }
+        }
+        join = { name = unit_tip list = military.oob.peer separator = "\n"
+            part = { source = commander optional = yes }
+            part = { source = formation_name optional = yes }
+            part = { source = province optional = yes }
+            part = { source = level optional = yes }
         }
         format = { name = indent list = military.oob.tree source = depth divisor = 0.0625 precision = 0 }
         format = { name = expand_frame list = military.oob.tree source = collapsed
@@ -98,19 +149,60 @@ presentation_asset = {
         text = { name = level list = military.oob.tree key_source = type_key }
         text = { name = military.detail.rising_suffix key_source = military.detail.rising_order key_echo_missing = yes }
         text = { name = military.detail.rising_country key_source = military.detail.rising_adjective key_echo_missing = yes }
-        text = { name = military.detail.rising_title key_source = military.detail.rising_pattern fallback_source = military.detail.name token = { name = COUNTRY source = military.detail.rising_country } }
+        text = { name = military.detail.generated_suffix key_source = military.detail.generated_order key_echo_missing = yes }
+        text = { name = military.detail.generated_title key_source = military.detail.generated_pattern fallback_source = military.detail.name token = { name = ORDER source = military.detail.generated_suffix } token = { name = NUM source = military.detail.generated_number } }
+        text = { name = military.detail.rising_title key_source = military.detail.rising_pattern fallback_source = military.detail.generated_title token = { name = COUNTRY source = military.detail.rising_country } }
         format = { name = military.detail.rising_num source = military.detail.rising_number precision = 0 variant = { condition = "military.detail.rising_number <= 0" text = "" } }
         join = { name = military.detail.rising_index separator = "" part = { source = military.detail.rising_suffix optional = yes } part = { source = military.detail.rising_num optional = yes } }
         join = { name = military.detail.formation_name separator = " " part = { source = military.detail.rising_index optional = yes } part = { source = military.detail.rising_title optional = yes } }
+        format = { name = military.support.priority_frame source = military.detail.steps
+            variant = { condition = military.orders.priority text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.support.priority_key source = military.detail.steps
+            variant = { condition = military.orders.priority text = UW_TURN_OFF_PRIO }
+            variant = { condition = yes text = UW_TURN_ON_PRIO }
+        }
+        text = { name = military.support.priority_tip key_source = military.support.priority_key }
+        format = { name = military.support.reinforcement_frame source = military.detail.steps
+            variant = { condition = military.orders.reinforcement text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.support.reinforcement_key source = military.detail.steps
+            variant = { condition = military.orders.reinforcement text = UW_TURN_OFF_REINF }
+            variant = { condition = yes text = UW_TURN_ON_REINF }
+        }
+        text = { name = military.support.reinforcement_tip key_source = military.support.reinforcement_key }
+        format = { name = military.support.upgrade_frame source = military.detail.steps
+            variant = { condition = military.orders.upgrade text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.support.upgrade_key source = military.detail.steps
+            variant = { condition = military.orders.upgrade text = UW_TURN_OFF_UPGRADE }
+            variant = { condition = yes text = UW_TURN_ON_UPGRADE }
+        }
+        text = { name = military.support.upgrade_tip key_source = military.support.upgrade_key }
+        text = { name = military.create.corps_tip key = UW_CREATE_CORPS }
+        text = { name = military.create.army_tip key = UW_CREATE_ARMY }
+        text = { name = military.create.armygroup_tip key = UW_CREATE_ARMYGROUP }
+        text = { name = military.create.theatre_tip key = UW_CREATE_THEATHRE }
+        text = { name = military.disband.tip key = DISBAND_UNIT }
+        text = { name = military.disband.description key = CONFIRM_DISBAND_DESC token = { name = NAME source = military.detail.formation_name } }
         text = { name = rising_suffix list = military.oob.tree key_source = rising_order key_echo_missing = yes }
         text = { name = rising_country list = military.oob.tree key_source = rising_adjective key_echo_missing = yes }
-        text = { name = rising_title list = military.oob.tree key_source = rising_pattern fallback_source = unit_name token = { name = COUNTRY source = rising_country } }
+        join = { name = generated_key list = military.oob.tree separator = "" part = { source = generated_pattern optional = yes } }
+        text = { name = generated_suffix list = military.oob.tree key_source = generated_order key_echo_missing = yes }
+        text = { name = generated_title list = military.oob.tree key_source = generated_key fallback_source = unit_name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
+        text = { name = rising_title list = military.oob.tree key_source = rising_pattern fallback_source = generated_title token = { name = COUNTRY source = rising_country } }
         format = { name = rising_num list = military.oob.tree source = rising_number precision = 0 variant = { condition = "rising_number <= 0" text = "" } }
         join = { name = rising_index list = military.oob.tree separator = "" part = { source = rising_suffix optional = yes } part = { source = rising_num optional = yes } }
         join = { name = formation_name list = military.oob.tree separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
         text = { name = rising_suffix list = military.direct key_source = rising_order key_echo_missing = yes }
         text = { name = rising_country list = military.direct key_source = rising_adjective key_echo_missing = yes }
-        text = { name = rising_title list = military.direct key_source = rising_pattern fallback_source = name token = { name = COUNTRY source = rising_country } }
+        join = { name = generated_key list = military.direct separator = "" part = { source = generated_pattern optional = yes } }
+        text = { name = generated_suffix list = military.direct key_source = generated_order key_echo_missing = yes }
+        text = { name = generated_title list = military.direct key_source = generated_key fallback_source = name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
+        text = { name = rising_title list = military.direct key_source = rising_pattern fallback_source = generated_title token = { name = COUNTRY source = rising_country } }
         format = { name = rising_num list = military.direct source = rising_number precision = 0 variant = { condition = "rising_number <= 0" text = "" } }
         join = { name = rising_index list = military.direct separator = "" part = { source = rising_suffix optional = yes } part = { source = rising_num optional = yes } }
         join = { name = formation_name list = military.direct separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
@@ -122,7 +214,10 @@ presentation_asset = {
         join = { name = formation_name list = military.loaded separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
         text = { name = rising_suffix list = military.selection key_source = rising_order key_echo_missing = yes }
         text = { name = rising_country list = military.selection key_source = rising_adjective key_echo_missing = yes }
-        text = { name = rising_title list = military.selection key_source = rising_pattern fallback_source = name token = { name = COUNTRY source = rising_country } }
+        join = { name = generated_key list = military.selection separator = "" part = { source = generated_pattern optional = yes } }
+        text = { name = generated_suffix list = military.selection key_source = generated_order key_echo_missing = yes }
+        text = { name = generated_title list = military.selection key_source = generated_key fallback_source = name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
+        text = { name = rising_title list = military.selection key_source = rising_pattern fallback_source = generated_title token = { name = COUNTRY source = rising_country } }
         format = { name = rising_num list = military.selection source = rising_number precision = 0 variant = { condition = "rising_number <= 0" text = "" } }
         join = { name = rising_index list = military.selection separator = "" part = { source = rising_suffix optional = yes } part = { source = rising_num optional = yes } }
         join = { name = formation_name list = military.selection separator = " " part = { source = rising_index optional = yes } part = { source = rising_title optional = yes } }
@@ -206,6 +301,11 @@ presentation_asset = {
             variant = { condition = "kind == 'navy' || (kind == 'division' && subunits > 1)" text = "2" }
             variant = { condition = yes text = "1" }
         }
+        text = { name = generated_suffix list = military.parents key_source = generated_order key_echo_missing = yes }
+        text = { name = formation_name list = military.parents key_source = generated_pattern fallback_source = name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
+        join = { name = generated_key list = military.assignments separator = "" part = { source = generated_pattern optional = yes } }
+        text = { name = generated_suffix list = military.assignments key_source = generated_order key_echo_missing = yes }
+        text = { name = formation_name list = military.assignments key_source = generated_key fallback_source = name token = { name = ORDER source = generated_suffix } token = { name = NUM source = generated_number } }
         format = { name = size_frame list = military.assignments source = subunits
             variant = { condition = "kind == 'theatre'" text = "6" }
             variant = { condition = "kind == 'armygroup'" text = "5" }
@@ -279,6 +379,37 @@ presentation_asset = {
             token = { name = NUM source = military.hold_numbers }
         }
         text = { name = military.detach_tip key = UW_DETACH }
+        text = { name = military.refit.tip key = UNIT_CAN_UPGRADE_TO }
+        text = { name = military.reorg.new key = NEW_UNIT }
+        text = { name = military.reorg.tip key = REORGANISE_UNITS }
+        text = { name = military.reorg.title key = UNIT_PANEL }
+        format = { name = military.reorg.number source = military.reorg.pair.size precision = 0 prefix = "×" }
+        join = { name = military.reorg.all separator = " "
+            part = { source = military.reorg.new } part = { source = military.reorg.number }
+        }
+        text = { name = type_text list = military.reorg.left key_source = unit_type key_echo_missing = yes }
+        text = { name = type_text list = military.reorg.right key_source = unit_type key_echo_missing = yes }
+        format = { name = military.refit.offset source = military.oob.folded
+            variant = { condition = "military.oob.open && military.oob.split" text = "837" }
+            variant = { condition = military.oob.open text = "464" }
+            variant = { condition = yes text = "91" }
+        }
+        format = { name = refit_frame list = military.brigades source = priority
+            variant = { condition = "id == military.refit.selected" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = caption list = military.refit.menu key_source = key key_echo_missing = yes }
+        text = { name = from_name list = military.refit.lines key_source = source key_echo_missing = yes }
+        text = { name = to_name list = military.refit.lines key_source = key key_echo_missing = yes }
+        text = { name = upgrade_tip list = military.refit.lines key = BRIGADE_UPGRADE_MIL_CON_INFO
+            token = { name = FROM source = from_name } token = { name = TO source = to_name }
+        }
+        format = { name = fraction list = military.refit.lines source = progress precision = 0 suffix = "%"
+            variant = { condition = "ready == 1" text = "" suffix = "" }
+        }
+        join = { name = caption list = military.refit.lines separator = " "
+            part = { source = to_name } part = { source = fraction optional = yes }
+        }
         text = { name = military.locate_tip key = UW_LOC_IRO }
         text = { name = military.cancel_tip key = CANCEL }
         text = { name = military.unavailable key = NONE_AVAILABLE }
@@ -435,13 +566,192 @@ presentation_asset = {
         text = { name = formation_name list = military.brigades key_source = rising_pattern fallback_source = name token = { name = TYPE source = rising_type } token = { name = ORDER source = rising_suffix } token = { name = NUM source = rising_number } }
         join = { name = military.unit_strength_meter source_list = military.panel_bars field = strength_share condition = current separator = "" limit = 1 }
         join = { name = military.unit_org_meter source_list = military.panel_bars field = org_share condition = current separator = "" limit = 1 }
-        text = { name = strength_title list = military.brigades key = LEDGER_STRENGTH }
-        text = { name = org_title list = military.brigades key = LEDGER_ORG }
-        format = { name = strength_text list = military.brigades source = strength precision = 2 }
+        format = { name = military.card.offset source = military.oob.folded
+            variant = { condition = "military.oob.open && !military.oob.split" text = "393" }
+            variant = { condition = yes text = "20" }
+        }
+        format = { name = photo_suffix list = military.card.choices source = photo_number precision = 0 }
+        join = { name = generic_photo list = military.card.choices separator = "_" part = { source = photo_type } part = { source = photo_suffix } }
+        join = { name = national_photo list = military.card.choices separator = "_" part = { source = photo_tag } part = { source = generic_photo } }
+        join = { name = military.card.country_model source_list = military.card.choices field = national_photo condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.standard_model source_list = military.card.choices field = generic_photo condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.type source_list = military.card.choices field = photo_type condition = "chosen > 0" limit = 1 }
+
+        text = { name = entry_label list = military.brigade.equipment key_source = technology fallback_source = technology }
+        text = { name = model_word list = military.brigade.equipment key = MODEL_TAG }
+        format = { name = model_year list = military.brigade.equipment source = year precision = 0 }
+        join = { name = year_name list = military.brigade.equipment separator = " " part = { source = model_word } part = { source = model_year } }
+        format = { name = level_number list = military.brigade.equipment source = level precision = 0 }
+        join = { name = standard_key list = military.brigade.equipment separator = "_" part = { source = technology } part = { source = level_number } }
+        join = { name = national_key list = military.brigade.equipment separator = "_" part = { source = nation } part = { source = standard_key } }
+        text = { name = standard_name list = military.brigade.equipment key_source = standard_key key_echo_missing = yes fallback_source = year_name }
+        text = { name = national_name list = military.brigade.equipment key_source = national_key key_echo_missing = yes fallback_source = standard_name }
+        format = { name = status_key list = military.brigade.equipment source = level
+            variant = { condition = "level <= 0" text = "NO" }
+            variant = { condition = "interval == 0" text = "YES" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = version_name list = military.brigade.equipment key_source = status_key fallback_source = national_name }
+        format = { name = upgrade_progress list = military.brigade.equipment source = progress_raw divisor = 10 precision = 2 prefix = "(+" suffix = "%)"
+            variant = { condition = "progress_raw <= 0" prefix = "" text = "" suffix = "" }
+        }
+        format = { name = card_version list = military.brigade.equipment source = level prefix = "§Y" suffix_source = version_name
+            variant = { condition = adjustable text = "" }
+            variant = { condition = yes prefix = "" text = "" }
+        }
+        format = { name = tip_version list = military.brigade.equipment source = level prefix_source = version_name suffix = "§W"
+            variant = { condition = yes text = "" }
+        }
+        join = { name = entry_value list = military.brigade.equipment separator = " "
+            part = { source = card_version }
+            part = { source = upgrade_progress optional = yes }
+        }
+        join = { name = detail_value list = military.brigade.equipment separator = ""
+            part = { source = tip_version }
+            part = { source = upgrade_progress optional = yes }
+        }
+        join = { name = entry_tip list = military.brigade.equipment separator = " : §Y" part = { source = entry_label } part = { source = detail_value } }
+
+        text = { name = entry_label list = military.card.properties key_source = title key_echo_missing = yes }
+        text = { name = kph list = military.card.properties key = KPH }
+        format = { name = men_or_ratio list = military.card.properties source = reading divisor = 0.01 precision = 0 rounding = truncate
+            variant = { condition = "style == 'share'" precision = 1 suffix = "%" }
+            variant = { condition = "style == 'percent'" suffix = "%" }
+        }
+        format = { name = distance_number list = military.card.properties source = reading precision = 0
+            variant = { condition = "style == 'distance'" precision = 1 }
+        }
+        text = { name = distance_value list = military.card.properties key = ORDER_RANGE_VAL token = { name = VAL source = distance_number } }
+        format = { name = raw_value list = military.card.properties source = reading precision = 2 prefix_source = men_or_ratio suffix_source = distance_value
+            variant = { condition = "style == 'title'" text = "" prefix = "" suffix = "" }
+            variant = { condition = "style == 'strength' && branch != 'regiment'" precision = 0 prefix = "" suffix = "%" }
+            variant = { condition = "style == 'strength' || style == 'men' || style == 'share' || style == 'percent'" text = "" suffix = "" }
+            variant = { condition = "style == 'range' || style == 'distance'" text = "" prefix = "" }
+            variant = { condition = "style == 'one'" precision = 1 prefix = "" suffix = "" }
+            variant = { condition = yes prefix = "" suffix = "" }
+        }
+        format = { name = speed_suffix list = military.card.properties source = reading suffix_source = kph
+            variant = { condition = "style != 'speed'" text = "" suffix = "" }
+            variant = { condition = yes text = "" }
+        }
+        join = { name = entry_value list = military.card.properties separator = "" part = { source = raw_value } part = { source = speed_suffix optional = yes } }
+        join = { name = entry_tip list = military.card.properties separator = " " part = { source = entry_label } part = { source = entry_value optional = yes } }
+        text = { name = place list = military.card.adjustments key_source = circumstance key_echo_missing = yes }
+        text = { name = modifier list = military.card.adjustments key_source = effect key_echo_missing = yes }
+        join = { name = entry_label list = military.card.adjustments separator = " " part = { source = place } part = { source = modifier } }
+        format = { name = attrition list = military.card.adjustments source = reading precision = 2 suffix = "%"
+            variant = { condition = "reading > 0" prefix = "+" }
+        }
+        format = { name = entry_value list = military.card.adjustments source = reading divisor = 0.01 precision = 2 prefix_source = attrition suffix = "%"
+            variant = { condition = "effect == 'UA_ATTRITION'" text = "" suffix = "" }
+            variant = { condition = "reading > 0" prefix = "+" }
+            variant = { condition = yes prefix = "" }
+        }
+        join = { name = entry_tip list = military.card.adjustments separator = " " part = { source = entry_label } part = { source = entry_value } }
+
+        format = { name = pride_frame list = military.brigades source = experience_tenths_raw
+            variant = { condition = yes text = "3" }
+        }
+        format = { name = model_level list = military.brigades source = model_ordinal notation = roman }
+        format = { name = roman_suffix list = military.brigades source = model_rank notation = roman prefix = "(" suffix = ")" }
+        join = { name = base_label list = military.brigades separator = " " part = { source = type_text } part = { source = roman_suffix } }
+        format = { name = model_number list = military.brigades source = model precision = 0 }
+        join = { name = generic_key list = military.brigades separator = "_" part = { source = unit_type } part = { source = model_number } }
+        join = { name = leader_key list = military.brigades separator = "_" part = { source = leader_tag } part = { source = generic_key } }
+        join = { name = maker_key list = military.brigades separator = "_" part = { source = builder } part = { source = generic_key } }
+        text = { name = generic_name list = military.brigades key_source = generic_key key_echo_missing = yes fallback_source = base_label }
+        text = { name = faction_name list = military.brigades key_source = leader_key key_echo_missing = yes fallback_source = generic_name }
+        text = { name = maker_name list = military.brigades key_source = maker_key key_echo_missing = yes fallback_source = faction_name }
+        format = { name = model_open list = military.brigades source = model prefix = "(§Y" suffix_source = maker_name
+            variant = { condition = yes text = "" }
+        }
+        format = { name = model_label list = military.brigades source = inexact prefix_source = model_open suffix = "§W)"
+            variant = { condition = "inexact > 0" text = "+*" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = strength_title list = military.brigades key = SUBTT_STRENGTH }
+        text = { name = org_title list = military.brigades key = SUBTT_ORG }
+        text = { name = exp_title list = military.brigades key = SUBTT_EXP }
         format = { name = men list = military.brigades source = strength divisor = 0.01 precision = 0 rounding = truncate }
-        format = { name = org_text list = military.brigades source = organisation precision = 2 }
-        join = { name = strength_line list = military.brigades separator = " " part = { source = strength_title } part = { source = strength_text } }
-        join = { name = org_line list = military.brigades separator = " " part = { source = org_title } part = { source = org_text } }
-        join = { name = readiness_text list = military.brigades separator = "\n" part = { source = strength_line } part = { source = org_line } }
+        format = { name = amount list = military.brigades source = strength precision = 0 prefix_source = men
+            variant = { condition = "kind == 'regiment'" text = "" }
+            variant = { condition = yes prefix = "" suffix = "%" }
+        }
+        format = { name = strength_text list = military.brigades source = strength precision = 0 rounding = truncate prefix_source = men
+            variant = { condition = "kind == 'regiment'" text = "" }
+            variant = { condition = yes prefix = "" }
+        }
+        format = { name = service_max list = military.brigades source = max_strength_raw divisor = 1000 precision = 0 rounding = truncate suffix = "%" }
+        format = { name = strength_max list = military.brigades source = max_strength_raw divisor = 10 precision = 0 rounding = truncate prefix_source = service_max
+            variant = { condition = "kind == 'regiment'" prefix = "" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = org_text list = military.brigades source = organisation notation = general }
+        format = { name = org_max list = military.brigades source = max_organisation_raw divisor = 1000 notation = general }
+        format = { name = exp_text list = military.brigades source = experience precision = 3 suffix = "§W%" }
+        join = { name = strength_detail list = military.brigades separator = "§W/" part = { source = strength_text } part = { source = strength_max optional = yes } }
+        join = { name = org_detail list = military.brigades separator = "§W/" part = { source = org_text } part = { source = org_max optional = yes } }
+        join = { name = strength_line list = military.brigades separator = ": §Y" part = { source = strength_title } part = { source = strength_detail } }
+        join = { name = org_line list = military.brigades separator = ": §Y" part = { source = org_title } part = { source = org_detail } }
+        join = { name = exp_line list = military.brigades separator = ": §Y" part = { source = exp_title } part = { source = exp_text } }
+        text = { name = pride_title list = military.brigades key = PRIDE_OF_FLEET }
+        format = { name = pride_line list = military.brigades source = experience_tenths_raw prefix_source = pride_title
+            variant = { condition = pride text = "" }
+            variant = { condition = yes text = "" prefix = "" }
+        }
+        text = { name = speed_title list = military.brigades key = MAXIMUM_SPEED }
+        text = { name = speed_unit list = military.brigades key = KPH }
+        text = { name = radius_title list = military.brigades key = RANGE }
+        format = { name = speed_with_unit list = military.brigades source = speed precision = 2 suffix_source = speed_unit }
+        format = { name = speed_detail list = military.brigades source = speed prefix_source = speed_with_unit suffix = "§W"
+            variant = { condition = yes text = "" }
+        }
+        format = { name = radius_number list = military.brigades source = radius precision = 0 }
+        text = { name = radius_with_unit list = military.brigades key = ORDER_RANGE_VAL token = { name = VAL source = radius_number } }
+        format = { name = radius_detail list = military.brigades source = radius prefix_source = radius_with_unit suffix = "§W"
+            variant = { condition = yes text = "" }
+        }
+        format = { name = speed_line list = military.brigades source = speed prefix_source = speed_title suffix_source = speed_detail
+            variant = { condition = "kind == 'regiment' || speed == 0" prefix = "" text = "" suffix = "" }
+            variant = { condition = yes text = ": §Y" }
+        }
+        format = { name = radius_line list = military.brigades source = radius prefix_source = radius_title suffix_source = radius_detail
+            variant = { condition = "kind == 'regiment' || radius == 0" prefix = "" text = "" suffix = "" }
+            variant = { condition = yes text = ": §Y" }
+        }
+        join = { name = equipment list = military.brigades source_list = military.brigade.equipment field = entry_tip match_field = unit separator = "\n" }
+        join = { name = readiness_text list = military.brigades separator = "\n"
+            part = { source = model_label optional = yes }
+            part = { source = pride_line optional = yes }
+            part = { source = strength_line optional = yes }
+            part = { source = org_line optional = yes }
+            part = { source = exp_line optional = yes }
+            part = { source = speed_line optional = yes }
+            part = { source = radius_line optional = yes }
+            part = { source = equipment optional = yes }
+        }
+        format = { name = card_title list = military.brigades source = model prefix_source = formation_name suffix_source = type_text
+            variant = { condition = "formation_name == ''" prefix = "" text = "" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+        join = { name = military.card.name source_list = military.brigades field = card_title condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.label source_list = military.brigades field = model_label condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.kind source_list = military.brigades field = kind condition = "chosen > 0" limit = 1 }
+        format = { name = card_stars list = military.brigades source = card_experience_raw
+            variant = { condition = "card_experience_raw < 100" text = "1" }
+            variant = { condition = "card_experience_raw <= 500" text = "2" }
+            variant = { condition = "card_experience_raw < 1500" text = "3" }
+            variant = { condition = "card_experience_raw <= 2500" text = "4" }
+            variant = { condition = "card_experience_raw < 3500" text = "5" }
+            variant = { condition = "card_experience_raw <= 4500" text = "6" }
+            variant = { condition = "card_experience_raw < 5500" text = "7" }
+            variant = { condition = "card_experience_raw <= 6500" text = "8" }
+            variant = { condition = "card_experience_raw < 7500" text = "9" }
+            variant = { condition = "card_experience_raw <= 8500" text = "10" }
+            variant = { condition = yes text = "11" }
+        }
+        join = { name = military.card.stars source_list = military.brigades field = card_stars condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.tip source_list = military.brigades field = readiness_text condition = "chosen > 0" limit = 1 }
+        join = { name = military.card.first source_list = military.card.rows field = id limit = 1 }
     }
 }

@@ -1,0 +1,130 @@
+presentation_asset = {
+    name = dillen.assembly.map.plans_text
+    kind = gui_text_binding
+    content = {
+        text = { name = map.bp.toggle_tip key = BP_TOGGLE_TOOLTIP }
+        text = { name = map.bp.manager_tip key = BP_OPEN_TOOLTIP }
+        text = { name = map.bp.current_tip key = BP_TOOLTIP_TAB_CURRENT }
+        text = { name = map.bp.select_tip key = BP_TOOLTIP_TOOL_SELECT }
+        text = { name = map.bp.icon_tip key_source = map.bp.state.option_key }
+        text = { name = map.bp.erase_tip key = BP_TOOLTIP_TOOL_ERASE }
+        text = { name = map.bp.selected_title key_source = map.bp.state.selected_key }
+        text = { name = option_tip list = map.bp.options key_source = key }
+        text = { name = map.bp.new_tip key = BP_TOOLTIP_NEW_PLAN }
+        text = { name = map.bp.remove_tip key = BP_TOOLTIP_REMOVE_PLAN }
+        text = { name = map.bp.rename_tip key = BP_TOOLTIP_RENAME_PLAN }
+        text = { name = map.bp.visibility_tip key = BP_TOOLTIP_VISIBILITY }
+        text = { name = map.bp.new_title key = BP_NEW_PLAN }
+        format = { name = map.bp.show_frame source = map.released_frame precision = 0
+            variant = { condition = "!map.bp.show" text = "2" }
+        }
+        format = { name = map.bp.confirm_key source = map.released_frame
+            variant = { condition = "map.bp.edit == 'remove'" text = OK }
+            variant = { condition = yes text = BP_SAVE_PLAN_CONFIRM }
+        }
+        join = { name = map.bp.legend source_list = map.bp.visible field = title separator = " · " }
+        join = { name = map.bp.legend_tip source_list = map.bp.visible field = title separator = "\n" }
+
+        text = { name = map.zoom_in_tip key = ZOOM_IN }
+        text = { name = map.zoom_out_tip key = ZOOM_OUT }
+        text = { name = map.effects.tip key = STRATEGIC_EFFECT_BUTTON_TOOLTIP }
+        text = { name = caption list = map.effects.rows key_source = key key_echo_missing = yes fallback_source = key }
+        text = { name = label list = map.effects.values key_source = key key_echo_missing = yes fallback_source = key }
+        join = { name = effect_line list = map.effects.values separator = ": "
+            part = { source = label }
+            part = { source = figure }
+        }
+        join = { name = effects list = map.effects.rows source_list = map.effects.values field = effect_line match_field = parent separator = "\n" }
+        text = { name = country_label list = map.effects.details key_source = country key_echo_missing = yes fallback_source = country }
+        text = { name = target_label list = map.effects.details key_source = target key_echo_missing = yes fallback_source = target }
+        text = { name = words list = map.effects.details key_source = key key_echo_missing = yes fallback_source = key
+            token = { name = COUNTRY source = country_label }
+            token = { name = FACTION source = target_label }
+            token = { name = VALUE source = target }
+        }
+        format = { name = before list = map.effects.details source = parent prefix_source = target_label
+            variant = { condition = "mode == 'before'" text = "" }
+            variant = { condition = yes prefix = "" text = "" }
+        }
+        format = { name = after list = map.effects.details source = parent prefix_source = target_label
+            variant = { condition = "mode == 'after'" text = "" }
+            variant = { condition = "mode == 'header'" prefix = "" text = ":" }
+            variant = { condition = yes prefix = "" text = "" }
+        }
+        join = { name = clause list = map.effects.details separator = " "
+            part = { source = icon }
+            part = { source = before optional = yes }
+            part = { source = words }
+            part = { source = after optional = yes }
+        }
+        join = { name = trigger_tip list = map.effects.rows source_list = map.effects.details field = clause match_field = parent separator = "\n" }
+        text = { name = map.vc.tip key = VC_BUTTON_TOOLTIP }
+        text = { name = map.vc.alert_title key = VC_ALERT }
+        text = { name = map.vc.alert_faction key_source = map.vc.alert.faction }
+        text = { name = map.vc.alert_detail key = VC_DANGER
+            token = { name = FACTION source = map.vc.alert_faction }
+            token = { name = NUM source = map.vc.alert.met }
+        }
+        join = { name = map.vc.alert_tip separator = "\n"
+            part = { source = map.vc.alert_title }
+            part = { source = map.vc.alert_detail }
+        }
+        text = { name = map.vc.axis_tip key = VC_AXIS }
+        text = { name = map.vc.allies_tip key = VC_ALLIES }
+        text = { name = map.vc.comintern_tip key = VC_COMINTERN }
+        text = { name = caption list = map.vc.rows key_source = key key_echo_missing = yes fallback_source = key }
+        text = { name = scope_label list = map.vc.details key_source = scope_key key_echo_missing = yes fallback_source = scope_key }
+        text = { name = target_label list = map.vc.details key_source = target_key key_echo_missing = yes fallback_source = target_key }
+        text = { name = controller_label list = map.vc.details key = TRIGGER_CONTROLLER }
+        format = { name = icon list = map.vc.details source = parent
+            variant = { condition = "mark == '[+]'" text = "(§G*§W)" }
+            variant = { condition = yes text = "(§R*§W)" }
+        }
+        format = { name = scope_part list = map.vc.details source = parent prefix_source = scope_label
+            variant = { condition = "scope_key == 'YEARS'" prefix = "" text = "" }
+            variant = { condition = yes text = ":" }
+        }
+        format = { name = controller_part list = map.vc.details source = parent prefix_source = controller_label
+            variant = { condition = "!controller" prefix = "" text = "" }
+            variant = { condition = yes text = ":" }
+        }
+        format = { name = condition_key list = map.vc.details source = parent
+            variant = { condition = "scope_key == 'YEARS'" text = THE_YEAR_IS_AFTER }
+            variant = { condition = "operator == '!='" text = IS_NOT_MEMBER_OF_FACTION_TRIGGER }
+            variant = { condition = yes text = IS_MEMBER_OF_FACTION_TRIGGER }
+        }
+        text = { name = condition_text list = map.vc.details key_source = condition_key
+            token = { name = FACTION source = target_label }
+        }
+        format = { name = year_part list = map.vc.details source = parent prefix_source = target_key
+            variant = { condition = "scope_key == 'YEARS'" text = "§W\n" }
+            variant = { condition = yes prefix = "" text = "" }
+        }
+        format = { name = year_colour list = map.vc.details source = parent
+            variant = { condition = "scope_key == 'YEARS'" text = "§Y" }
+            variant = { condition = yes text = "" }
+        }
+        join = { name = condition_line list = map.vc.details separator = ""
+            part = { source = condition_text }
+            part = { source = year_colour }
+            part = { source = year_part }
+        }
+        join = { name = clause list = map.vc.details separator = " "
+            part = { source = icon }
+            part = { source = scope_part optional = yes }
+            part = { source = controller_part optional = yes }
+            part = { source = condition_line }
+        }
+        join = { name = trigger_lines list = map.vc.rows source_list = map.vc.details field = clause match_field = parent separator = "" }
+        text = { name = date_month list = map.vc.rows key_source = date_month_key }
+        join = { name = achieved_date list = map.vc.rows separator = " "
+            part = { source = date_year }
+            part = { source = date_month }
+            part = { source = date_day }
+        }
+        join = { name = trigger_tip list = map.vc.rows separator = "\n"
+            part = { source = trigger_lines }
+            part = { source = achieved_date optional = yes }
+        }
+    }
+}

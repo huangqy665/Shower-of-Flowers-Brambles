@@ -1,0 +1,43 @@
+presentation_asset = {
+    name = dillen.assembly.military.automation_text
+    kind = gui_text_binding
+    content = {
+        format = { name = military.automation_frame source = military.automation.source_id
+            variant = { condition = military.automation.under_ai text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.automation_tip_key source = military.automation.source_id
+            variant = { condition = military.automation.under_ai text = AUTOMATED }
+            variant = { condition = "military.detail.kind == 'theatre' && !military.automation.can_toggle" text = CANT_AUTO_NO_AREA }
+            variant = { condition = yes text = PLAYER_CONTROLLED }
+        }
+        text = { name = military.automation_tip key_source = military.automation_tip_key }
+        text = { name = military.objective_tip key = OBJECTIVES_DESC }
+        format = { name = province_key list = military.objective_names source = province precision = 0 prefix = "PROV" }
+        text = { name = province_localized list = military.objective_names key_source = province_key key_echo_missing = yes }
+        format = { name = province_text list = military.objective_names source = province precision = 0 prefix_source = province_localized
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = more list = military.objective_names key = OBJ_AND_MORE token_mode = first
+            token = { name = NAME source = province_text }
+        }
+        format = { name = caption list = military.objective_names source = total suffix_source = province_text prefix_source = more
+            variant = { condition = "total > 3" text = "" suffix = "" }
+            variant = { condition = "id == 1" text = "" prefix = "" }
+            variant = { condition = "id == total" text = " & " prefix = "" }
+            variant = { condition = "yes" text = ", " prefix = "" }
+        }
+        join = { name = military.objective_text source_list = military.objective_names field = caption separator = "" }
+        format = { name = military.objective_title_key source = military.objective_count
+            variant = { condition = "military.objective_count == 0" text = NO_OBJECTIVES }
+            variant = { condition = yes text = OBJECTIVES }
+        }
+        text = { name = military.objective_title key_source = military.objective_title_key }
+        format = { name = military.objective_line source = military.objective_count prefix_source = military.objective_title suffix_source = military.objective_text
+            variant = { condition = "military.objective_count == 0" text = "" suffix = "" }
+            variant = { condition = yes text = ": " }
+        }
+    }
+}

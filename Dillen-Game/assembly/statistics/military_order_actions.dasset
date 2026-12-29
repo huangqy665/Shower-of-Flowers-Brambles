@@ -1,0 +1,70 @@
+presentation_asset = {
+    name = dillen.assembly.military.order_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = military.support.priority phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_priority"
+            sequence = { step = military.support.priority.submit step = military.refresh }
+        }
+        action = { name = military.support.priority.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_priority"
+            program = dillen.assembly.military::set_support subject = military.unit
+            role = { name = player source = player }
+            input = { name = request query = military.orders field = set_priority }
+        }
+        action = { name = military.support.reinforcement phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_reinforcement"
+            sequence = { step = military.support.reinforcement.submit step = military.refresh }
+        }
+        action = { name = military.support.reinforcement.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_reinforcement"
+            program = dillen.assembly.military::set_support subject = military.unit
+            role = { name = player source = player }
+            input = { name = request query = military.orders field = set_reinforcement }
+        }
+        action = { name = military.support.upgrade phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_upgrade"
+            sequence = { step = military.support.upgrade.submit step = military.refresh }
+        }
+        action = { name = military.support.upgrade.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_upgrade"
+            program = dillen.assembly.military::set_support subject = military.unit
+            role = { name = player source = player }
+            input = { name = request query = military.orders field = set_upgrade }
+        }
+        action = { name = military.create_higher phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_create"
+            sequence = { step = military.create_higher.submit step = military.refresh }
+        }
+        action = { name = military.create_higher.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_create"
+            program = dillen.assembly.military::create_higher subject = military.unit
+            role = { name = player source = player }
+            role = { name = world query = session.world }
+        }
+        action = { name = military.disband.ask phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_disband"
+            sequence = { step = military.disband.prepare step = military.refresh }
+        }
+        action = { name = military.disband.prepare phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && !military.disband.open && military.orders.can_disband"
+            local = set_values
+            parameter = { name = set.military.disband.target value = "$data:military.selected" }
+            parameter = { name = set.military.disband.open value = yes }
+        }
+        action = { name = military.disband.decline phase = click condition = military.disband.open local = set_values
+            parameter = { name = set.military.disband.open value = no }
+            parameter = { name = set.military.disband.target value = 0 }
+        }
+        action = { name = military.disband.accept phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && military.disband.open && military.orders.confirmation_matches > 0 && military.orders.can_disband"
+            sequence = { step = military.disband.accept.submit step = military.deselect step = military.refresh }
+        }
+        action = { name = military.disband.accept.submit phase = click requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !production.placement.open && !military.reorg.open && !military.refit.part.available && military.disband.open && military.orders.confirmation_matches > 0 && military.orders.can_disband"
+            program = dillen.assembly.reorg::disband subject = military.unit
+            role = { name = player source = player }
+            role = { name = world query = session.world }
+        }
+    }
+}

@@ -20,15 +20,19 @@ presentation_asset = {
             condition = "app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.selected"
             dispatch = {
                 case = { when = "theatre.own_hq && theatre.can_focus" step = theatre.locate_hq }
+                case = { when = "theatre.own_hq && theatre.can_focus.available && !theatre.can_focus" step = theatre.show_hq }
                 case = { when = "!theatre.own_hq" step = theatre.dismiss }
             }
         }
         action = { name = theatre.locate_hq phase = click
-            sequence = { step = statistics.focus step = military.deselect step = theatre.select_hq step = theatre.dismiss }
+            sequence = { step = statistics.focus step = theatre.show_hq }
+        }
+        action = { name = theatre.show_hq phase = click
+            sequence = { step = military.deselect step = theatre.select_hq step = theatre.dismiss }
         }
         action = { name = theatre.select_hq phase = click local = set_values
             requires_current = yes context_subject = country
-            condition = "app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.can_focus"
+            condition = "app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.selected && theatre.own_hq && theatre.can_focus.available"
             parameter = { name = set.military.selected value = "$data:statistics.theatre" }
             parameter = { name = set.province.open value = no }
         }

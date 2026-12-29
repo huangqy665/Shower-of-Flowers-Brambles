@@ -1,0 +1,26 @@
+presentation_asset = {
+    name = dillen.assembly.map.plans_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = player }
+    content = {
+        reset = { target = map.bp.book type = list }
+        reset = { target = map.bp.objects type = list }
+        reset = { target = map.bp.object type = integer value = 0 }
+        reset = { target = map.bp.object_serial type = integer value = 0 }
+        reset = { target = map.bp.pick_source type = integer value = 0 }
+        reset = { target = map.bp.tool type = string value = select }
+        reset = { target = map.bp.option type = integer value = 1 }
+        reset = { target = map.bp.serial type = integer value = 0 }
+        reset = { target = map.bp.selected type = integer value = 0 }
+        reset = { target = map.bp.show type = boolean value = yes }
+        reset = { target = map.bp.open type = boolean value = no }
+        reset = { target = map.bp.edit type = string value = none }
+        reset = { target = map.bp.draft type = string value = "" }
+        reset = { target = map.vc.open type = boolean value = no }
+        reset = { target = map.effects.open type = boolean value = no }
+        reset = { target = map.goto.open type = boolean value = no }
+        reset = { target = map.goto.typed type = string value = "" }
+        reset = { target = map.goto.submission type = string value = "" }
+        reset = { target = map.zoom_steps type = integer value = 0 }
+    }
+}

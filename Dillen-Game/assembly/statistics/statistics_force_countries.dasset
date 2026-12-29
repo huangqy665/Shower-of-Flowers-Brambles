@@ -10,8 +10,32 @@ presentation_asset = {
                 scope = { root = subject name = subject }
                 scope = { root = collection name = ordered collection = { input = countries } }
                 scope = { root = entity_type name = country type = dillen.country where = { compare = { left = { scope_value = country } op = eq right = { object_get = { object = { object_get = { object = { scope_value = ordered } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+                scope = { root = collection name = opening_assembly collection = { list = {
+                    item = { context_condition = { namespace = dillen.assembly.statistics identity = oob_assembled predicate = trigger subject = { scope_value = country } } }
+                } } }
             }
-            expression = { object = { field = { name = id value = { scope_value = country } } field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } field = { name = assembled value = { context_condition = { namespace = dillen.assembly.statistics identity = oob_assembled predicate = trigger subject = { scope_value = country } } } } field = { name = text_selector value = 0 } field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = ordered } key = "value" value_kind = object } } key = "order" value_kind = integer } } } } }
+            expression = { object = {
+                field = { name = id value = { scope_value = country } }
+                field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                field = { name = assembled value = { object_get = { object = { scope_value = opening_assembly } key = value value_kind = boolean } } }
+                field = { name = roster_available value = { aggregate = {
+                    scope = { root = named context = country where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = opening_assembly } key = value value_kind = boolean } } op = eq right = yes } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = empty_opening_verified context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = oob_lent_in_faction context = country } } op = eq right = no } }
+                            predicate = { not = { predicate = { exists = {
+                                scope = { root = named context = country name = formation steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = formation } } key = expeditionary_owner } } op = eq right = yes } }
+                            } } } }
+                        } }
+                    } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = text_selector value = 0 }
+                field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = ordered } key = "value" value_kind = object } } key = "order" value_kind = integer } } }
+            } }
         }
     }
     content = {
@@ -19,6 +43,7 @@ presentation_asset = {
             field = { name = id path = id }
             field = { name = country path = country }
             field = { name = assembled path = assembled }
+            field = { name = roster_available path = roster_available }
             field = { name = text_selector path = text_selector }
             field = { name = order path = order }
         }

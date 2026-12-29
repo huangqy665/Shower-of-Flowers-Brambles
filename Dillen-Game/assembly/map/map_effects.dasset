@@ -1,0 +1,112 @@
+presentation_asset = {
+    name = dillen.assembly.map.effects
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.effects.state subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            scopes = {
+                scope = { root = subject name = owner }
+                scope = { root = entity_type type = dillen.world.state name = world }
+            }
+            expression = { script_call = { entry = map_strategic_effects returns = object argument = { object = {
+                field = { name = order value = { context_identities = dillen.triggered } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = owner } } }
+                field = { name = factions value = { aggregate = {
+                    scope = { root = named context = owner name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                    reduce = collect missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                } } }
+                field = { name = entries value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.triggered_modifier.definition name = modifier
+                        filters = { compare = { left = { context_condition = {
+                            namespace = dillen.triggered predicate = potential
+                            identity = { field = { source = static_definition name = source_key context = modifier } }
+                            subject = { scope_value = owner }
+                            roles = {
+                                action_recipient = { scope_value = owner } world = { scope_value = world }
+                                recipient_faction = { aggregate = {
+                                    scope = { root = named context = owner name = member_of steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                                    reduce = collect missing = fault value = { scope_value = member_of }
+                                } }
+                            }
+                        } } op = eq right = yes } }
+                    }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = definition value = { definition_fields = { target = { scope_value = modifier } } } }
+                        field = { name = held value = { context_condition = {
+                            namespace = dillen.triggered predicate = trigger
+                            identity = { field = { source = static_definition name = source_key context = modifier } }
+                            subject = { scope_value = owner }
+                            roles = {
+                                action_recipient = { scope_value = owner } world = { scope_value = world }
+                                recipient_faction = { aggregate = {
+                                    scope = { root = named context = owner name = member_of steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                                    reduce = collect missing = fault value = { scope_value = member_of }
+                                } }
+                            }
+                        } } }
+                        field = { name = parts value = { aggregate = {
+                            scope = { root = collection name = part collection = { object_get = {
+                                object = { context_data = {
+                                    namespace = dillen.triggered identity = { field = { source = static_definition name = source_key context = modifier } }
+                                } }
+                                key = trigger_parts value_kind = list
+                            } } }
+                            reduce = collect missing = fault value = { object_set = {
+                                object = { object_get = { object = { scope_value = part } key = value value_kind = object } }
+                                key = outcomes value = { aggregate = {
+                                    scope = { root = named context = owner name = evaluator filters = { compare = {
+                                        left = { object_contains = {
+                                            object = { object_get = { object = { scope_value = part } key = value value_kind = object } }
+                                            key = predicate
+                                        } }
+                                        op = eq right = yes
+                                    } } }
+                                    reduce = collect missing = fault value = { context_condition = {
+                                        namespace = dillen.triggered
+                                        identity = { field = { source = static_definition name = source_key context = modifier } }
+                                        predicate = { object_get = {
+                                            object = { object_get = { object = { scope_value = part } key = value value_kind = object } }
+                                            key = predicate value_kind = string
+                                        } }
+                                        subject = { scope_value = evaluator }
+                                        roles = {
+                                            action_recipient = { scope_value = owner } world = { scope_value = world }
+                                            recipient_faction = { aggregate = {
+                                                scope = { root = named context = owner name = member_of steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                                                reduce = collect missing = fault value = { scope_value = member_of }
+                                            } }
+                                        }
+                                    } }
+                                } }
+                            } }
+                        } } }
+                    } }
+                } } }
+            } } } }
+        }
+        query = {
+            name = map.effects.rows subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = rows value_kind = list } }
+        }
+        query = {
+            name = map.effects.values subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = values value_kind = list } }
+        }
+        query = {
+            name = map.effects.details subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = state kind = object }
+            expression = { object_get = { object = { input = state } key = details value_kind = list } }
+        }
+    }
+    content = {
+        input = { query = map.effects.rows name = state data = map.effects.state }
+        input = { query = map.effects.values name = state data = map.effects.state }
+        input = { query = map.effects.details name = state data = map.effects.state }
+        projection = { query = map.effects.rows rows = list row_key = id }
+        projection = { query = map.effects.values rows = list row_key = id }
+        projection = { query = map.effects.details rows = list row_key = id }
+    }
+}

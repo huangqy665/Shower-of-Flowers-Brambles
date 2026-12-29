@@ -43,20 +43,24 @@ presentation_asset = {
         graphical_mode = terrain
         graphics_asset_root = presentation
         pattern_mask = dillen.map.world.stripe_mask
+        pattern_ground_mode = political
+        pattern_obscured_scale = 0.5
         preview_terrain = dillen.map.world_terrain
         inland_water = dillen.map.world_water
         selection_source = province.selected_source_id
         hover_source = map.hover_source_id
         hover_when = "app.world && map.mode == 'weather'"
-        icon_query = map.province_icons
+        icon_query = map.bp.overlay
         icon_frame_query = map.building_frames
-        icon_pick_when = "app.command && app.panel == 'none' && map.mode != 'weather' && !production.placement.open && !military.tactical.open"
+        icon_pick_when = "app.command && app.panel == 'none' && map.mode != 'weather' && !map.bp.state.placing && !production.placement.open && !military.tactical.open"
         icon_pick_shift_when = "military.selected == '0' && !province.open"
         icon_pick_min_level = 2
         icon_pick_radius_milli = 660
         icon_pick_start = 1
         icon_pick_class.building_air_base = air
         icon_pick_class.building_naval_base = navy
+        secondary_icon_when.building_naval_base = "military.detail.kind == 'navy' && !military.tactical.open"
+        secondary_icon_when.large_naval_base = "military.detail.kind == 'navy' && !military.tactical.open"
         icon_pick_class.large_air_base = air
         icon_pick_front.large_air_base = yes
         icon_anchor_for.large_air_base = air_base
@@ -75,6 +79,7 @@ presentation_asset = {
         mode_tree_variants.weather = yes
         camera = map.camera
         focus_source = map.focus_source_id
+        zoom_source = map.zoom_steps
         visibility_query = map.vision
         visibility_when = "app.world && map.mode != 'weather' && map.mode != 'intel' && map.mode != 'revolt' && map.mode != 'theatre' && map.mode != 'strength' && map.mode != 'air' && map.mode != 'naval'"
         area_query = map.areas
@@ -119,7 +124,7 @@ presentation_asset = {
         marker_group.division = 1
         marker_group.navy = 2
         marker_group.air = 3
-        marker_box_when = "app.command && !production.placement.open && !military.attach_open && !military.leader_open && !military.tactical.open"
+        marker_box_when = "app.command && !map.bp.state.placing && !production.placement.open && !military.attach_open && !military.leader_open && !military.tactical.open"
         marker_box_margin = 2
         marker_drag_threshold = 2
         marker_draw_ancestors = yes
@@ -248,6 +253,7 @@ presentation_asset = {
         marker_select = map.select_unit
         secondary_group_action = military.group_order
         secondary_action = military.move
+        secondary_shift_action = military.shift_move
         secondary_ctrl_action = military.tactical.open
         secondary_ctrl_group_action = military.tactical.open
         secondary_when = "app.command && military.selected != '0' && !production.placement.open && !military.attach_open && !military.leader_open && (!military.tactical.open || (military.air.available && !military.multi))"
@@ -285,7 +291,11 @@ presentation_asset = {
             expression = { scope_value = neighbor }
         }
         query = { name = boundary_group subject = entity result = expression cardinality = zero_or_one missing = skip
-            scope = { root = subject name = partition steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            scope = { root = subject name = partition steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            expression = { scope_value = partition }
+        }
+        query = { name = boundary_group_fallback subject = entity result = expression cardinality = zero_or_one missing = skip
+            scope = { root = subject name = partition steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
             expression = { scope_value = partition }
         }
     }

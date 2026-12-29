@@ -1,0 +1,9 @@
+disband = {
+    id = disband
+    trigger = { may_disband = manual disband_roster_ready = yes }
+    effect = { disband_formation = yes }
+}
+recall_check = {
+    id = recall_disband
+    eligible = { may_disband = recall disband_roster_ready = yes }
+}

@@ -16,6 +16,12 @@ presentation_asset = {
             merge = { source = military.counters }
             sort = { field = order_key direction = ascending comparator = natural }
         }
+        view = { name = military.oob.peer source = military.oob.rows parent = oob_parent collapsed = military.oob.peer_folds
+            merge = { source = outliner.units }
+            merge = { source = military.counters }
+            merge = { source = military.candidates }
+            sort = { field = order_key direction = ascending comparator = natural }
+        }
         view = { name = military.direct source = military.children parent = tree_parent collapsed = military.collapsed
             merge = { source = military.counters }
             merge = { source = outliner.units }
@@ -30,10 +36,27 @@ presentation_asset = {
             sort = { field = boarding_order direction = ascending }
             sort = { field = order_key direction = ascending comparator = natural }
         }
+        view = { name = military.reorg.created source = military.reorg.result
+            sort = { field = primary direction = descending }
+        }
+        view = { name = military.refit.menu source = military.refit.entries
+            sort = { field = group direction = ascending }
+            sort = { field = ordinal direction = ascending }
+        }
         view = { name = military.brigades source = military.subunits
+            merge = { source = military.refit.parts }
             merge = { source = military.readiness }
             merge = { source = military.panel_measures }
+            merge = { source = military.part_badges }
+            merge = { source = military.brigade.models }
+            merge = { source = military.card.choices }
             sort = { field = priority direction = descending }
+        }
+        view = { name = military.card.rows source = military.card.index
+            merge = { source = military.card.properties }
+            merge = { source = military.card.adjustments }
+            merge = { source = military.brigade.equipment }
+            sort = { field = section direction = ascending }
         }
     }
 }

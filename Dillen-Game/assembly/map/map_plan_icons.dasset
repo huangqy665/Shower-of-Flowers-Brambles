@@ -1,0 +1,40 @@
+presentation_asset = {
+    name = dillen.assembly.map.plan_icons
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = map.bp.layers subject = world result = expression cardinality = many missing = fault
+            context_input = { name = base kind = object }
+            context_input = { name = plans kind = object }
+            scopes = {
+                scope = { root = collection name = layer collection = { list = {
+                    item = { object_get = { object = { input = base } key = icons value_kind = list } }
+                    item = { object_get = { object = { input = plans } key = icons value_kind = list } }
+                } } }
+                scope = { root = collection name = symbol collection = {
+                    object_get = { object = { scope_value = layer } key = value value_kind = list }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = symbol } key = value value_kind = object } }
+        }
+        query = {
+            name = map.bp.overlay subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = layers kind = list list_element_kind = object }
+            expression = { object = {
+                field = { name = icons value = { aggregate = {
+                    scope = { root = collection name = layer collection = { input = layers } }
+                    reduce = collect missing = fault
+                    value = { object_get = { object = { object_get = { object = { scope_value = layer } key = value value_kind = object } } key = value value_kind = object } }
+                } } }
+            } }
+        }
+    }
+    content = {
+        input = { query = map.bp.layers name = base data = map.province_icons }
+        input = { query = map.bp.layers name = plans data = map.bp.state }
+        projection = { query = map.bp.layers rows = results row_key = anchor
+            field = { name = graphic path = graphic }
+        }
+        input = { query = map.bp.overlay name = layers list = map.bp.layers }
+    }
+}

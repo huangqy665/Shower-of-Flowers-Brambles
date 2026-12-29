@@ -293,6 +293,18 @@ presentation_asset = {
                         key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node
                     } } } }
                 } } }
+                scope = { root = collection name = earned
+                    collection = { list = { item = { binary = {
+                        left = { binary = { left = 0.0 op = max right = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = experience value_kind = decimal default = 0.0 } } } } op = add
+                        right = { aggregate = {
+                            scope = { root = collection name = pride_bonus
+                                collection = { list = { item = 0 } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = pride value_kind = boolean default = no } } op = eq right = yes } }
+                            }
+                            reduce = sum missing = fault value = 10.0
+                        } }
+                    } } } }
+                }
             }
             expression = { object = {
                 field = { name = id value = { object_get = {
@@ -300,17 +312,28 @@ presentation_asset = {
                     key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node
                 } } }
                 field = { name = reserve value = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = is_reserve value_kind = boolean default = no } } }
+                field = { name = pride value = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = pride value_kind = boolean default = no } } }
+                field = { name = experience value = { object_get = { object = { scope_value = earned } key = value value_kind = decimal } } }
                 field = { name = experience_tenths_raw value = { floor = { binary = {
                     left = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = experience value_kind = decimal default = 0.0 } }
                     op = mul right = 100.0
                 } } } }
-                field = { name = width value = { object_get = {
-                    object = { definition_fields = { target = { object_get = {
-                        object = { object_get = { object = { scope_value = details } key = value value_kind = object } }
-                        key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
-                    } } key = combat_width numeric = decimal } }
-                    key = combat_width value_kind = decimal default = 0.0
-                } } }
+                field = { name = card_experience_raw value = { floor = { binary = { left = { object_get = { object = { scope_value = earned } key = value value_kind = decimal } } op = mul right = 100.0 } } } }
+                field = { name = width
+                    value = { object_get = {
+                        object = { field = { source = component component = dillen.force.military name = paid_attributes
+                            target = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } }
+                        } }
+                        key = combat_width value_kind = decimal
+                        default = { object_get = {
+                            object = { definition_fields = {
+                                target = { object_get = { object = { object_get = { object = { scope_value = details } key = value value_kind = object } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                                key = combat_width numeric = decimal
+                            } }
+                            key = combat_width value_kind = decimal default = 0.0
+                        } }
+                    } }
+                }
             } }
         }
         query = {
@@ -427,6 +450,8 @@ presentation_asset = {
             }
             expression = { object = {
                 field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = meter } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } } }
+                field = { name = max_strength_raw value = { object_get = { object = { object_get = { object = { scope_value = meter } key = value value_kind = object } } key = max_strength value_kind = integer } } }
+                field = { name = max_organisation_raw value = { object_get = { object = { object_get = { object = { scope_value = meter } key = value value_kind = object } } key = max_organisation value_kind = integer } } }
                 field = { name = strength_share value = { binary = {
                     left = { binary = { left = 0 op = max right = { binary = { left = 100 op = min right = { integer_quotient = {
                         left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meter } key = value value_kind = object } } key = strength value_kind = integer } } op = mul right = 100 } }
@@ -788,6 +813,9 @@ presentation_asset = {
         projection = { query = military.part_badges rows = results row_key = id
             field = { name = id path = id }
             field = { name = reserve path = reserve }
+            field = { name = pride path = pride }
+            field = { name = experience path = experience }
+            field = { name = card_experience_raw path = card_experience_raw }
             field = { name = experience_tenths_raw path = experience_tenths_raw }
             field = { name = width path = width }
         }
@@ -798,6 +826,8 @@ presentation_asset = {
             field = { name = org_share path = organisation }
         }
         projection = { query = military.panel_measures rows = results row_key = id
+            field = { name = max_strength_raw path = max_strength_raw }
+            field = { name = max_organisation_raw path = max_organisation_raw }
             field = { name = strength_share path = strength_share }
             field = { name = org_share path = org_share }
         }
