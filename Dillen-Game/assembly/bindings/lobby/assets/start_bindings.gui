@@ -1,4 +1,63 @@
+guiData = {
+ value = { name = start.vc.open type = bool value = no }
+ value = { name = start.vc.accepted type = bool value = no }
+ value = { name = start.vc.date type = string value = "" }
+ value = { name = start.vc.tag type = string value = "" }
+ value = { name = start.vc.faction type = string value = "" }
+ list = { name = start.vc.draft }
+ list = { name = start.vc.saved }
+}
+
+guiTypes = {
+ windowType = {
+  name = victory_conditions_window orientation = CENTER
+  position = { x = -248 y = -256 } size = { x = 496 y = 512 }
+  moveable = yes fullScreen = no backGround = vclobby_bg
+  visibleWhen = "app.start_page && !app.world && start.vc.open && start.vc.leader.available"
+  guiButtonType = { name = vclobby_bg quadTextureSprite = GFX_vclobby_bg position = { x = 0 y = 0 } }
+  instantTextBoxType = {
+   name = vclobby_label position = { x = 26 y = 12 } font = Arial12_bold
+   maxWidth = 444 maxHeight = 20 format = center textSource = start.vc.header localized = no
+  }
+  listboxType = {
+   name = conditions_list position = { x = 24 y = 45 } size = { x = 452 y = 384 }
+   spacing = 0 clipChildren = yes scrollbartype = standardlistbox_slider
+  }
+  instantTextBoxType = {
+   name = info position = { x = 30 y = 436 } font = Arial12_bold
+   maxWidth = 436 maxHeight = 20 format = center textSource = start.vc.info localized = no
+  }
+  guiButtonType = {
+   name = cancel_button position = { x = 80 y = 464 } quadTextureSprite = GFX_button_128wide
+   buttonText = VC_CANCEL buttonFont = Arial12_black shortcut = ESCAPE onClick = start.vc.cancel
+  }
+  guiButtonType = {
+   name = accept_button position = { x = 288 y = 464 } quadTextureSprite = GFX_button_128wide
+   buttonText = VC_ACCEPT buttonFont = Arial12_black shortcut = ENTER onClick = start.vc.accept
+   enabledWhen = "start.ready && start.vc.leader.available && !host.operation_pending"
+   tooltipSource = start.vc.accept_tip
+  }
+ }
+ windowType = {
+  name = condition_entry position = { x = 0 y = 0 } size = { x = 432 y = 24 } moveable = no
+  iconType = { name = entry_bg position = { x = 0 y = 0 } spriteType = GFX_vclobby_entry_bg }
+  checkboxType = {
+   name = active position = { x = 2 y = 0 } quadTextureSprite = GFX_checkbox_default
+   frameSource = item.check_frame onClick = start.vc.toggle tooltipSource = item.trigger_tip
+  }
+  instantTextBoxType = {
+   name = name position = { x = 32 y = 4 } font = Arial12
+   maxWidth = 394 maxHeight = 18 format = left wrap = no
+   textSource = item.caption localized = no tooltipSource = item.trigger_tip
+  }
+ }
+}
+
 guiBindings = {
+ windowBinding = {
+  name = victory_conditions_window
+  widgetBinding = { name = conditions_list dataSource = start.vc.draft itemTemplate = condition_entry wholeRows = yes }
+ }
  windowBinding = {
   name = country_selection_panel visibleWhen = "app.menu && !app.world && !app.start_page"
   widgetBinding = { name = single_player_button enabledWhen = app.idle onClick = app.start_setup }
@@ -15,7 +74,7 @@ guiBindings = {
   widgetBinding = { name = scenario_tab enabledWhen = no }
   widgetBinding = { name = cgm_tab enabledWhen = no }
   widgetBinding = { name = savedgame_tab enabledWhen = no }
-  widgetBinding = { name = victoryconditions_button enabledWhen = no }
+  widgetBinding = { name = victoryconditions_button enabledWhen = "start.ready && start.vc.leader.available && !start.vc.open && !host.operation_pending" tooltipSource = start.vc.button_tip onClick = start.vc.show }
   widgetBinding = { name = newgame_tab enabledWhen = app.idle onClick = app.start_preview }
   widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list enabledWhen = app.bookmarks dataSource = start.bookmarks }
   widgetBinding = { name = year_label textSource = start.heading localized = no }
@@ -26,7 +85,7 @@ guiBindings = {
   widgetBinding = { name = photo_head_of_state visibleWhen = no }
   widgetBinding = { name = icon_factions visibleWhen = no }
   widgetBinding = { name = wars_label visibleWhen = no }
-  widgetBinding = { name = play_button enabledWhen = "start.ready && !host.operation_pending" onClick = app.start }
+  widgetBinding = { name = play_button enabledWhen = "start.ready && !host.operation_pending && !start.vc.open" onClick = app.start }
   widgetBinding = { name = back_button enabledWhen = "app.idle && !host.operation_pending" onClick = app.start_back }
  }
  windowBinding = {

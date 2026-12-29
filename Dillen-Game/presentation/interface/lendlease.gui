@@ -107,6 +107,12 @@ guiTypes = {
 			{
 				name = "ds_SliderButton"	
 				quadTextureSprite = "yearslider_slider"
+				draggable = yes
+				dragAxis = x
+				dragTrack = ds_TrackButton
+				onDragStart = production.aid.drag
+				onDrag = production.aid.drag
+				onDragEnd = production.aid.drag
 				tooltip = ""
 				tooltipText =""	
 				delayedTooltipText = ""
@@ -117,6 +123,12 @@ guiTypes = {
 			{
 				name = "ds_TrackButton"
 				quadTextureSprite = "techslider_background"
+				draggable = yes
+				dragAxis = x
+				dragTrack = ds_TrackButton
+				onDragStart = production.aid.drag
+				onDrag = production.aid.drag
+				onDragEnd = production.aid.drag
 				position = { x=0 y =20}	
 				tooltip = ""
 				tooltipText =""

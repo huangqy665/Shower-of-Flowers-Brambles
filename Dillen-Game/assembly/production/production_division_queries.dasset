@@ -8,6 +8,7 @@ name = division.choices subject = entity subject_type = dillen.country result = 
 context_input = { name = design kind = list list_element_kind = object }
 context_input = { name = catalog kind = list list_element_kind = object }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 context_input = { name = maximum kind = integer minimum_number = 0 }
 context_input = { name = figures kind = list list_element_kind = object }
 context_input = { name = sort_column kind = string }
@@ -41,7 +42,7 @@ field = { name = "key" value = { object_get = { object = { object_get = { object
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
 } } } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { list_append = { list = { input = design } value = { object = {
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
-} } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { list_append = { list = { input = design } value = { object = {
+} } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { list_append = { list = { input = design } value = { object = {
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
 } } } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { list_append = { list = { input = design } value = { object = {
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
@@ -49,7 +50,7 @@ field = { name = "key" value = { object_get = { object = { object_get = { object
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
 } } } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { list_append = { list = { input = design } value = { object = {
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = choice } key = "value" value_kind = object } } key = "key" value_kind = string } } }
-} } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+} } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "prio" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "prio" value_kind = decimal } } }
 field = { name = "known_prio" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "division_known_prio" value_kind = boolean } } }
 field = { name = "str" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "str" value_kind = decimal } } }
@@ -401,6 +402,7 @@ name = division.state subject = entity subject_type = dillen.country result = ex
 context_input = { name = design kind = list list_element_kind = object }
 context_input = { name = catalog kind = list list_element_kind = object }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 context_input = { name = maximum kind = integer minimum_number = 0 }
 scopes = {
 scope = { root = subject name = subject required_entity_type = dillen.country }
@@ -410,10 +412,10 @@ expression = { object = {
 field = { name = "size" value = { aggregate = { scope = { root = collection name = draft collection = { input = design } } reduce = count missing = fault } } }
 field = { name = "allowed" value = { input = maximum } }
 field = { name = "serial" value = { input = serial } }
-field = { name = "parallel" value = 1 }
+field = { name = "parallel" value = { input = parallel } }
 field = { name = "can_increase" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { input = serial } op = lt right = 99 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { input = serial } op = lt right = 99 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "can_decrease" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { input = serial } op = gt right = 1 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { input = serial } op = gt right = 1 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
-field = { name = "fits" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { input = design } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { input = design } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { input = design } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { input = design } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "fits" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { input = design } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { input = design } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { input = design } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { input = design } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { input = design } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 } }
 }
 
@@ -422,6 +424,7 @@ name = division.templates subject = entity subject_type = dillen.country result 
 context_input = { name = design kind = list list_element_kind = object }
 context_input = { name = catalog kind = list list_element_kind = object }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 context_input = { name = maximum kind = integer minimum_number = 0 }
 context_input = { name = selected kind = integer  }
 scopes = {
@@ -429,14 +432,41 @@ scope = { root = subject name = subject required_entity_type = dillen.country }
 scope = { root = subject name = country required_entity_type = dillen.country }
 scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
 scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = lt right = 12 } } }
-scope = { root = collection name = preset_units collection = { list = { item = { aggregate = { scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } } reduce = collect missing = fault value = { object = {
+scope = { root = collection name = override_data collection = { list = { item = { aggregate = {
+    scope = { root = collection name = saved collection = { object_get = {
+        object = { field = { source = component component = dillen.script.variables name = variables context = country } }
+        key = "dillen.assembly.production.division_templates" value_kind = list default = { list = {} }
+    } } where = { and = {
+        predicate = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = slot value_kind = integer } }
+            op = eq right = { binary = { left = { object_get = { object = { scope_value = preset } key = key value_kind = integer } } op = add right = 1 } }
+        } }
+        predicate = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = name value_kind = string } }
+            op = eq right = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = name value_kind = string } }
+        } }
+    } } }
+    reduce = index missing = fault value = { object = {
+        field = { name = key value = "units" }
+        field = { name = value value = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = units value_kind = list } } }
+    } }
+} } } } }
+scope = { root = collection name = preset_units collection = { list = { item = { aggregate = {
+    scope = { root = collection name = preset_unit collection = { object_get = {
+        object = { object_get = { object = { scope_value = override_data } key = value value_kind = object } }
+        key = units value_kind = list
+        default = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = units value_kind = list default = { list = {} } } }
+    } } }
+    reduce = collect missing = fault value = { object = {
 field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
 } } } } } } }
 }
 expression = { object = {
 field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = add right = 1 } } }
 field = { name = "name_key" value = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "name" value_kind = string default = "" } } }
-field = { name = "enabled" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { input = serial } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = units value = { object_get = { object = { scope_value = preset_units } key = value value_kind = list } } }
+field = { name = overridden value = { object_contains = { object = { object_get = { object = { scope_value = override_data } key = value value_kind = object } } key = units } } }
+field = { name = "enabled" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = part_count collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = lte right = { input = maximum } } } predicate = { all = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } predicate = { exists = { scope = { root = collection name = candidate collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } op = lt right = 0 } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = copy collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = copy } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = part } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } } } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "remaining" value_kind = integer } } } } } } } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "show" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = preset_member collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = preset_member collection = { object_get = { object = { scope_value = preset_units } key = "value" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "selected" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { input = selected } op = eq right = { binary = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = add right = 1 } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { input = selected } op = eq right = { binary = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = add right = 1 } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "source" value = { aggregate = {
@@ -463,219 +493,218 @@ reduce = require_one missing = fault value = { object_get = { object = { scope_v
 }
 
 query = {
-name = division.template_1 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 0 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
-}
-
-query = {
-name = division.template_2 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 1 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_request subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = templates kind = list list_element_kind = object }
+    context_input = { name = design kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = chosen collection = { input = templates } where = { and = {
+            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = selected value_kind = boolean } } op = eq right = yes } }
+            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = name_key value_kind = string } } op = ne right = "" } }
+        } } }
+    }
+    expression = { object = {
+        field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+        field = { name = slot value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = name value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = name_key value_kind = string } } }
+        field = { name = units value = { aggregate = {
+            scope = { root = collection name = part collection = { input = design } }
+            reduce = collect missing = fault
+            value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } }
+        } } }
+    } }
 }
 
 query = {
-name = division.template_3 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 2 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
-}
-
-query = {
-name = division.template_4 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 3 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
-}
-
-query = {
-name = division.template_5 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 4 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_roster subject = entity subject_type = dillen.country result = expression cardinality = many
+    context_input = { name = templates kind = list list_element_kind = object }
+    context_input = { name = figures kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = priorities collection = { list = { item = { aggregate = {
+            scope = { root = collection name = figure collection = { input = figures } }
+            reduce = index missing = fault value = { object = {
+                field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = figure } key = value value_kind = object } } key = key value_kind = string } } }
+                field = { name = value value = { object_get = { object = { object_get = { object = { scope_value = figure } key = value value_kind = object } } key = sort_priority value_kind = decimal } } }
+            } }
+        } } } } }
+        scope = { root = collection name = preset collection = { input = templates } where = { and = {
+            predicate = { or = {
+                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = enabled value_kind = boolean } } op = eq right = yes } }
+                predicate = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = overridden value_kind = boolean } } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = show value_kind = boolean } } op = eq right = no } }
+                } }
+            } }
+            predicate = { all = {
+                scope = { root = collection name = part collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = units value_kind = list } } }
+                predicate = { compare = { left = { object_contains = {
+                    object = { object_get = { object = { scope_value = priorities } key = value value_kind = object } }
+                    key = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } }
+                } } op = eq right = yes } }
+            } }
+        } } }
+    }
+    expression = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = source value = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = source value_kind = string } } }
+        field = { name = members value = { aggregate = {
+            scope = { root = collection name = part collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = units value_kind = list } } }
+            reduce = collect missing = fault value = { object = {
+                field = { name = id value = { binary = { left = { object_get = { object = { scope_value = part } key = key value_kind = integer } } op = add right = 1 } } }
+                field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } } }
+                field = { name = sort_priority value = { object_get = {
+                    object = { object_get = { object = { scope_value = priorities } key = value value_kind = object } }
+                    key = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } }
+                    value_kind = decimal
+                } } }
+            } }
+        } } }
+    } }
 }
 
 query = {
-name = division.template_6 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 5 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_1 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 1
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_7 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 6 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_2 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 2
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_8 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 7 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_3 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 3
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_9 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 8 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_4 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 4
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_10 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 9 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_5 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 5
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_11 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 10 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
-}
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+    name = division.template_6 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 6
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 
 query = {
-name = division.template_12 subject = entity subject_type = dillen.country result = expression cardinality = many
-context_input = { name = figures kind = list list_element_kind = object }
-scopes = {
-scope = { root = subject name = subject required_entity_type = dillen.country }
-scope = { root = subject name = country required_entity_type = dillen.country }
-scope = { root = static_definition_type definition_type = dillen.country.definition name = country_definition where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "source_tag" numeric = preserve } } key = "source_tag" value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } }
-scope = { root = collection name = preset collection = { object_get = { object = { definition_fields = { target = { scope_value = country_definition } key = "default_templates" numeric = preserve } } key = "default_templates" value_kind = list default = { list = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = preset } key = "key" value_kind = integer } } op = eq right = 11 } } }
-scope = { root = collection name = preset_unit collection = { object_get = { object = { object_get = { object = { scope_value = preset } key = "value" value_kind = object } } key = "units" value_kind = list default = { list = {  } } } } }
-scope = { root = collection name = figures collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } } } }
+    name = division.template_7 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 7
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
-expression = { object = {
-field = { name = "id" value = { binary = { left = { object_get = { object = { scope_value = preset_unit } key = "key" value_kind = integer } } op = add right = 1 } } }
-field = { name = "key" value = { object_get = { object = { scope_value = preset_unit } key = "value" value_kind = string } } }
-field = { name = "sort_priority" value = { object_get = { object = { object_get = { object = { scope_value = figures } key = "value" value_kind = object } } key = "sort_priority" value_kind = decimal } } }
-} }
+
+query = {
+    name = division.template_8 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 8
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
+}
+
+query = {
+    name = division.template_9 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 9
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
+}
+
+query = {
+    name = division.template_10 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 10
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
+}
+
+query = {
+    name = division.template_11 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 11
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
+}
+
+query = {
+    name = division.template_12 subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+    context_input = { name = roster kind = list list_element_kind = object }
+    scopes = {
+        scope = { root = subject name = country required_entity_type = dillen.country }
+        scope = { root = collection name = preset collection = { input = roster } where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = 12
+        } } }
+    }
+    expression = { object_get = { object = { object_get = { object = { scope_value = preset } key = value value_kind = object } } key = members value_kind = list } }
 }
 query = {
 name = division.photo subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one
@@ -694,6 +723,7 @@ name = division.cost subject = entity subject_type = dillen.country result = exp
 context_input = { name = parts kind = list list_element_kind = object }
 context_input = { name = size kind = integer minimum_number = 0 }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 scopes = {
 scope = { root = subject name = country required_entity_type = dillen.country }
 scope = { root = collection name = complete collection = { list = { item = 1 } } where = { and = {
@@ -708,13 +738,13 @@ scope = { root = collection name = quote_total collection = { list = { item = { 
 } } } } }
 }
 expression = { object = {
-field = { name = ic value = { binary = { left = { integer_quotient = {
+field = { name = ic value = { binary = { left = { binary = { left = { integer_quotient = {
     left = { aggregate = { scope = { root = collection name = part collection = { input = parts } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = ic_days value_kind = integer } } } }
     right = { object_get = { object = { scope_value = longest } key = value value_kind = integer } }
-} } op = div right = 10000.0 } } }
+} } op = mul right = { input = parallel } } } op = div right = 10000.0 } } }
 field = { name = total_mp value = { binary = { left = { binary = {
     left = { aggregate = { scope = { root = collection name = part collection = { input = parts } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = raw_mp value_kind = integer } } } }
-    op = mul right = { input = serial }
+    op = mul right = { binary = { left = { input = serial } op = mul right = { input = parallel } } }
 } } op = div right = 10000.0 } } }
 field = { name = available_mp value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = manpower value_kind = decimal } } }
 field = { name = "duration" value = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } reduce = sum missing = fault value = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } right = 30 } } } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } } } } } }
@@ -729,6 +759,7 @@ content = {
 input = { query = division.cost name = parts list = division.parts }
 input = { query = division.cost name = size data = division.state.size }
 input = { query = division.cost name = serial data = division.serial }
+input = { query = division.cost name = parallel data = division.parallel }
 projection = { query = division.cost rows = results
 field = { name = ic path = ic }
 field = { name = total_mp path = total_mp }
@@ -754,6 +785,7 @@ field = { name = "fits" path = "fits" }
 input = { query = division.choices name = design list = division.design }
 input = { query = division.choices name = catalog list = division.catalog }
 input = { query = division.choices name = serial data = division.serial }
+input = { query = division.choices name = parallel data = division.parallel }
 input = { query = division.choices name = maximum data = division.maximum }
 input = { query = division.choices name = figures list = production.unit_figures }
 input = { query = division.choices name = prices list = production.prices }
@@ -1009,79 +1041,92 @@ field = { name = "speed_fractional" path = "speed_fractional" }
 input = { query = division.state name = design list = division.design }
 input = { query = division.state name = catalog list = division.catalog }
 input = { query = division.state name = serial data = division.serial }
+input = { query = division.state name = parallel data = division.parallel }
 input = { query = division.state name = maximum data = division.maximum }
 input = { query = division.templates name = design list = division.design }
 input = { query = division.templates name = catalog list = division.catalog }
 input = { query = division.templates name = serial data = division.serial }
+input = { query = division.templates name = parallel data = division.parallel }
 input = { query = division.templates name = maximum data = division.maximum }
 input = { query = division.templates name = selected data = division.preset }
 projection = { query = division.templates rows = results row_key = id
 field = { name = "name_key" path = "name_key" }
+field = { name = units path = units }
+field = { name = overridden path = overridden }
 field = { name = "enabled" path = "enabled" }
 field = { name = "show" path = "show" }
 field = { name = "selected" path = "selected" }
 field = { name = "source" path = "source" }
 field = { name = "id" path = "id" }
 }
-input = { query = division.template_1 name = figures list = production.unit_figures }
-projection = { query = division.template_1 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_request name = templates list = division.templates }
+input = { query = division.template_request name = design list = division.design }
+input = { query = division.template_roster name = templates list = division.templates }
+input = { query = division.template_roster name = figures list = production.unit_figures }
+projection = { query = division.template_roster rows = results row_key = id
+    field = { name = id path = id }
+    field = { name = source path = source }
+    field = { name = members path = members }
 }
-input = { query = division.template_2 name = figures list = production.unit_figures }
-projection = { query = division.template_2 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_1 name = roster list = division.template_roster }
+projection = { query = division.template_1 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_3 name = figures list = production.unit_figures }
-projection = { query = division.template_3 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_2 name = roster list = division.template_roster }
+projection = { query = division.template_2 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_4 name = figures list = production.unit_figures }
-projection = { query = division.template_4 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_3 name = roster list = division.template_roster }
+projection = { query = division.template_3 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_5 name = figures list = production.unit_figures }
-projection = { query = division.template_5 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_4 name = roster list = division.template_roster }
+projection = { query = division.template_4 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_6 name = figures list = production.unit_figures }
-projection = { query = division.template_6 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_5 name = roster list = division.template_roster }
+projection = { query = division.template_5 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_7 name = figures list = production.unit_figures }
-projection = { query = division.template_7 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_6 name = roster list = division.template_roster }
+projection = { query = division.template_6 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_8 name = figures list = production.unit_figures }
-projection = { query = division.template_8 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_7 name = roster list = division.template_roster }
+projection = { query = division.template_7 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_9 name = figures list = production.unit_figures }
-projection = { query = division.template_9 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_8 name = roster list = division.template_roster }
+projection = { query = division.template_8 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_10 name = figures list = production.unit_figures }
-projection = { query = division.template_10 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_9 name = roster list = division.template_roster }
+projection = { query = division.template_9 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_11 name = figures list = production.unit_figures }
-projection = { query = division.template_11 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_10 name = roster list = division.template_roster }
+projection = { query = division.template_10 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
-input = { query = division.template_12 name = figures list = production.unit_figures }
-projection = { query = division.template_12 rows = results row_key = id
-field = { name = "key" path = "key" }
-field = { name = "sort_priority" path = "sort_priority" }
+input = { query = division.template_11 name = roster list = division.template_roster }
+projection = { query = division.template_11 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
+}
+input = { query = division.template_12 name = roster list = division.template_roster }
+projection = { query = division.template_12 rows = list row_key = id
+    field = { name = key path = key }
+    field = { name = sort_priority path = sort_priority }
 }
 }
 }

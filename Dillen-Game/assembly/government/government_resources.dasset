@@ -10,6 +10,7 @@ presentation_asset = {
         resource = { name = gov.flag_path list = country_listbox candidate = { kind = texture source = gov.tag prefix = "gfx/flags/" suffix = ".tga" } }
         resource = { name = gov.flag_path list = policies_listbox candidate = { kind = texture source = gov.title_key prefix = "gfx/flags/" suffix = ".tga" } }
         resource = { name = gov.portrait_path list = gov.cabinet candidate = { kind = texture source = gov.portrait_key prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes } }
+        resource = { name = gov.portrait_path list = minister_list_select_new candidate = { kind = texture source = gov.portrait_key prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes } }
         resource = { name = gov.filter_art list = government.factions candidate = { kind = sprite source = gov.filter_sprite prefix = "" suffix = "" } }
     }
 }

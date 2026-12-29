@@ -1,9 +1,11 @@
 command = { id = order_unit is_triggered_only = yes effect = { execute_order_unit = yes } }
 command = { id = order_division is_triggered_only = yes effect = { execute_order_division = yes } }
+command = { id = set_division_template is_triggered_only = yes effect = { execute_set_division_template = yes } }
 command = { id = order_convoy is_triggered_only = yes effect = { execute_order_convoy = yes } }
 command = { id = order_escort is_triggered_only = yes effect = { execute_order_escort = yes } }
 command = { id = order_building is_triggered_only = yes effect = { execute_order_building = yes } }
 command = { id = cancel_production is_triggered_only = yes effect = { execute_cancel_production = yes } }
+command = { id = move_production is_triggered_only = yes effect = { execute_move_production = yes } }
 command = { id = deploy is_triggered_only = yes effect = { execute_deploy = yes } }
 command = { id = set_ic_locks is_triggered_only = yes effect = { execute_set_ic_locks = yes } }
 command = { id = set_ic_distribution is_triggered_only = yes effect = { execute_set_ic_distribution = yes } }

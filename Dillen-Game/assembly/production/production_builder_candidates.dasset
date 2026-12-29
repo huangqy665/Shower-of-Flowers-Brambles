@@ -7,6 +7,7 @@ query = {
 name = queue subject = entity subject_type = dillen.country result = expression cardinality = many
 context_input = { name = branch kind = string  }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 context_input = { name = reserve kind = boolean  }
 context_input = { name = figures kind = list list_element_kind = object }
 context_input = { name = sort_column kind = string }
@@ -138,6 +139,7 @@ field = { name = "eligible" value = yes }
 field = { name = "command" value = { object = {
 field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "source_key" value_kind = string } } }
 field = { name = "serial" value = { input = serial } }
+field = { name = "parallel" value = { input = parallel } }
 field = { name = "reserve" value = { input = reserve } }
 field = { name = "before_queue" value = { field = { source = component component = dillen.country.projects name = production context = country } } }
 field = { name = "before_manpower" value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = "manpower" value_kind = decimal } } }
@@ -336,6 +338,7 @@ query = {
 name = production.unit.request subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
 context_input = { name = key kind = string  }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 context_input = { name = reserve kind = boolean  }
 scopes = {
 scope = { root = subject name = subject required_entity_type = dillen.country }
@@ -344,6 +347,7 @@ scope = { root = subject name = country required_entity_type = dillen.country }
 expression = { object = {
 field = { name = "key" value = { input = key } }
 field = { name = "serial" value = { input = serial } }
+field = { name = "parallel" value = { input = parallel } }
 field = { name = "reserve" value = { input = reserve } }
 field = { name = "before_queue" value = { field = { source = component component = dillen.country.projects name = production context = country } } }
 field = { name = "before_manpower" value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = "manpower" value_kind = decimal } } }
@@ -389,6 +393,7 @@ name = builder.presentation subject = entity subject_type = dillen.country resul
 context_input = { name = figures kind = list list_element_kind = object }
 context_input = { name = key kind = string  }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 scopes = {
 scope = { root = subject name = subject required_entity_type = dillen.country }
 scope = { root = subject name = country required_entity_type = dillen.country }
@@ -418,7 +423,7 @@ field = { name = "key" value = { object_get = { object = { object_get = { object
 field = { name = "practical" value = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = "practical" value_kind = string } } }
 field = { name = "serial_multiple" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { input = serial } op = gt right = 1 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { input = serial } op = gt right = 1 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "serial_less_than_limit" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { input = serial } op = lt right = 99 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { input = serial } op = lt right = 99 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
-field = { name = "parallel" value = 1 }
+field = { name = "parallel" value = { input = parallel } }
 field = { name = "known_impact" value = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = "known_impact" value_kind = boolean } } }
 field = { name = "impact_integral" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = builder_impact_places } key = "value" value_kind = integer } } op = eq right = 0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = builder_impact_places } key = "value" value_kind = integer } } op = eq right = 0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
 field = { name = "impact_whole" value = { integer_quotient = { left = { object_get = { object = { scope_value = builder_impact_abs } key = "value" value_kind = integer } } right = 10000 } } }
@@ -448,6 +453,8 @@ query = {
 name = builder.selected_price subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one
 context_input = { name = prices kind = list list_element_kind = object }
 context_input = { name = key kind = string }
+context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 scopes = {
 scope = { root = subject name = country required_entity_type = dillen.country }
 scope = { root = collection name = row collection = { input = prices } where = { compare = {
@@ -456,8 +463,9 @@ scope = { root = collection name = row collection = { input = prices } where = {
 } } }
 }
 expression = { object = {
-field = { name = ic value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = raw_ic value_kind = integer } } op = div right = 10000.0 } } }
-field = { name = total_mp value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = serial_mp value_kind = integer } } op = div right = 10000.0 } } }
+field = { name = quantity value = { binary = { left = { input = serial } op = mul right = { input = parallel } } } }
+field = { name = ic value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = raw_ic value_kind = integer } } op = mul right = { input = parallel } } } op = div right = 10000.0 } } }
+field = { name = total_mp value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = serial_mp value_kind = integer } } op = mul right = { input = parallel } } } op = div right = 10000.0 } } }
 field = { name = available_mp value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = manpower value_kind = decimal } } }
 field = { name = duration value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = duration value_kind = integer } } }
 field = { name = duration_key value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = duration_key value_kind = string } } }
@@ -469,6 +477,7 @@ context_input = { name = allocations kind = list list_element_kind = object }
 context_input = { name = needs kind = list list_element_kind = object }
 context_input = { name = prices kind = list list_element_kind = object }
 context_input = { name = key kind = string  }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 scopes = {
 scope = { root = subject name = subject required_entity_type = dillen.country }
 scope = { root = subject name = country required_entity_type = dillen.country }
@@ -476,7 +485,7 @@ scope = { root = collection name = selected_price collection = { input = prices 
 scope = { root = collection name = production_slot collection = { input = allocations } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_slot } key = "value" value_kind = object } } key = "slot" value_kind = integer } } op = eq right = 2 } } }
 scope = { root = collection name = production_need collection = { input = needs } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "slot" value_kind = integer } } op = eq right = 2 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "need_known" value_kind = boolean } } op = eq right = yes } } } } }
 scope = { root = collection name = spare collection = { list = { item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = production_slot } key = "value" value_kind = object } } key = "amount" value_kind = integer } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "need" value_kind = integer } } } } } } }
-scope = { root = collection name = cost collection = { list = { item = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = selected_price } key = "value" value_kind = object } } key = "raw_ic" value_kind = integer } } op = add right = 5 } } right = 10 } } } } }
+scope = { root = collection name = cost collection = { list = { item = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = selected_price } key = "value" value_kind = object } } key = "raw_ic" value_kind = integer } } op = mul right = { input = parallel } } } op = add right = 5 } } right = 10 } } } } }
 }
 expression = { object = {
 field = { name = "green" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gte right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gte right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
@@ -499,9 +508,11 @@ input = { query = queue name = sort_ascending data = production.sort.ascending }
 input = { query = queue name = figures list = production.unit_figures }
 input = { query = production.unit.request name = key data = production.selection.key }
 input = { query = production.unit.request name = serial data = economy.serial }
+input = { query = production.unit.request name = parallel data = economy.parallel }
 input = { query = production.unit.request name = reserve data = production.builder.reserve }
 input = { query = queue name = branch data = production.builder.branch }
 input = { query = queue name = serial data = economy.serial }
+input = { query = queue name = parallel data = economy.parallel }
 input = { query = queue name = reserve data = production.builder.reserve }
 projection = { query = queue rows = results row_key = id
 field = { name = "key" path = "key" }
@@ -697,8 +708,11 @@ field = { name = source_column path = id definition_source = column }
 }
 input = { query = builder.funding name = needs list = production.ic.need.production }
 input = { query = builder.selected_price name = key data = production.selection.key }
+input = { query = builder.selected_price name = serial data = economy.serial }
+input = { query = builder.selected_price name = parallel data = economy.parallel }
 input = { query = builder.selected_price name = prices list = production.prices }
 projection = { query = builder.selected_price rows = results
+field = { name = quantity path = quantity }
 field = { name = ic path = ic }
 field = { name = total_mp path = total_mp }
 field = { name = available_mp path = available_mp }
@@ -708,9 +722,11 @@ field = { name = duration_key path = duration_key }
 input = { query = builder.funding name = allocations list = production.ic.allocations }
 input = { query = builder.funding name = prices list = production.prices }
 input = { query = builder.funding name = key data = production.selection.key }
+input = { query = builder.funding name = parallel data = economy.parallel }
 input = { query = builder.presentation name = figures list = production.unit_figures }
 input = { query = builder.presentation name = key data = production.selection.key }
 input = { query = builder.presentation name = serial data = economy.serial }
+input = { query = builder.presentation name = parallel data = economy.parallel }
 projection = { query = builder.presentation rows = results
 field = { name = "key" path = "key" }
 field = { name = "practical" path = "practical" }

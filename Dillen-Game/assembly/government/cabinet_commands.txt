@@ -1,2 +1,9 @@
 cabinet_phase = { id = appoint invoke = explicit effect = { appoint_cabinet = yes } }
 cabinet_phase = { id = daily invoke = explicit effect = { daily_cabinet = yes } }
+cabinet_choice = {
+    id = choose
+    eligible = { in_player_pool = yes }
+    changes = { open_post = yes }
+    trigger = { in_player_pool = yes open_post = yes }
+    effect = { install_choice = yes }
+}

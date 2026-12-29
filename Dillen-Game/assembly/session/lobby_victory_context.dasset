@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.session.lobby_victory_context
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = player }
+    content = {
+        reset = { target = start.vc.open type = boolean value = no }
+        reset = { target = start.vc.accepted type = boolean value = no }
+        reset = { target = start.vc.date type = string value = "" }
+        reset = { target = start.vc.tag type = string value = "" }
+        reset = { target = start.vc.faction type = string value = "" }
+        reset = { target = start.vc.draft type = list }
+        reset = { target = start.vc.saved type = list }
+    }
+}

@@ -1,0 +1,101 @@
+presentation_asset = {
+    name = dillen.assembly.session.lobby_victory_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = start.vc.show phase = click event_source = widget source_widget = victoryconditions_button
+            requires_current = yes context_subject = player
+            condition = "app.start_page && start.ready && !host.operation_pending && !start.vc.open && start.vc.leader.available && start.vc.leader.capacity > 0"
+            dispatch = {
+                case = { when = start.vc.choices.available step = start.vc.reopen }
+                otherwise = start.vc.defaults
+            }
+        }
+        action = {
+            name = start.vc.defaults phase = click local = replace_list
+            parameter = { name = source value = start.vc.options }
+            parameter = { name = target value = start.vc.draft }
+            parameter = { name = max_items value = "$data:start.vc.leader.capacity" }
+            parameter = { name = sort_field value = position }
+            parameter = { name = set.start.vc.open value = yes }
+        }
+        action = {
+            name = start.vc.reopen phase = click local = replace_list
+            parameter = { name = source value = start.vc.saved }
+            parameter = { name = target value = start.vc.draft }
+            parameter = { name = max_items value = "$data:start.vc.leader.capacity" }
+            parameter = { name = set.start.vc.open value = yes }
+        }
+        action = {
+            name = start.vc.toggle phase = click list = conditions_list event_source = list source_widget = active
+            requires_current = yes context_subject = player
+            condition = "app.start_page && start.ready && start.vc.leader.available && start.vc.open && !host.operation_pending"
+            dispatch = {
+                case = { when = item.checked step = start.vc.untick }
+                otherwise = start.vc.tick
+            }
+        }
+        action = {
+            name = start.vc.tick phase = click list = conditions_list local = update_list_item
+            parameter = { name = target value = start.vc.draft }
+            parameter = { name = field.checked value = yes }
+        }
+        action = {
+            name = start.vc.untick phase = click list = conditions_list local = update_list_item
+            parameter = { name = target value = start.vc.draft }
+            parameter = { name = field.checked value = no }
+        }
+        action = {
+            name = start.vc.cancel phase = click event_source = widget source_widget = cancel_button
+            condition = start.vc.open local = clear_list
+            parameter = { name = target value = start.vc.draft }
+            parameter = { name = set.start.vc.open value = no }
+        }
+        action = {
+            name = start.vc.accept phase = click event_source = widget source_widget = accept_button
+            requires_current = yes context_subject = player
+            condition = "app.start_page && start.ready && start.vc.open && start.vc.leader.available && !host.operation_pending && start.vc.edits.available"
+            dispatch = {
+                case = { when = "start.vc.edits > 0" step = start.vc.remember }
+                otherwise = start.vc.forget
+            }
+        }
+        action = {
+            name = start.vc.remember phase = click local = replace_list
+            parameter = { name = source value = start.vc.draft }
+            parameter = { name = target value = start.vc.saved }
+            parameter = { name = max_items value = "$data:start.vc.leader.capacity" }
+            parameter = { name = set.start.vc.date value = "$data:host.preview_date" }
+            parameter = { name = set.start.vc.tag value = "$data:start.tag" }
+            parameter = { name = set.start.vc.faction value = "$data:start.vc.leader.faction" }
+            parameter = { name = set.start.vc.accepted value = yes }
+            parameter = { name = set.start.vc.open value = no }
+        }
+        action = {
+            name = start.vc.forget phase = click local = clear_list
+            parameter = { name = target value = start.vc.saved }
+            parameter = { name = set.start.vc.accepted value = no }
+            parameter = { name = set.start.vc.open value = no }
+            parameter = { name = set.start.vc.date value = "" }
+            parameter = { name = set.start.vc.tag value = "" }
+            parameter = { name = set.start.vc.faction value = "" }
+        }
+        action = {
+            name = start.vc.begin phase = click
+            dispatch = {
+                case = { when = "app.start_page && start.vc.accepted && start.vc.choices.available" step = start.vc.apply }
+                otherwise = start.vc.forget
+            }
+        }
+        action = { name = start.vc.apply phase = click sequence = {
+            step = start.vc.submit step = start.vc.forget step = session.refresh
+        } }
+        action = {
+            name = start.vc.submit phase = click requires_current = yes context_subject = player
+            condition = "host.begun && !host.preview && !session.player.available && app.start_page && !start.vc.open && start.vc.accepted && start.vc.choices.available"
+            program = dillen.faction.victory::select predicate = trigger subject_query = session.world
+            role = { name = leader query = start.selected }
+            input = { name = choices query = start.vc.choices }
+        }
+    }
+}

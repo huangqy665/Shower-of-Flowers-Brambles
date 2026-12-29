@@ -4,6 +4,7 @@ session = {
     require_native_binding = no
     retain_all_sources = no
     retain_events = no
+    openings = { definition_type = dillen.assembly.bookmark date_field = date }
     clock = {
         entity_type = dillen.world.state
         entity = dillen.world.initial_state
@@ -84,6 +85,7 @@ session = {
         include = "source/adjacencies.dsource"
         include = "relations/definitions/connections.drelationtable"
         include = "relations/definitions/land_connections.drelationtable"
+        include = "relations/definitions/strait_endpoints.drelationtable"
         include = "source/port_links.csv"
         include = "source/ports.dsource"
         include = "relations/definitions/ports.drelationtable"
@@ -175,6 +177,8 @@ session = {
         virtual_prefix = "events"
         include = "**/*.txt"
         include = "source_layout.dsource"
+        include = "exile.dsource"
+        include = "exile.dcommands"
         include = "packages/rhineland_events.dpackage"
     }
     source = {
@@ -251,6 +255,8 @@ session = {
         include = "menubar.dasset"
         include = "menubar_sprites.dasset"
         include = "battleplans_sprites.dasset"
+        include = "battleplans.dasset"
+        include = "victory_sprites.dasset"
         include = "core_windows.dasset"
         include = "dialog_windows.dasset"
         include = "console_sprites.dasset"
@@ -511,6 +517,21 @@ session = {
         include = "*.txt"
         include = "rulesets/*.druleset"
         include = "packages/statistics_content.dpackage"
+    }
+    source = {
+        name = assembly_plan_contract
+        path = "../theater"
+        priority = 427
+        include = "static/schemas/plan_tool.ddefschema"
+        include = "packages/plan_contract.dpackage"
+    }
+    source = {
+        name = assembly_plan_content
+        path = "../theater"
+        priority = 428
+        include = "bp_settings.txt"
+        include = "plan_tools.dsource"
+        include = "packages/plan_content.dpackage"
     }
     source = {
         name = assembly_map_presentation

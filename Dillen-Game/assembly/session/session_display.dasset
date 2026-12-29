@@ -171,10 +171,10 @@ presentation_asset = {
                     } }
                 }
             }
-            expression = { definition_fields = { target = { object_get = {
+            expression = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = holder } } key = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = holder } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = {
                 object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
                 key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition
-            } } } }
+            } } } } } } } }
         }
         query = { name = start.head_of_state subject = world result = expression cardinality = exactly_one missing = fault
             context_input = { name = head_names kind = list }

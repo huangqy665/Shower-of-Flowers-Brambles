@@ -1,0 +1,82 @@
+presentation_asset = {
+    name = dillen.assembly.session.lobby_victory_text
+    kind = gui_text_binding
+    content = {
+        format = { name = start.vc.disabled_key source = start.vc.count
+            variant = { condition = host.begun text = VC_BUTTON_DISABLED_SAVE }
+            variant = { condition = yes text = VC_BUTTON_DISABLED_INVALID }
+        }
+        text = { name = start.vc.disabled key_source = start.vc.disabled_key }
+        format = { name = start.vc.button_tip source = start.vc.count prefix_source = start.vc.disabled
+            variant = { condition = start.vc.leader.available prefix = "" text = "" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = start.vc.faction_name key_source = start.vc.leader.faction }
+        text = { name = start.vc.header key = VC_FACTION_HEADER
+            token = { name = FACTION source = start.vc.faction_name }
+        }
+        format = { name = start.vc.ticked source = start.vc.count precision = 0
+            variant = { condition = "!start.vc.exact.available" prefix = "§R" suffix = "§W" }
+        }
+        join = { name = start.vc.info separator = " / "
+            part = { source = start.vc.ticked }
+            part = { source = start.vc.leader.number }
+        }
+        text = { name = start.vc.adjustment key = VC_ACCEPT_DISABLED
+            token = { name = NUM source = start.vc.count }
+            token = { name = TOTAL source = start.vc.leader.number }
+        }
+        format = { name = start.vc.accept_tip source = start.vc.count prefix_source = start.vc.adjustment
+            variant = { condition = start.vc.exact.available prefix = "" text = "" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = check_frame list = start.vc.draft source = position
+            variant = { condition = checked text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = caption list = start.vc.draft key_source = key }
+        text = { name = scope_label list = start.vc.details key_source = scope_key key_echo_missing = yes fallback_source = scope_key }
+        text = { name = target_label list = start.vc.details key_source = target_key key_echo_missing = yes fallback_source = target_key }
+        text = { name = controller_label list = start.vc.details key = TRIGGER_CONTROLLER }
+        format = { name = icon list = start.vc.details source = parent
+            variant = { condition = "mark == '[+]'" text = "(§G*§W)" }
+            variant = { condition = yes text = "(§R*§W)" }
+        }
+        format = { name = scope_part list = start.vc.details source = parent prefix_source = scope_label
+            variant = { condition = "scope_key == 'YEARS'" prefix = "" text = "" }
+            variant = { condition = yes text = ":" }
+        }
+        format = { name = controller_part list = start.vc.details source = parent prefix_source = controller_label
+            variant = { condition = "!controller" prefix = "" text = "" }
+            variant = { condition = yes text = ":" }
+        }
+        format = { name = condition_key list = start.vc.details source = parent
+            variant = { condition = "scope_key == 'YEARS'" text = THE_YEAR_IS_AFTER }
+            variant = { condition = "operator == '!='" text = IS_NOT_MEMBER_OF_FACTION_TRIGGER }
+            variant = { condition = yes text = IS_MEMBER_OF_FACTION_TRIGGER }
+        }
+        text = { name = condition_text list = start.vc.details key_source = condition_key
+            token = { name = FACTION source = target_label }
+        }
+        format = { name = year_part list = start.vc.details source = parent prefix_source = target_key
+            variant = { condition = "scope_key == 'YEARS'" text = "§W\n" }
+            variant = { condition = yes prefix = "" text = "" }
+        }
+        format = { name = year_colour list = start.vc.details source = parent
+            variant = { condition = "scope_key == 'YEARS'" text = "§Y" }
+            variant = { condition = yes text = "" }
+        }
+        join = { name = condition_line list = start.vc.details separator = ""
+            part = { source = condition_text }
+            part = { source = year_colour }
+            part = { source = year_part }
+        }
+        join = { name = clause list = start.vc.details separator = " "
+            part = { source = icon }
+            part = { source = scope_part optional = yes }
+            part = { source = controller_part optional = yes }
+            part = { source = condition_line }
+        }
+        join = { name = trigger_tip list = start.vc.draft source_list = start.vc.details field = clause match_field = parent separator = "" }
+    }
+}

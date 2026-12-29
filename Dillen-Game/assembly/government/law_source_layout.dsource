@@ -235,6 +235,13 @@ source_layout = {
             }
         }
         operator = {
+            name = mark_theatre_change role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = { invoke_context = { namespace = dillen.force.theatre identity = dirty target = country } }
+            }
+        }
+        operator = {
             name = review_peacetime_laws role = effect argument_type = boolean
             body = {
                 scope = { root = current name = country required_entity_type = dillen.country }
@@ -445,114 +452,9 @@ source_layout = {
                 sequence = {
                     apply_effect = { library = game.modifier.inputs operator = refresh_modifier_inputs target = country argument = yes }
                     apply_effect = { library = game.country.capacity operator = refresh_capacity target = country argument = yes }
-                    apply_effect = { library = game.assembly.law operator = reprice_queue target = country argument = yes }
+                    apply_effect = { library = game.production operator = reprice_queue target = country argument = yes }
                     apply_effect = { library = game.country.capacity operator = constrain_capacity target = country argument = yes }
                     apply_effect = { library = game.country.economy_details operator = refresh_law_quote target = country argument = yes }
-                }
-            }
-        }
-        operator = {
-            name = reprice_queue role = effect argument_type = boolean
-            body = {
-                scope = { root = current name = country required_entity_type = dillen.country }
-                trigger = { exists = { scope = { root = collection collection = { field = { source = component component = dillen.country.projects name = production context = country } } } } }
-                sequence = {
-                    effect_block = {
-                        scope = { root = collection name = law_saved collection = { list = { item = { object = {
-                            field = { name = work value = { field = { source = component component = dillen.country.projects name = work context = country } } }
-                            field = { name = scratch value = { field = { source = component component = dillen.country.production name = scratch context = country } } }
-                            field = { name = pricing value = { field = { source = component component = dillen.country.modernization name = pricing_work context = country } } }
-                            field = { name = pending value = { field = { source = component component = dillen.country.projects name = next_production context = country } } }
-                        } } } } }
-                        sequence = {
-                            set_component_field = { target = country component = dillen.country.projects field = next_production value = { list = {} } }
-                            effect_block = {
-                                scope = { root = collection name = law_line collection = { field = { source = component component = dillen.country.projects name = production context = country } } }
-                                sequence = {
-                                    set_component_field = { target = country component = dillen.country.projects field = work value = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } }
-                                    effect_block = {
-                                        scope = { root = named context = country }
-                                        trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } key = kind value_kind = string default = "" } } op = eq right = building } }
-                                        sequence = {
-                                            set_component_field = { target = country component = dillen.country.production field = scratch value = { object = {} } }
-                                            apply_effect = { library = game.production operator = price_building_line target = country argument = yes }
-                                        }
-                                    }
-                                    effect_block = {
-                                        scope = { root = named context = country }
-                                        trigger = { and = {
-                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } key = kind value_kind = string default = "" } } op = eq right = military } }
-                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
-                                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } key = refit } } op = eq right = yes } }
-                                        } }
-                                        sequence = { apply_effect = { library = game.military.refit operator = apply_refit_quote target = country argument = yes } }
-                                    }
-                                    effect_block = {
-                                        scope = { root = named context = country }
-                                        trigger = { and = {
-                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } key = kind value_kind = string default = "" } } op = eq right = military } }
-                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
-                                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = law_line } key = value value_kind = object } } key = refit } } op = eq right = no } }
-                                            predicate = { exists = { scope = { root = collection collection = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = parts value_kind = list default = { list = {} } } } } } }
-                                            predicate = { all = {
-                                                scope = { root = collection name = design collection = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = parts value_kind = list default = { list = {} } } } }
-                                                predicate = { and = {
-                                                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = design } key = value value_kind = object } } key = definition } } op = eq right = yes } }
-                                                    predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = design } key = value value_kind = object } } key = component_levels value_kind = object default = { object = {} } } } } } }
-                                                } }
-                                            } }
-                                        } }
-                                        sequence = { apply_effect = { library = game.assembly.law operator = reprice_design target = country argument = yes } }
-                                    }
-                                    set_component_field = { target = country component = dillen.country.projects field = next_production value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_production context = country } } value = { field = { source = component component = dillen.country.projects name = work context = country } } } } }
-                                }
-                            }
-                            set_component_field = { target = country component = dillen.country.projects field = production value = { field = { source = component component = dillen.country.projects name = next_production context = country } } }
-                            set_component_field = { target = country component = dillen.country.projects field = next_production value = { object_get = { object = { object_get = { object = { scope_value = law_saved } key = value value_kind = object } } key = pending value_kind = list } } }
-                            set_component_field = { target = country component = dillen.country.projects field = work value = { object_get = { object = { object_get = { object = { scope_value = law_saved } key = value value_kind = object } } key = work value_kind = object } } }
-                            set_component_field = { target = country component = dillen.country.production field = scratch value = { object_get = { object = { object_get = { object = { scope_value = law_saved } key = value value_kind = object } } key = scratch value_kind = object } } }
-                            set_component_field = { target = country component = dillen.country.modernization field = pricing_work value = { object_get = { object = { object_get = { object = { scope_value = law_saved } key = value value_kind = object } } key = pricing value_kind = object } } }
-                        }
-                    }
-                }
-            }
-        }
-        operator = {
-            name = reprice_design role = effect argument_type = boolean
-            body = {
-                scope = { root = current name = country required_entity_type = dillen.country }
-                sequence = {
-                    effect_block = {
-                        scope = { root = component_owners type = dillen.world.clock name = price_clock }
-                        minimum_matches = 1 maximum_matches = 1
-                        sequence = {
-                            set_component_field = { target = country component = dillen.country.production field = scratch value = { object = { field = { name = days value = 0 } field = { name = ic_days value = 0 } } } }
-                            effect_block = {
-                                scope = { root = collection name = law_part collection = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = parts value_kind = list default = { list = {} } } } }
-                                sequence = {
-                                    set_component_field = { target = country component = dillen.country.modernization field = pricing_work value = { object = {
-                                        field = { name = definition value = { object_get = { object = { object_get = { object = { scope_value = law_part } key = value value_kind = object } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } }
-                                        field = { name = owner value = { scope_value = country } }
-                                        field = { name = day value = { floor = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = price_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = price_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = price_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = price_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = price_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = price_clock } } } } op = div right = { binary = { left = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = price_clock } } } } op = mul right = 1.0 } } } } } }
-                                        field = { name = components value = { object_get = { object = { object_get = { object = { scope_value = law_part } key = value value_kind = object } } key = component_levels value_kind = object } } }
-                                        field = { name = branch value = { field = { source = static_definition name = type target = { object_get = { object = { object_get = { object = { scope_value = law_part } key = value value_kind = object } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } }
-                                        field = { name = reserve value = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = reserve value_kind = boolean default = no } } }
-                                    } } }
-                                    apply_effect = { library = game.military.modernization operator = price_country_design target = country argument = yes }
-                                    set_component_field = { target = country component = dillen.country.production field = scratch value = { object_set = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = days value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = days value_kind = integer } } op = max right = { object_get = { object = { field = { source = component component = dillen.country.modernization name = pricing_work context = country } } key = build_days value_kind = integer } } } } } } }
-                                    set_component_field = { target = country component = dillen.country.production field = scratch value = { object_set = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = ic_days value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = ic_days value_kind = integer } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.modernization name = pricing_work context = country } } key = construction_cost_raw value_kind = integer } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.modernization name = pricing_work context = country } } key = build_days value_kind = integer } } } } } } } } }
-                                }
-                            }
-                            effect_block = {
-                                scope = { root = named context = country }
-                                trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = days value_kind = integer } } op = gt right = 0 } }
-                                sequence = {
-                                    set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = cost value = { binary = { left = { integer_quotient = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = ic_days value_kind = integer } } right = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = days value_kind = integer } } } } op = div right = 1000.0 } } } } }
-                                    set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = duration value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = days value_kind = integer } } op = mul right = 1.0 } } } } }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

@@ -274,7 +274,7 @@ guiBindings = {
     }
     windowBinding = {
         name = minister_entry
-        widgetBinding = { name = replace_minister localizationKey = REPLACE_MINISTER_B onClick = government.cabinet enabledWhen = yes }
+        widgetBinding = { name = replace_minister localizationKey = REPLACE_MINISTER_B onClick = government.cabinet enabledWhen = "app.command && item.gov.replacements > 0" }
         widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.gov.color tooltipSource = item.gov.party_name }
         widgetBinding = { name = title textSource = item.gov.title localized = no }
         widgetBinding = { name = name textSource = item.gov.name localized = no tooltipSource = item.gov.detail }
@@ -284,8 +284,9 @@ guiBindings = {
     }
     windowBinding = {
         name = minister_select_entry
+        widgetBinding = { name = replace_minister localizationKey = Select onClick = government.choose_minister enabledWhen = "app.command && item.gov.can_appoint" }
         widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.gov.color tooltipSource = item.gov.party_name }
-        widgetBinding = { name = name textSource = item.gov.name localized = no }
+        widgetBinding = { name = name textSource = item.gov.name localized = no tooltipSource = item.gov.modifier_text }
         widgetBinding = { name = personality textSource = item.gov.trait localized = no }
         widgetBinding = { name = ability textSource = item.gov.ability localized = no }
         widgetBinding = { name = photo spriteSource = item.gov.portrait_path visibleWhen = item.gov.portrait_path.available }

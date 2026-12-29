@@ -1,8 +1,8 @@
 presentation_asset = {
     name = dillen.assembly.session.console kind = gui_console_binding
     content = {
-        command = { name = start action = console.start
-            argument = { name = date target = start.date type = string }
+        command = { name = start action = console.start disabled_by = host.begun
+            argument = { name = date target = start.date type = date }
             argument = { name = tag target = start.tag type = string }
         }
         command = { name = event action = console.event argument = { name = identity target = console.event_id type = string } }

@@ -444,6 +444,20 @@ presentation_asset = {
             condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
         }
         action = {
+            name = government.choose_minister phase = click list = minister_list_select_new event_source = list
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.active && gov.page == 'politics' && gov.popup == 'cabinet'"
+            sequence = { step = government.install_minister step = government.back }
+        }
+        action = {
+            name = government.install_minister phase = click list = minister_list_select_new event_source = list
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.active && gov.page == 'politics' && gov.popup == 'cabinet'"
+            program = dillen.assembly.cabinet::choose subject = player
+            role = { name = nominee query = minister_list_select_new field = id row = item }
+            input = { name = post query = minister_list_select_new field = gov.title_key row = item }
+        }
+        action = {
             name = government.cabinet
             phase = click
             local = set_values

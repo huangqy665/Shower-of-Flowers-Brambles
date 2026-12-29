@@ -6,6 +6,8 @@ extension_ruleset = {
         requirement = { name = dillen.assembly.bookmarks minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.assembly.diplomacy.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.assembly.government.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.plan.contract minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.plan.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.assembly.interactions.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.assembly.production.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.assembly.research.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
@@ -16,6 +18,7 @@ extension_ruleset = {
     required_context_programs = {
         dillen.assembly.law::diplomacy_changed
         dillen.assembly.cabinet::appoint
+        dillen.assembly.cabinet::choose
         dillen.assembly.cabinet::daily
         dillen.assembly.theatre::set_plan_objectives
         dillen.assembly.production_join::brigade
@@ -126,12 +129,14 @@ extension_ruleset = {
         dillen.assembly.sovereignty::release
         dillen.assembly.sovereignty::liberate
         dillen.assembly.production::cancel_production
+        dillen.assembly.production::move_production
         dillen.assembly.production::deploy
         dillen.assembly.production::order_building
         dillen.assembly.production::order_convoy
         dillen.assembly.production::order_division
         dillen.assembly.production::order_escort
         dillen.assembly.production::order_unit
+        dillen.assembly.production::set_division_template
         dillen.assembly.production::set_ic_distribution
         dillen.assembly.production::set_ic_locks
         dillen.assembly.production_site::air_base
@@ -144,6 +149,15 @@ extension_ruleset = {
         dillen.assembly.production_site::nuclear_reactor
         dillen.assembly.production_site::radar_station
         dillen.assembly.production_site::rocket_test
+        dillen.assembly.reorg::detach
+        dillen.assembly.reorg::split
+        dillen.assembly.reorg::transfer
+        dillen.assembly.reorg::disband
+        dillen.assembly.military::set_support
+        dillen.assembly.military::create_higher
+        dillen.assembly.automation::toggle
+        dillen.assembly.automation::objective
+        dillen.assembly.automation::axis
         dillen.assembly.research::cancel_research
         dillen.assembly.research::queue_research
         dillen.assembly.research::research_down
@@ -153,6 +167,9 @@ extension_ruleset = {
         dillen.assembly.research::set_leadership
         dillen.assembly.research::toggle_research
         dillen.assembly.statistics::oob_assembled
+        dillen.military.panel::refit
+        dillen.military.panel::cancel_refit
+        dillen.military.panel::deploy_refit
         dillen.assembly.diplomacy::confirm_menu
         dillen.assembly.diplomacy::confirm_call_accept
         dillen.assembly.diplomacy::confirm_call_reject

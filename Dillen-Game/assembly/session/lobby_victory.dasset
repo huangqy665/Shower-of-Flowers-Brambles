@@ -1,0 +1,268 @@
+presentation_asset = {
+    name = dillen.assembly.session.lobby_victory
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = start.vc.leader subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = tag kind = string }
+            context_input = { name = preview_ready kind = boolean }
+            context_input = { name = begun kind = boolean }
+            context_input = { name = accepted kind = boolean }
+            scopes = {
+                scope = { root = subject name = leader
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = { input = tag } }
+                        compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                    }
+                    where = { or = {
+                        predicate = { compare = { left = { input = preview_ready } op = eq right = yes } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { input = begun } op = eq right = yes } }
+                            predicate = { compare = { left = { input = accepted } op = eq right = yes } }
+                        } }
+                    } }
+                }
+                scope = { root = named context = leader name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } }
+                    where = { compare = {
+                        left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = leads subject = { scope_value = leader } } }
+                        op = eq right = yes
+                    } }
+                }
+                scope = { root = component_owners type = dillen.world.victory name = world
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.world.victory name = initialized } } op = eq right = yes }
+                        compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = no }
+                    }
+                    where = { compare = {
+                        left = { object_contains = {
+                            object = { object_get = { object = { field = { source = component component = dillen.world.victory name = state context = world } } key = chosen value_kind = object } }
+                            key = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                        } }
+                        op = eq right = yes
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = faction value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } } }
+                field = { name = number value = { object_get = { object = { field = { source = component component = dillen.world.victory name = state context = world } } key = number value_kind = integer } } }
+                field = { name = chosen value = { object_get = {
+                    object = { object_get = { object = { field = { source = component component = dillen.world.victory name = state context = world } } key = chosen value_kind = object } }
+                    key = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                    value_kind = object
+                } } }
+                field = { name = capacity value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim
+                        filters = { compare = {
+                            left = { field = { source = static_definition name = faction context = aim } }
+                            op = eq right = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                        } }
+                    }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+        query = {
+            name = start.vc.options subject = world result = expression cardinality = many missing = empty
+            context_input = { name = faction kind = string }
+            context_input = { name = chosen kind = object }
+            scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim
+                filters = { compare = { left = { field = { source = static_definition name = faction } } op = eq right = { input = faction } } }
+            }
+            expression = { object = {
+                field = { name = key value = { field = { source = static_definition name = source_key context = aim } } }
+                field = { name = position value = { field = { source = static_definition name = source_order context = aim } } }
+                field = { name = checked value = { object_get = { object = { input = chosen } key = { field = { source = static_definition name = source_key context = aim } } value_kind = boolean default = no } } }
+            } }
+        }
+        query = {
+            name = start.vc.count subject = world result = expression cardinality = exactly_one missing = empty
+            context_input = { name = draft kind = list list_element_kind = object }
+            expression = { aggregate = {
+                scope = { root = collection name = row collection = { input = draft }
+                    filters = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = checked value_kind = boolean } } op = eq right = yes } }
+                }
+                reduce = count missing = fault
+            } }
+        }
+        query = {
+            name = start.vc.exact subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = count kind = integer }
+            context_input = { name = number kind = integer }
+            scope = { root = collection name = tally collection = { list = { item = { input = count } } }
+                filters = { compare = { left = { input = count } op = eq right = { input = number } } }
+            }
+            expression = { input = count }
+        }
+        query = {
+            name = start.vc.edits subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = draft kind = list list_element_kind = object }
+            context_input = { name = capacity kind = integer }
+            context_input = { name = chosen kind = object }
+            scope = { root = collection name = snapshot collection = { list = { item = { input = capacity } } }
+                filters = { compare = {
+                    left = { aggregate = { scope = { root = collection name = record collection = { input = draft } } reduce = count missing = fault } }
+                    op = eq right = { input = capacity }
+                } }
+            }
+            expression = { aggregate = {
+                scope = { root = collection name = row collection = { input = draft }
+                    filters = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = checked value_kind = boolean } }
+                        op = ne right = { object_get = {
+                            object = { input = chosen }
+                            key = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = key value_kind = string } }
+                            value_kind = boolean default = no
+                        } }
+                    } }
+                }
+                reduce = count missing = fault
+            } }
+        }
+        query = {
+            name = start.vc.choices subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = accepted kind = boolean }
+            context_input = { name = date kind = string }
+            context_input = { name = tag kind = string }
+            context_input = { name = faction kind = string }
+            context_input = { name = saved_date kind = string }
+            context_input = { name = saved_tag kind = string }
+            context_input = { name = saved_faction kind = string }
+            context_input = { name = saved kind = list list_element_kind = object }
+            context_input = { name = capacity kind = integer }
+            scope = { root = entity_type type = dillen.world.state name = world
+                filters = {
+                    compare = { left = { input = accepted } op = eq right = yes }
+                    compare = { left = { input = date } op = eq right = { input = saved_date } }
+                    compare = { left = { input = tag } op = eq right = { input = saved_tag } }
+                    compare = { left = { input = faction } op = eq right = { input = saved_faction } }
+                }
+                where = { compare = {
+                    left = { aggregate = { scope = { root = collection name = record collection = { input = saved } } reduce = count missing = fault } }
+                    op = eq right = { input = capacity }
+                } }
+            }
+            expression = { object = {
+                field = { name = faction value = { input = faction } }
+                field = { name = keys value = { aggregate = {
+                    scope = { root = collection name = row collection = { input = saved }
+                        filters = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = checked value_kind = boolean } } op = eq right = yes } }
+                    }
+                    reduce = collect missing = fault
+                    value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = key value_kind = string } }
+                } } }
+            } }
+        }
+        query = {
+            name = start.vc.window subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = tag kind = string }
+            context_input = { name = open kind = boolean }
+            context_input = { name = preview_ready kind = boolean }
+            scope = { root = component_owners type = dillen.world.clock name = clock
+                filters = {
+                    compare = { left = { input = open } op = eq right = yes }
+                    compare = { left = { input = preview_ready } op = eq right = yes }
+                }
+            }
+            expression = { script_call = { entry = map_victory_window returns = object argument = { object = {
+                field = { name = lobby value = yes }
+                field = { name = player value = { input = tag } }
+                field = { name = ledger value = { field = { source = component component = dillen.world.victory name = state context = clock } } }
+                field = { name = year value = { calendar = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } }
+                field = { name = countries value = { aggregate = {
+                    scope = { root = entity_type type = dillen.country name = nation }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                        field = { name = factions value = { aggregate = {
+                            scope = { root = named context = nation name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                            reduce = collect missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                        } } }
+                        field = { name = controlled value = { aggregate = {
+                            scope = { root = named context = nation name = province steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+                            reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                        } } }
+                    } }
+                } } }
+                field = { name = rebel_control value = { aggregate = {
+                    scope = { root = entity_type type = dillen.rebel name = rebel }
+                    reduce = collect missing = fault value = { aggregate = {
+                        scope = { root = named context = rebel name = province steps = { relation = { type = dillen.rebel.controls_region direction = outgoing } } }
+                        reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                    } }
+                } } }
+                field = { name = aims value = { aggregate = {
+                    scope = { root = static_definition_type definition_type = dillen.faction.aim name = aim }
+                    reduce = collect missing = fault value = { object_set = {
+                        object = { definition_fields = { target = { scope_value = aim } } }
+                        key = area_members value = { aggregate = {
+                            scope = { root = collection name = requested collection = { field = { source = static_definition name = areas context = aim } } }
+                            reduce = collect missing = fault value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.map.area.definition name = area
+                                    where = { compare = {
+                                        left = { field = { source = static_definition name = source_key context = area } }
+                                        op = eq right = { object_get = { object = { scope_value = requested } key = value value_kind = string } }
+                                    } }
+                                }
+                                reduce = require_one missing = fault value = { object = {
+                                    field = { name = key value = { field = { source = static_definition name = source_key context = area } } }
+                                    field = { name = members value = { field = { source = static_definition name = members context = area } } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } } }
+            } } } }
+        }
+        query = {
+            name = start.vc.details subject = world result = expression cardinality = many missing = empty
+            context_input = { name = window kind = object }
+            context_input = { name = draft kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = detail collection = { object_get = { object = { input = window } key = details value_kind = list } } }
+                scope = { root = collection name = condition collection = { object_get = { object = { input = window } key = rows value_kind = list } }
+                    filters = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = condition } key = value value_kind = object } } key = id value_kind = integer } }
+                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = detail } key = value value_kind = object } } key = parent value_kind = integer } }
+                    } }
+                }
+                scope = { root = collection name = row collection = { input = draft }
+                    filters = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = key value_kind = string } }
+                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = condition } key = value value_kind = object } } key = key value_kind = string } }
+                    } }
+                }
+            }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = detail } key = value value_kind = object } }
+                key = parent value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = id value_kind = integer } }
+            } }
+        }
+    }
+    content = {
+        input = { name = open data = start.vc.open }
+        input = { name = window data = start.vc.window }
+        projection = { query = start.vc.details rows = results row_key = id }
+        input = { name = tag data = start.tag }
+        input = { name = date data = start.date }
+        input = { name = preview_ready data = start.display.preview_ready }
+        input = { name = begun data = host.begun }
+        input = { name = accepted data = start.vc.accepted }
+        projection = { query = start.vc.leader
+            field = { name = faction path = faction }
+            field = { name = number path = number }
+            field = { name = chosen path = chosen }
+            field = { name = capacity path = capacity }
+        }
+        input = { name = faction data = start.vc.leader.faction }
+        input = { name = number data = start.vc.leader.number }
+        input = { name = chosen data = start.vc.leader.chosen }
+        input = { name = capacity data = start.vc.leader.capacity }
+        projection = { query = start.vc.options rows = results row_key = key }
+        input = { name = draft list = start.vc.draft }
+        input = { name = count data = start.vc.count }
+        input = { name = saved list = start.vc.saved }
+        input = { name = saved_date data = start.vc.date }
+        input = { name = saved_tag data = start.vc.tag }
+        input = { name = saved_faction data = start.vc.faction }
+    }
+}

@@ -66,36 +66,41 @@ presentation_asset = {
             result = expression
             cardinality = many
             missing = empty
-            context_input = { name = cabinet kind = list }
+            context_input = { name = pool kind = list }
+            context_input = { name = parties kind = list }
+            context_input = { name = popup kind = string }
             context_input = { name = post kind = string }
             scopes = {
-                scope = {
-                    root = collection
-                    name = cabinet_row
-                    collection = { input = cabinet }
-                    where = {
-                        and = {
-                            predicate = {
-                                compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } } op = eq right = { input = post } }
-                            }
-                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.has_holder value_kind = boolean } } op = eq right = yes } }
-                        }
-                    }
+                scope = { root = collection name = candidate collection = { input = pool }
+                    where = { and = {
+                        predicate = { compare = { left = { input = popup } op = eq right = cabinet } }
+                        predicate = { compare = { left = { input = post } op = ne right = "" } }
+                        predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = profile value_kind = object } } key = { input = post } } } op = eq right = yes } }
+                    } }
                 }
-                scope = {
-                    root = static_definition_type
-                    name = position
-                    definition_type = dillen.government_position.definition
-                    where = {
-                        compare = {
-                            left = { field = { source = static_definition name = source_key context = position } }
-                            op = eq
-                            right = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } }
-                        }
-                    }
+                scope = { root = collection name = party collection = { input = parties }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = gov.name_key value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = party value_kind = string } } } }
                 }
             }
-            expression = { object_set = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = id value = { scope_value = position } } }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.person } } }
+                field = { name = gov.title_key value = { input = post } }
+                field = { name = gov.name value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = profile value_kind = object } } key = name value_kind = string default = "???" } } }
+                field = { name = gov.trait_key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = profile value_kind = object } } key = { input = post } value_kind = string } } }
+                field = { name = gov.portrait_key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = profile value_kind = object } } key = picture value_kind = string default = "" } } }
+                field = { name = gov.can_appoint value = { context_condition = {
+                    namespace = dillen.assembly.cabinet identity = choose predicate = trigger
+                    subject = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = owner value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                    roles = { nominee = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.person } } }
+                    inputs = { post = { input = post } }
+                } } }
+                field = { name = gov.order value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = order value_kind = integer } } }
+                field = { name = gov.joined value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = joined value_kind = integer } } }
+                field = { name = gov.tag value = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = gov.tag value_kind = string } } }
+                field = { name = gov.party_name_key value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = party value_kind = string } } }
+                field = { name = gov.has_colour value = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = gov.has_colour value_kind = integer } } }
+                field = { name = gov.color value = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = color value_kind = integer } } }
+            } }
         }
     }
     content = {
@@ -137,23 +142,23 @@ presentation_asset = {
             field = { name = gov.unknown path = gov.unknown }
             field = { name = gov.order path = gov.order }
         }
-        input = { query = minister_list_select_new name = cabinet list = gov.cabinet }
+        input = { query = minister_list_select_new name = pool list = gov.minister_pool }
+        input = { query = minister_list_select_new name = parties list = gov.political_legend }
+        input = { query = minister_list_select_new name = popup data = gov.popup }
         projection = {
             query = minister_list_select_new
             rows = results
             row_key = id
             field = { name = gov.title_key path = gov.title_key }
-            field = { name = gov.column path = gov.column }
+            field = { name = gov.joined path = gov.joined }
             field = { name = gov.tag path = gov.tag }
             field = { name = gov.name path = gov.name }
             field = { name = gov.trait_key path = gov.trait_key }
             field = { name = gov.portrait_key path = gov.portrait_key }
-            field = { name = gov.portrait_key.available path = gov.portrait_key.available }
-            field = { name = gov.has_holder path = gov.has_holder }
+            field = { name = gov.can_appoint path = gov.can_appoint }
             field = { name = gov.has_colour path = gov.has_colour }
             field = { name = gov.color path = gov.color }
             field = { name = gov.party_name_key path = gov.party_name_key }
-            field = { name = gov.unknown path = gov.unknown }
             field = { name = gov.order path = gov.order }
         }
         input = { query = minister_list_select_new name = post data = gov.choice_post }

@@ -2,6 +2,7 @@ presentation_asset = {
 name = dillen.assembly.production.resources
 kind = gui_resource_binding
 content = {
+resource = { name = production.aid.flag list = production.aid.sorted candidate = { kind = texture source = tag prefix = "gfx/flags/" suffix = ".tga" } }
 resource = { name = placement.counter list = production.placement.entries
 candidate = { kind = sprite source = key prefix = "GFX_counter_" source_leaf = yes }
 candidate = { kind = sprite source = key prefix = "icon_build_" source_leaf = yes }

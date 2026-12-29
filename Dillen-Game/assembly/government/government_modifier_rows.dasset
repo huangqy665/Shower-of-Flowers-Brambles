@@ -334,6 +334,27 @@ presentation_asset = {
             }
         }
         query = {
+            name = gov.candidate_modifier_rows subject = world result = expression cardinality = many missing = empty
+            context_input = { name = owners kind = list }
+            context_input = { name = modifier_fields kind = list }
+            scopes = {
+                scope = { root = collection name = owner collection = { input = owners } }
+                scope = { root = static_definition_type name = trait definition_type = dillen.minister_type.definition where = { compare = { left = { field = { source = static_definition name = source_key context = trait } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.trait_key value_kind = string } } } } }
+                scope = { root = collection name = definition_data collection = { list = { item = { object = { field = { name = values value = { definition_fields = { target = { scope_value = trait } } } } } } } } }
+                scope = { root = collection name = modifier collection = { input = modifier_fields }
+                    where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } } } op = eq right = yes } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.order value_kind = integer } } op = add right = 1 } } op = mul right = 100 } } op = add right = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } } } }
+                field = { name = gov.parent value = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.person } } }
+                field = { name = gov.modifier_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } }
+                field = { name = gov.localization_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = localization value_kind = string } } }
+                field = { name = gov.amount value = { decimal_member = { object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } } } }
+                field = { name = gov.order value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } }
+            } }
+        }
+        query = {
             name = gov.cabinet_modifier_rows
             subject = world
             result = expression
@@ -506,6 +527,18 @@ presentation_asset = {
         input = { query = gov.cabinet_modifier_rows name = modifier_fields list = gov.minister_modifier_fields }
         projection = {
             query = gov.cabinet_modifier_rows
+            rows = results
+            row_key = id
+            field = { name = gov.parent path = gov.parent }
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+            field = { name = gov.order path = gov.order }
+        }
+        input = { query = gov.candidate_modifier_rows name = owners list = minister_list_select_new }
+        input = { query = gov.candidate_modifier_rows name = modifier_fields list = gov.minister_modifier_fields }
+        projection = {
+            query = gov.candidate_modifier_rows
             rows = results
             row_key = id
             field = { name = gov.parent path = gov.parent }

@@ -1,2 +1,2 @@
 law_command = { id = adopt trigger = { may_adopt_law = yes } effect = { enact_law = yes } }
-law_hook = { id = diplomacy_changed invoke = explicit effect = { review_peacetime_laws = yes } }
+law_hook = { id = diplomacy_changed invoke = explicit effect = { mark_theatre_change = yes review_peacetime_laws = yes } }

@@ -1,10 +1,14 @@
 guiData = {
+    value = { name = production.aid.open type = bool value = no }
+    value = { name = production.aid.row type = integer value = 0 }
+    value = { name = production.aid.normalized type = number value = 0.0 }
     value = { name = production.build.open type = bool value = no }
     value = { name = production.build.ic_milli type = integer value = 0 }
     value = { name = production.build.days type = integer value = 0 }
     value = { name = production.build.key type = string value = "" }
     value = { name = production.build.serial type = integer value = 1 }
     value = { name = production.build.parallel type = integer value = 1 }
+    value = { name = production.ic.before_day type = integer value = -1 }
     value = { name = production.ic.before_capacity type = integer value = -1 }
     value = { name = production.ic.before_locks type = integer value = -1 }
     value = { name = production.ic.before_limit type = integer value = -1 }
@@ -16,6 +20,8 @@ guiData = {
     value = { name = production.ic.before_share_5 type = integer value = -1 }
     value = { name = economy.serial type = integer value = 1 }
     value = { name = division.serial type = integer value = 1 }
+    value = { name = economy.parallel type = integer value = 1 }
+    value = { name = division.parallel type = integer value = 1 }
     value = { name = division.preset type = integer value = 0 }
     value = { name = production.builder.branch type = string value = "none" }
     value = { name = production.builder.reserve type = bool value = no }

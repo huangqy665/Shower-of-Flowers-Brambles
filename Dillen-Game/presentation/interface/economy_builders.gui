@@ -7,9 +7,9 @@ guiBindings = {
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
         widgetBinding = { name = serial_value textSource = economy.serial }
         widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
-        widgetBinding = { name = parallell_plus enabledWhen = no }
-        widgetBinding = { name = parallel_minus enabledWhen = no }
-        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = parallell_plus onClick = economy.parallel_more enabledWhen = "economy.parallel < 99" }
+        widgetBinding = { name = parallel_minus onClick = economy.parallel_less enabledWhen = "economy.parallel > 1" }
+        widgetBinding = { name = paralell_value textSource = economy.parallel }
         widgetBinding = { name = ic_cost_value textSource = builder.ic }
         widgetBinding = { name = build_time_value textSource = builder.duration }
         widgetBinding = { name = on_complete_impact textSource = builder.impact }
@@ -76,9 +76,9 @@ guiBindings = {
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
         widgetBinding = { name = serial_value textSource = economy.serial }
         widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
-        widgetBinding = { name = parallell_plus enabledWhen = no }
-        widgetBinding = { name = parallel_minus enabledWhen = no }
-        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = parallell_plus onClick = economy.parallel_more enabledWhen = "economy.parallel < 99" }
+        widgetBinding = { name = parallel_minus onClick = economy.parallel_less enabledWhen = "economy.parallel > 1" }
+        widgetBinding = { name = paralell_value textSource = economy.parallel }
         widgetBinding = { name = ic_cost_value textSource = builder.ic }
         widgetBinding = { name = build_time_value textSource = builder.duration }
         widgetBinding = { name = on_complete_impact textSource = builder.impact }
@@ -157,9 +157,9 @@ guiBindings = {
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
         widgetBinding = { name = serial_value textSource = economy.serial }
         widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
-        widgetBinding = { name = parallell_plus enabledWhen = no }
-        widgetBinding = { name = parallel_minus enabledWhen = no }
-        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = parallell_plus onClick = economy.parallel_more enabledWhen = "economy.parallel < 99" }
+        widgetBinding = { name = parallel_minus onClick = economy.parallel_less enabledWhen = "economy.parallel > 1" }
+        widgetBinding = { name = paralell_value textSource = economy.parallel }
         widgetBinding = { name = ic_cost_value textSource = builder.ic }
         widgetBinding = { name = build_time_value textSource = builder.duration }
         widgetBinding = { name = on_complete_impact textSource = builder.impact }

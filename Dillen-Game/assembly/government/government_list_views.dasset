@@ -69,6 +69,6 @@ presentation_asset = {
         view = { name = political_legend source = gov.political_legend sort = { field = order direction = ascending } }
         view = { name = gov.ministers.first source = minister_list1 merge = { source = gov.cabinet } sort = { field = gov.order direction = ascending } }
         view = { name = gov.ministers.second source = minister_list2 merge = { source = gov.cabinet } sort = { field = gov.order direction = ascending } }
-        view = { name = gov.ministers.candidates source = minister_list_select_new merge = { source = gov.cabinet } sort = { field = gov.order direction = ascending } }
+        view = { name = gov.ministers.candidates source = minister_list_select_new sort = { field = gov.joined direction = ascending } sort = { field = gov.order direction = ascending } }
     }
 }

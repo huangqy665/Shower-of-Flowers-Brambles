@@ -1,6 +1,7 @@
 command = {
     id = release
-    bond_safe = { avoids_overlord_cycle = yes inherited_standings_known = yes }
+    bond_safe = { avoids_overlord_cycle = yes inherited_standings_known = tie }
+    make_safe = { avoids_overlord_cycle = yes inherited_standings_known = make }
     trigger = { may_release = yes }
     effect = { release_homeland = yes }
 }

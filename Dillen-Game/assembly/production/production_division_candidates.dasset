@@ -7,6 +7,7 @@ query = {
 name = division.order_request subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
 context_input = { name = design kind = list list_element_kind = object }
 context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
 scopes = {
 scope = { root = subject name = subject required_entity_type = dillen.country }
 scope = { root = subject name = country required_entity_type = dillen.country }
@@ -19,6 +20,7 @@ field = { name = "design" value = { aggregate = {
     } }
 } } }
 field = { name = "serial" value = { input = serial } }
+field = { name = "parallel" value = { input = parallel } }
 field = { name = "before_queue" value = { field = { source = component component = dillen.country.projects name = production context = country } } }
 field = { name = "before_manpower" value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = "manpower" value_kind = decimal } } }
 field = { name = "expected_id" value = { field = { source = component component = dillen.country.projects name = next_id context = country } } }
@@ -776,6 +778,7 @@ query = {
 content = {
 input = { query = division.order_request name = design list = division.design }
 input = { query = division.order_request name = serial data = division.serial }
+input = { query = division.order_request name = parallel data = division.parallel }
 input = { query = division.catalog.unlocks name = maximum data = division.maximum }
 projection = { query = division.catalog.unlocks rows = results row_key = id
 field = { name = key path = key }

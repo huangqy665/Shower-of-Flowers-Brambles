@@ -11,10 +11,10 @@ guiBindings = {
         widgetBinding = { name = serial_minus enabledWhen = division.can_decrease onClick = division.serial_less }
         widgetBinding = { name = serial_value textSource = division.serial }
         widgetBinding = { name = paralell_value textSource = division.parallel }
-        widgetBinding = { name = parallell_plus enabledWhen = no }
-        widgetBinding = { name = parallel_minus enabledWhen = no }
+        widgetBinding = { name = parallell_plus onClick = division.parallel_more enabledWhen = "division.parallel < 99" }
+        widgetBinding = { name = parallel_minus onClick = division.parallel_less enabledWhen = "division.parallel > 1" }
         widgetBinding = { name = as_reserves enabledWhen = no }
-        widgetBinding = { name = save_template visibleWhen = no }
+        widgetBinding = { name = save_template visibleWhen = "division.open && division.template_request.available" enabledWhen = "app.command && economy.producer && division.template_request.available" onClick = division.save_template }
         widgetBinding = { name = size_value textSource = division.size }
         widgetBinding = { name = allowed_value textSource = division.allowed }
         widgetBinding = { name = mp_cost_value textSource = division.manpower }
@@ -46,18 +46,18 @@ guiBindings = {
         widgetBinding = { name = speed_value textSource = division.total.speed }
         widgetBinding = { name = sup_value textSource = division.total.sup }
         widgetBinding = { name = sc_value textSource = division.total.sc }
-        widgetBinding = { name = divdesign_button1 visibleWhen = division.template.1.show enabledWhen = division.template.1.enabled textSource = division.template.1.name frameSource = division.template.1.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button2 visibleWhen = division.template.2.show enabledWhen = division.template.2.enabled textSource = division.template.2.name frameSource = division.template.2.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button3 visibleWhen = division.template.3.show enabledWhen = division.template.3.enabled textSource = division.template.3.name frameSource = division.template.3.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button4 visibleWhen = division.template.4.show enabledWhen = division.template.4.enabled textSource = division.template.4.name frameSource = division.template.4.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button5 visibleWhen = division.template.5.show enabledWhen = division.template.5.enabled textSource = division.template.5.name frameSource = division.template.5.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button6 visibleWhen = division.template.6.show enabledWhen = division.template.6.enabled textSource = division.template.6.name frameSource = division.template.6.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button7 visibleWhen = division.template.7.show enabledWhen = division.template.7.enabled textSource = division.template.7.name frameSource = division.template.7.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button8 visibleWhen = division.template.8.show enabledWhen = division.template.8.enabled textSource = division.template.8.name frameSource = division.template.8.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button9 visibleWhen = division.template.9.show enabledWhen = division.template.9.enabled textSource = division.template.9.name frameSource = division.template.9.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button10 visibleWhen = division.template.10.show enabledWhen = division.template.10.enabled textSource = division.template.10.name frameSource = division.template.10.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button11 visibleWhen = division.template.11.show enabledWhen = division.template.11.enabled textSource = division.template.11.name frameSource = division.template.11.frame onClick = division.template }
-        widgetBinding = { name = divdesign_button12 visibleWhen = division.template.12.show enabledWhen = division.template.12.enabled textSource = division.template.12.name frameSource = division.template.12.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button1 enabledWhen = "division.template_1.available && division.template.1.row == 1" textSource = division.template.1.name localized = no frameSource = division.template.1.frame onClick = division.template.1 }
+        widgetBinding = { name = divdesign_button2 enabledWhen = "division.template_2.available && division.template.2.row == 2" textSource = division.template.2.name localized = no frameSource = division.template.2.frame onClick = division.template.2 }
+        widgetBinding = { name = divdesign_button3 enabledWhen = "division.template_3.available && division.template.3.row == 3" textSource = division.template.3.name localized = no frameSource = division.template.3.frame onClick = division.template.3 }
+        widgetBinding = { name = divdesign_button4 enabledWhen = "division.template_4.available && division.template.4.row == 4" textSource = division.template.4.name localized = no frameSource = division.template.4.frame onClick = division.template.4 }
+        widgetBinding = { name = divdesign_button5 enabledWhen = "division.template_5.available && division.template.5.row == 5" textSource = division.template.5.name localized = no frameSource = division.template.5.frame onClick = division.template.5 }
+        widgetBinding = { name = divdesign_button6 enabledWhen = "division.template_6.available && division.template.6.row == 6" textSource = division.template.6.name localized = no frameSource = division.template.6.frame onClick = division.template.6 }
+        widgetBinding = { name = divdesign_button7 enabledWhen = "division.template_7.available && division.template.7.row == 7" textSource = division.template.7.name localized = no frameSource = division.template.7.frame onClick = division.template.7 }
+        widgetBinding = { name = divdesign_button8 enabledWhen = "division.template_8.available && division.template.8.row == 8" textSource = division.template.8.name localized = no frameSource = division.template.8.frame onClick = division.template.8 }
+        widgetBinding = { name = divdesign_button9 enabledWhen = "division.template_9.available && division.template.9.row == 9" textSource = division.template.9.name localized = no frameSource = division.template.9.frame onClick = division.template.9 }
+        widgetBinding = { name = divdesign_button10 enabledWhen = "division.template_10.available && division.template.10.row == 10" textSource = division.template.10.name localized = no frameSource = division.template.10.frame onClick = division.template.10 }
+        widgetBinding = { name = divdesign_button11 enabledWhen = "division.template_11.available && division.template.11.row == 11" textSource = division.template.11.name localized = no frameSource = division.template.11.frame onClick = division.template.11 }
+        widgetBinding = { name = divdesign_button12 enabledWhen = "division.template_12.available && division.template.12.row == 12" textSource = division.template.12.name localized = no frameSource = division.template.12.frame onClick = division.template.12 }
     }
     windowBinding = {
         name = brigade_picker

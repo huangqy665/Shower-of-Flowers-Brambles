@@ -2,7 +2,7 @@ guiBindings = {
     windowBinding = {
         name = air_builder_window
         widgetBinding = { name = queue dataSource = production.sorted itemTemplate = build_air_entry }
-        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= economy.serial)" }
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= builder.selected_price.quantity)" }
         widgetBinding = { name = serial_value textSource = economy.serial localized = no }
         widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = "economy.serial < 99" }
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = "economy.serial > 1" }
@@ -43,7 +43,7 @@ guiBindings = {
     windowBinding = {
         name = ship_builder_window
         widgetBinding = { name = queue dataSource = production.sorted itemTemplate = build_ship_entry }
-        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= economy.serial)" }
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= builder.selected_price.quantity)" }
         widgetBinding = { name = serial_value textSource = economy.serial localized = no }
         widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = "economy.serial < 99" }
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = "economy.serial > 1" }
@@ -89,7 +89,7 @@ guiBindings = {
     windowBinding = {
         name = brigade_builder_window
         widgetBinding = { name = queue dataSource = production.sorted itemTemplate = brigade_entry_3 }
-        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= economy.serial)" }
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = "builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= builder.selected_price.quantity)" }
         widgetBinding = { name = serial_value textSource = economy.serial localized = no }
         widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = "economy.serial < 99" }
         widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = "economy.serial > 1" }

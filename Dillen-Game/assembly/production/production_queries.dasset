@@ -157,6 +157,26 @@ field = { name = "has_target" value = { aggregate = { scope = { root = collectio
 field = { name = "command" value = { object = {
 field = { name = "project" value = { object_get = { object = { object_get = { object = { scope_value = queued } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
 } } }
+field = { name = move_first value = { object = {
+    field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = "project" value = { object_get = { object = { object_get = { object = { scope_value = queued } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
+    field = { name = move value = "first" }
+} } }
+field = { name = move_earlier value = { object = {
+    field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = "project" value = { object_get = { object = { object_get = { object = { scope_value = queued } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
+    field = { name = move value = "earlier" }
+} } }
+field = { name = move_later value = { object = {
+    field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = "project" value = { object_get = { object = { object_get = { object = { scope_value = queued } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
+    field = { name = move value = "later" }
+} } }
+field = { name = move_last value = { object = {
+    field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = "project" value = { object_get = { object = { object_get = { object = { scope_value = queued } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
+    field = { name = move value = "last" }
+} } }
 } } } }
 }
 

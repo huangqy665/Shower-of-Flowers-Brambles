@@ -2,6 +2,9 @@ presentation_asset = {
 name = dillen.assembly.production.actions
 kind = gui_action_binding
 content = {
+action = { name = economy.theatre.assign phase = click event_source = widget source_widget = theatres_assign_button
+    condition = "app.command && app.panel == 'production'" program = dillen.force.theatre::assign subject = player
+}
 action = {
     name = production.deployment_toggle phase = click event_source = widget source_widget = auto_deployment_checkbox
     condition = "app.command && app.panel == 'production' && production.automation.available"
@@ -32,49 +35,142 @@ action = {
     program = dillen.ai.control::sliders subject = player
     input = { name = mode query = production.automation field = slider_right }
 }
-action = { name = economy.ic_more.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
+action = { name = economy.ic_commit phase = release list = production.ic.sorted
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
 }
-action = { name = economy.ic_less.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
 }
-action = { name = economy.ic_need.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+action = { name = economy.ic_submit phase = release list = production.ic.sorted
+program = dillen.assembly.production::set_ic_distribution subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
 }
-action = { name = economy.ic_drag.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
+action = { name = economy.ic_commit phase = drag_end list = production.ic.sorted
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
 }
-action = { name = economy.ic_apply.program phase = click program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
 }
-action = { name = economy.ic_drag_commit.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+action = { name = economy.ic_submit phase = drag_end list = production.ic.sorted
+program = dillen.assembly.production::set_ic_distribution subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.ic.allocations field = command row = item }
-list = production.ic.sorted
+}
+action = { name = economy.ic_commit phase = click list = production.ic.sorted
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
+}
+}
+action = { name = economy.ic_submit phase = click list = production.ic.sorted
+program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
 }
 action = { name = economy.ic_more phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_more.update step = production.refresh } }
-action = { name = economy.ic_more phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_more.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_more phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
 action = { name = economy.ic_less phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_less.update step = production.refresh } }
-action = { name = economy.ic_less phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_less.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_need phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
-action = { name = economy.ic_need phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_need.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_drag phase = drag_start list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
-action = { name = economy.ic_drag phase = drag list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
-action = { name = economy.ic_drag phase = drag_end list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_lock phase = click list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_lock.program step = production.refresh } }
-action = { name = economy.ic_apply phase = click list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_apply.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_drag_commit phase = drag_end list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag_commit.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.unit_order.program phase = click condition = "production.builder.open && production.selection.matches && production.selection.key != '' && builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= economy.serial)" program = dillen.assembly.production::order_unit subject = player
+action = { name = economy.ic_less phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = production.aid.show phase = release local = set_values
+parameter = { name = set.production.aid.open value = yes }
+parameter = { name = set.production.aid.row value = 0 }
+parameter = { name = set.production.aid.normalized value = 0.0 }
+}
+action = { name = production.aid.close phase = click local = set_values
+parameter = { name = set.production.aid.open value = no }
+parameter = { name = set.production.aid.row value = 0 }
+parameter = { name = set.production.aid.normalized value = 0.0 }
+}
+action = { name = production.aid.stop phase = click event_source = list source_widget = cancel list = country_list
+condition = "app.command && app.panel == 'production' && production.aid.open"
+requires_current = yes context_subject = player
+dispatch = { case = { when = "item.can_stop" step = production.aid.revoke } otherwise = production.refresh }
+}
+action = { name = production.aid.revoke phase = click list = country_list
+sequence = { step = production.aid.stop.submit step = production.refresh }
+}
+action = { name = production.aid.stop.submit phase = click list = country_list requires_current = yes context_subject = player
+program = dillen.diplomacy.lend_lease::stop_lend_lease subject = player
+role = { name = recipient query = production.aid.rows field = recipient row = item }
+}
+action = { name = production.aid.drag phase = drag_start list = country_list
+condition = "app.command && app.panel == 'production' && production.aid.open"
+dispatch = { case = { when = "item.editable" step = production.aid.begin } otherwise = production.refresh }
+}
+action = { name = production.aid.begin phase = drag_start list = country_list local = select_item
+parameter = { name = target value = production.aid.row }
+parameter = { name = set.production.aid.normalized value = "$item:fraction" }
+}
+action = { name = production.aid.drag phase = drag list = country_list local = set_value
+parameter = { name = target value = production.aid.normalized }
+parameter = { name = value value = "$drag_normalized" }
+parameter = { name = type value = number }
+}
+action = { name = production.aid.finish phase = drag_end local = set_values
+parameter = { name = set.production.aid.row value = 0 }
+parameter = { name = set.production.aid.normalized value = 0.0 }
+}
+action = { name = production.aid.more phase = click list = country_list event_source = list source_widget = ds_downButton
+condition = "app.command && app.panel == 'production' && production.aid.open"
+dispatch = { case = { when = "item.editable" step = production.aid.increase } otherwise = production.refresh }
+}
+action = { name = production.aid.increase phase = click list = country_list
+sequence = { step = production.refresh step = production.aid.more.submit step = production.refresh }
+}
+action = { name = production.aid.more.submit phase = click list = country_list
+program = dillen.diplomacy.lend_lease::distribute subject = player
+input = { name = request query = production.aid.rows field = more row = item }
+}
+action = { name = production.aid.less phase = click list = country_list event_source = list source_widget = ds_upButton
+condition = "app.command && app.panel == 'production' && production.aid.open"
+dispatch = { case = { when = "item.editable" step = production.aid.decrease } otherwise = production.refresh }
+}
+action = { name = production.aid.decrease phase = click list = country_list
+sequence = { step = production.refresh step = production.aid.less.submit step = production.refresh }
+}
+action = { name = production.aid.less.submit phase = click list = country_list
+program = dillen.diplomacy.lend_lease::distribute subject = player
+input = { name = request query = production.aid.rows field = less row = item }
+}
+action = { name = production.aid.lock phase = click list = country_list
+condition = "app.command && app.panel == 'production' && production.aid.open"
+sequence = { step = production.refresh step = production.aid.lock.submit step = production.refresh }
+}
+action = { name = production.aid.lock.submit phase = click list = country_list
+program = dillen.diplomacy.lend_lease::distribute subject = player
+input = { name = request query = production.aid.rows field = lock row = item }
+}
+action = { name = production.aid.drag phase = drag_end list = country_list
+condition = "app.command && app.panel == 'production' && production.aid.open"
+dispatch = {
+    case = { when = "item.editable && production.aid.row > 0" step = production.aid.commit list = production.aid.sorted row_source = production.aid.row }
+    otherwise = production.aid.finish
+}
+}
+action = { name = production.aid.commit phase = drag_end list = production.aid.sorted
+sequence = { step = production.refresh step = production.aid.drag.submit step = production.aid.finish step = production.refresh }
+}
+action = { name = production.aid.drag.submit phase = drag_end list = production.aid.sorted
+program = dillen.diplomacy.lend_lease::distribute subject = player
+input = { name = request query = production.aid.rows field = drag row = item }
+}
+action = { name = economy.ic_need phase = press list = production.ic.sorted dispatch = { case = { when = "item.need_known && item.editable && item.capacity_positive && !item.aid_row" step = economy.ic_pin } otherwise = production.refresh } }
+action = { name = economy.ic_pin phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
+action = { name = economy.ic_need phase = release list = production.ic.sorted dispatch = { case = { when = "item.aid_row" step = production.aid.show } otherwise = economy.ic_pin } }
+action = { name = economy.ic_pin phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_start list = production.ic.sorted dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move" step = economy.ic_drag_active } otherwise = production.refresh } }
+action = { name = economy.ic_drag_active phase = drag_start list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag list = production.ic.sorted dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move" step = economy.ic_drag_active } otherwise = production.refresh } }
+action = { name = economy.ic_drag_active phase = drag list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_end list = production.ic.sorted dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move && production.ic.row > 0" step = economy.ic_drag_active } otherwise = economy.ic_drag_cancel } }
+action = { name = economy.ic_drag_active phase = drag_end list = production.ic.sorted sequence = { step = economy.ic_drag.update step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_cancel phase = drag_end list = production.ic.sorted sequence = { step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_lock phase = click list = production.ic.sorted dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && (item.economy.ic_can_move || item.economy.ic_can_unlock > 0)" step = economy.ic_toggle } otherwise = production.refresh } }
+action = { name = economy.ic_toggle phase = click list = production.ic.sorted sequence = { step = economy.ic_finish step = production.refresh step = economy.ic_lock.program step = production.refresh } }
+action = { name = economy.ic_apply phase = click list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_commit phase = drag_end list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.unit_order.program phase = click condition = "production.builder.open && production.selection.matches && production.selection.key != '' && builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= builder.selected_price.quantity)" program = dillen.assembly.production::order_unit subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.unit.request }
 }
@@ -93,35 +189,38 @@ role = { name = world query = production.world }
 input = { name = request query = division.order_request }
 }
 action = { name = division.preview.reset phase = click sequence = { step = division.quote.invalidate } }
-action = { name = economy.ic_more.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
+action = { name = economy.ic_commit phase = release list = production_ic
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
 }
-action = { name = economy.ic_less.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
 }
-action = { name = economy.ic_need.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+action = { name = economy.ic_submit phase = release list = production_ic
+program = dillen.assembly.production::set_ic_distribution subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
 }
-action = { name = economy.ic_drag.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
+action = { name = economy.ic_commit phase = drag_end list = production_ic
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
 }
-action = { name = economy.ic_apply.program phase = click program = dillen.assembly.production::set_ic_distribution subject = player
-role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
 }
-action = { name = economy.ic_drag_commit.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+action = { name = economy.ic_submit phase = drag_end list = production_ic
+program = dillen.assembly.production::set_ic_distribution subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.ic.allocations field = command row = item }
-list = production_ic
+}
+action = { name = economy.ic_commit phase = click list = production_ic
+dispatch = {
+    case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_commit && (production.ic.pin < 0 || item.need_known)" step = economy.ic_submit }
+    otherwise = production.refresh
+}
+}
+action = { name = economy.ic_submit phase = click list = production_ic
+program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
 }
 action = { name = economy.ic_finish phase = release local = set_values
 parameter = { name = "set.production.ic.moving" value = "-1" }
@@ -624,23 +723,117 @@ parameter = { name = "set.division.view" value = "division.sorted" }
 }
 action = { name = division.add phase = click list = queue event_source = list source_widget = select requires_current = yes sequence = { step = division.add.update step = division.quote.invalidate step = production.refresh } }
 action = { name = division.clear phase = click sequence = { step = division.clear.update step = division.quote.invalidate step = production.refresh } }
-action = { name = division.template phase = click list = division.templates sequence = { step = division.template.update step = division.quote.invalidate step = production.refresh } }
+action = {
+    name = division.template.1 phase = click event_source = widget source_widget = divdesign_button1 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_1.available"
+    dispatch = { case = { when = "division.template.1.row == 1" step = division.template list = division.template_roster row_source = division.template.1.row } }
+}
+action = {
+    name = division.template.2 phase = click event_source = widget source_widget = divdesign_button2 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_2.available"
+    dispatch = { case = { when = "division.template.2.row == 2" step = division.template list = division.template_roster row_source = division.template.2.row } }
+}
+action = {
+    name = division.template.3 phase = click event_source = widget source_widget = divdesign_button3 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_3.available"
+    dispatch = { case = { when = "division.template.3.row == 3" step = division.template list = division.template_roster row_source = division.template.3.row } }
+}
+action = {
+    name = division.template.4 phase = click event_source = widget source_widget = divdesign_button4 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_4.available"
+    dispatch = { case = { when = "division.template.4.row == 4" step = division.template list = division.template_roster row_source = division.template.4.row } }
+}
+action = {
+    name = division.template.5 phase = click event_source = widget source_widget = divdesign_button5 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_5.available"
+    dispatch = { case = { when = "division.template.5.row == 5" step = division.template list = division.template_roster row_source = division.template.5.row } }
+}
+action = {
+    name = division.template.6 phase = click event_source = widget source_widget = divdesign_button6 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_6.available"
+    dispatch = { case = { when = "division.template.6.row == 6" step = division.template list = division.template_roster row_source = division.template.6.row } }
+}
+action = {
+    name = division.template.7 phase = click event_source = widget source_widget = divdesign_button7 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_7.available"
+    dispatch = { case = { when = "division.template.7.row == 7" step = division.template list = division.template_roster row_source = division.template.7.row } }
+}
+action = {
+    name = division.template.8 phase = click event_source = widget source_widget = divdesign_button8 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_8.available"
+    dispatch = { case = { when = "division.template.8.row == 8" step = division.template list = division.template_roster row_source = division.template.8.row } }
+}
+action = {
+    name = division.template.9 phase = click event_source = widget source_widget = divdesign_button9 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_9.available"
+    dispatch = { case = { when = "division.template.9.row == 9" step = division.template list = division.template_roster row_source = division.template.9.row } }
+}
+action = {
+    name = division.template.10 phase = click event_source = widget source_widget = divdesign_button10 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_10.available"
+    dispatch = { case = { when = "division.template.10.row == 10" step = division.template list = division.template_roster row_source = division.template.10.row } }
+}
+action = {
+    name = division.template.11 phase = click event_source = widget source_widget = divdesign_button11 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_11.available"
+    dispatch = { case = { when = "division.template.11.row == 11" step = division.template list = division.template_roster row_source = division.template.11.row } }
+}
+action = {
+    name = division.template.12 phase = click event_source = widget source_widget = divdesign_button12 requires_current = yes
+    condition = "app.panel == 'production' && division.open && division.template_12.available"
+    dispatch = { case = { when = "division.template.12.row == 12" step = division.template list = division.template_roster row_source = division.template.12.row } }
+}
+action = { name = division.template phase = click list = division.template_roster requires_current = yes sequence = { step = division.template.update step = division.quote.invalidate step = production.refresh } }
+action = {
+    name = division.save_template phase = click event_source = widget source_widget = save_template requires_current = yes
+    condition = "app.command && app.panel == 'production' && division.open && economy.producer && division.template_request.available"
+    sequence = { step = production.refresh step = division.save_template.program step = production.refresh }
+}
+action = {
+    name = division.save_template.program phase = click event_source = widget source_widget = save_template requires_current = yes
+    condition = "app.command && app.panel == 'production' && division.open && economy.producer && division.template_request.available"
+    program = dillen.assembly.production::set_division_template subject = player
+    role = { name = world query = production.world }
+    input = { name = request query = division.template_request }
+}
 action = { name = division.back phase = click sequence = { step = division.back.update step = division.quote.invalidate step = production.refresh } }
 action = { name = division.open phase = click sequence = { step = division.open.update step = division.quote.invalidate step = production.refresh } }
 action = { name = economy.ic_more phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_more.update step = production.refresh } }
-action = { name = economy.ic_more phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_more.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_more phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
 action = { name = economy.ic_less phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_less.update step = production.refresh } }
-action = { name = economy.ic_less phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_less.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_need phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
-action = { name = economy.ic_need phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_need.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_drag phase = drag_start list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
-action = { name = economy.ic_drag phase = drag list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
-action = { name = economy.ic_drag phase = drag_end list = production_ic sequence = { step = production.refresh step = economy.ic_drag.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_less phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_need phase = press list = production_ic dispatch = { case = { when = "item.need_known && item.editable && item.capacity_positive && !item.aid_row" step = economy.ic_pin } otherwise = production.refresh } }
+action = { name = economy.ic_pin phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
+action = { name = economy.ic_need phase = release list = production_ic dispatch = { case = { when = "item.aid_row" step = production.aid.show } otherwise = economy.ic_pin } }
+action = { name = economy.ic_pin phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_start list = production_ic dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move" step = economy.ic_drag_active } otherwise = production.refresh } }
+action = { name = economy.ic_drag_active phase = drag_start list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag list = production_ic dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move" step = economy.ic_drag_active } otherwise = production.refresh } }
+action = { name = economy.ic_drag_active phase = drag list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_end list = production_ic dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && item.economy.ic_can_move && production.ic.row > 0" step = economy.ic_drag_active } otherwise = economy.ic_drag_cancel } }
+action = { name = economy.ic_drag_active phase = drag_end list = production_ic sequence = { step = economy.ic_drag.update step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_cancel phase = drag_end list = production_ic sequence = { step = economy.ic_finish step = production.refresh } }
 action = { name = economy.preview phase = click sequence = { step = economy.preview.reset step = production.refresh step = production.selection.accept step = economy.preview.program step = economy.preview.accept } }
 action = { name = division.preview phase = click sequence = { step = division.preview.reset step = production.refresh step = division.preview.program step = division.preview.accept } }
 action = { name = economy.build_convoy phase = click sequence = { step = production.refresh step = economy.build_convoy.program step = production.refresh } }
 action = { name = economy.build_escort phase = click sequence = { step = production.refresh step = economy.build_escort.program step = production.refresh } }
 action = { name = economy.cancel_production phase = click list = build_queue sequence = { step = production.refresh step = economy.cancel_production.program step = production.refresh } }
+action = { name = economy.move_first phase = click list = build_queue event_source = list source_widget = max_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    sequence = { step = production.refresh step = economy.move_first.program step = production.refresh }
+}
+action = { name = economy.move_earlier phase = click list = build_queue event_source = list source_widget = prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    sequence = { step = production.refresh step = economy.move_earlier.program step = production.refresh }
+}
+action = { name = economy.move_later phase = click list = build_queue event_source = list source_widget = non_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    sequence = { step = production.refresh step = economy.move_later.program step = production.refresh }
+}
+action = { name = economy.move_last phase = click list = build_queue event_source = list source_widget = max_non_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    sequence = { step = production.refresh step = economy.move_last.program step = production.refresh }
+}
 action = { name = economy.unit_order phase = click sequence = { step = production.refresh step = economy.unit_order.program step = economy.builder_close } }
 action = { name = economy.building.order phase = click list = production.buildings sequence = { step = production.refresh step = economy.building.order.program step = production.refresh } }
 action = { name = economy.building.air_base phase = click event_source = widget source_widget = air_base requires_current = yes context_subject = player
@@ -772,9 +965,10 @@ parameter = { name = "set.production.build.parallel" value = "1" }
 }
 action = { name = division.order phase = click sequence = { step = production.refresh step = division.order.program step = division.order.cleanup step = production.refresh } }
 action = { name = economy.deploy_target phase = click list = production.deploy.targets sequence = { step = production.refresh step = economy.deploy_target.program step = production.refresh } }
-action = { name = economy.ic_lock phase = click list = production_ic sequence = { step = production.refresh step = economy.ic_lock.program step = production.refresh } }
-action = { name = economy.ic_apply phase = click list = production_ic sequence = { step = production.refresh step = economy.ic_apply.program step = economy.ic_finish step = production.refresh } }
-action = { name = economy.ic_drag_commit phase = drag_end list = production_ic sequence = { step = production.refresh step = economy.ic_drag_commit.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_lock phase = click list = production_ic dispatch = { case = { when = "app.command && production.automation.manual && production.automation.slider_manual && (item.economy.ic_can_move || item.economy.ic_can_unlock > 0)" step = economy.ic_toggle } otherwise = production.refresh } }
+action = { name = economy.ic_toggle phase = click list = production_ic sequence = { step = economy.ic_finish step = production.refresh step = economy.ic_lock.program step = production.refresh } }
+action = { name = economy.ic_apply phase = click list = production_ic sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_commit phase = drag_end list = production_ic sequence = { step = production.refresh step = economy.ic_commit step = economy.ic_finish step = production.refresh } }
 action = { name = economy.deploy_select phase = click local = select_item list = deployment_queue
 parameter = { name = "target" value = "production.deploy.project" }
 parameter = { name = "set.production.deploy.dismissed" value = "false" }
@@ -786,6 +980,22 @@ action = { name = economy.serial_add phase = click sequence = { step = economy.s
 action = { name = economy.serial_sub phase = click sequence = { step = economy.serial_sub.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
 action = { name = division.serial_more phase = click sequence = { step = division.serial_more.update step = division.quote.invalidate step = production.refresh } }
 action = { name = division.serial_less phase = click sequence = { step = division.serial_less.update step = division.quote.invalidate step = production.refresh } }
+action = { name = economy.parallel_more phase = click event_source = widget source_widget = parallell_plus requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.builder.open && economy.parallel < 99"
+    sequence = { step = economy.parallel_more.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept }
+}
+action = { name = economy.parallel_less phase = click event_source = widget source_widget = parallel_minus requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.builder.open && economy.parallel > 1"
+    sequence = { step = economy.parallel_less.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept }
+}
+action = { name = division.parallel_more phase = click event_source = widget source_widget = parallell_plus requires_current = yes
+    condition = "app.command && app.panel == 'production' && division.open && division.parallel < 99"
+    sequence = { step = division.parallel_more.update step = division.quote.invalidate step = production.refresh }
+}
+action = { name = division.parallel_less phase = click event_source = widget source_widget = parallel_minus requires_current = yes
+    condition = "app.command && app.panel == 'production' && division.open && division.parallel > 1"
+    sequence = { step = division.parallel_less.update step = division.quote.invalidate step = production.refresh }
+}
 action = { name = economy.builder.land phase = click sequence = { step = economy.builder.land.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
 action = { name = economy.builder.air phase = click sequence = { step = economy.builder.air.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
 action = { name = economy.builder.naval phase = click sequence = { step = economy.builder.naval.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
@@ -865,6 +1075,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:more" }
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -882,6 +1093,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:less" }
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -899,6 +1111,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:need" }
 parameter = { name = "set.production.ic.pin" value = "$item:slot" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -916,6 +1129,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:amount" 
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "drag" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -926,6 +1140,11 @@ parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_
 parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
 parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
 }
+action = { name = economy.ic_drag.update phase = drag_end local = set_value list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.normalized" }
+parameter = { name = "value" value = "$drag_normalized" }
+parameter = { name = "type" value = "number" }
+}
 action = { name = economy.ic_drag.update phase = drag local = set_value list = production.ic.sorted
 parameter = { name = "target" value = "production.ic.normalized" }
 parameter = { name = "value" value = "$drag_normalized" }
@@ -933,7 +1152,7 @@ parameter = { name = "type" value = "number" }
 }
 action = { name = economy.ic_lock.program phase = click program = dillen.assembly.production::set_ic_locks subject = player
 role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = lock_command row = item }
+input = { name = request query = production.ic.rows field = lock_command row = item }
 list = production.ic.sorted
 }
 action = { name = division.order.cleanup.update phase = click local = clear_list
@@ -943,13 +1162,13 @@ parameter = { name = "set.division.open" value = "false" }
 parameter = { name = "set.division.can_order" value = "false" }
 parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.serial" value = "1" }
+parameter = { name = "set.division.parallel" value = "1" }
 }
 action = { name = division.add.update phase = click local = append_list_item
 parameter = { name = "source" value = "division.choices" }
 parameter = { name = "target" value = "division.design" }
 parameter = { name = "max_items" value = "$data:division.maximum" }
 parameter = { name = "sort_field" value = "sort_priority" }
-parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.can_order" value = "false" }
 }
 action = { name = division.clear.update phase = click local = clear_list
@@ -957,7 +1176,7 @@ parameter = { name = "target" value = "division.design" }
 parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.can_order" value = "false" }
 }
-action = { name = division.template.update phase = click local = replace_list list = division.templates
+action = { name = division.template.update phase = click local = replace_list list = division.template_roster
 parameter = { name = "target" value = "division.design" }
 parameter = { name = "source" value = "$item:source" }
 parameter = { name = "max_items" value = "$data:division.maximum" }
@@ -969,6 +1188,7 @@ parameter = { name = "set.production.builder.branch" value = "none" }
 parameter = { name = "target" value = "division.design" }
 parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.serial" value = "1" }
+parameter = { name = "set.division.parallel" value = "1" }
 parameter = { name = "set.division.open" value = "false" }
 parameter = { name = "set.division.can_order" value = "false" }
 parameter = { name = "set.division.sort.column" value = "prio" }
@@ -977,9 +1197,11 @@ parameter = { name = "set.division.sort.ascending" value = "false" }
 action = { name = division.open.update phase = click local = clear_list
 parameter = { name = "set.production.builder.reserve" value = "false" }
 parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.economy.parallel" value = "1" }
 parameter = { name = "target" value = "division.design" }
 parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.serial" value = "1" }
+parameter = { name = "set.division.parallel" value = "1" }
 parameter = { name = "set.division.open" value = "true" }
 parameter = { name = "set.production.builder.branch" value = "land" }
 parameter = { name = "set.production.builder.open" value = "false" }
@@ -1016,6 +1238,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:more" }
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -1033,6 +1256,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:less" }
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -1050,6 +1274,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:need" }
 parameter = { name = "set.production.ic.pin" value = "$item:slot" }
 parameter = { name = "set.production.ic.mode" value = "amount" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -1067,6 +1292,7 @@ parameter = { name = "set.production.ic.requested_milli" value = "$item:amount" 
 parameter = { name = "set.production.ic.pin" value = "-1" }
 parameter = { name = "set.production.ic.mode" value = "drag" }
 parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_day" value = "$item:baseline_day" }
 parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
 parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
 parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
@@ -1076,6 +1302,11 @@ parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_
 parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
 parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
 parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_drag.update phase = drag_end local = set_value list = production_ic
+parameter = { name = "target" value = "production.ic.normalized" }
+parameter = { name = "value" value = "$drag_normalized" }
+parameter = { name = "type" value = "number" }
 }
 action = { name = economy.ic_drag.update phase = drag local = set_value list = production_ic
 parameter = { name = "target" value = "production.ic.normalized" }
@@ -1095,6 +1326,30 @@ role = { name = world query = production.world }
 input = { name = request query = build_queue field = command row = item }
 list = build_queue
 }
+action = { name = economy.move_first.program phase = click list = build_queue event_source = list source_widget = max_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.assembly.production::move_production subject = player
+    role = { name = world query = production.world }
+    input = { name = request query = build_queue field = move_first row = item }
+}
+action = { name = economy.move_earlier.program phase = click list = build_queue event_source = list source_widget = prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.assembly.production::move_production subject = player
+    role = { name = world query = production.world }
+    input = { name = request query = build_queue field = move_earlier row = item }
+}
+action = { name = economy.move_later.program phase = click list = build_queue event_source = list source_widget = non_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.assembly.production::move_production subject = player
+    role = { name = world query = production.world }
+    input = { name = request query = build_queue field = move_later row = item }
+}
+action = { name = economy.move_last.program phase = click list = build_queue event_source = list source_widget = max_non_prio requires_current = yes
+    condition = "app.command && app.panel == 'production' && production.automation.manual"
+    program = dillen.assembly.production::move_production subject = player
+    role = { name = world query = production.world }
+    input = { name = request query = build_queue field = move_last row = item }
+}
 action = { name = economy.building.order.program phase = click program = dillen.assembly.production::order_building subject = player
 role = { name = world query = production.world }
 input = { name = request query = production.buildings field = command row = item }
@@ -1107,7 +1362,7 @@ list = production.deploy.targets
 }
 action = { name = economy.ic_lock.program phase = click program = dillen.assembly.production::set_ic_locks subject = player
 role = { name = world query = production.world }
-input = { name = request query = production.ic.allocations field = lock_command row = item }
+input = { name = request query = production.ic.rows field = lock_command row = item }
 list = production_ic
 }
 action = { name = economy.unit_select.update phase = click local = set_value
@@ -1118,7 +1373,6 @@ parameter = { name = "set.economy.can_order" value = "false" }
 }
 action = { name = division.remove.update phase = click local = remove_list_item
 parameter = { name = "target" value = "division.design" }
-parameter = { name = "set.division.preset" value = "0" }
 parameter = { name = "set.division.can_order" value = "false" }
 }
 action = { name = economy.reserve.update phase = click local = toggle_value
@@ -1149,11 +1403,44 @@ parameter = { name = "value" value = "$data:production.controls.division_less" }
 parameter = { name = "type" value = "integer" }
 parameter = { name = "set.division.can_order" value = "false" }
 }
+action = { name = economy.parallel_more.update phase = click event_source = widget source_widget = parallell_plus requires_current = yes
+condition = "app.command && app.panel == 'production' && production.builder.open && economy.parallel < 99"
+local = set_value
+parameter = { name = "target" value = "economy.parallel" }
+parameter = { name = "value" value = "$data:production.controls.parallel_more" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = economy.parallel_less.update phase = click event_source = widget source_widget = parallel_minus requires_current = yes
+condition = "app.command && app.panel == 'production' && production.builder.open && economy.parallel > 1"
+local = set_value
+parameter = { name = "target" value = "economy.parallel" }
+parameter = { name = "value" value = "$data:production.controls.parallel_less" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = division.parallel_more.update phase = click event_source = widget source_widget = parallell_plus requires_current = yes
+condition = "app.command && app.panel == 'production' && division.open && division.parallel < 99"
+local = set_value
+parameter = { name = "target" value = "division.parallel" }
+parameter = { name = "value" value = "$data:production.controls.division_parallel_more" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = division.parallel_less.update phase = click event_source = widget source_widget = parallel_minus requires_current = yes
+condition = "app.command && app.panel == 'production' && division.open && division.parallel > 1"
+local = set_value
+parameter = { name = "target" value = "division.parallel" }
+parameter = { name = "value" value = "$data:production.controls.division_parallel_less" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
 action = { name = economy.builder.land.update phase = click local = set_value
 parameter = { name = "target" value = "production.builder.branch" }
 parameter = { name = "value" value = "land" }
 parameter = { name = "type" value = "string" }
 parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.economy.parallel" value = "1" }
 parameter = { name = "set.production.builder.reserve" value = "false" }
 parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
 parameter = { name = "set.economy.can_order" value = "false" }
@@ -1209,6 +1496,7 @@ parameter = { name = "target" value = "production.builder.branch" }
 parameter = { name = "value" value = "air" }
 parameter = { name = "type" value = "string" }
 parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.economy.parallel" value = "1" }
 parameter = { name = "set.production.builder.reserve" value = "false" }
 parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
 parameter = { name = "set.economy.can_order" value = "false" }
@@ -1264,6 +1552,7 @@ parameter = { name = "target" value = "production.builder.branch" }
 parameter = { name = "value" value = "naval" }
 parameter = { name = "type" value = "string" }
 parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.economy.parallel" value = "1" }
 parameter = { name = "set.production.builder.reserve" value = "false" }
 parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
 parameter = { name = "set.economy.can_order" value = "false" }
@@ -1319,6 +1608,7 @@ parameter = { name = "target" value = "production.builder.branch" }
 parameter = { name = "value" value = "none" }
 parameter = { name = "type" value = "string" }
 parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.economy.parallel" value = "1" }
 parameter = { name = "set.production.builder.reserve" value = "false" }
 parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
 parameter = { name = "set.economy.can_order" value = "false" }

@@ -8,9 +8,7 @@ merge = { source = production.ic.shares }
 merge = { source = production.ic.zero }
 merge = { source = production.ic.need.consumer }
 merge = { source = production.ic.need.production }
-merge = { source = production.ic.need.supply_empty }
 merge = { source = production.ic.need.supply }
-merge = { source = production.ic.need.reinforcement_empty }
 merge = { source = production.ic.need.reinforcement }
 merge = { source = production.ic.need.upgrade }
 }
@@ -24,5 +22,6 @@ view = { name = division.sorted source = division.choices sort = { field = sort_
 view = { name = production.deploy.sorted source = production.deploy.targets sort = { field = province direction = ascending } }
 view = { name = production.placement.ranked source = production.placement.receivers sort = { field = rank direction = ascending } }
 view = { name = production.ic.sorted source = production_ic sort = { field = screen_row direction = ascending } }
+view = { name = production.aid.sorted source = production.aid.rows sort = { field = id direction = ascending } }
 }
 }

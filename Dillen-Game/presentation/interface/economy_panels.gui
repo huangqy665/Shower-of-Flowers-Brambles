@@ -43,8 +43,8 @@ guiBindings = {
         widgetBinding = { name = build_air_button onClick = economy.builder.air enabledWhen = economy.producer }
         widgetBinding = { name = build_ship_button onClick = economy.builder.naval enabledWhen = economy.producer }
         widgetBinding = { name = auto_deployment_checkbox enabledWhen = no }
-        widgetBinding = { name = theatres_calc_button enabledWhen = no }
-        widgetBinding = { name = theatres_assign_button enabledWhen = no }
+        widgetBinding = { name = theatres_calc_button visibleWhen = no }
+        widgetBinding = { name = theatres_assign_button enabledWhen = app.command tooltipSource = production.theatre.assign_tip onClick = economy.theatre.assign }
         widgetBinding = { name = brig_attach onClick = economy.builder.land enabledWhen = economy.producer }
         widgetBinding = { name = air_base onClick = economy.building.air_base enabledWhen = economy.buildable.air_base }
         widgetBinding = { name = naval_base onClick = economy.building.naval_base enabledWhen = economy.buildable.naval_base }
@@ -77,10 +77,10 @@ guiBindings = {
         widgetBinding = { name = production_queue_air visibleWhen = no }
         widgetBinding = { name = production_queue_buildings visibleWhen = no }
         widgetBinding = { name = original_country visibleWhen = no }
-        widgetBinding = { name = max_prio enabledWhen = no }
-        widgetBinding = { name = prio enabledWhen = no }
-        widgetBinding = { name = non_prio enabledWhen = no }
-        widgetBinding = { name = max_non_prio enabledWhen = no }
+        widgetBinding = { name = max_prio onClick = economy.move_first enabledWhen = production.automation.manual }
+        widgetBinding = { name = prio onClick = economy.move_earlier enabledWhen = production.automation.manual }
+        widgetBinding = { name = non_prio onClick = economy.move_later enabledWhen = production.automation.manual }
+        widgetBinding = { name = max_non_prio onClick = economy.move_last enabledWhen = production.automation.manual }
     }
     windowBinding = {
         name = country_technology

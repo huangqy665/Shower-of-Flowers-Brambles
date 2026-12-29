@@ -2,6 +2,7 @@ presentation_asset = {
 name = dillen.assembly.production.text
 kind = gui_text_binding
 content = {
+text = { name = production.theatre.assign_tip key = THEATRE_ASSIGN_TROOPS_DESC }
 text = { name = placement.label list = production.placement.entries key_source = key key_echo_missing = yes }
 text = { name = production.placement.tooltip key = DEPLOY_UNITS }
 text = { name = production.placement.unit_name key_source = production.placement.key key_echo_missing = yes }
@@ -30,6 +31,8 @@ format = { name = economy.ic_amount.fallback list = production.ic.sorted source 
 join = { name = economy.ic_amount list = production.ic.sorted separator = "" part = { source = economy.ic_amount.pick_0 } part = { source = economy.ic_amount.pick_1 } part = { source = economy.ic_amount.pick_2 } part = { source = economy.ic_amount.fallback } }
 format = { name = economy.ic_need_number list = production.ic.sorted source = zero prefix_source = production.ic.need_text variant = { condition = aid_row prefix = "" text = "" } variant = { condition = "production.ic.need_text.available" text = "" } variant = { condition = yes prefix = "" text = "—" } }
 format = { name = economy.ic_can_pin list = production.ic.sorted source = zero variant = { condition = "!production.ic.actual_text.available" text = "no" } variant = { condition = "!production.ic.need_text.available" text = "no" } variant = { condition = "aid_row || !editable || !capacity_positive" text = "no" } variant = { condition = yes text = "yes" } }
+format = { name = economy.ic_lock_key list = production.ic.sorted source = zero variant = { condition = "economy.ic_can_unlock > 0" text = "SLIDER_LOCKED_TOOLTIP" } variant = { condition = yes text = "SLIDER_UNLOCKED_TOOLTIP" } }
+text = { name = economy.ic_lock_tip key_source = economy.ic_lock_key list = production.ic.sorted }
 format = { name = economy.ic_need_red list = production.ic.sorted source = zero variant = { condition = "!production.ic.actual_text.available" text = "no" } variant = { condition = "!production.ic.need_text.available" text = "no" } variant = { condition = "amount < need" text = "yes" } variant = { condition = yes text = "no" } }
 format = { name = economy.ic_known_shares list = production.ic.sorted source = zero variant = { condition = "production.ic.percent_text.available" text = "yes" } variant = { condition = yes text = "no" } }
 format = { name = production.ic.capacity_text source = production.ic.capacity.value precision = 2 rounding = truncate }
@@ -154,7 +157,67 @@ format = { name = production.queue.label_key list = build_queue source = economy
 text = { name = production.project.localized key_source = production.queue.label_key list = build_queue }
 text = { name = production.project.localized key_source = economy.name_key list = deployment_queue }
 text = { name = production.project.localized key_source = key list = production.buildings }
-text = { name = division.template.name key_source = name_key list = division.templates }
+text = { name = division.template.name key_source = name_key fallback_source = name_key list = division.templates }
+join = { name = division.template.1.row source_list = division.template_roster field = id condition = "id == 1" }
+join = { name = division.template.1.frame source_list = division.templates field = frame condition = "id == 1" }
+join = { name = division.template.1.caption source_list = division.templates field = division.template.name condition = "id == 1" }
+text = { name = division.template.1.spare key = PW_TEMPLATE_1 }
+text = { name = division.template.1.name template_source = division.template.1.caption fallback_source = division.template.1.spare }
+join = { name = division.template.2.row source_list = division.template_roster field = id condition = "id == 2" }
+join = { name = division.template.2.frame source_list = division.templates field = frame condition = "id == 2" }
+join = { name = division.template.2.caption source_list = division.templates field = division.template.name condition = "id == 2" }
+text = { name = division.template.2.spare key = PW_TEMPLATE_2 }
+text = { name = division.template.2.name template_source = division.template.2.caption fallback_source = division.template.2.spare }
+join = { name = division.template.3.row source_list = division.template_roster field = id condition = "id == 3" }
+join = { name = division.template.3.frame source_list = division.templates field = frame condition = "id == 3" }
+join = { name = division.template.3.caption source_list = division.templates field = division.template.name condition = "id == 3" }
+text = { name = division.template.3.spare key = PW_TEMPLATE_3 }
+text = { name = division.template.3.name template_source = division.template.3.caption fallback_source = division.template.3.spare }
+join = { name = division.template.4.row source_list = division.template_roster field = id condition = "id == 4" }
+join = { name = division.template.4.frame source_list = division.templates field = frame condition = "id == 4" }
+join = { name = division.template.4.caption source_list = division.templates field = division.template.name condition = "id == 4" }
+text = { name = division.template.4.spare key = PW_TEMPLATE_4 }
+text = { name = division.template.4.name template_source = division.template.4.caption fallback_source = division.template.4.spare }
+join = { name = division.template.5.row source_list = division.template_roster field = id condition = "id == 5" }
+join = { name = division.template.5.frame source_list = division.templates field = frame condition = "id == 5" }
+join = { name = division.template.5.caption source_list = division.templates field = division.template.name condition = "id == 5" }
+text = { name = division.template.5.spare key = PW_TEMPLATE_5 }
+text = { name = division.template.5.name template_source = division.template.5.caption fallback_source = division.template.5.spare }
+join = { name = division.template.6.row source_list = division.template_roster field = id condition = "id == 6" }
+join = { name = division.template.6.frame source_list = division.templates field = frame condition = "id == 6" }
+join = { name = division.template.6.caption source_list = division.templates field = division.template.name condition = "id == 6" }
+text = { name = division.template.6.spare key = PW_TEMPLATE_6 }
+text = { name = division.template.6.name template_source = division.template.6.caption fallback_source = division.template.6.spare }
+join = { name = division.template.7.row source_list = division.template_roster field = id condition = "id == 7" }
+join = { name = division.template.7.frame source_list = division.templates field = frame condition = "id == 7" }
+join = { name = division.template.7.caption source_list = division.templates field = division.template.name condition = "id == 7" }
+text = { name = division.template.7.spare key = PW_TEMPLATE_7 }
+text = { name = division.template.7.name template_source = division.template.7.caption fallback_source = division.template.7.spare }
+join = { name = division.template.8.row source_list = division.template_roster field = id condition = "id == 8" }
+join = { name = division.template.8.frame source_list = division.templates field = frame condition = "id == 8" }
+join = { name = division.template.8.caption source_list = division.templates field = division.template.name condition = "id == 8" }
+text = { name = division.template.8.spare key = PW_TEMPLATE_8 }
+text = { name = division.template.8.name template_source = division.template.8.caption fallback_source = division.template.8.spare }
+join = { name = division.template.9.row source_list = division.template_roster field = id condition = "id == 9" }
+join = { name = division.template.9.frame source_list = division.templates field = frame condition = "id == 9" }
+join = { name = division.template.9.caption source_list = division.templates field = division.template.name condition = "id == 9" }
+text = { name = division.template.9.spare key = PW_TEMPLATE_9 }
+text = { name = division.template.9.name template_source = division.template.9.caption fallback_source = division.template.9.spare }
+join = { name = division.template.10.row source_list = division.template_roster field = id condition = "id == 10" }
+join = { name = division.template.10.frame source_list = division.templates field = frame condition = "id == 10" }
+join = { name = division.template.10.caption source_list = division.templates field = division.template.name condition = "id == 10" }
+text = { name = division.template.10.spare key = PW_TEMPLATE_10 }
+text = { name = division.template.10.name template_source = division.template.10.caption fallback_source = division.template.10.spare }
+join = { name = division.template.11.row source_list = division.template_roster field = id condition = "id == 11" }
+join = { name = division.template.11.frame source_list = division.templates field = frame condition = "id == 11" }
+join = { name = division.template.11.caption source_list = division.templates field = division.template.name condition = "id == 11" }
+text = { name = division.template.11.spare key = PW_TEMPLATE_11 }
+text = { name = division.template.11.name template_source = division.template.11.caption fallback_source = division.template.11.spare }
+join = { name = division.template.12.row source_list = division.template_roster field = id condition = "id == 12" }
+join = { name = division.template.12.frame source_list = division.templates field = frame condition = "id == 12" }
+join = { name = division.template.12.caption source_list = division.templates field = division.template.name condition = "id == 12" }
+text = { name = division.template.12.spare key = PW_TEMPLATE_12 }
+text = { name = division.template.12.name template_source = division.template.12.caption fallback_source = division.template.12.spare }
 format = { name = economy.location_key source = province precision = 0 rounding = truncate list = production.deploy.targets prefix = "PROV" }
 text = { name = economy.name key_source = economy.location_key list = production.deploy.targets }
 text = { name = economy.ic_title key_source = title list = production.ic.sorted }

@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.desktop.brigade_layout
+    kind = gui_source
+    asset = brigadeview.gui
+    asset_digest = "74e84f4a238cb7564caeca0e80ec77ae7e9b51cb588cafabc88f865e40184851"
+    properties = { format = clausewitz_gui_v1 load_order = 314 entry_window = brigade_view }
+}

@@ -5,6 +5,7 @@ presentation_asset = {
         action = { name = app.decisions phase = click sequence = { step = app.diplomacy step = diplomacy.dialog.publish step = diplomacy.dialog.publish } }
         action = { name = app.production phase = click local = set_values
             parameter = { name = set.app.panel value = production }
+        parameter = { name = set.production.aid.open value = no }
             parameter = { name = set.production.placement.open value = no }
             parameter = { name = set.production.placement.project value = 0 }
             parameter = { name = set.production.build.open value = no }

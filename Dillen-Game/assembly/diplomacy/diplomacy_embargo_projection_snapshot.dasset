@@ -88,7 +88,7 @@ presentation_asset = {
                     value = { aggregate = {
                       scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
                       reduce = collect missing = fault
-                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                     } }
                   }
                 } }
@@ -99,7 +99,7 @@ presentation_asset = {
                     value = { aggregate = {
                       scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
                       reduce = collect missing = fault
-                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                     } }
                   }
                 } }
@@ -110,7 +110,7 @@ presentation_asset = {
                     value = { aggregate = {
                       scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.foreign_minister direction = outgoing } } }
                       reduce = collect missing = fault
-                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                     } }
                   }
                 } }
@@ -121,7 +121,7 @@ presentation_asset = {
                     value = { aggregate = {
                       scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.minister_of_security direction = outgoing } } }
                       reduce = collect missing = fault
-                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                     } }
                   }
                 } }
@@ -144,13 +144,7 @@ presentation_asset = {
                     left = { field = { source = static_definition name = source_key context = trait } }
                     op = eq
                     right = { object_get = {
-                      object = { definition_fields = {
-                        target = { object_get = {
-                          object = { scope_value = minister }
-                          key = value value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition
-                        } }
-                        key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
-                      } }
+                      object = { object_get = { object = { scope_value = minister } key = value value_kind = object } }
                       key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
                       value_kind = string default = ""
                     } }
@@ -456,7 +450,7 @@ presentation_asset = {
                                     value = { aggregate = {
                                       scope = { root = named context = holder name = incumbent steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
                                       reduce = collect missing = fault
-                                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                                     } }
                                   }
                                 } }
@@ -467,7 +461,7 @@ presentation_asset = {
                                     value = { aggregate = {
                                       scope = { root = named context = holder name = incumbent steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
                                       reduce = collect missing = fault
-                                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                                      value = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } value_kind = object default = { object_get = { object = { field = { source = component component = dillen.person.identity name = profiles context = incumbent } } key = fallback value_kind = object default = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } numeric = preserve } } } } } }
                                     } }
                                   }
                                 } }
@@ -490,14 +484,7 @@ presentation_asset = {
                                     left = { field = { source = static_definition name = source_key context = trait } }
                                     op = eq
                                     right = { object_get = {
-                                      object = { definition_fields = {
-                                        target = { object_get = {
-                                          object = { scope_value = minister }
-                                          key = value value_kind = reference reference_kind = static_definition
-                                          reference_type = dillen.person.minister_definition
-                                        } }
-                                        key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
-                                      } }
+                                      object = { object_get = { object = { scope_value = minister } key = value value_kind = object } }
                                       key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
                                       value_kind = string default = ""
                                     } }

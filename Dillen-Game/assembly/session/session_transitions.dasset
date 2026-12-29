@@ -45,8 +45,9 @@ presentation_asset = {
         action = { name = app.start_bookmark phase = click list = start.bookmarks sequence = {
             step = start.select_bookmark step = start.select_world step = session.refresh step = start.selection_ready
         } }
-        action = { name = app.start phase = click condition = "start.selected.available" sequence = {
-            step = start.begin step = session.refresh step = start.initialize_player step = session.refresh step = start.world_ready
+        action = { name = app.start phase = click condition = "start.ready && !start.vc.open" sequence = {
+            step = start.begin step = session.refresh step = start.vc.begin
+            step = start.initialize_player step = session.refresh step = start.world_ready
         } }
         action = { name = console.start phase = click sequence = {
             step = start.select_world step = session.refresh step = app.start

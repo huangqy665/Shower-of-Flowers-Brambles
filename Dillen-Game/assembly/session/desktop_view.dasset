@@ -35,21 +35,29 @@ presentation_asset = {
         journal = { source = notice.heading list = notices.rows when = app.world category = 1 hidden = map.log_hide.diplomacy }
         journal = { action = player.decisions.submit source = title caption = map.log_decision category = 4 hidden = map.log_hide.events }
         journal = { action = province.construct source = name caption = province.view.name category = 3 hidden = map.log_hide.provinces }
-        journal = { source = message list = map.resistance when = app.world category = 3 hidden = map.log_hide.provinces }
+        journal = { source = message list = map.resistance target_field = province when = app.world category = 3 hidden = map.log_hide.provinces }
+        journal = { source = patrol_message list = map.patrol_tracks target_field = province when = app.world category = 0 hidden = map.log_hide.combat }
         journal = { action = military.move source = military.detail.name caption = military.move_tip category = 2 hidden = map.log_hide.units }
         journal = { action = military.stop source = military.detail.name caption = military.cancel_tip category = 2 hidden = map.log_hide.units }
         window = { name = country_selection_panel when = "app.menu && !app.world && !app.start_page" }
         window = { name = lobby when = "app.start_page && !app.world" }
+        window = { name = victory_conditions_window when = "app.start_page && !app.world && start.vc.open && start.vc.leader.available" }
         window = { name = outliner when = "app.world && app.panel == 'none' && !app.menu" }
         window = { name = topbar when = app.world }
         window = { name = map_log_backdrop when = app.world }
         window = { name = menubar when = app.world }
+        window = { name = battleplans_window when = "app.world && app.panel == 'none' && map.bp.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
+        window = { name = vc_window when = "app.world && app.panel == 'none' && map.vc.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
+        window = { name = goto_box when = "app.world && app.panel == 'none' && map.goto.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
+        window = { name = modifier_window when = "app.world && app.panel == 'none' && map.effects.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
         window = { name = diplomessageicons_window when = "app.world && notices.bar.count > 0 && !app.menu" }
         window = { name = single_unitpanel when = "app.world && app.panel == 'none' && military.selected != '0' && military.unit.available && !military.multi && !production.placement.open" }
         window = { name = oobbrowser when = "app.world && app.panel == 'none' && military.selected != '0' && military.unit.available && !military.multi && !production.placement.open && military.oob.open" }
         window = { name = multi_unitpanel when = "app.world && app.panel == 'none' && military.multi && military.unit.available && !production.placement.open" }
+        window = { name = brigade_view when = "app.world && app.panel == 'none' && military.unit.available && military.card.part.available && !military.multi && !military.tactical.open && !military.attach_open && !military.leader_open && !military.disband.open && !military.refit.part.available && !military.reorg.open && !production.placement.open" }
         window = { name = attachment_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.attach_open && !production.placement.open" }
         window = { name = leader_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.leader_open && !military.multi && !production.placement.open" }
+        window = { name = military_disband_confirm when = "app.world && app.panel == 'none' && military.unit.available && military.disband.open && !military.multi && !production.placement.open && !app.menu && !app.console && !event.open && !notices.current.available && desktop.status == ''" }
         window = { name = land_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.land.available" }
         window = { name = naval_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.detail.kind == 'navy'" }
         window = { name = air_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.detail.kind == 'air'" }
@@ -57,6 +65,7 @@ presentation_asset = {
         window = { name = province_view when = "app.world && military.selected == '0' && province.open && province.view.source_id.available && app.panel == 'none'" }
         window = { name = country_diplomacy when = "app.world && app.panel == 'diplomacy'" }
         window = { name = country_production when = "app.world && app.panel == 'production' && !division.open && !production.builder.open && !production.build.open" }
+        window = { name = lendlease_distribution_window when = "app.world && app.panel == 'production' && production.aid.open && !division.open && !production.builder.open && !production.build.open" }
         window = { name = confirm_build when = "app.world && app.panel == 'production' && production.build.open" }
         window = { name = building_deploy_alert when = "app.world && app.panel == 'none' && production.placement.count > 0" }
         window = { name = sidebar_deploy when = "app.world && app.panel == 'none' && production.placement.count > 0 && production.placement.open && production.placement.selected_units == 0" }
@@ -88,8 +97,12 @@ presentation_asset = {
         window = { name = DefaultInfoDialog when = "desktop.status != '' && !app.overwrite" }
 
         key = { code = 53 action = desktop.console when = "!app.overwrite && desktop.status == ''" }
+        key = { code = 5 action = map.bp.toggle when = "app.world && app.panel == 'none' && !map.bp.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
+        key = { code = 76 action = map.bp.erase_key when = "app.command && app.panel == 'none' && map.bp.state.can_erase && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" }
         key = { code = 44 action = app.pause when = "app.command && !app.menu && !app.console && !decisions.preview.open && !app.overwrite && desktop.status == ''" }
         pick = { target = province.selected_source_id action = desktop.pick_country when = "app.start_page && start.display.preview_ready && !app.console && desktop.status == ''" accept_when = start.map_owner.available }
+        pick = { target = map.bp.pick_source action = map.bp.place when = "app.command && app.panel == 'none' && map.bp.state.placing && !production.placement.open && !military.tactical.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" accept_when = map.bp.placement.available }
+        pick = { target = province.selected_source_id action = map.bp.select_pick when = "app.command && app.panel == 'none' && map.bp.state.selecting && !production.placement.open && !military.tactical.open && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''" accept_when = session.selected_province.available }
         pick = { target = province.selected_source_id action = desktop.pick_province when = "app.command && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && desktop.status == ''" }
 
         group = {
@@ -104,6 +117,7 @@ presentation_asset = {
         group = {
             when = "app.start_page"
             asset = dillen.assembly.session.map_selection
+            asset = dillen.assembly.session.lobby_victory
         }
         group = {
             when = "app.start_page || app.world || app.screen == 'world'"
@@ -114,6 +128,7 @@ presentation_asset = {
             asset = dillen.assembly.session.clock
             asset = dillen.assembly.map.vision
             asset = dillen.assembly.map.resistance_reports
+            asset = dillen.assembly.map.patrol_reports
             asset = dillen.assembly.military.counters
             asset = dillen.assembly.diplomacy.receipts
             asset = dillen.assembly.diplomacy.notices_queries
@@ -122,6 +137,27 @@ presentation_asset = {
             asset = dillen.presentation.player.values
             asset = dillen.presentation.player_topbar.flag
             asset = dillen.assembly.topbar.calculations
+        }
+        group = {
+            when = "app.world && app.panel == 'none'"
+            asset = dillen.assembly.map.plans
+            asset = dillen.assembly.map.victory_alert
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && map.vc.open"
+            asset = dillen.assembly.map.victory
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && (map.goto.open || map.goto.typed != '')"
+            asset = dillen.presentation.map_labels.province_values
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && map.goto.open && map.goto.index.available"
+            asset = dillen.assembly.map.goto
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && map.effects.open"
+            asset = dillen.assembly.map.effects
         }
         group = {
             when = "app.world && map.mode != 'political' && map.mode != 'terrain'"
@@ -138,6 +174,7 @@ presentation_asset = {
         group = {
             when = "app.world && app.panel == 'none' && map.mode != 'weather'"
             asset = dillen.assembly.map.province_buildings
+            asset = dillen.assembly.map.plan_icons
         }
         group = {
             when = "app.world && app.panel == 'none'"
@@ -155,6 +192,12 @@ presentation_asset = {
             asset = dillen.assembly.air_orders.queries
             asset = dillen.assembly.military.attachments
             asset = dillen.assembly.military.panel_layout
+            asset = dillen.assembly.military.brigade
+            asset = dillen.assembly.production.division_candidates
+            asset = dillen.assembly.military.refit
+            asset = dillen.assembly.military.reorganization
+            asset = dillen.assembly.military.orders
+            asset = dillen.assembly.military.automation
         }
         group = {
             when = "app.world && app.panel == 'none' && military.selected != '0' && military.leader_open && !military.multi"
