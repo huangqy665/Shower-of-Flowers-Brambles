@@ -20,11 +20,14 @@ local function base(row, hour)
 end
 
 local function revisions(frame)
-    local changes, joins = {}, {}
+    local changes, joins, periodic = {}, {}, {}
     for _, row in ipairs(frame.countries) do
         local previous, current = row.basis, base(row, frame.hour)
         if row.tag ~= "REB" and row.owned > 0 then
-            if not previous.hour or math.floor(current.hour / 24) - math.floor(previous.hour / 24) >= 10
+            if previous.hour and math.floor(current.hour / 24) - math.floor(previous.hour / 24) >= 10 then
+                periodic[row.tag] = true
+            end
+            if not previous.hour or periodic[row.tag]
                 or current.opponents ~= previous.opponents or current.government ~= previous.government
                 or current.faction ~= previous.faction then
                 changes[row.tag] = current
@@ -34,34 +37,41 @@ local function revisions(frame)
             end
         end
     end
-    return { updates = changes, joined = joins }
+    return { updates = changes, joined = joins, periodic = periodic }
 end
 
-local function victory(frame, peers, controllers, owners)
-    local chosen, plans = {}, {}
-    table.sort(frame.aims, function(left, right) return left.position < right.position end)
-    for _, aim in ipairs(frame.aims) do
+local function victory(aims, peers, controllers)
+    local plans = {}
+    table.sort(aims, function(left, right) return left.source_order < right.source_order end)
+    for _, aim in ipairs(aims) do
         local faction = aim.faction
-        local count = chosen[faction] or 0
-        if aim.primary and count < defines.country.NUMBER_OF_VICTORY_CONDITIONS then
-            local goals = plans[faction] or script.list()
-            local function province(id)
-                local holder = peers[controllers[id]]
-                if holder and holder.faction ~= faction and owners[id] then
-                    goals[#goals + 1] = { list = "conquer", key = tostring(id), owner = owners[id], weight = 200 }
-                end
+        local goals = plans[faction] or script.list()
+        local function antagonize(tag)
+            local target = peers[tag]
+            if target and target.faction ~= faction then
+                goals[#goals + 1] = { list = "antagonists", key = tag, weight = 200 }
             end
-            for _, id in ipairs(aim.controllers) do province(id) end
-            for _, area in ipairs(aim.areas) do
-                for _, id in ipairs(area) do province(id) end
-            end
-            for _, tag in ipairs(aim.countries) do
-                if peers[tag] and peers[tag].faction ~= faction then
-                    goals[#goals + 1] = { list = "antagonists", key = tag, weight = 200 }
-                end
-            end
-            plans[faction], chosen[faction] = goals, count + 1
         end
+        local function walk(key, rule)
+            if type(rule) ~= "table" then return end
+            if rule.controller then
+                if rule.controller.faction ~= faction then return end
+                local province = tonumber(key)
+                if province then
+                    antagonize(controllers[province])
+                else
+                    for _, member in ipairs(aim.area_members[key]) do antagonize(controllers[member]) end
+                end
+            elseif rule.faction == faction then
+                antagonize(key)
+            end
+        end
+        if aim.victory_scopes then
+            for _, entry in ipairs(aim.victory_scopes) do walk(entry.scope, entry.rule) end
+        else
+            for _, key in ipairs(aim.victory_order) do walk(key, aim.victory_rules[key:lower()]) end
+        end
+        plans[faction] = goals
     end
     return plans
 end
@@ -87,7 +97,7 @@ local function exceptions(row, targets, goals)
 end
 
 local function prepare(frame)
-    local peers, frontier, goals, controllers, owners = {}, {}, {}, {}, {}
+    local peers, frontier, goals, controllers = {}, {}, {}, {}
     local adjacent = {}
     for _, block in pairs(frame.frontier) do
         for tag, data in pairs(block) do frontier[tag] = data end
@@ -104,7 +114,6 @@ local function prepare(frame)
     end
     for _, row in ipairs(frame.countries) do
         local tag, border = row.tag, frontier[row.tag]
-        for _, id in ipairs(row.owned) do owners[id] = tag end
         for _, id in ipairs(row.controlled) do controllers[id] = tag end
         local faction = row.factions[1] or ""
         local government = row.governments[1] or ""
@@ -122,7 +131,7 @@ local function prepare(frame)
         border.allies, border.enemies, border.historical = row.allies, enemies(row), script.list()
         peers[tag] = border
     end
-    local plans = victory(frame, peers, controllers, owners)
+    local plans = victory(frame.aims, peers, controllers)
     local roster, actors, groups = script.list(), {}, {}
     for _, row in ipairs(frame.countries) do
         local country = peers[row.tag]

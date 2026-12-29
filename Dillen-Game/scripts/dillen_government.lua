@@ -978,6 +978,17 @@ local function cabinet_window(frame)
     return result
 end
 
+local function cabinet_index(frame)
+    local removed, positions, result = keyed(frame.removed), {}, {}
+    for position, id in ipairs(frame.roster) do
+        if not removed[id] and not positions[id] then positions[id] = position end
+    end
+    for _, person in ipairs(frame.people) do
+        if positions[person.id] then result[person.key] = positions[person.id] end
+    end
+    return result
+end
+
 local function pick_minister(eligible, post, ruling, opening)
     local first, family
     for _, nominee in ipairs(eligible) do
@@ -1085,10 +1096,26 @@ local function resource_values(frame, country)
                 local source, destination = delivery.source_pool_kind, delivery.destination_pool_kind
                 if source ~= "local" and source ~= "nation" then error(absent(name .. "source_pool_kind"), 0) end
                 if destination ~= "local" and destination ~= "nation" then error(absent(name .. "destination_pool_kind"), 0) end
+                local daily = required(delivery.daily, name .. "daily")
+                local posting = daily.posting
+                local inbound, outbound = destination == "nation", source == "nation"
+                if posting ~= nil then
+                    if type(posting) ~= "table" or type(posting.inbound) ~= "boolean"
+                        or type(posting.outbound) ~= "boolean" or type(posting.milli) ~= "table" then
+                        error(absent(name .. "posting"), 0)
+                    end
+                    inbound, outbound = posting.inbound, posting.outbound
+                end
                 for key, book in pairs(result) do
-                    local moved = amount(required(delivery.daily, name .. "daily")[key], name .. "daily." .. key)
-                    if source == "nation" then book.paid = book.paid + moved * 1000 end
-                    if destination == "nation" then book.incoming = book.incoming + moved end
+                    local moved = amount(daily[key], name .. "daily." .. key)
+                    local raw = posting and posting.milli[key]
+                    if posting then
+                        if raw == nil and moved == 0 then raw = 0 end
+                        if type(raw) ~= "number" or raw < 0 or raw ~= math.floor(raw) then error(absent(name .. "posting." .. key), 0) end
+                        moved = raw / 1000
+                    end
+                    if outbound then book.paid = book.paid + (raw or moved * 1000) end
+                    if inbound then book.incoming = book.incoming + moved end
                 end
             elseif delivery.status ~= "same_pool_noop" then
                 error(absent(name .. "status:" .. tostring(delivery.status)), 0)
@@ -1522,6 +1549,7 @@ return {
     government_start_laws = start_laws,
     government_laws = laws,
     government_cabinet_window = cabinet_window,
+    government_cabinet_index = cabinet_index,
     government_cabinet = cabinet,
     government_sovereignty = sovereignty,
     government_border_tags = border_tags,

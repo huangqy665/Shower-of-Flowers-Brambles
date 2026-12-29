@@ -325,66 +325,137 @@ local function crowding(unit, parent)
     return math.max(250, math.min(1000, quotient(room, site.based)))
 end
 
-local function reinforcement(frame, unit)
-    if frame.spending_day == frame.day and frame.no_reinforcement_work then return 0 end
-    if not unit.initialized or unit.strength < 0 or unit.maximum <= 0 then return nil end
-    local full, current = milli(unit.maximum), milli(unit.strength)
-    if current >= full then return 0 end
-    if #unit.parents ~= 1 then return nil end
-    local parent = unit.parents[1]
-    if parent.withdrawing or (unit.kind == "regiment" and (parent.fighting > 0 or parent.carried > 0)) then
-        return 0
-    end
-    local reserve = unit.reserve or unit.parent_reserve > 0
-    if reserve and not frame.penalty_known then return nil end
+local function previousRaw(value, raw)
+    if raw and quotient(raw + 5, 10) * 10 == milli(value) then return raw end
+    return milli(value)
+end
+
+local function reinforce(frame, unit, parent, change)
+    local book = frame.book
+    if not parent.may_reinforce or parent.withdrawing then return true end
+    if unit.kind == "regiment" and (parent.fighting > 0 or parent.carried > 0) then return true end
+    if unit.kind == "ship" and parent.base ~= parent.location then return true end
+    if not unit.initialized or unit.strength < 0 or unit.maximum <= 0 then return false end
+    local full = milli(unit.maximum)
+    local current = previousRaw(unit.strength, unit.carry.strength)
+    if current >= full then return true end
+    local reserve = unit.reserve or parent.reserve
+    if reserve and not frame.penalty_known then return false end
     local most = full
     if reserve and not frame.mobilized and not frame.at_war then
         most = quotient(full * (1000 + milli(frame.penalty)), 1000)
     end
+    if most <= 0 then return true end
     local missing = most - current
-    if most <= 0 or quotient(missing * 1000, most) <= 0 then return 0 end
-    if unit.kind == "ship" and parent.base ~= parent.location then return 0 end
-    if not unit.settled or unit.received < 0 or not frame.bonus_known or not frame.repair_known then return nil end
-    if unit.received == 0 or frame.manpower == 0 then return 0 end
-    if frame.manpower < 0 or unit.mp < 0 or unit.ic < 0 or unit.repair < 0 then return nil end
-    local speed = quotient((1000 + milli(frame.bonus)) * (1000 + milli(frame.repair)), 1000)
+    local share = quotient(missing * 1000, most)
+    if share <= 0 then return true end
+    if not unit.settled or unit.received < 0 then return false end
+    if unit.received == 0 then return true end
+    if not frame.bonus_known or not frame.repair_known or unit.mp < 0 then return false end
     local ratio = crowding(unit, parent)
-    if not ratio then return nil end
-    speed = quotient(speed * ratio, 1000)
-    speed = quotient(speed * milli(unit.received), 1000)
+    if not ratio then return false end
+    local speed = quotient((1000 + milli(frame.bonus)) * (1000 + milli(frame.repair)), 1000)
+    speed = quotient(quotient(speed * ratio, 1000) * milli(unit.received), 1000)
     local manpower = quotient(milli(unit.mp) * quotient(most * 1000, full), 1000)
     local daily = quotient(quotient(full, 30) * 500, 1000)
     local gain = quotient(speed * daily, 1000)
     local required = quotient(quotient(gain * manpower, 1000) * 1000, most)
-    if required <= 0 then return 0 end
-    local afford = math.min(1000, quotient(milli(frame.manpower) * 1000, required))
+    if required <= 0 then return true end
+    if not book.manpower_left_raw or unit.ic < 0 or unit.repair < 0 then return false end
+    local afford = math.min(1000, quotient(book.manpower_left_raw * 1000, required))
     gain = quotient(gain * afford, 1000)
+    local used = quotient(required * afford, 1000)
     local cost = quotient(math.max(milli(unit.ic), 1000) * afford, 1000)
     if reserve then cost = quotient(cost * math.max(1000, -milli(frame.penalty) * 5), 1000) end
     cost = quotient(cost * milli(unit.repair), 1000)
     if gain >= missing then
-        local part = quotient(quotient(missing * 1000, speed) * 1000, gain)
-        cost = quotient(cost * part, 1000)
+        local exact = quotient(missing * 1000, speed)
+        local part = quotient(exact * 1000, gain)
+        used, cost, gain = quotient(used * part, 1000), quotient(cost * part, 1000), exact
     end
-    return cost
+    book.manpower_need_raw = book.manpower_need_raw + quotient(share * manpower, 1000)
+    book.reinforcement_need_raw = book.reinforcement_need_raw + cost
+    if book.reinforcement_left_raw > 0 and afford > 0 then
+        if not frame.start_known or frame.orders_ready ~= 1 then return false end
+        local paid = quotient(cost * afford, 1000)
+        local charge = math.max(0, paid - book.reinforcement_free_left_raw)
+        book.reinforcement_free_left_raw = math.max(0, book.reinforcement_free_left_raw - paid)
+        book.reinforcement_charge_raw = book.reinforcement_charge_raw + charge
+        book.reinforcement_rare_raw = book.reinforcement_rare_raw + quotient(charge, 2)
+        book.reinforcement_spent_raw = book.reinforcement_spent_raw + paid
+        book.reinforcement_left_raw = math.max(0, book.reinforcement_left_raw - cost)
+        book.reinforcement_used_raw = book.reinforcement_used_raw + used
+        book.manpower_left_raw = math.max(0, book.manpower_left_raw - used)
+        local experience = math.max(0, previousRaw(unit.experience, unit.carry.experience))
+        if unit.pride then experience = experience + milli(defines.military.PRIDE_BONUS_EXP) end
+        local added = quotient(gain * 1000, most)
+        change.experience_raw = math.min(100000, quotient((1000 - added) * experience, 1000)
+            + quotient(added * milli(frame.start), 1000))
+        change.strength_raw = math.min(current + gain, most)
+        change.highest_raw = math.max(previousRaw(unit.highest, unit.carry.highest), change.strength_raw)
+        change.carry = { strength = change.strength_raw, highest = change.highest_raw, experience = change.experience_raw }
+    end
+    return true
 end
 
-local function upgrade(frame, unit)
-    if not unit.components_known or frame.exile then return nil end
-    local total, each = 0
+local function upgradeRate(frame, unit)
+    local key = unit.rocket and "rocket" or unit.armor and "tank"
+        or unit.kind == "wing" and "air" or unit.kind == "ship" and "naval" or "land"
+    local speed = frame.modifiers[key .. "_build_speed"]
+    local recruitment = frame.modifiers.unit_recruitment_time
+    if not speed or not recruitment or unit.time < 0 then return nil end
+    local rules = frame.rules
+    local factor = 1000 + milli(recruitment) - discount(frame, unit.category)
+    local scaled = math.max(quotient((1000 + milli(speed)) * factor, 1000), rules.minimum_time_factor_raw)
+    local days = quotient(scaled * milli(unit.time), 1000000)
+    local rate = math.max(quotient((days > 0 and quotient(1000, days) or -1)
+        * rules.progress_multiplier_raw, 1000), rules.minimum_progress_raw)
+    local branch = unit.kind == "wing" and rules.air_speed_raw
+        or unit.kind == "ship" and rules.naval_speed_raw or rules.land_speed_raw
+    return quotient(rate * branch, 1000)
+end
+
+local function modernize(frame, unit, parent, change)
+    if not parent.may_upgrade or unit.may_upgrade == 0 then return true end
+    if not unit.components_known then return false end
+    local book = frame.book
+    local each, rate
     for _, component in ipairs(unit.gaps) do
-        local technology = frame.upgrade_rules[component.key]
-        if not technology or component.gap <= 0 or unit.component_count <= 0 then return nil end
-        if technology.can_upgrade and technology.change then
+        if component.equipment then
             if not each then
-                local cost = buildCost(frame, unit, 0, unit.reserve or unit.parent_reserve > 0)
-                if not cost then return nil end
+                local cost = buildCost(frame, unit, 0, unit.reserve or parent.reserve)
+                if not cost or unit.component_count <= 0 then return false end
                 each = quotient(cost, unit.component_count)
+                rate = upgradeRate(frame, unit)
+                if not rate then return false end
             end
-            total = total + quotient(each * quotient(500, component.gap), 1000)
+        end
+        local cost = component.equipment and quotient(each * quotient(frame.rules.cost_factor_raw, component.gap), 1000) or 0
+        local progress = component.equipment and rate or 1000
+        book.upgrade_need_raw = book.upgrade_need_raw + cost
+        local paid = math.min(cost, book.upgrade_left_raw)
+        if paid < cost then
+            progress = quotient(quotient(paid * frame.rules.progress_multiplier_raw, 1000) * progress, 1000)
+        end
+        if progress > 0 and (book.apply or not component.equipment) and component.last_day ~= book.day then
+            local done = progress + component.progress
+            local complete = done >= 1000
+            book.upgrade_spent_raw = book.upgrade_spent_raw + paid
+            book.upgrade_left_raw = book.upgrade_left_raw - paid
+            change.components = change.components or {}
+            change.components[component.key] = {
+                progress_raw = complete and 0 or done,
+                level = component.held + (complete and 1 or 0),
+                total_spent_raw = component.past + paid,
+                last_day = book.day
+            }
+            if complete then
+                change.completed = true
+                if component.equipment then change.equipment = true end
+            end
         end
     end
-    return total
+    return true
 end
 
 local function prepareCatalog(frame)
@@ -392,7 +463,6 @@ local function prepareCatalog(frame)
     for _, share in ipairs(frame.providers or {}) do frame.shared[share.key] = share.value end
     if frame.catalog_if_needed then frame.catalog = frame.catalog_if_needed[1] end
     if frame.buildings_if_needed then frame.building_types = frame.buildings_if_needed[1] end
-    if frame.upgrades_if_needed then frame.upgrade_types = frame.upgrades_if_needed[1] end
     if frame.orders_ready ~= nil then
         frame.efficiency_known = frame.orders_ready == 1 and frame.efficiency_known
         frame.penalty_known = frame.orders_ready == 1 and frame.penalty_known
@@ -438,31 +508,147 @@ local function queueCost(frame)
     return total, building
 end
 
-local function tradeFlows(routes, day)
-    local sent, received = 0, 0
-    for _, route in ipairs(routes) do
-        if route.day == day then
-            if route.sent < 0 or route.received < 0 then return nil end
-            sent = sent + route.sent
-            received = received + route.received
-        elseif route.active and route.attempt ~= day then
-            return nil
+local function suppliesNeeded(frame)
+    local counts = frame.counts
+    local demand, sent, received
+    if counts.day == frame.day then
+        demand = counts.unit_demand_raw.supplies
+        sent = counts.traded_away_raw.supplies
+        received = counts.traded_for_raw.supplies
+    elseif frame.invalid_demands == 0 then
+        demand, sent, received = frame.requested_milli, 0, 0
+        for _, routes in ipairs({ frame.outgoing, frame.incoming }) do
+            for _, route in ipairs(routes) do
+                if route.day == frame.day then
+                    if route.sent < 0 or route.received < 0 then return nil end
+                    sent, received = sent + route.sent, received + route.received
+                end
+            end
         end
     end
-    return sent, received
-end
-
-local function suppliesNeeded(frame, demand)
-    local sent, received = tradeFlows(frame.outgoing, frame.day)
-    local reverseSent, reverseReceived = tradeFlows(frame.incoming, frame.day)
-    if not sent or not reverseSent then return nil end
-    local function q15(raw) return math.floor(raw * scale / 1000) end
-    local asked = q15(demand) + q15(sent + reverseSent) - q15(received + reverseReceived)
+    if not demand or not sent or not received then return nil end
+    local function q15(raw) return quotient(raw * scale, 1000) end
+    local asked = q15(demand) + q15(sent) - q15(received)
     if asked <= 0 then return 0 end
     if frame.supply_day ~= frame.day or not frame.modifier_known then return nil end
-    local rate = math.floor(q15(milli(frame.ic_to_supplies)) * (scale + frame.modifier_q15) / scale)
+    local rate = quotient(q15(milli(frame.ic_to_supplies)) * (scale + q15(milli(frame.modifier))), scale)
     if rate <= 0 then return 0 end
-    return math.floor(asked * scale / rate)
+    return quotient(asked * scale, rate)
+end
+
+local function openSpending(frame)
+    local valid, allocated = frame.ic_known and frame.ic >= 0, 0
+    for _, key in ipairs(slots) do
+        local share = frame.shares[key]
+        if not share or share < 0 then valid = false else allocated = allocated + share end
+    end
+    valid = valid and allocated <= scale
+    local total = valid and frame.apply and math.floor(frame.ic) or 0
+    local free = frame.receive_day == frame.day and frame.received_ic or 0
+    local function given(key, amount)
+        return valid and quotient(frame.shares[key .. "_q15"] * amount * 1000, scale) or 0
+    end
+    local consumer = valid and quotient(frame.shares.consumer_goods_q15 * 1000, scale) * total or 0
+    local supply = frame.supply_last_day == frame.day and given("supplies", total) or 0
+    local book = {
+        day = frame.day, apply = frame.apply, budget_known = valid,
+        consumer_spent_raw = consumer,
+        consumer_charge_raw = math.max(0, consumer - given("consumer_goods", free)),
+        supply_spent_raw = supply,
+        supply_charge_raw = math.max(0, supply - given("supplies", free)),
+        reinforcement_given_raw = given("reinforcement", total),
+        reinforcement_left_raw = given("reinforcement", total),
+        reinforcement_free_left_raw = given("reinforcement", free),
+        upgrade_given_raw = given("upgrade", total), upgrade_left_raw = given("upgrade", total),
+        upgrade_free_raw = given("upgrade", free),
+        manpower_need_raw = 0, reinforcement_need_raw = 0, upgrade_need_raw = 0,
+        reinforcement_spent_raw = 0, reinforcement_used_raw = 0, upgrade_spent_raw = 0,
+        reinforcement_charge_raw = 0, reinforcement_rare_raw = 0,
+        reinforcement_gaps = 0, upgrade_gaps = 0, production_rare_raw = 0
+    }
+    if frame.manpower >= 0 then
+        book.manpower_left_raw = frame.manpower == frame.posted_men and frame.posted_raw >= 0
+            and frame.posted_raw or milli(frame.manpower)
+    end
+    book.supplies_q15 = suppliesNeeded(frame)
+    if book.supplies_q15 then book.supply_need_raw = quotient(book.supplies_q15 * 1000, scale) end
+    return book
+end
+
+local function upkeepTerms(frame)
+    local levels, changes = {}, {}
+    for _, tech in ipairs(frame.technologies) do
+        if tech.can_upgrade then
+            local level = math.max(frame.levels[tech.key] or 0, (frame.leaders[1] or {})[tech.key] or 0)
+            if level > 0 then
+                levels[tech.key], changes[tech.key] = level, tech.change
+            end
+        end
+    end
+    return { levels = levels, changes = changes }
+end
+
+local function upkeepBatches(frame)
+    local groups = script.list()
+    local priority, formations, current = {}, {}, nil
+    local function assign(row)
+        if not current or #current == 128 then
+            current = script.list()
+            groups[#groups + 1] = current
+        end
+        current[#current + 1] = row.key
+    end
+    for _, row in ipairs(frame.rows) do
+        if row.priority > 0 then
+            local parent = row.parent[1]
+            if not formations[parent] then
+                formations[parent] = {}
+                priority[#priority + 1] = formations[parent]
+            end
+            local members = formations[parent]
+            members[#members + 1] = row
+        end
+    end
+    for index = #priority, 1, -1 do
+        for _, row in ipairs(priority[index]) do assign(row) end
+    end
+    for _, row in ipairs(frame.rows) do
+        if row.priority == 0 then assign(row) end
+    end
+    return groups
+end
+
+local function upkeepBatch(frame)
+    local book, changes = frame.book, {}
+    frame.at_war = frame.wars > 0
+    prepareCatalog(frame)
+    for _, unit in ipairs(frame.units) do
+        local change = {}
+        local parent = unit.parents[1]
+        if frame.pass.reinforce and (#unit.parents ~= 1 or not reinforce(frame, unit, parent, change)) then
+            book.reinforcement_gaps = book.reinforcement_gaps + 1
+        end
+        if frame.pass.upgrade and (#unit.parents ~= 1 or not modernize(frame, unit, parent, change)) then
+            book.upgrade_gaps = book.upgrade_gaps + 1
+        end
+        if change.components or change.strength_raw then changes[unit.key] = change end
+    end
+    return { book = book, changes = changes }
+end
+
+local function closeSpending(frame)
+    local book = frame.book
+    if book.reinforcement_gaps > 0 then
+        book.reinforcement_need_raw, book.manpower_need_raw = nil, nil
+    end
+    if book.upgrade_gaps > 0 then book.upgrade_need_raw = nil end
+    book.upgrade_charge_raw = math.max(0, book.upgrade_spent_raw - book.upgrade_free_raw)
+    local total = book.consumer_charge_raw + frame.queue + book.supply_charge_raw
+        + book.reinforcement_charge_raw + book.upgrade_charge_raw
+    local rare = quotient(book.consumer_charge_raw, 2) + book.production_rare_raw
+        + quotient(book.supply_charge_raw, 2) + book.reinforcement_rare_raw + quotient(book.upgrade_charge_raw, 2)
+    book.stock_cost_raw = { energy = total * 2, metal = total, rare_materials = rare }
+    return book
 end
 
 local function consumerNeed(frame)
@@ -496,26 +682,16 @@ local function balance(frame)
     if not frame.consumer_milli then return { status = "consumer" } end
     frame.production_milli = queueCost(frame)
     if not frame.production_milli then return { status = "queue" } end
-    if frame.invalid_demands ~= 0 or frame.requested_milli < 0 then return { status = "unit_demand" } end
-    local repairs, upgrades = 0, 0
-    frame.upgrade_rules = {}
-    for _, rule in ipairs(frame.upgrade_types or {}) do frame.upgrade_rules[rule.key] = rule end
-    for _, unit in ipairs(frame.upgrades) do
-        local equipment = upgrade(frame, unit)
-        if not equipment then return { status = "upgrade_quote" } end
-        upgrades = upgrades + equipment
-    end
-    for _, unit in ipairs(frame.repairs) do
-        local repair = reinforcement(frame, unit)
-        if not repair then return { status = "reinforcement_quote" } end
-        repairs = repairs + repair
-    end
-    frame.reinforcement_milli, frame.upgrade_milli = repairs, upgrades
-    frame.supplies_q15 = suppliesNeeded(frame, frame.requested_milli)
-    if not frame.supplies_q15 then return { status = "supplies" } end
+    local book = frame.upkeep
+    if book.day ~= frame.day then return { status = "unit_demand" } end
+    if not book.upgrade_need_raw then return { status = "upgrade_quote" } end
+    if not book.reinforcement_need_raw then return { status = "reinforcement_quote" } end
+    if not book.supplies_q15 then return { status = "supplies" } end
+    frame.reinforcement_milli, frame.upgrade_milli = book.reinforcement_need_raw, book.upgrade_need_raw
+    frame.supplies_q15 = book.supplies_q15
     frame.reinforcement_bonus = frame.bonus_known and frame.bonus > 0
     local result = sliders(frame)
-    result.reinforcement_milli, result.upgrade_milli = repairs, upgrades
+    result.reinforcement_milli, result.upgrade_milli = frame.reinforcement_milli, frame.upgrade_milli
     if frame.bonus_known or not result.ic_budget then return result end
     frame.reinforcement_bonus = true
     local boosted = sliders(frame, true)
@@ -625,14 +801,6 @@ local function spareManpower(frame)
         .. " max=" .. (window and window.missing == 0 and window.maximum or "unknown")
 end
 
-local function desperation(frame)
-    if not frame.at_war then return 0 end
-    local weights = frame.desperation and frame.desperation[1]
-    if not weights or weights.held < 0 or weights.lost < 0 then return nil end
-    local total = math.max(1, weights.held + weights.lost)
-    return 1000 - quotient(weights.held * 1000, total) + (weights.capital_lost and 100 or 0)
-end
-
 local function prepareRelations(frame, country, api, tag)
     local peers, allies, enemies, tags = {}, {}, {}, { [frame.tag] = tag }
     frame.other_controllers = {}
@@ -683,7 +851,7 @@ local function prepareRelations(frame, country, api, tag)
         return { IsFlagSet = function(_, key) return frame.flags[key] ~= nil end }
     end
     country.GetFaction = function() return frame.factions[1] end
-    country.CalcDesperation = function() return fixed(required(desperation(frame), "desperation")) end
+    country.CalcDesperation = function() return fixed(required(frame.desperation, "desperation")) end
     api.voForeignMinisterData = { ministerCountry = country }
     api.CCountryDataBase = { GetTag = function(name)
         if not tags[name] then
@@ -946,6 +1114,7 @@ local function licence(frame)
         local group = faction(camp.faction)
         local head = #camp.heads == 1 and camp.heads[1]
         local seat = head and head.positions[1]
+        if camp.members == 0 and #camp.heads == 0 then seat = { x = 0, y = 0 } end
         if not seat and camp.faction ~= buyer.factions[1] then headsKnown = false end
         group.GetFactionLeader = function() return { GetCountry = function() return required(seat, "faction_leader.positions") end } end
         factions[#factions + 1] = group
@@ -1157,16 +1326,27 @@ local function industryReadings(frame, api)
                 and route.status ~= "insufficient_stock" then return false end
         end
     end
-    for _, route in ipairs(frame.routes) do
+    for _, route in ipairs(frame.deliveries) do
         if route.status == "settled" then
             if route.last_day < 0 or route.last_day ~= resources.delivery_day then return false end
-            if (route.source ~= "nation" and route.source ~= "local")
-                or (route.destination ~= "nation" and route.destination ~= "local") then return false end
+            if (route.source_pool_kind ~= "nation" and route.source_pool_kind ~= "local")
+                or (route.destination_pool_kind ~= "nation" and route.destination_pool_kind ~= "local") then return false end
+            local posting = route.daily.posting
+            local inbound, outbound = route.destination_pool_kind == "nation", route.source_pool_kind == "nation"
+            if posting ~= nil then
+                if type(posting) ~= "table" or type(posting.inbound) ~= "boolean"
+                    or type(posting.outbound) ~= "boolean" or type(posting.milli) ~= "table" then return false end
+                inbound, outbound = posting.inbound, posting.outbound
+            end
             for _, key in ipairs(materials) do
                 local amount = route.daily[key]
                 if not amount or amount < 0 then return false end
-                if route.source == "nation" and costs[key] then costs[key] = costs[key] + milli(amount) end
-                if route.destination == "nation" then imports[key] = imports[key] + milli(amount) end
+                local raw = posting and posting.milli[key]
+                if not posting then raw = milli(amount)
+                elseif raw == nil and amount == 0 then raw = 0 end
+                if type(raw) ~= "number" or raw < 0 or raw ~= math.floor(raw) then return false end
+                if outbound and costs[key] then costs[key] = costs[key] + raw end
+                if inbound then imports[key] = imports[key] + raw end
             end
         elseif route.status ~= "same_pool_noop" and route.status ~= "invalid_reclaimed"
             and route.status ~= "unallocated" and route.status ~= "allocated" then return false end
@@ -1394,10 +1574,16 @@ local function workerDraw(seed)
     return xor(word, shift(word, 262144))
 end
 
-local function prioritize(frame, wanted)
+local function sharedTransports(frame, key)
+    local count = frame[key]
+    if not count or count < 0 then unavailable("auto_work." .. key) end
+    return count
+end
+
+local function prioritize(frame)
     if #frame.queue < 2 then return nil end
     local head, rest, known = {}, {}, {}
-    local urgency = desperation(frame)
+    local urgency = frame.minister_desperation
     for _, line in ipairs(frame.queue) do
         if not line.id or line.id < 0 or known[line.id] then return nil end
         known[line.id] = true
@@ -1405,7 +1591,7 @@ local function prioritize(frame, wanted)
         local first = line.parts[1] and frame.types[line.parts[1].key]
         if line.status and line.status >= 0 and line.status < 0.98 then
             if line.kind == "convoy" then
-                move = frame.convoys * 2 < wanted
+                move = frame.convoys * 2 < sharedTransports(frame, "transports_needed")
             elseif line.kind == "military" and urgency and urgency > 600 and first and first.branch == "land" then
                 local raw = math.floor(line.status * 1000)
                 if raw == 0 then
@@ -1470,21 +1656,12 @@ local function tick(frame)
     country.HasExtraManpowerLeft = function() return spare end
     country.GetNumOfPorts = function() return frame.ports end
     country.GetNumOfAirfields = function() return frame.airfields end
-    local transports, needed, wanted = frame.convoys, 0, 0
-    for _, route in ipairs(frame.routes) do
-        if route.status ~= "invalid_reclaimed" then
-            if route.ships < 0 or route.required <= 0 or (route.status ~= "settled"
-                and route.status ~= "allocated" and route.status ~= "unallocated"
-                and route.status ~= "same_pool_noop" and route.status ~= "rejected_resource_or_network") then
-                return { status = "route" }
-            end
-            transports = transports + route.ships
-            needed = needed + route.ships + route.required
-            wanted = wanted + route.required
-        end
+    country.GetTotalConvoyTransports = function()
+        return sharedTransports(frame, "transports_at_sharing")
     end
-    country.GetTotalConvoyTransports = function() return transports end
-    country.GetTotalNeededConvoyTransports = function() return needed end
+    country.GetTotalNeededConvoyTransports = function()
+        return sharedTransports(frame, "transports_on_convoys_at_sharing") + sharedTransports(frame, "transports_needed")
+    end
     country.GetEscorts = function() return frame.escorts end
     country.GetConvoyBuildCost = function() return fixed(required(convoyPrice(frame, "convoy"), "convoy_inputs.convoy")) end
     country.GetEscortBuildCost = function() return fixed(required(convoyPrice(frame, "escort"), "convoy_inputs.escort")) end
@@ -1504,7 +1681,7 @@ local function tick(frame)
     end }
     local priority
     local minister = {
-        PrioritizeBuildQueue = function() priority = prioritize(frame, wanted) end,
+        PrioritizeBuildQueue = function() priority = prioritize(frame) end,
         GetCountryTag = country.GetCountryTag,
         GetOwnerAI = function() return ai end,
         CountTransportsUnderConstruction = function() return building.convoy end,
@@ -1971,7 +2148,107 @@ local function guarded(scope, callback)
     end
 end
 
+local function fundLine(frame)
+    local scale = 32768
+    local function fraction(pool, need)
+        return math.min(scale, math.floor(pool * scale / need))
+    end
+    local function productQ15(left, right)
+        return math.floor(left * right / scale)
+    end
+    local pool, free = frame.pool_q15, frame.free_q15
+    local need = math.floor(frame.cost_milli * scale / 1000)
+    local amount, spent = 0, 0
+    if pool > 0 and need <= 0 then
+        amount = 1000
+    elseif pool > 0 then
+        local first = frame.opening_free_q15 > 0 and fraction(free, need) or 0
+        local provided = productQ15(first, need)
+        amount = productQ15(first, 1000)
+        free = free - provided
+        pool = pool - provided
+        if first < scale then
+            local rest = fraction(math.max(0, pool), need - provided)
+            local extra = productQ15(rest, scale - first)
+            local wanted = productQ15(productQ15(extra, need), 1000)
+            local book = frame.book
+            local supported = math.min(quotient(frame.energy, 2) - frame.spent - book.consumer_charge_raw,
+                frame.metal - frame.spent - book.consumer_charge_raw,
+                (frame.rare - book.production_rare_raw - quotient(book.consumer_charge_raw, 2)) * 2)
+            if wanted <= supported then
+                spent = wanted
+                pool = math.max(0, pool - (need - provided))
+                amount = amount + productQ15(extra, 1000)
+                if frame.opening_free_q15 > 0 and amount >= 999 then amount = 1000 end
+            end
+        end
+    end
+    local progress = frame.remainder_milli + amount
+    return {
+        pool_q15 = math.max(0, pool), free_q15 = free,
+        spent_milli = spent, amount_milli = amount,
+        production_rare_raw = frame.book.production_rare_raw + quotient(spent, 2),
+        increase_cents = math.floor(progress / 10), remainder_milli = progress % 10
+    }
+end
+
+local function aidDistribution(frame)
+    local request, whole = frame.request, 100000
+    local total, count, sum = 0, 0, 0
+    local weights, locks, rows = {}, {}, {}
+    for _, gift in ipairs(frame.entries) do
+        total = total + gift.weight
+    end
+    for _, gift in ipairs(frame.entries) do
+        local selected = gift.id == request.id
+        local locked = frame.locks[gift.key] == true
+        if selected and request.mode == "lock" then locked = not locked end
+        if locked then locks[gift.key] = true end
+        local slider = total > 0 and quotient(whole * gift.weight, total) or 0
+        if not locked then
+            if not selected then
+                count = count + 1
+            elseif request.mode == "drag" then
+                slider = request.amount
+            elseif request.mode == "more" then
+                slider = math.min(whole, slider + 10)
+            elseif request.mode == "less" then
+                slider = math.max(0, slider - 10)
+            end
+        end
+        weights[gift.key] = slider
+        sum = sum + slider
+    end
+    local gap, spread = whole - sum, 0
+    if request.id > 0 and request.mode ~= "lock" and count > 0 and math.abs(gap) > 5 then
+        if math.abs(gap) < 10 then gap = gap < 0 and -10 or 10 end
+        spread = quotient(gap, count)
+    end
+    for _, gift in ipairs(frame.entries) do
+        local slider = weights[gift.key]
+        if not locks[gift.key] and gift.id ~= request.id then
+            slider = math.max(0, math.min(whole, slider + spread))
+            weights[gift.key] = slider
+        end
+        if frame.ic then
+            local raw = quotient(quotient(slider, 100) * frame.ic, 1000)
+            rows[gift.key] = {
+                position = slider, editable = not locks[gift.key],
+                amount = string.format("%d.%03d", quotient(raw, 1000), raw % 1000)
+            }
+        end
+    end
+    return { weights = weights, locks = locks, rows = rows }
+end
+
 return {
+    production_aid_distribution = aidDistribution,
+    production_fund_line = fundLine,
+    production_open_spending = openSpending,
+    production_upkeep_terms = upkeepTerms,
+    production_upkeep_batches = upkeepBatches,
+    production_upkeep_batch = upkeepBatch,
+    production_close_spending = closeSpending,
     production_sliders = guarded("sliders", sliders),
     production_balance = guarded("balance", balance),
     production_tick = guarded("tick", tick),

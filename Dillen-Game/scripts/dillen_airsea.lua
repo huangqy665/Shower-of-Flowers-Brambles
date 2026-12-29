@@ -46,10 +46,30 @@ end
 
 local census = require("dillen_marine").census
 
+local function patrolOrder(frame)
+    local ordered = script.list()
+    local function before(first, second)
+        if first.entry ~= second.entry then return first.entry < second.entry end
+        if first.position ~= second.position then return first.position < second.position end
+        if first.line ~= second.line then return first.line < second.line end
+        return first.column < second.column
+    end
+    table.sort(frame.fleets, before)
+    for index, fleet in ipairs(frame.fleets) do
+        local following = frame.fleets[index + 1]
+        if following and not before(fleet, following) then break end
+        ordered[#ordered + 1] = fleet.key
+    end
+    return ordered
+end
+
 local function contact(frame)
     local ours, theirs = census(frame.ours), census(frame.theirs)
     if not ours or not theirs then return false end
     if ours.subs > 0 and theirs.screens > floor(ours.subs / 3) then return false end
+    if frame.mode == "naval_patrol" and frame.tracking then
+        return frame.stance == 0 or 5 * ours.heavy >= 3 * theirs.heavy
+    end
     if frame.mode == "naval_patrol" then
         return frame.stance == 0 or (frame.stance == 1
             and 5 * ours.heavy >= 3 * theirs.heavy and theirs.power < ours.power)
@@ -488,8 +508,9 @@ local function command(frame)
 end
 
 local function watch(frame)
-    local level = frame.known and 2 or 0
-    for _, report in ipairs(frame.reports) do
+    local level = frame.level_9 and 9 or frame.level_8 and 8 or frame.level_7 and 7
+        or frame.level_6 and 6 or (frame.level_2 or frame.known) and 2 or 0
+    for _, report in ipairs(frame.reports or {}) do
         if report.expires_day > frame.day then level = max(level, min(9, report.level)) end
     end
     local afterAttack = 1000
@@ -516,6 +537,7 @@ local function sightFromAir(frame, group, draw)
             local figure = product(raw(wing.detection), visibility)
             figure = product(figure, frame.command.spotting)
             figure = floor(product(figure, observation.after_attack) / divisor)
+            if group.shadowed and group.shadowed > 0 then figure = figure * 2 end
             figure = product(figure, observation.presence) * observation.steps
             figure = product(figure, frame.weather.spotting)
             if draw(1000) < max(1, floor(figure / 1000)) then return true end
@@ -692,6 +714,20 @@ local function bombingTargets(flight, defenders, result, draw)
     return candidates
 end
 
+local function leaderImpact(kind, rank, skill, count)
+    if rank == nil or not skill or skill <= 0 then return 0 end
+    local prefix = kind == "navy" and "NAVAL_RANK_" or kind == "air" and "AIR_RANK_"
+    if not prefix then return 0 end
+    local grade = rank and rank >= 2 and rank <= 4 and rank or 1
+    local capacity = assert(limit(prefix, grade), "missing command capacity")
+    if count > floor(capacity) then return 0 end
+    return skill * raw(assert(defines.military.COMBAT_LEADER_IMPACT, "missing combat leader impact"))
+end
+
+local function commandBonus(frame)
+    return leaderImpact(frame.kind, frame.rank, frame.skill, frame.count) / 1000
+end
+
 local function bombHour(input)
     local rules = defines and defines.military
     if not rules or not input.seed or not input.groups or not input.levels or not input.levels.anti_air
@@ -780,14 +816,7 @@ local function bombHour(input)
                 if not frame.pool[goods] or not frame.need[goods] then return {} end
             end
         end
-        local attack = factor
-        if flight.rank and flight.rank > 0 and flight.skill > 0 then
-            local rank = flight.rank <= 4 and flight.rank or 1
-            local capacity = rules["AIR_RANK_" .. rank]
-            if capacity and #flight.wings <= floor(capacity) and rules.COMBAT_LEADER_IMPACT then
-                attack = product(attack, 1000 + flight.skill * raw(rules.COMBAT_LEADER_IMPACT))
-            end
-        end
+        local attack = product(factor, 1000 + leaderImpact("air", flight.rank, flight.skill, #flight.wings))
         local candidates = bombingTargets(flight, defenders, result, draw)
         for _, original in ipairs(flight.wings) do
             local wing = copyFields(original)
@@ -842,6 +871,9 @@ end
 
 local function selectRoute(frame, attack, detection, draw)
     local chosen, defence
+    if frame.owners[1] and frame.owners[1].position then
+        table.sort(frame.owners, function(first, second) return first.position < second.position end)
+    end
     for _, owner in ipairs(frame.owners) do
         if not owner.tag or not owner.routes or not owner.efficiency then return end
         for _, route in ipairs(owner.routes) do
@@ -851,12 +883,34 @@ local function selectRoute(frame, attack, detection, draw)
                 if not chosen or score <= attack then
                     chosen = copyFields(route)
                     chosen.tag = owner.tag
+                    chosen.escort_technologies = owner.escort_technologies
                     defence = score
                 end
             end
         end
     end
     return chosen, defence
+end
+
+local function escortModel(base, technologies)
+    local model = copyFields(base)
+    local fields = {air_attack = "air", sea_attack = "attack", max_strength = "full",
+        default_organisation = "organisation", hull = "hull", distance = "distance",
+        priority = "priority", sub_attack = "sub_attack", sub_detection = "sub_detection"}
+    model.night_adjustment = 0
+    for _, technology in ipairs(technologies or {}) do
+        for _, effect in ipairs(technology.effects) do
+            for name, field in pairs(fields) do
+                if effect[name] then
+                    model[field] = (raw(model[field]) + technology.level * raw(effect[name])) / 1000
+                end
+            end
+            if effect.night and effect.night.attack then
+                model.night_adjustment = model.night_adjustment + technology.level * raw(effect.night.attack)
+            end
+        end
+    end
+    return model
 end
 
 local function raidTarget(source, opponents, result, choice, draw)
@@ -916,7 +970,7 @@ local function raidRound(frame, raiders, stand, participants, rules, draw)
             if #active > 0 then bombUnit(result, wing, active[draw(#active) + 1], #stand, rules, draw, avoid, frame.command) end
         end
         for _, ship in ipairs(stand) do
-            oppose(result, raiders, product(raw(ship.air), nightFactor(frame.weather, 0)), draw, avoid, 7, 3, 3, 1, 10)
+            oppose(result, raiders, product(raw(ship.air), nightFactor(frame.weather, ship.night_adjustment or 0)), draw, avoid, 7, 3, 3, 1, 10)
         end
     else
         local choice = frame.skill + floor(raw(frame.choice) / 10)
@@ -975,16 +1029,22 @@ local function raid(frame)
     local ships = nearest(escorts + routeStrength(route.ships, scale))
     result.fought = ships > 0
     result.combat = frame.kind == "navy" and "naval_combat" or "naval_bombing"
+    local destroyer
+    if escorts >= 1000 then
+        if not frame.escort or not frame.escort.hull then return {} end
+        destroyer = escortModel(frame.escort, route.escort_technologies)
+        result.escort_hull_raw = raw(destroyer.hull)
+    end
     for index = 1, ships do
         local escort = index <= floor(escorts / 1000)
-        local model = escort and frame.escort or frame.transport
+        local model = escort and destroyer or frame.transport
         if not model or not model.full or model.full <= 0 or not model.organisation or not model.hull then return {} end
         local ship = copyFields(model)
         ship.escort, ship.strength, ship.kind, ship.key = escort, ship.full, "ship", index
         ship.fighting = true
         if frame.kind == "navy" then
             if not ship.distance then return {} end
-            ship.efficiency = weatherAttack(1, weather, "naval", 0)
+            ship.efficiency = weatherAttack(1, weather, "naval", ship.night_adjustment or 0)
             ship.reach = product(raw(ship.distance) * 100, weather.reach)
         end
         stand[index], participants[index] = ship, ship
@@ -1003,6 +1063,8 @@ local function raid(frame)
     end
     result.convoy_strength_raw = initial
     result.convoy_loss_raw = transportLoss + escortLoss
+    result.transport_loss_raw = transportLoss
+    result.escort_loss_raw = escortLoss
     local transports, screens = floor(transportLoss / 50), floor(escortLoss / 50)
     if transports > 300 and transports < 1000 then transports = 1000 end
     if transports >= 1000 or screens >= 1000 then
@@ -1334,6 +1396,7 @@ return {
     airsea_conditions = conditions,
     airsea_watch = watch,
     airsea_command = command,
+    airsea_command_bonus = commandBonus,
     airsea_worth = worth,
     airsea_repair = repair,
     airsea_landing_modifiers = landingModifiers,
@@ -1347,6 +1410,7 @@ return {
     airsea_bomb_hour = bombHour,
     airsea_fit = fit,
     airsea_worn = worn,
+    airsea_patrol_order = patrolOrder,
     airsea_contact = contact,
     airsea_exchange = exchange
 }

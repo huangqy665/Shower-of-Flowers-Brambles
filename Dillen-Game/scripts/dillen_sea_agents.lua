@@ -19,7 +19,101 @@ local function chart(frame)
     return result
 end
 
+local function visitOrigins(frame, visit)
+    for _, port in ipairs(frame.ports or {}) do
+        for _, edge in ipairs(port.edges) do visit(edge, edge.id, 999) end
+    end
+    for _, records in ipairs(frame.raided or {}) do
+        for _, record in ipairs(records) do visit(record, record.id, 1999) end
+    end
+    for _, nation in ipairs(frame.enemies) do
+        for _, fleet in ipairs(nation.ships or nation.fleets) do visit(fleet, fleet.location, 2000) end
+        for _, route in ipairs(nation.convoys or {}) do
+            for _, step in ipairs(route.path) do visit(step, step.id, 2999) end
+        end
+    end
+end
+
+local function chartBatches(frame)
+    local seen, required, origins, targets = {}, {}, script.list(), script.list()
+    local function origin(_, id, limit)
+        if not marine.ports[id] and not marine.waters[id] then return end
+        if not seen[id] then
+            seen[id] = {id = id, limit = limit}
+            origins[#origins + 1] = seen[id]
+        else
+            seen[id].limit = max(limit, seen[id].limit)
+        end
+    end
+    local function target(id)
+        if marine.ports[id] and not required[id] then
+            required[id] = true
+            targets[#targets + 1] = id
+        end
+    end
+    for _, head in ipairs(frame.heads or {}) do
+        for _, port in ipairs(head.ports) do target(port.id) end
+    end
+    for _, port in ipairs(frame.ports or {}) do
+        target(port.id)
+    end
+    for _, fleet in ipairs(frame.fleets or {}) do
+        target(fleet.base)
+        target(fleet.location)
+    end
+    visitOrigins(frame, origin)
+    if #targets == 0 then return script.list() end
+    if marine.reversible and #targets < #origins then
+        local ports, sites, limit = script.list(), script.list(), 0
+        for _, record in ipairs(origins) do
+            sites[#sites + 1] = record.id
+            limit = max(limit, record.limit)
+        end
+        for _, port in ipairs(targets) do ports[#ports + 1] = {id = port, limit = limit} end
+        local batches = marine.batches(ports, sites)
+        for _, batch in ipairs(batches) do batch.reverse = true end
+        return batches
+    end
+    return marine.batches(origins, targets)
+end
+
+local function survey(input)
+    if not input.survey then return input end
+    local frame, routes, bands = input.survey, {}, {}
+    for _, batch in ipairs(input.charts) do
+        for key, route in pairs(batch) do
+            if key:sub(1, 5) == "port:" then
+                local port = key:sub(6)
+                for source, distance in pairs(route) do
+                    local id = tonumber(source)
+                    local chart = routes[id]
+                    if not chart then chart = {}; routes[id] = chart end
+                    chart[port] = distance
+                end
+            else
+                routes[tonumber(key)] = route
+            end
+        end
+    end
+    local function connect(row, id, limit)
+        local band = bands[limit]
+        if not band then band = {}; bands[limit] = band end
+        local index = band[id]
+        if not index then
+            index = {}
+            for key, distance in pairs(routes[id] or {}) do
+                if distance <= limit then index[key] = distance end
+            end
+            band[id] = index
+        end
+        row.distances = index
+    end
+    visitOrigins(frame, connect)
+    return frame
+end
+
 local function contacts(frame)
+    frame = survey(frame)
     local reports = {}
     for _, head in ipairs(frame.heads) do
         head.ships = 0
@@ -252,39 +346,65 @@ local function chooseBase(orders, fleet, ports, calls, arriving, tons)
     return true
 end
 
-local function reachable(ports, chart)
-    for _, base in ipairs(ports) do
-        if chart[tostring(base.id)] then return true end
+local function reachable(calls, chart)
+    for key in pairs(chart) do
+        if calls[tonumber(key)] then return true end
     end
     return false
 end
 
+local function recordConvoy(fronts, route)
+    local middle = floor((#route.path + 2) / 2)
+    for index, cell in ipairs(route.path) do
+        local entry = fronts.byId[cell.id]
+        if not entry then
+            entry = {id = cell.id, distances = cell.distances, visits = 0, ships = 0,
+                weight = route.ships * math.abs(index + 1 - middle)}
+            fronts.byId[cell.id] = entry
+            fronts.cells[#fronts.cells + 1] = entry
+        end
+        entry.ships = entry.ships + route.ships
+        entry.visits = entry.visits + 1
+    end
+end
+
+local function tonnage(fronts, radius, calls)
+    local tons = fronts.tonnage[radius]
+    if tons then return tons end
+    tons = {}
+    for _, cell in ipairs(fronts.cells) do
+        for key, distance in pairs(cell.distances) do
+            if distance < radius then
+                local port = tonumber(key)
+                if calls[port] then tons[port] = (tons[port] or 0) + cell.ships end
+            end
+        end
+    end
+    fronts.tonnage[radius] = tons
+    return tons
+end
+
 local function raid(orders, fleet, fronts, ports, calls, arriving, blocked, draw)
-    local candidates, known, tons = {}, {}, {}
+    local candidates = {}
     local total, visited = 0, 0
     local radius = fleet.capacity.range
     if radius <= 0 then return false end
-    for _, route in ipairs(fronts) do
-        for index, cell in ipairs(route.path) do
-            local id = cell.id
-            if not known[id] and (id < 10535 or id > 10538) and not blocked[id] then
+    local base = tostring(fleet.base)
+    for _, cell in ipairs(fronts.cells) do
+        local id = cell.id
+        if (id < 10535 or id > 10538) and not blocked[id] then
+            local cost = cell.distances[base]
+            if marine.waters[id] and cost and cost <= radius then
                 visited = visited + 1
-                local cost = cell.distances[tostring(fleet.base)]
-                if marine.waters[id] and cost and cost <= radius then
-                    known[id] = true
-                    local weight = route.ships * math.abs(index + 1 - floor((#route.path + 2) / 2))
-                    candidates[#candidates + 1] = {id = id, weight = weight}
-                    total = total + weight
-                end
-            end
-            for _, port in ipairs(ports) do
-                local distance = cell.distances[tostring(port.id)]
-                if distance and distance < radius then tons[port.id] = (tons[port.id] or 0) + route.ships end
+                candidates[#candidates + 1] = cell
+                total = total + cell.weight
+            else
+                visited = visited + cell.visits
             end
         end
     end
     if (#candidates == 0 or #candidates < floor(visited / 2))
-        and chooseBase(orders, fleet, ports, calls, arriving, tons) then return true end
+        and chooseBase(orders, fleet, ports, calls, arriving, tonnage(fronts, radius, calls)) then return true end
     if total <= 0 then return false end
     local roll = draw() % total
     for _, choice in ipairs(candidates) do
@@ -416,6 +536,7 @@ local function raidedWaters(frame, ports, blocked)
 end
 
 local function assignments(frame)
+    frame = survey(frame)
     local orders = {}
     frame.war = frame.war == 1 or frame.war == true
     local readyFleets, pending = organise(orders, frame)
@@ -434,20 +555,20 @@ local function assignments(frame)
             end
         end
     end
-    local fleets, routes, hostile = {}, {}, 0
+    local fleets, routes, hostile = {}, {byId = {}, cells = {}, tonnage = {}}, 0
     for _, nation in ipairs(frame.enemies) do
         if pending then
             for _, route in ipairs(nation.convoys) do
                 for _, step in ipairs(route.path) do
-                    if reachable(ports, step.distances) then
-                        routes[#routes + 1] = route
+                    if reachable(calls, step.distances) then
+                        recordConvoy(routes, route)
                         break
                     end
                 end
             end
         end
         for _, enemy in ipairs(nation.ships) do
-            if reachable(ports, enemy.distances) then
+            if reachable(calls, enemy.distances) then
                 enemy.capacity = observe(enemy)
                 if enemy.capacity then
                     hostile = hostile + enemy.capacity.power
@@ -497,4 +618,5 @@ local function straits()
 end
 
 return { agents_fleets = assignments, agents_fleet_service = service, agents_sea_contacts = contacts,
+    agents_sea_batches = chartBatches, agents_sea_requests = marine.requests, agents_sea_links = marine.chart,
     agents_sea_chart = chart, agents_sea_blocker = straits, agents_detachment_key = detachmentKey }

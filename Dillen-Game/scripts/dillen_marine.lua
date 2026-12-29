@@ -47,6 +47,22 @@ for site, row in ipairs(terrain.sites) do
 end
 first[#terrain.sites + 1] = #targets + 1
 
+local function reversible()
+    for site = 1, #terrain.sites do
+        for edge = first[site], first[site + 1] - 1 do
+            local opposite, matched = targets[edge], false
+            for other = first[opposite], first[opposite + 1] - 1 do
+                if targets[other] == site and lengths[other] == lengths[edge] then
+                    matched = true
+                    break
+                end
+            end
+            if not matched then return false end
+        end
+    end
+    return true
+end
+
 local function distances(origin, limit, stop)
     if not ports[origin] and not waters[origin] then return {} end
     local best, hops = {[origin] = 0}, {[0] = {origin}}
@@ -94,7 +110,7 @@ local function fleetOwner(theatres, fleet)
     for _, sector in ipairs(theatres) do
         local count, capacity, total = 0, 0, 0
         for _, port in ipairs(sector.ports) do
-            local cost = fleet.distances[tostring(port.id)]
+            local cost = port.id == fleet.location and 0 or fleet.distances[tostring(port.id)]
             if cost and cost <= 2000 then
                 count, capacity, total = count + 1, capacity + port.level, total + cost
             end
@@ -109,4 +125,37 @@ local function fleetOwner(theatres, fleet)
     return winner
 end
 
-return {category = category, census = census, distances = distances, harbours = harbours, ports = ports, waters = waters, fleetOwner = fleetOwner}
+local function requests(batch)
+    local result = {}
+    local prefix = batch.reverse and "port:" or ""
+    for _, point in ipairs(batch.origins) do
+        result[prefix .. tostring(point.id)] = {id = point.id, limit = point.limit, targets = batch.targets}
+    end
+    return result
+end
+
+local function batches(origins, targets)
+    local size = math.min(64, floor(60000 / (#targets + 8)))
+    assert(size > 0, "sea target count exceeds chart capacity")
+    local result, batch = script.list()
+    for _, origin in ipairs(origins) do
+        if not batch or #batch.origins >= size then
+            batch = {origins = script.list(), targets = targets}
+            result[#result + 1] = batch
+        end
+        batch.origins[#batch.origins + 1] = origin
+    end
+    return result
+end
+
+local function chart(frame)
+    local paths, result = distances(frame.id, frame.limit), {}
+    for _, site in ipairs(frame.targets) do
+        local distance = paths[site]
+        if distance then result[tostring(site)] = distance end
+    end
+    return result
+end
+
+return {requests = requests, batches = batches, chart = chart, reversible = reversible(),
+    category = category, census = census, distances = distances, harbours = harbours, ports = ports, waters = waters, fleetOwner = fleetOwner}

@@ -41,11 +41,9 @@ local function opening_relations(frame)
     for _, holder in ipairs(frame.countries) do
         local row = {}
         matrix[holder.tag] = row
-        if holder.present then
-            for _, other in ipairs(frame.countries) do
-                local points = non_historical(holder, other, frame.origin)
-                row[other.tag] = math.max(-200, math.min(200, points)) * 1000
-            end
+        for _, other in ipairs(frame.countries) do
+            local points = holder.present and non_historical(holder, other, frame.origin) or 0
+            row[other.tag] = math.max(-200, math.min(200, points)) * 1000
         end
         for tag, value in pairs(holder.history) do row[tag] = thousandths(value) end
     end

@@ -2,6 +2,12 @@
 local function register(api)
     local required = api.required
 
+    local function rulingGroup(row)
+        local groups = required(row.groups, "ruling_ideology.groups", row.tag)
+        if #groups == 0 and row.no_ruling_party == 1 then return "" end
+        return required(groups[1], "ruling_ideology.group", row.tag)
+    end
+
     local function expect(value, field, owner, peer)
         if not value then error(api.missing(field, owner, peer), 0) end
         return value
@@ -218,7 +224,7 @@ local function register(api)
             country.GetFlags = function()
                 return { IsFlagSet = function(self, key) return required(row.flags[key], key, row.tag) == 1 end }
             end
-            country.GetRulingIdeology = function() return api.ideology(required(row.groups[1], "ruling_ideology.group", row.tag)) end
+            country.GetRulingIdeology = function() return api.ideology(rulingGroup(row)) end
             country.GetSurrenderLevel = function() return api.surrenderLevel(row) end
             country.CalcDesperation = function()
                 return desperation(row, country:IsAtWar(), row.tag ~= frame.tag)
@@ -672,11 +678,25 @@ local function register(api)
                 if delivery.status == "settled" then
                     local source, destination = delivery.source_pool_kind, delivery.destination_pool_kind
                     expect((source == "nation" or source == "local") and (destination == "nation" or destination == "local"), "convoys.pool_kind", row.tag)
+                    local daily = required(delivery.daily, "convoys.daily", row.tag)
+                    local posting = daily.posting
+                    local inbound, outbound = destination == "nation", source == "nation"
+                    if posting ~= nil then
+                        expect(type(posting) == "table" and type(posting.inbound) == "boolean"
+                            and type(posting.outbound) == "boolean" and type(posting.milli) == "table", "convoys.posting", row.tag)
+                        inbound, outbound = posting.inbound, posting.outbound
+                    end
                     for key in pairs(api.goodsKeys) do
-                        local amount = required(required(delivery.daily, "convoys.daily", row.tag)[key], key, row.tag)
+                        local amount = required(daily[key], key, row.tag)
                         expect(amount >= 0, key, row.tag)
-                        if source == "nation" then exports[key] = (exports[key] or 0) + amount end
-                        if destination == "nation" then imports[key] = (imports[key] or 0) + amount end
+                        if posting then
+                            local raw = posting.milli[key]
+                            if raw == nil and amount == 0 then raw = 0 end
+                            expect(type(raw) == "number" and raw >= 0 and raw == math.floor(raw), key, row.tag)
+                            amount = raw / 1000
+                        end
+                        if outbound then exports[key] = (exports[key] or 0) + amount end
+                        if inbound then imports[key] = (imports[key] or 0) + amount end
                     end
                 else
                     expect(delivery.status == "same_pool_noop", "convoys.status", row.tag)
@@ -1364,7 +1384,7 @@ local function register(api)
             country.GetMaxIC = function() return required(row.industry[1], "daily.base_ic", row.tag) end
             attachLedger(country, row.tag, ledgers, frame.rates and frame.rates[1])
             country.GetRulingIdeology = function()
-                local group = required(row.groups[1], "ruling_ideology.group", row.tag)
+                local group = rulingGroup(row)
                 if not ideologies[group] then ideologies[group] = api.ideology(group) end
                 return ideologies[group]
             end

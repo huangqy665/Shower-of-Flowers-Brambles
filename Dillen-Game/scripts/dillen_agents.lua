@@ -111,63 +111,23 @@ end
 local service_map = require("dillen_weather_map")
 
 local function agents_service_districts(frame)
-    local result, held, placed, pending = {}, {}, {}, {}
-    for _, site in ipairs(frame.controlled) do held[site] = true end
-    for rank, head in ipairs(frame.heads) do
+    local result, held, placed = {}, {}, {}
+    for _, province in ipairs(frame.controlled) do held[province] = true end
+    for _, head in ipairs(frame.heads) do
+        if result[head.key] then return {} end
         result[head.key] = {}
         for _, province in ipairs(head.area) do
-            if held[province] and placed[province] == nil then placed[province] = rank end
-        end
-    end
-    for rank, head in ipairs(frame.heads) do
-        if held[head.site] and not placed[head.site] then placed[head.site] = rank end
-    end
-    for _, site in ipairs(frame.controlled) do
-        if placed[site] then pending[#pending + 1] = site end
-    end
-    local function fill(first)
-        local cursor = first
-        while cursor <= #pending do
-            local sample = pending[cursor]
-            cursor = cursor + 1
-            for adjacent in service_map.sites[sample]:gmatch("(%d+):%d+") do
-                local point = tonumber(adjacent)
-                if held[point] and not placed[point] then
-                    local best, most, counts = nil, 0, {}
-                    for edge in service_map.sites[point]:gmatch("(%d+):%d+") do
-                        local rank = placed[tonumber(edge)]
-                        if rank then
-                            local amount = (counts[rank] or 0) + 1
-                            counts[rank] = amount
-                            if amount > most or amount == most and rank < best then best, most = rank, amount end
-                        end
-                    end
-                    if best then
-                        placed[point] = best
-                        pending[#pending + 1] = point
-                    end
-                end
+            if held[province] and not placed[province] then
+                placed[province] = head.key
+                result[head.key][tostring(province)] = true
             end
         end
     end
-    fill(1)
-    for _, site in ipairs(frame.controlled) do
-        if not placed[site] then
-            local best, least
-            for rank, head in ipairs(frame.heads) do
-                local distance = geography.squared(site, head.site)
-                if distance and (not least or distance < least) then best, least = rank, distance end
-            end
-            if best then
-                placed[site] = best
-                pending[#pending + 1] = site
-                fill(#pending)
-            end
+    for _, head in ipairs(frame.heads) do
+        if head.site and held[head.site] and not placed[head.site] then
+            placed[head.site] = head.key
+            result[head.key][tostring(head.site)] = true
         end
-    end
-    for _, site in ipairs(frame.controlled) do
-        local rank = placed[site]
-        if rank then result[frame.heads[rank].key][tostring(site)] = true end
     end
     return result
 end
@@ -565,13 +525,15 @@ local function classify(unit)
 end
 
 local function largest_area(sites, regions)
-    local largest, tied
+    local largest
     for _, site in ipairs(regions) do
         if not site.area then
             local queue, index = { site }, 1
+            local covers = false
             site.area = site.id
             while index <= #queue do
                 local province = queue[index]
+                if province.assigned then covers = true end
                 index = index + 1
                 for _, other in ipairs(province.edges) do
                     local beside = sites[other]
@@ -581,14 +543,12 @@ local function largest_area(sites, regions)
                     end
                 end
             end
-            if not largest or #queue > largest.size then
-                largest, tied = { id = site.id, size = #queue }, false
-            elseif #queue == largest.size then
-                tied = true
+            if covers and (not largest or #queue > largest.size) then
+                largest = { id = site.id, size = #queue }
             end
         end
     end
-    if largest and not tied then return largest.id end
+    if largest then return largest.id end
 end
 
 local function front_line(frame, result)
@@ -598,11 +558,11 @@ local function front_line(frame, result)
         if assigned[province] then return nil end
         assigned[province] = true
     end
-    local explicit = #frame.assigned > 0
     for _, site in ipairs(frame.regions) do
         if sites[site.id] or site.id <= 0 then return nil end
         sites[site.id] = site
-        local held = explicit and assigned[site.id] or not explicit and site.infrastructure >= 0.2
+        local held = assigned[site.id]
+        site.assigned = held
         local large, unknown = false, false
         for _, other in ipairs(site.borders) do
             if other.war == 1 then
@@ -632,7 +592,7 @@ local function front_line(frame, result)
         if not sites[province] then return nil end
     end
     result.frontier_at_war = #result.hot_area > 0
-    if explicit and not uncertain then
+    if not uncertain then
         result.coverage = #frame.units == 0 and 0 or exposed == 0 and 1000
             or floor(covered * 1000 / math.min(exposed, #frame.units))
     end
@@ -670,19 +630,22 @@ end
 
 local function reserve(frame, sites, largest, previous)
     local committed, held, counted = {}, {}, {}
-    local recallable, available = {}, {}
+    local divisions, recallable, available = {}, {}, {}
     local factor = commitment_factor(only(frame.powers))
     for ordinal, unit in ipairs(frame.units) do
-        if unit.order == "support_attack" then unit.bound = {}
-        elseif unit.order ~= "none" and #unit.bound == 0 then return nil end
-        unit.order, unit.ordinal = oob_order(unit.key), ordinal
-        unit.place = only(unit.places)
-        unit.delayed = unit.ready_at > frame.hour
-        if not unit.place or not classify(unit) or unit.reserved ~= 0 then return nil end
-        if unit.role == 8 and frame.air_possible > 0 then return nil end
+        if not classify(unit) then return nil end
+        if not (unit.role == 8 and (unit.reserved == 1 or frame.air_possible > 0)) then
+            if unit.order == "support_attack" then unit.bound = {}
+            elseif unit.order ~= "none" and #unit.bound == 0 then return nil end
+            unit.order, unit.ordinal = oob_order(unit.key), ordinal
+            unit.place = only(unit.places)
+            unit.delayed = unit.ready_at > frame.hour
+            if not unit.place or unit.reserved ~= 0 then return nil end
+            divisions[#divisions + 1] = unit
+        end
     end
-    table.sort(frame.units, listed_before)
-    for _, unit in ipairs(frame.units) do
+    table.sort(divisions, listed_before)
+    for _, unit in ipairs(divisions) do
         local site = sites[unit.place]
         local hold = false
         if site and site.area == largest then
@@ -709,17 +672,14 @@ local function reserve(frame, sites, largest, previous)
             table.insert(available, unit)
         end
     end
-    local held_count = #frame.units - #available
-    local area = #frame.assigned > 0 and #frame.assigned or frame.hot_count
-    local limit = surplus(#available, area, frame.stance)
-    local uncertain = #frame.assigned == 0 and #available > 10
+    local held_count = #divisions - #available
+    local limit = surplus(#available, #frame.assigned, frame.stance)
     table.sort(recallable, function(left, right)
         if left.score == right.score then return left.rank < right.rank end
         return left.score > right.score
     end)
     for _, unit in ipairs(recallable) do
         if held_count <= limit + 2 then
-            if uncertain then return nil end
             break
         end
         held[unit.key], committed[unit.key] = nil, true
@@ -734,7 +694,7 @@ local function reserve(frame, sites, largest, previous)
             if not site then return nil end
             if site and site.area == largest and not site.preparing
                 and (not site.frontier or site.battle == 0 and site.multiple == 1) then
-                if uncertain or not unit.ordered then return nil end
+                if not unit.ordered then return nil end
                 unit.score = detach_score(unit, frame.stance)
                 if not unit.score then return nil end
                 unit.destination = site
@@ -769,12 +729,11 @@ local function agents_line(frame)
     local result = { hour = frame.hour, stance = frame.stance, ready = false, held = previous,
         committed = {}, hot_area = script.list(), hot_targets = script.list() }
     if frame.count ~= #frame.units or frame.region_count ~= #frame.regions
-        or frame.area_count ~= #frame.assigned then return result end
+        or #frame.assigned == 0 or frame.area_count ~= #frame.assigned then return result end
     local sites = front_line(frame, result)
     if not sites or not result.frontier_at_war then return result end
     local largest = largest_area(sites, frame.regions)
     if not largest then return result end
-    frame.hot_count = #result.hot_area
     local ok, committed, held = pcall(reserve, frame, sites, largest, previous)
     if ok and committed then
         result.ready, result.committed, result.held = true, committed, held
@@ -1311,58 +1270,67 @@ local function frontier_tests(frame, peers, enemies)
     return worthy
 end
 
-local function objective_areas(frame, peers, enemies)
-    local worthy = frontier_tests(frame, peers, enemies)
-    local contacts, areas, seen = {}, {}, {}
+local function agents_theatre_frontiers(frame)
+    local peers = {}
+    for _, peer in ipairs(frame.peers) do
+        if peers[peer.tag] or #peer.factions > 1 or #peer.masters > 1 then return nil end
+        peers[peer.tag] = peer
+    end
+    local actor = peers[frame.actor]
+    if not actor then return nil end
+    local enemies = front_set(actor.attackers, actor.defenders)
+    local at_war = next(enemies) ~= nil
+    enemies.REB = true
+    local candidate = frontier_tests(frame, peers, enemies)
+    local worthy = { REB = true }
     for _, neighbor in ipairs(frame.neighbors) do
-        local consider = worthy(neighbor.tag)
-        if consider == nil then return nil end
-        local supplied = front_set(neighbor.supplied)
-        for _, province in ipairs(neighbor.held) do
-            contacts[province] = { enemy = enemies[neighbor.tag] }
+        local tag = neighbor.tag
+        if not peers[tag] then return nil end
+        worthy[tag] = candidate(tag)
+        if worthy[tag] == nil then return nil end
+    end
+    if frame.mode then
+        local roster = {}
+        for index, head in ipairs(frame.heads) do
+            roster[index] = { order = oob_order(head.source), ordinal = index, head = head }
         end
-        if consider then
-            for _, first in ipairs(neighbor.supplied) do
-                if not seen[first] then
-                    local waiting, area = {first}, {}
-                    seen[first] = true
-                    while #waiting > 0 do
-                        local province = table.remove(waiting)
-                        areas[province] = area
-                        area[#area + 1] = province
-                        for edge in service_map.sites[province]:gmatch("(%d+):%d+") do
-                            local next_id = tonumber(edge)
-                            if supplied[next_id] and not seen[next_id] then
-                                seen[next_id] = true
-                                waiting[#waiting + 1] = next_id
+        table.sort(roster, listed_before)
+        for index, item in ipairs(roster) do frame.heads[index] = item.head end
+    end
+    return { enemies = enemies, worthy = worthy, at_war = at_war }
+end
+
+local function objective_areas(frame, worthy)
+    local areas = {}
+    for _, neighbor in ipairs(frame.neighbors) do
+        if worthy[neighbor.tag] then
+            for _, area in ipairs(neighbor.areas) do
+                for _, province in ipairs(area) do areas[province] = area end
+            end
+        end
+    end
+    return areas
+end
+
+local function objectives_for(frame, head, areas, worthy, scores)
+    local objectives = script.list()
+    if head.hot then
+        local selected, ordered = {}, {}
+        for _, front in ipairs(head.sectors) do
+            if front.hot or worthy[front.enemy] then
+                for _, source in ipairs(front.provinces) do
+                    if head.district[source] then
+                        for edge in service_map.sites[tonumber(source)]:gmatch("(%d+):%d+") do
+                            local area = areas[tonumber(edge)]
+                            if area and not selected[area] then
+                                selected[area] = true
+                                ordered[#ordered + 1] = area
                             end
                         end
                     end
                 end
             end
         end
-    end
-    for _, province in ipairs(frame.rebels) do contacts[province] = { enemy = true } end
-    return areas, contacts
-end
-
-local function objectives_for(frame, head, areas, contacts, scores)
-    local selected, ordered, hot = {}, {}, false
-    for _, province in ipairs(frame.district) do
-        if #frame.heads == 1 or head.district[tostring(province)] then
-            for edge in service_map.sites[province]:gmatch("(%d+):%d+") do
-                local beside = tonumber(edge)
-                local contact, area = contacts[beside], areas[beside]
-                if contact and contact.enemy then hot = true end
-                if area and not selected[area] then
-                    selected[area] = true
-                    ordered[#ordered + 1] = area
-                end
-            end
-        end
-    end
-    local objectives = script.list()
-    if hot then
         for _, area in ipairs(ordered) do
             for _, province in ipairs(area) do
                 local priority = (scores[province] or 0) + (frame.conquer[tostring(province)] or 0)
@@ -1380,17 +1348,13 @@ local function objectives_for(frame, head, areas, contacts, scores)
 end
 
 local function agents_objectives(frame)
+    local relations = agents_theatre_frontiers(frame)
+    if not relations then return {} end
     local peers, scores, asked, result = {}, {}, {}, {}
-    for _, peer in ipairs(frame.peers) do
-        if peers[peer.tag] or #peer.factions > 1 or #peer.masters > 1 then return {} end
-        peers[peer.tag] = peer
-    end
+    for _, peer in ipairs(frame.peers) do peers[peer.tag] = peer end
     local actor = peers[frame.actor]
     local faction = only(actor.factions)
-    local enemies = front_set(actor.attackers, actor.defenders)
-    enemies.REB = true
-    local areas, contacts = objective_areas(frame, peers, enemies)
-    if not areas then return {} end
+    local areas = objective_areas(frame, relations.worthy)
     for _, neighbor in ipairs(frame.neighbors) do
         for _, site in ipairs(neighbor.points) do scores[site.province] = 20 * floor(site.value) end
     end
@@ -1405,8 +1369,8 @@ local function agents_objectives(frame)
         end
     end
     for _, head in ipairs(frame.heads) do
-        if #frame.heads == 1 or next(head.district) then
-            result[head.key] = objectives_for(frame, head, areas, contacts, scores)
+        if head.status == "ready" then
+            result[head.key] = objectives_for(frame, head, areas, relations.worthy, scores)
         end
     end
     return result
@@ -1416,6 +1380,7 @@ return {
     land_command_reach = land_command_reach,
     agents_loss = agents_loss,
     agents_response = agents_response,
+    agents_theatre_frontiers = agents_theatre_frontiers,
     agents_service_districts = agents_service_districts,
     agents_orphans = agents_orphans,
     agents_organise = agents_organise,

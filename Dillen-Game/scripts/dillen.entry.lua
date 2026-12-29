@@ -45,8 +45,15 @@ end
 for _, name in ipairs({ "dillen_decisions", "dillen_diplomacy", "dillen_research", "dillen_production",
     "dillen_government", "dillen_strategy", "dillen_strategy_atlas", "dillen_strategy_setup",
     "dillen_strategy_rank", "dillen_event_policy", "dillen_tactics", "dillen_agents",
+    "dillen_plan_armies", "dillen_plan_territory", "dillen_plan_powers", "dillen_plan_aircraft", "dillen_ai_paradrops",
+    "dillen_ai_commander_pass", "dillen_ai_plan_stance", "dillen_plan_fleets",
+    "dillen_ai_sealift", "dillen_ai_sealift_board", "dillen_ai_sealift_gather",
+    "dillen_ai_invasion_units", "dillen_ai_invasion",
+    "dillen_theatre_sort", "dillen_ai_theatre_balance",
+    "dillen_delegated_area",
     "dillen_airsea", "dillen_air_agents", "dillen_sea_agents", "dillen_weather", "dillen_automated_trades",
-    "dillen_tribute", "dillen_strategic_resources", "dillen_resistance",
+    "dillen_tribute", "dillen_strategic_resources", "dillen_resistance", "dillen_rebels", "dillen_convoy_income",
+    "dillen_start_technology", "dillen_province_intel",
     "dillen_monthly_relations", "dillen_garrisons", "dillen_seats" }) do
     for entry, evaluate in pairs(require(name)) do
         publish(entry, evaluate)
