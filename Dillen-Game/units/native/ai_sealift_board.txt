@@ -1,0 +1,2 @@
+command = { id = board invoke = explicit effect = { board_sealift = scheduled } }
+command = { id = arrival invoke = explicit effect = { arrive_sealift = yes } }

@@ -83,6 +83,7 @@ effect_block = {
  } }
  sequence = {
   apply_effect = { library = game.diplomacy.settlement_commands operator = notify_control_change target = province argument = yes }
+  invoke_context = { namespace = dillen.force.theatre identity = changed target = province }
   effect_block = {
    scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
    sequence = {
@@ -99,12 +100,15 @@ effect_block = {
    scope = { root = entity_type type = dillen.country name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
    sequence = {
   add_relation = { relation = dillen.country.controls_region source = assigned_actor target = province }
+  invoke_context = { namespace = dillen.force.theatre identity = changed target = province }
+  apply_effect = { library = game.underground operator = on_controller_changed target = province argument = yes }
    }
   }
   effect_block = {
    scope = { root = entity_type type = dillen.rebel name = assigned_actor filters = { compare = { left = { scope_value = assigned_actor } op = eq right = { scope_value = actor } } } }
    sequence = {
   add_relation = { relation = dillen.rebel.controls_region source = assigned_actor target = province }
+  invoke_context = { namespace = dillen.force.theatre identity = changed target = province }
    }
   }
   effect_block = {

@@ -52,7 +52,7 @@ operator = {
                                     } }
                                     predicate = { compare = {
                                         left = { object_get = { object = { object_get = { object = { scope_value = oob_record } key = value value_kind = object } } key = node_count value_kind = integer default = -1 } }
-                                        op = gte right = { aggregate = {
+                                        op = eq right = { aggregate = {
                                             scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
                                             reduce = count missing = fault
                                         } }
@@ -82,18 +82,22 @@ operator = {
                                 predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields } } op = eq right = yes } }
                                 predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = path } } op = eq right = no } }
                             } }
-                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = load_oob } } op = eq right = no } }
                             predicate = { or = {
                                 predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob } } op = eq right = no } }
                                 predicate = { and = {
                                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = status value_kind = string default = "" } } op = eq right = unresolved } }
                                     predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = missing_source } }
                                 } }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = status value_kind = string default = "" } } op = eq right = skipped } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = ineligible_subject } }
+                                } }
                             } }
                             predicate = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } } } } } }
                         } }
                         sequence = {
                             set_component_field = { target = country component = dillen.country.officers field = status value = verified_starting_forces }
+                            set_component_field = { target = country component = dillen.country.officers field = empty_opening_verified value = yes }
                         }
                     }
                     effect_block = {
@@ -250,10 +254,47 @@ operator = {
                     }
                 }
             }
-            set_component_field = { target = country component = dillen.country.officers field = required value = { aggregate = {
+            set_component_field = { target = country component = dillen.country.officers field = required value = { binary = {
+                left = { aggregate = {
+                    scope = { root = collection name = row collection = { field = { source = component component = dillen.country.officers name = sources context = country } } }
+                    reduce = sum missing = fault
+                    value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = officers value_kind = decimal } }
+                } }
+                op = add
+                right = { aggregate = {
+                    scope = { root = collection name = delivery collection = { field = { source = component component = dillen.country.projects name = completed context = country } }
+                        where = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = delivery } key = value value_kind = object } } key = state value_kind = string default = "" } } op = eq right = ready_military } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = delivery } key = value value_kind = object } } key = id value_kind = integer } } op = ne right = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = placing_delivery value_kind = integer default = -1 } } } }
+                        } }
+                    }
+                    reduce = sum missing = fault
+                    value = { aggregate = {
+                        scope = { root = collection name = ready_part collection = { object_get = { object = { object_get = { object = { scope_value = delivery } key = value value_kind = object } } key = parts value_kind = list } } }
+                        reduce = sum missing = fault
+                        value = { object_get = { object = { definition_fields = { target = { object_get = { object = { object_get = { object = { scope_value = ready_part } key = value value_kind = object } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } key = officers numeric = decimal } } key = officers value_kind = decimal default = 0.0 } }
+                    } }
+                } }
+            } } }
+            set_component_field = { target = country component = dillen.country.officers field = requirement_evidence value = { aggregate = {
                 scope = { root = collection name = row collection = { field = { source = component component = dillen.country.officers name = sources context = country } } }
-                reduce = sum missing = fault
-                value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = officers value_kind = decimal } }
+                reduce = collect missing = fault
+                value = { object_set = {
+                    object = { object_set = {
+                        object = { object_erase = {
+                            object = { object_erase = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = part } }
+                            key = formation
+                        } }
+                        key = part_key value = { reference_key = { object_get = {
+                            object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                            key = part value_kind = reference reference_kind = entity reference_type = dillen.force.node
+                        } } }
+                    } }
+                    key = formation_key value = { reference_key = { object_get = {
+                        object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                        key = formation value_kind = reference reference_kind = entity reference_type = dillen.force.node
+                    } } }
+                } }
             } } }
         }
     }
@@ -442,9 +483,22 @@ operator = {
                                     }
                                     effect_block = {
                                         scope = { root = named context = country }
-                                        trigger = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = missing_source } }
+                                        trigger = { or = {
+                                            predicate = { and = {
+                                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields } } op = eq right = yes } }
+                                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob } } op = eq right = no } }
+                                            } }
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = missing_source } }
+                                        } }
                                         sequence = {
                                             set_component_field = { target = country component = dillen.country.officers field = status value = ready_missing_oob }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = ineligible_subject } }
+                                        sequence = {
+                                            set_component_field = { target = country component = dillen.country.officers field = status value = ready_inactive_oob }
                                         }
                                     }
                                 }
@@ -514,5 +568,63 @@ apply_effect = { library = dillen.force.officers operator = recompute_officer_ra
 }
 }
 }
+operator = { name = mark_officer_loss role = effect argument_type = boolean body = {
+  scope = { root = current name = piece required_entity_type = dillen.force.node }
+  minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+  trigger = { compare = { left = "$argument" op = eq right = yes } }
+  sequence = {
+   effect_block = {
+    scope = { root = component_owners type = dillen.world.sea_air_raids name = clock }
+    sequence = {
+     effect_block = {
+      scope = { root = named context = piece name = country steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+      sequence = {
+       set_component_field = { target = clock component = dillen.world.sea_air_raids field = pending_recounts value = { object_set = { object = { field = { source = component component = dillen.world.sea_air_raids name = pending_recounts context = clock } } key = { field = { source = component component = dillen.country.identity name = source_tag context = country } } value = yes } } }
+       effect_block = {
+        scope = { root = named context = piece name = group steps = { relation = { type = dillen.force.parent direction = outgoing } } }
+        trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = group } } key = expeditionary_owner value_kind = string default = "" } } op = ne right = "" } }
+        sequence = {
+         set_component_field = { target = clock component = dillen.world.sea_air_raids field = pending_recounts value = { object_set = { object = { field = { source = component component = dillen.world.sea_air_raids name = pending_recounts context = clock } } key = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = group } } key = expeditionary_owner value_kind = string default = "" } } value = yes } } }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+} }
+operator = { name = flush_officer_losses role = effect argument_type = boolean body = {
+  scope = { root = current name = world required_entity_type = dillen.world.state }
+  minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+  trigger = { compare = { left = "$argument" op = eq right = yes } }
+  sequence = {
+   effect_block = {
+    scope = { root = named context = world }
+    trigger = { count = { scope = { root = collection name = loss collection = { field = { source = component component = dillen.world.sea_air_raids name = pending_recounts context = world } } } minimum = 1 } }
+    sequence = {
+     effect_block = {
+      scope = { root = entity_type type = dillen.country name = country where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.world.sea_air_raids name = pending_recounts context = world } } key = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } op = eq right = yes } } }
+      sequence = {
+       effect_block = {
+        scope = { root = named context = country }
+        trigger = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = country } } op = eq right = yes } }
+        sequence = {
+         apply_effect = { library = dillen.force.officers operator = refresh_officers target = country argument = yes }
+        }
+       }
+       effect_block = {
+        scope = { root = named context = country }
+        trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = country } } op = eq right = no } } predicate = { count = { scope = { root = collection name = prior collection = { field = { source = component component = dillen.country.officers name = sources context = country } } } minimum = 1 } } } }
+        sequence = {
+         apply_effect = { library = dillen.force.officers operator = collect_officer_sources target = country argument = no }
+        }
+       }
+      }
+     }
+     set_component_field = { target = world component = dillen.world.sea_air_raids field = pending_recounts value = { object = {} } }
+    }
+   }
+  }
+} }
 }
 }

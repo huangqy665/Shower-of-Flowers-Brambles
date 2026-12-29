@@ -1,0 +1,118 @@
+source_layout = {
+    binding = {
+        name = game.ai.territory
+        pattern = native/plan_territory.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.ai.territory item_path = territory identity = field:id subject_type = dillen.country
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = measure_territory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = { effect_block = {
+                    scope = { root = role role = world name = world required_entity_type = dillen.world.state }
+                    minimum_matches = 1 maximum_matches = 1
+                    sequence = { set_component_field = {
+                        target = country component = dillen.country.ai field = plan_territory
+                        value = { script_call = {
+                            entry = plan_territory_measure returns = object
+                            argument = { object = {
+                                field = { name = road value = { field = { source = static_definition name = infrastructure target = { constant = { reference = { type = dillen.building.definition name = dillen.building.infra } } } } } }
+                                field = { name = fort_factor value = { field = { source = static_definition name = fort_level target = { constant = { reference = { type = dillen.building.definition name = dillen.building.land_fort } } } } } }
+                                field = { name = coastal_factor value = { field = { source = static_definition name = coastal_fort_level target = { constant = { reference = { type = dillen.building.definition name = dillen.building.coastal_fort } } } } } }
+                                field = { name = factory value = { field = { source = static_definition name = ic target = { constant = { reference = { type = dillen.building.definition name = dillen.building.industry } } } } } }
+                                field = { name = provinces value = { aggregate = {
+                                    scope = { root = named context = country name = site
+                                        steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                                        where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } }
+                                    }
+                                    reduce = collect missing = fault
+                                    value = { object = {
+                                        field = { name = id value = { field = { source = component component = dillen.map.geography name = source_id context = site } } }
+                                        field = { name = area value = { aggregate = {
+                                            scope = { root = named context = site name = assigned
+                                                where = { compare = { left = { field = { source = component component = dillen.supply.province name = supply_area_known context = site } } op = eq right = yes } }
+                                            }
+                                            reduce = sum missing = fault
+                                            value = { field = { source = component component = dillen.map.geography name = source_id
+                                                target = { field = { source = component component = dillen.supply.province name = supply_area context = assigned } }
+                                            } }
+                                        } } }
+                                        field = { name = owners value = { aggregate = {
+                                            scope = { root = named context = site name = title steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                            reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = title } }
+                                        } } }
+                                        field = { name = infra value = { object_get = {
+                                            object = { field = { source = component component = dillen.map.damage name = effective_raw context = site } }
+                                            key = infra value_kind = integer
+                                            default = { binary = { left = 1000 op = mul right = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = infra value_kind = integer default = 0 } } } }
+                                        } } }
+                                        field = { name = local_infrastructure value = { aggregate = {
+                                            scope = { root = collection name = modifier collection = { field = { source = component component = dillen.supply.province name = static_sources context = site } } }
+                                            reduce = sum missing = skip
+                                            value = { field = { source = static_definition name = local_infrastructure target = { object_get = {
+                                                object = { scope_value = modifier } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.supply.local_modifier
+                                            } } } }
+                                        } } }
+                                        field = { name = global_infrastructure value = { aggregate = {
+                                            scope = { root = collection name = modifier collection = { field = { source = component component = dillen.supply.province name = static_sources context = site } } }
+                                            reduce = sum missing = skip
+                                            value = { field = { source = static_definition name = global_infrastructure target = { object_get = {
+                                                object = { scope_value = modifier } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.supply.local_modifier
+                                            } } } }
+                                        } } }
+                                        field = { name = fort value = { object_get = {
+                                            object = { field = { source = component component = dillen.map.damage name = effective_raw context = site } }
+                                            key = land_fort value_kind = integer
+                                            default = { binary = { left = 1000 op = mul right = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = land_fort value_kind = integer default = 0 } } } }
+                                        } } }
+                                        field = { name = coastal value = { object_get = {
+                                            object = { field = { source = component component = dillen.map.damage name = effective_raw context = site } }
+                                            key = coastal_fort value_kind = integer
+                                            default = { binary = { left = 1000 op = mul right = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = coastal_fort value_kind = integer default = 0 } } } }
+                                        } } }
+                                        field = { name = air value = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = air_base value_kind = integer default = 0 } } }
+                                        field = { name = naval value = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = naval_base value_kind = integer default = 0 } } }
+                                        field = { name = industry value = { object_get = {
+                                            object = { field = { source = component component = dillen.map.damage name = effective_raw context = site } }
+                                            key = industry value_kind = integer
+                                            default = { binary = { left = 1000 op = mul right = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = industry value_kind = integer default = 0 } } } }
+                                        } } }
+                                        field = { name = resource value = { field = { source = component component = dillen.map.strategic_resource name = source_key context = site } } }
+                                        field = { name = vp value = { floor = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = site } } key = points value_kind = decimal default = 0.0 } } } }
+                                        field = { name = outlets value = { aggregate = {
+                                            scope = { root = named context = site name = outlet steps = { relation = { type = dillen.map.port_sea direction = outgoing } }
+                                                where = { and = {
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = outlet } } op = eq right = 1 } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = outlet } } op = gt right = 0 } }
+                                                } }
+                                            }
+                                            reduce = collect missing = fault value = { object = {
+                                                field = { name = id value = { field = { source = component component = dillen.map.geography name = source_id context = outlet } } }
+                                                field = { name = crossings value = { aggregate = {
+                                                    scope = { root = named context = site name = span steps = { relation = { type = dillen.map.connection direction = both } }
+                                                        where = { not = { predicate = { exists = {
+                                                            scope = { root = named context = site name = land steps = { relation = { type = dillen.map.land_connection direction = both } } }
+                                                            predicate = { compare = { left = { scope_value = land } op = eq right = { scope_value = span } } }
+                                                        } } } }
+                                                    }
+                                                    reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = span } }
+                                                } } }
+                                            } }
+                                        } } }
+                                    } }
+                                } } }
+                            } }
+                        } }
+                    } }
+                } }
+            }
+        }
+    }
+}

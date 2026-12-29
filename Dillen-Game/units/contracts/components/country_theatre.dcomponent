@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.force.theatre_state version = 1
+    fields = {
+        field = { name = dirty kind = boolean required = yes default = no }
+        field = { name = coverage kind = object required = yes default = { object = {} } }
+    }
+}

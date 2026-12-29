@@ -1,0 +1,2 @@
+country_command = { id = plan invoke = explicit effect = { plan_recall = yes } }
+country_command = { id = dispatch invoke = explicit effect = { recall_stranded = yes } }

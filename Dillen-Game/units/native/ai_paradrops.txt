@@ -1,0 +1,2 @@
+query = { id = subordinate trigger = { drop_subordinate = yes } }
+query = { id = airborne trigger = { drop_subordinate = yes drop_division = yes } }

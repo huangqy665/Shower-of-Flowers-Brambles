@@ -1,0 +1,2 @@
+country_command = { id = rank invoke = explicit effect = { collect_invasion_orders = yes } }
+country_command = { id = advance invoke = explicit effect = { collect_invasion_orders = no } }

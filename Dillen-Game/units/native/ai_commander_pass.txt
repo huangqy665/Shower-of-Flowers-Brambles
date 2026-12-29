@@ -1,0 +1,2 @@
+command = { id = assign invoke = explicit effect = { commander_pass = assign } }
+command = { id = promote invoke = explicit effect = { commander_pass = promote } }

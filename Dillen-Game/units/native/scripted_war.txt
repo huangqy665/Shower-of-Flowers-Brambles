@@ -1,0 +1,10 @@
+declaration = {
+    id = declare
+    trigger = { valid_scripted_pair = yes }
+    effect = { declare_scripted_war = yes }
+}
+
+contact = { id = contact invoke = explicit effect = { check_scripted_contact = yes } }
+call = { id = guarantee invoke = explicit effect = { scripted_call = guarantee } }
+call = { id = master invoke = explicit effect = { scripted_call = master } }
+call = { id = ally invoke = explicit effect = { scripted_call = ally } }

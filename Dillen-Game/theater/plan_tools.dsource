@@ -1,0 +1,15 @@
+source_layout = {
+    binding = {
+        name = game.assembly.plan_tools
+        pattern = bp_settings.txt
+        content_type = game.plan_tools mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.assembly.plan.tool schema_version = 1
+            item_path = "." item_keys = "tool_color,tool_arrow,tool_borders,tool_icons"
+            name_prefix = dillen.assembly.plan.tool. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = icon source = field source_field = icon }
+            field = { target = options source = field source_field = option repeat = collect }
+        }
+    }
+}

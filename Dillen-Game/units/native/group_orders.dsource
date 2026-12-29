@@ -238,11 +238,23 @@ source_layout = {
                                         scope = { root = named context = formation name = location steps = { relation = { type = dillen.force.location direction = outgoing } } }
                                         predicate = { compare = { left = { scope_value = location } op = eq right = { scope_value = destination } } }
                                     } } } }
-                                    predicate = { compare = {
-                                        left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = formation }
-                                            roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                    predicate = { or = {
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination } } op = eq right = 0 } }
+                                            predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = incoming } } } maximum = 0 } }
+                                            predicate = { compare = {
+                                                left = { context_condition = { namespace = dillen.force.missions identity = naval_rebase predicate = trigger subject = { scope_value = formation }
+                                                    roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                                } }
+                                                op = eq right = yes
+                                            } }
                                         } }
-                                        op = eq right = yes
+                                        predicate = { compare = {
+                                            left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = formation }
+                                                roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                            } }
+                                            op = eq right = yes
+                                        } }
                                     } }
                                 } }
                                 predicate = { and = {
@@ -322,14 +334,42 @@ source_layout = {
                                         scope = { root = named context = formation name = location steps = { relation = { type = dillen.force.location direction = outgoing } } }
                                         predicate = { compare = { left = { scope_value = location } op = eq right = { scope_value = destination } } }
                                     } } } }
-                                    predicate = { compare = {
-                                        left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = formation }
-                                            roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
-                                        } }
-                                        op = eq right = yes
-                                    } }
                                 } }
-                                sequence = { invoke_context = { namespace = dillen.force.missions identity = naval_move target = formation roles = { actor = { scope_value = actor } destination = { scope_value = destination } } } }
+                                sequence = { effect_block = {
+                                    scope = { root = collection name = rebase_site collection = { list = { item = { context_condition = {
+                                        namespace = dillen.force.movement identity = naval_rebase_site predicate = trigger subject = { scope_value = destination }
+                                        roles = { actor = { scope_value = actor } }
+                                    } } } } }
+                                    sequence = {
+                                        effect_block = {
+                                            scope = { root = named context = formation }
+                                            trigger = { compare = { left = { object_get = { object = { scope_value = rebase_site } key = value value_kind = boolean } } op = eq right = no } }
+                                            sequence = { invoke_context = { namespace = dillen.force.missions identity = naval_move target = formation if_eligible = yes
+                                                roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                            } }
+                                        }
+                                        effect_block = {
+                                            scope = { root = named context = formation }
+                                            trigger = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = rebase_site } key = value value_kind = boolean } } op = eq right = yes } }
+                                                predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = incoming } } } maximum = 0 } }
+                                            } }
+                                            sequence = { invoke_context = { namespace = dillen.force.missions identity = naval_rebase target = formation if_eligible = yes
+                                                roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                            } }
+                                        }
+                                        effect_block = {
+                                            scope = { root = named context = formation }
+                                            trigger = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = rebase_site } key = value value_kind = boolean } } op = eq right = yes } }
+                                                predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } }
+                                            } }
+                                            sequence = { invoke_context = { namespace = dillen.force.sea_air_lifecycle identity = naval_transport target = formation if_eligible = yes
+                                                roles = { actor = { scope_value = actor } destination = { scope_value = destination } }
+                                            } }
+                                        }
+                                    }
+                                } }
                             }
                             effect_block = {
                                 scope = { root = named context = formation }

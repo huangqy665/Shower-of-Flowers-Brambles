@@ -1,0 +1,5 @@
+command = {
+    id = hour
+    trigger = { may_direct = yes }
+    effect = { direct_agents = yes }
+}

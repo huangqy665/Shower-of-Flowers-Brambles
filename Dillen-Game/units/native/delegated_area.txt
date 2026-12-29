@@ -1,0 +1,5 @@
+delegated = {
+    id = area
+    trigger = { may_build_delegated_area = yes }
+    effect = { build_delegated_area = yes }
+}

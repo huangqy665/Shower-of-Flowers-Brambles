@@ -87,19 +87,6 @@ effect_block = {
 effect_block = {
  scope = { root = role role = carrier name = carrier }
  sequence = {
-effect_block = {
- scope = { root = named context = unit name = unload_port steps = { relation = { type = dillen.force.location direction = outgoing } } }
- minimum_matches = 1 maximum_matches = 1
- sequence = {
- set_component_field = { target = unit component = dillen.force.transport field = arrival_port value = { scope_value = unload_port } }
-effect_block = {
- scope = { root = named context = unit name = former steps = { relation = { type = dillen.force.arrival_carrier direction = outgoing } } }
- effects = { remove_relation = { relation = dillen.force.arrival_carrier source = unit target = former } }
-}
-add_relation = { relation = dillen.force.arrival_carrier source = unit target = carrier }
-set_component_field = { target = unit component = dillen.force.transport field = arrival_pending value = yes }
- }
-}
 remove_relation = { relation = dillen.force.carried_by source = unit target = carrier }
 effect_block = {
  scope = { root = graph name = member graph = { start = { scope_value = unit } from = ancestor node_limit = 16384 include_start = yes neighbors = { root = current name = direct_cargo_part steps = { relation = { type = dillen.force.parent direction = incoming } } where = { and = { predicate = { compare = { left = { scope_value = ancestor } op = eq right = { scope_value = unit } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = direct_cargo_part } } op = eq right = regiment } } } } } } }

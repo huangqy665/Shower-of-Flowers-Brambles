@@ -1,0 +1,14 @@
+static_definition_schema = {
+    name = dillen.assembly.plan.tool version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = icon kind = string required = yes }
+        field = { name = options kind = list required = yes minimum_size = 1 element = { kind = object fields = {
+            field = { name = name kind = string required = yes }
+            field = { name = type kind = string }
+            field = { name = red kind = decimal }
+            field = { name = green kind = decimal }
+            field = { name = blue kind = decimal }
+        } } }
+    }
+}

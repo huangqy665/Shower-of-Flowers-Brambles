@@ -1,0 +1,389 @@
+source_layout = {
+  binding = {
+    name = game.ai.stances pattern = native/ai_plan_stance.txt
+    content_type = game.commands mode = document text_encoding = UTF-8
+    interaction = {
+      namespace = dillen.ai.stances item_path = command identity = field:id subject_type = dillen.country
+      context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+      predicate = trigger commit_predicate = trigger effect = effect
+      unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+    }
+    operator = {
+      name = update_plan_stances role = effect argument_type = boolean
+      body = {
+        scope = { root = current name = country required_entity_type = dillen.country }
+        trigger = { and = {
+          predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+          predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+          predicate = { compare = { left = "$argument" op = eq right = yes } }
+        } }
+        sequence = {
+          effect_block = {
+            scope = { root = role role = world name = world required_entity_type = dillen.world.state }
+            trigger = { and = {
+              predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+              predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = world } } op = eq right = yes } }
+              predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = country } } }
+            } }
+            sequence = {
+              effect_block = {
+                scope = { root = collection name = review collection = { list = { item = { script_call = {
+                  entry = ai_plan_stance_review returns = object argument = { object = {
+                    field = { name = hour value = { calendar = {
+                      part = unit units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } }
+                      units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } }
+                      month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } }
+                      initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } }
+                      origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } }
+                      origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } }
+                    } } }
+                    field = { name = offset value = { field = { source = component component = dillen.country.ai name = offset context = country } } }
+                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = attackers value = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } } }
+                    field = { name = defenders value = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } } }
+                    field = { name = undeclared value = { field = { source = component component = dillen.world.province_effects name = undeclared_regions context = world } } }
+                    field = { name = heads value = { aggregate = {
+                      scope = { root = named context = country name = head steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                        filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = head } } op = eq right = theatre } }
+                        where = { and = {
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = status value_kind = string default = unavailable } } op = eq right = ready } }
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = active value_kind = boolean default = no } } op = eq right = yes } }
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = delegated_since value_kind = integer default = -1 } } op = lt right = 0 } }
+                          predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = expeditionary_owner } } op = eq right = no } }
+                          predicate = { count = { scope = { root = named context = head steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        } }
+                      }
+                      reduce = collect missing = fault value = { object = {
+                        field = { name = id value = { reference_key = { scope_value = head } } }
+                        field = { name = order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = order value_kind = integer } } }
+                        field = { name = locations value = { aggregate = { scope = { root = named context = head steps = { relation = { type = dillen.force.location direction = outgoing } } } reduce = count missing = fault } } }
+                        field = { name = settled value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = ai_stances_settled value_kind = boolean default = no } } }
+                        field = { name = stance value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = stance value_kind = integer default = 2 } } }
+                        field = { name = air value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = air_stance value_kind = integer default = 1 } } }
+                        field = { name = naval value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = naval_stance value_kind = integer default = 1 } } }
+                        field = { name = ours value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = our_power value_kind = integer default = -1 } } }
+                        field = { name = theirs value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = their_power value_kind = integer default = -1 } } }
+                        field = { name = known value = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = frontier_at_war } } }
+                        field = { name = frontier value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = frontier_at_war value_kind = boolean default = no } } }
+                        field = { name = coverage value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = coverage value_kind = integer default = -1 } } }
+                        field = { name = hot value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = hot value_kind = boolean default = no } } }
+                        field = { name = area value = { aggregate = {
+                          scope = { root = collection name = site collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = area value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = area value_kind = list default = { list = {} } } } } } }
+                          reduce = count missing = fault
+                        } } }
+                        field = { name = enemies value = { aggregate = {
+                          scope = { root = collection name = front collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = fronts value_kind = list default = { list = {} } } }
+                            where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = front } key = value value_kind = object } } key = hot value_kind = boolean default = no } } op = eq right = yes } }
+                          }
+                          reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag
+                            target = { object_get = { object = { object_get = { object = { scope_value = front } key = value value_kind = object } } key = enemy value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                          } }
+                        } } }
+                      } }
+                    } } }
+                  } }
+                } } } } }
+                trigger = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = review } key = value value_kind = object } } key = plans value_kind = list } } } } }
+                sequence = {
+                  effect_block = {
+                    scope = { root = collection name = orders collection = { list = { item = { script_call = {
+                      entry = ai_plan_stance_update returns = object argument = { object = {
+                        field = { name = review value = { object_get = { object = { scope_value = review } key = value value_kind = object } } }
+                        field = { name = strength value = { aggregate = {
+                          scope = { root = collection name = survey collection = { object_get = { object = { object_get = { object = { scope_value = review } key = value value_kind = object } } key = survey value_kind = list } } }
+                          reduce = collect missing = fault value = { aggregate = {
+                            scope = { root = collection name = sides collection = { list = { item = { object = {
+                              field = { name = other value = { aggregate = {
+                                scope = { root = static_definition_type definition_type = dillen.unit.definition name = design
+                                  where = { compare = { left = { field = { source = static_definition name = type context = design } } op = ne right = land } }
+                                }
+                                reduce = index missing = fault value = { object = {
+                                  field = { name = key value = { field = { source = static_definition name = source_key context = design } } }
+                                  field = { name = value value = { aggregate = {
+                                    scope = { root = collection name = defaults collection = { list = { item = { definition_fields = { target = { scope_value = design } numeric = decimal } } } } }
+                                    reduce = require_one missing = fault value = { object = {
+                                      field = { name = branch value = { field = { source = static_definition name = type context = design } } }
+                                      field = { name = air_attack value = { object_get = { object = { object_get = { object = { scope_value = defaults } key = value value_kind = object } } key = air_attack value_kind = decimal default = 0.0 } } }
+                                      field = { name = air_defence value = { object_get = { object = { object_get = { object = { scope_value = defaults } key = value value_kind = object } } key = air_defence value_kind = decimal default = 0.0 } } }
+                                      field = { name = sea_attack value = { object_get = { object = { object_get = { object = { scope_value = defaults } key = value value_kind = object } } key = sea_attack value_kind = decimal default = 0.0 } } }
+                                      field = { name = sea_defence value = { object_get = { object = { object_get = { object = { scope_value = defaults } key = value value_kind = object } } key = sea_defence value_kind = decimal default = 0.0 } } }
+                                      field = { name = hull value = { object_get = { object = { object_get = { object = { scope_value = defaults } key = value value_kind = object } } key = hull value_kind = decimal default = 0.0 } } }
+                                    } }
+                                  } } }
+                                } }
+                              } } }
+                              field = { name = alignment value = { script_call = {
+                                entry = ai_plan_stance_sides returns = object argument = { object = {
+                                  field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                                  field = { name = wars value = { object_get = { object = { object_get = { object = { scope_value = survey } key = value value_kind = object } } key = wars value_kind = object } } }
+                                  field = { name = enemies value = { object_get = { object = { object_get = { object = { scope_value = survey } key = value value_kind = object } } key = enemies value_kind = object } } }
+                                  field = { name = friends value = { list = {
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.diplomacy.overlord direction = both } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } relation = { type = dillen.diplomacy.overlord direction = incoming } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.diplomacy.alliance direction = both } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.diplomacy.military_access direction = incoming } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                  } } }
+                                  field = { name = together value = { list = {
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                    item = { aggregate = { scope = { root = named context = country name = contact steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = contact } } } }
+                                  } } }
+                                  field = { name = borders value = { aggregate = {
+                                    scope = { root = entity_type type = dillen.country name = enemy
+                                      where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = survey } key = value value_kind = object } } key = enemies value_kind = object } } key = { field = { source = component component = dillen.country.identity name = source_tag context = enemy } } } } op = eq right = yes } }
+                                    }
+                                    reduce = collect missing = fault value = { object = {
+                                      field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = enemy } } }
+                                      field = { name = adjacent value = { aggregate = {
+                                        scope = { root = named context = enemy name = border steps = {
+                                          relation = { type = dillen.country.controls_region direction = outgoing }
+                                          relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                                        } where = { and = {
+                                          predicate = { exists = { scope = { root = named context = border name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                            predicate = { compare = { left = { scope_value = owner } op = ne right = { scope_value = enemy } } } } }
+                                          predicate = { not = { predicate = { exists = { scope = { root = named context = border name = same steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                            predicate = { compare = { left = { scope_value = same } op = eq right = { scope_value = enemy } } } } } } }
+                                        } } }
+                                        reduce = collect missing = fault value = { aggregate = {
+                                          scope = { root = named context = border name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                          reduce = collect missing = fault value = { object = {
+                                            field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } }
+                                            field = { name = position value = { field = { source = component component = dillen.country.identity name = registry_position context = holder } } }
+                                          } }
+                                        } }
+                                      } } }
+                                    } }
+                                  } } }
+                                } }
+                              } } }
+                            } } } } }
+                            reduce = require_one missing = fault value = { object = {
+                              field = { name = sides value = { object_get = { object = { object_get = { object = { scope_value = sides } key = value value_kind = object } } key = alignment value_kind = object } } }
+                              field = { name = values value = { aggregate = {
+                                scope = { root = entity_type type = dillen.country name = peer
+                                  where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = sides } key = value value_kind = object } } key = alignment value_kind = object } } key = roster value_kind = object } } key = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } } } op = eq right = yes } }
+                                }
+                                reduce = index missing = fault value = { object = {
+                                  field = { name = key value = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } }
+                                  field = { name = value value = { aggregate = {
+                                    scope = { root = collection name = inventory collection = { list = { item = { object = {
+                                      field = { name = parts value = { aggregate = {
+                                        scope = { root = named context = peer name = part steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                                          where = { and = {
+                                            predicate = { or = {
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } }
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } }
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } }
+                                            } }
+                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = expeditionary_owner value_kind = string default = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } } }
+                                          } }
+                                        }
+                                        reduce = collect missing = fault value = { object = {
+                                          field = { name = designs value = { aggregate = {
+                                            scope = { root = named context = part where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type } } op = eq right = yes } } }
+                                            reduce = collect missing = skip value = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } }
+                                          } } }
+                                          field = { name = model value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = historical_model value_kind = integer default = -1 } } }
+                                          field = { name = known value = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = technology_components } } }
+                                          field = { name = levels value = { aggregate = {
+                                            scope = { root = collection name = held collection = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = technology_components value_kind = object default = { object = {} } } }
+                                              where = { compare = { left = { object_get = { object = { scope_value = held } key = value value_kind = integer } } op = ne right = 0 } } }
+                                            reduce = index missing = fault value = { scope_value = held }
+                                          } } }
+                                        } }
+                                      } } }
+                                      field = { name = lent value = { aggregate = {
+                                        scope = { root = named context = peer name = loan steps = { relation = { type = dillen.diplomacy.expedition_lender direction = incoming } }
+                                          where = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = loan } } op = eq right = accepted } }
+                                        }
+                                        reduce = collect missing = fault value = { aggregate = {
+                                          scope = { root = graph name = part required_entity_type = dillen.force.node graph = {
+                                            start = { aggregate = { scope = { root = named context = loan name = formation steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } } reduce = require_one missing = fault value = { scope_value = formation } } }
+                                            from = parent_step node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } }
+                                          } where = { and = {
+                                            predicate = { or = {
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } }
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } }
+                                              predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } }
+                                            } }
+                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = expeditionary_owner value_kind = string default = none } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } } }
+                                          } } }
+                                          reduce = collect missing = fault value = { object = {
+                                            field = { name = designs value = { aggregate = {
+                                              scope = { root = named context = part where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type } } op = eq right = yes } } }
+                                              reduce = collect missing = skip value = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } }
+                                            } } }
+                                            field = { name = model value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = historical_model value_kind = integer default = -1 } } }
+                                            field = { name = known value = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = technology_components } } }
+                                            field = { name = levels value = { aggregate = {
+                                              scope = { root = collection name = held collection = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = technology_components value_kind = object default = { object = {} } } }
+                                                where = { compare = { left = { object_get = { object = { scope_value = held } key = value value_kind = integer } } op = ne right = 0 } } }
+                                              reduce = index missing = fault value = { scope_value = held }
+                                            } } }
+                                          } }
+                                        } }
+                                      } } }
+                                      field = { name = waiting value = { aggregate = {
+                                        scope = { root = collection name = waiting collection = { field = { source = component component = dillen.country.projects name = completed context = peer } }
+                                          where = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = waiting } key = value value_kind = object } } key = kind value_kind = string default = none } } op = eq right = military } }
+                                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = waiting } key = value value_kind = object } } key = state value_kind = string default = none } } op = eq right = ready_military } }
+                                          } }
+                                        }
+                                        reduce = collect missing = fault value = { aggregate = {
+                                          scope = { root = collection name = piece collection = { object_get = { object = { object_get = { object = { scope_value = waiting } key = value value_kind = object } } key = parts value_kind = list } } }
+                                          reduce = collect missing = fault value = { object = {
+                                            field = { name = designs value = { list = { item = { object_get = { object = { object_get = { object = { scope_value = piece } key = value value_kind = object } } key = key value_kind = string } } } } }
+                                            field = { name = known value = yes }
+                                            field = { name = levels value = { object_get = { object = { object_get = { object = { scope_value = piece } key = value value_kind = object } } key = component_levels value_kind = object } } }
+                                          } }
+                                        } }
+                                      } } }
+                                    } } } } }
+                                    reduce = require_one missing = fault value = { aggregate = {
+                                      scope = { root = collection name = batch collection = { script_call = {
+                                        entry = ai_plan_stance_batches returns = list argument = { object = {
+                                          field = { name = parts value = { aggregate = { scope = { root = collection name = group collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = parts value_kind = list } } } reduce = count missing = fault } } }
+                                          field = { name = lent value = { aggregate = { scope = { root = collection name = group collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = lent value_kind = list } } } reduce = collect missing = fault value = { aggregate = { scope = { root = collection name = item collection = { object_get = { object = { scope_value = group } key = value value_kind = list } } } reduce = count missing = fault } } } } }
+                                          field = { name = waiting value = { aggregate = { scope = { root = collection name = group collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = waiting value_kind = list } } } reduce = collect missing = fault value = { aggregate = { scope = { root = collection name = item collection = { object_get = { object = { scope_value = group } key = value value_kind = list } } } reduce = count missing = fault } } } } }
+                                        } }
+                                      } } }
+                                      reduce = collect missing = fault value = { script_call = {
+                                        entry = ai_plan_stance_value returns = integer argument = { object = {
+                                          field = { name = types value = { object_get = { object = { field = { source = component component = dillen.ai.session name = plan_equipment context = world } } key = types value_kind = object } } }
+                                          field = { name = technologies value = { object_get = { object = { field = { source = component component = dillen.ai.session name = plan_equipment context = world } } key = technologies value_kind = object } } }
+                                          field = { name = other value = { object_get = { object = { object_get = { object = { scope_value = sides } key = value value_kind = object } } key = other value_kind = object } } }
+                                          field = { name = parts value = { aggregate = {
+                                            scope = { root = collection name = row collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = parts value_kind = list } }
+                                              where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = gte right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = parts value_kind = object default = { object = {} } } } key = first value_kind = integer default = 0 } } } }
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = parts value_kind = object default = { object = {} } } } key = limit value_kind = integer default = 0 } } } }
+                                              } }
+                                            }
+                                            reduce = collect missing = fault value = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                                          } } }
+                                          field = { name = lent value = { aggregate = {
+                                            scope = { root = collection name = row collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = lent value_kind = list } }
+                                              where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = gte right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = lent value_kind = object default = { object = {} } } } key = first value_kind = integer default = 0 } } } }
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = lent value_kind = object default = { object = {} } } } key = limit value_kind = integer default = 0 } } } }
+                                              } }
+                                            }
+                                            reduce = collect missing = fault value = { object_get = { object = { scope_value = row } key = value value_kind = list } }
+                                          } } }
+                                          field = { name = waiting value = { aggregate = {
+                                            scope = { root = collection name = row collection = { object_get = { object = { object_get = { object = { scope_value = inventory } key = value value_kind = object } } key = waiting value_kind = list } }
+                                              where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = gte right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = waiting value_kind = object default = { object = {} } } } key = first value_kind = integer default = 0 } } } }
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = batch } key = value value_kind = object } } key = waiting value_kind = object default = { object = {} } } } key = limit value_kind = integer default = 0 } } } }
+                                              } }
+                                            }
+                                            reduce = collect missing = fault value = { object_get = { object = { scope_value = row } key = value value_kind = list } }
+                                          } } }
+                                        } }
+                                      } }
+                                    } }
+                                  } } }
+                                } }
+                              } } }
+                            } }
+                          } }
+                        } } }
+                      } }
+                    } } } } }
+                    trigger = { exists = { scope = { root = collection collection = { object_get = { object = { scope_value = orders } key = value value_kind = object } } } } }
+                    sequence = {
+                      effect_block = {
+                        scope = { root = named context = country name = head steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                          filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = head } } op = eq right = theatre } }
+                          where = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = orders } key = value value_kind = object } } key = { reference_key = { scope_value = head } } } } op = eq right = yes } }
+                        }
+                        trigger = { and = {
+                          predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                          predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+                          predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+                          predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = world } } op = eq right = yes } }
+                          predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = country } } }
+                          predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = head } } op = eq right = theatre } }
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = status value_kind = string default = unavailable } } op = eq right = ready } }
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = active value_kind = boolean default = no } } op = eq right = yes } }
+                          predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = delegated_since value_kind = integer default = -1 } } op = lt right = 0 } }
+                          predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = expeditionary_owner } } op = eq right = no } }
+                          predicate = { count = { scope = { root = named context = head steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                          predicate = { compare = { left = { aggregate = { scope = { root = named context = head steps = { relation = { type = dillen.force.location direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+                        } }
+                        sequence = {
+                          effect_block = {
+                            scope = { root = collection name = order collection = { list = { item = { object_get = { object = { object_get = { object = { scope_value = orders } key = value value_kind = object } } key = { reference_key = { scope_value = head } } value_kind = object } } } } }
+                            trigger = { and = {
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } op = gte right = 1 } }
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } op = lte right = 5 } }
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = air_stance value_kind = integer } } op = gte right = 2 } }
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = air_stance value_kind = integer } } op = lte right = 3 } }
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = naval_stance value_kind = integer } } op = gte right = 2 } }
+                              predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = naval_stance value_kind = integer } } op = lte right = 3 } }
+                            } }
+                            sequence = {
+                              effect_block = {
+                                scope = { root = named context = head }
+                                trigger = { or = {
+                                  predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } op = ne right = 5 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } op = ne right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = stance value_kind = integer default = 2 } } } } } }
+                                  predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = air_stance value_kind = integer } } op = ne right = 3 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = air_stance value_kind = integer } } op = ne right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = air_stance value_kind = integer default = 1 } } } } } }
+                                  predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = naval_stance value_kind = integer } } op = ne right = 3 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = naval_stance value_kind = integer } } op = ne right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = naval_stance value_kind = integer default = 1 } } } } } }
+                                } }
+                                sequence = {
+                                  invoke_context = { namespace = dillen.assembly.theatre identity = set_plan target = country
+                                    inputs = { request = { object = {
+                                      field = { name = headquarters value = { scope_value = head } }
+                                      field = { name = stance value = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } }
+                                      field = { name = air_stance value = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = air_stance value_kind = integer } } }
+                                      field = { name = naval_stance value = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = naval_stance value_kind = integer } } }
+                                    } } }
+                                  }
+                                  effect_block = {
+                                    scope = { root = named context = head }
+                                    trigger = { and = {
+                                      predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = stance value_kind = integer } } op = ne right = 5 } }
+                                      predicate = { or = {
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = ready value_kind = boolean default = no } } op = eq right = yes } }
+                                        predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = held value_kind = object default = { object = {} } } } } } }
+                                      } }
+                                    } }
+                                    sequence = {
+                                      set_component_field = { target = head component = dillen.force.node field = values value = { object_set = {
+                                        object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value = { object_set = {
+                                          object = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = agent_commitment value_kind = object default = { object = {} } } } key = held value = { object = {} } } }
+                                          key = ready value = no
+                                        } }
+                                      } } }
+                                    }
+                                  }
+                                }
+                              }
+                              effect_block = {
+                                scope = { root = named context = head }
+                                trigger = { and = {
+                                  predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = settle value_kind = boolean default = no } } op = eq right = yes } }
+                                  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = ai_stances_settled value_kind = boolean default = no } } op = eq right = no } }
+                                } }
+                                sequence = {
+                                  set_component_field = { target = head component = dillen.force.node field = values value = { object_set = {
+                                    object = { field = { source = component component = dillen.force.node name = values context = head } } key = ai_stances_settled value = yes
+                                  } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

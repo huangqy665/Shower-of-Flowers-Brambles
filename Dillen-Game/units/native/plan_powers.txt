@@ -1,0 +1,2 @@
+country_command = { id = survey invoke = explicit effect = { read_plan_frontier = yes } }
+country_command = { id = assess invoke = explicit effect = { assess_plan_strength = yes } }

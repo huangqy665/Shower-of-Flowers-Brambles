@@ -12,7 +12,10 @@ mission = { id = air_superiority trigger = { can_air_order = air_superiority } e
 mission = { id = air_intercept trigger = { can_air_order = air_intercept } effect = { clear_air_plan = yes assign_intercept = yes } }
 mission = { id = air_rebase trigger = { can_air_order = air_rebase } effect = { clear_air_plan = yes air_order = air_rebase } }
 air_task = { id = air_order trigger = { can_schedule_air = yes } effect = { schedule_air = yes } }
-air_task = { id = naval_order trigger = { can_schedule_fleet = yes } effect = { schedule_fleet = yes } }
+air_task = { id = naval_order trigger = { can_schedule_fleet = naval_move } effect = { schedule_fleet = naval_move } }
+air_task = { id = ai_invasion_order trigger = { can_schedule_fleet = ai_invasion_approach } effect = { schedule_fleet = ai_invasion_approach } }
+invasion_query = { id = ai_invasion_clearance trigger = { pending_invasion = yes } }
+mission = { id = ai_invasion_approach trigger = { can_naval_order = ai_invasion_approach } effect = { naval_order = ai_invasion_approach } }
 observation = { id = air_known trigger = { has_established_land_intelligence = 2 } }
 mission = { id = naval_return trigger = { can_naval_order = naval_move destination_is_base = yes } effect = { naval_order = naval_move } }
 mission = { id = air_return trigger = { can_air_order = air_move destination_is_base = yes } effect = { air_order = air_move } }

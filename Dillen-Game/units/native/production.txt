@@ -6,3 +6,4 @@ country_event = {
  id = escort_batch is_triggered_only = yes
  option = { option_id = apply name = BUILD_ESCORT queue_escort = 1 }
 }
+initializer = { id = opening_constructions invoke = explicit effect = { read_assembled_constructions = yes } }

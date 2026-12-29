@@ -31,6 +31,12 @@ source_layout = {
  predicate = trigger commit_predicate = trigger effect = effect logical_all = AND logical_any = OR logical_not = NOT
  }
  interaction = {
+  namespace = dillen.force.missions item_path = invasion_query identity = field:id subject_type = dillen.force.node
+  context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+  context_role = { name = destination entity_type = dillen.map.region cardinality = exactly_one missing = fault }
+  predicate = trigger commit_predicate = trigger
+ }
+ interaction = {
   namespace = dillen.force.missions item_path = air_task identity = field:id subject_type = dillen.force.node
   context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
   context_role = { name = destination entity_type = dillen.map.region cardinality = exactly_one missing = fault }
@@ -63,6 +69,62 @@ source_layout = {
   } }
  }
 operator = {
+ name = pending_invasion role = predicate argument_type = boolean
+ predicate_body = { exists = { scope = { root = current name = unit }
+  predicate = { exists = { scope = { root = role role = actor name = actor }
+   predicate = { exists = { scope = { root = role role = destination name = shore }
+    predicate = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+     predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = actor } } op = eq right = yes } }
+     predicate = { exists = { scope = { root = entity_type type = dillen.world.state name = world }
+      predicate = { and = {
+       predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+       predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = world } } op = eq right = yes } }
+       predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = actor } } }
+      } }
+     } }
+     predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = shore } } op = eq right = 0 } }
+     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } }
+     predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+     predicate = { exists = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+      predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } }
+     } }
+     predicate = { not = { predicate = { exists = { scope = { root = named context = unit steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } } } } }
+     predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner } } op = eq right = no } }
+     predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.ai name = invasion context = actor } } key = active value_kind = boolean default = no } } op = eq right = yes } }
+     predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.ai name = invasion context = actor } } key = taken value_kind = object default = { object = {} } } } key = { reference_key = { scope_value = unit } } } } op = eq right = yes } }
+     predicate = { exists = { scope = { root = collection name = order collection = { field = { source = component component = dillen.country.ai name = invasion_orders context = actor } } }
+      predicate = { and = {
+       predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = action value_kind = string default = "" } } op = eq right = invasion } }
+       predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = unit value_kind = string default = "" } } op = eq right = { reference_key = { scope_value = unit } } } }
+       predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = target value_kind = integer default = 0 } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = shore } } } }
+      } }
+     } }
+     predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } }
+     predicate = { exists = { scope = { root = collection name = plan collection = { object_get = { object = { field = { source = component component = dillen.country.ai name = invasion context = actor } } key = plans value_kind = list default = { list = {} } } } }
+      predicate = { and = {
+       predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = plan } key = value value_kind = object } } key = objective value_kind = integer default = 0 } } op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = shore } } } }
+       predicate = { count = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = plan } key = value value_kind = object } } key = fleets value_kind = list default = { list = {} } } } } minimum = 1 maximum = 1 } }
+       predicate = { exists = { scope = { root = collection name = vessel collection = { object_get = { object = { object_get = { object = { scope_value = plan } key = value value_kind = object } } key = fleets value_kind = list default = { list = {} } } } }
+        predicate = { compare = { left = { object_get = { object = { scope_value = vessel } key = value value_kind = string } } op = eq right = { reference_key = { scope_value = unit } } } }
+       } }
+       predicate = { exists = { scope = { root = named context = unit name = dock steps = { relation = { type = dillen.force.location direction = outgoing } } }
+        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = dock } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = plan } key = value value_kind = object } } key = embark value_kind = integer default = 0 } } } }
+       } }
+       predicate = { all = { scope = { root = named context = unit name = cargo steps = { relation = { type = dillen.force.carried_by direction = incoming } } }
+        predicate = { exists = { scope = { root = collection name = passenger collection = { object_get = { object = { object_get = { object = { scope_value = plan } key = value value_kind = object } } key = land value_kind = list default = { list = {} } } } }
+         predicate = { compare = { left = { object_get = { object = { scope_value = passenger } key = value value_kind = string } } op = eq right = { reference_key = { scope_value = cargo } } } }
+        } }
+       } }
+      } }
+     } }
+    } }
+   } }
+  } }
+ } }
+}
+operator = {
  name = can_naval_order role = predicate argument_type = string
  predicate_body = { exists = { scope = { root = current name = unit }
   predicate = { exists = { scope = { root = role role = actor name = actor }
@@ -79,7 +141,17 @@ operator = {
         predicate = { and = {
          predicate = { or = {
           predicate = { and = {
-           predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+           predicate = { or = {
+            predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+            predicate = { and = {
+             predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+             predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination } } op = eq right = 1 } }
+             predicate = { exists = { scope = { root = named context = destination name = coast steps = { relation = { types = { dillen.map.borders dillen.map.connection dillen.map.port_sea } direction = both } }
+             }
+              predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = ai_invasion_clearance predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = coast } } } } op = eq right = yes } }
+             } }
+            } }
+           } }
            predicate = { or = {
             predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination } } op = eq right = 1 } }
             predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = naval_station predicate = trigger subject = { scope_value = destination } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
@@ -120,7 +192,10 @@ operator = {
              } }
               predicate = { and = {
                predicate = { compare = { left = { scope_value = range_point } op = eq right = { scope_value = destination } } }
-               predicate = { compare = { left = { graph_distance = range_point } op = lte right = { aggregate = { scope = { root = named context = unit name = leaf steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = leaf } } op = eq right = ship } } } reduce = min missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.transport name = actual context = leaf } } key = range value_kind = decimal } } } } } }
+               predicate = { or = {
+                predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+                predicate = { compare = { left = { graph_distance = range_point } op = lte right = { aggregate = { scope = { root = named context = unit name = leaf steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = leaf } } op = eq right = ship } } } reduce = min missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.transport name = actual context = leaf } } key = range value_kind = decimal } } } } } }
+               } }
               } }
              } }
             } }
@@ -165,7 +240,22 @@ operator = {
          predicate = { and = {
           predicate = { or = {
            predicate = { and = {
-            predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+            predicate = { or = {
+             predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+             predicate = { and = {
+              predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+              predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination } } op = eq right = 1 } }
+              predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = enabled context = unit } } op = eq right = yes } }
+              predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = invasion } }
+              predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = phase context = unit } } op = eq right = plotting } }
+              predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.sea_air_mission name = station context = unit } } key = sea value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { scope_value = destination } } }
+              predicate = { exists = { scope = { root = named context = destination name = coast steps = { relation = { types = { dillen.map.borders dillen.map.connection dillen.map.port_sea } direction = both } }
+               where = { compare = { left = { scope_value = coast } op = eq right = { field = { source = component component = dillen.force.sea_air_mission name = outbound context = unit } } } }
+              }
+               predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = ai_invasion_clearance predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = coast } } } } op = eq right = yes } }
+              } }
+             } }
+            } }
             predicate = { or = {
              predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination } } op = eq right = 1 } }
              predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = naval_station predicate = trigger subject = { scope_value = destination } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
@@ -206,7 +296,10 @@ operator = {
               } }
                predicate = { and = {
                 predicate = { compare = { left = { scope_value = range_point } op = eq right = { scope_value = destination } } }
-                predicate = { compare = { left = { graph_distance = range_point } op = lte right = { aggregate = { scope = { root = named context = unit name = leaf steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = leaf } } op = eq right = ship } } } reduce = min missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.transport name = actual context = leaf } } key = range value_kind = decimal } } } } } }
+                predicate = { or = {
+                 predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+                 predicate = { compare = { left = { graph_distance = range_point } op = lte right = { aggregate = { scope = { root = named context = unit name = leaf steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = leaf } } op = eq right = ship } } } reduce = min missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.transport name = actual context = leaf } } key = range value_kind = decimal } } } } } }
+                } }
                } }
               } }
              } }
@@ -254,6 +347,7 @@ operator = {
              } }
             } }
             sequence = {
+             apply_effect = { library = game.force.sea_air_lifecycle operator = release_shadow target = unit argument = yes }
              set_component_field = { target = unit component = dillen.force.sea_air_mission field = enabled value = no }
              set_component_field = { target = unit component = dillen.force.sea_air_mission field = mode value = none }
              set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = cancelled }
@@ -282,7 +376,7 @@ operator = {
              set_component_field = { target = unit component = dillen.force.transport field = range value = { aggregate = { scope = { root = named context = unit name = leaf steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = leaf } } op = eq right = ship } } } reduce = min missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.transport name = actual context = leaf } } key = range value_kind = decimal } } } } }
             }
            }
-           set_component_field = { target = unit component = dillen.force.transport field = mission value = "$argument" }
+           set_component_field = { target = unit component = dillen.force.transport field = mission value = { object_get = { object = { object = { field = { name = ai_invasion_approach value = naval_move } } } key = "$argument" value_kind = string default = "$argument" } } }
            set_component_field = { target = unit component = dillen.force.transport field = destination value = { scope_value = destination } }
            effect_block = {
             scope = { root = current name = initialize_base }
@@ -346,7 +440,32 @@ operator = {
       predicate = { or = {
        predicate = { and = {
         predicate = { compare = { left = "$argument" op = eq right = air_rebase } }
-        predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+        predicate = { or = {
+         predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+         predicate = { and = {
+          predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } }
+          predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = origin } } op = eq right = yes } }
+          predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = active context = unit } } op = eq right = no } }
+          predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = supplies context = unit } } op = eq right = 0.0 } }
+          predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = fuel context = unit } } op = eq right = 0.0 } }
+          predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = airlift_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+          predicate = { all = { scope = { root = named context = unit name = wing steps = { relation = { type = dillen.force.parent direction = incoming } } }
+           predicate = { and = {
+            predicate = { compare = { left = { field = { source = static_definition name = type target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = wing } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = eq right = air } }
+            predicate = { not = { predicate = { exists = { scope = { root = collection name = existing_leg collection = { field = { source = component component = dillen.force.movement name = route context = wing } } } predicate = { literal = yes } } } } }
+           } }
+          } }
+          predicate = { all = { scope = { root = graph name = superior graph = { start = { scope_value = unit } from = ancestor node_limit = 16384 include_start = no neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = outgoing } } } } }
+           predicate = { and = {
+            predicate = { not = { predicate = { count = { scope = { root = named context = superior steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } minimum = 1 } } } }
+            predicate = { not = { predicate = { count = { scope = { root = named context = superior steps = { relation = { type = dillen.battle.member direction = incoming } } } minimum = 1 } } } }
+            predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = superior } } op = ne right = moving } }
+            predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = withdrawing context = superior } } op = eq right = no } }
+            predicate = { not = { predicate = { exists = { scope = { root = collection name = existing_leg collection = { field = { source = component component = dillen.force.movement name = route context = superior } } } predicate = { literal = yes } } } } }
+           } }
+          } }
+         } }
+        } }
         predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_site predicate = trigger subject = { scope_value = destination } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
        } }
        predicate = { and = {
@@ -589,7 +708,32 @@ operator = {
        predicate = { or = {
         predicate = { and = {
          predicate = { compare = { left = "$argument" op = eq right = air_rebase } }
-         predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+         predicate = { or = {
+          predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+          predicate = { and = {
+           predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } }
+           predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = origin } } op = eq right = yes } }
+           predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = active context = unit } } op = eq right = no } }
+           predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = supplies context = unit } } op = eq right = 0.0 } }
+           predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = fuel context = unit } } op = eq right = 0.0 } }
+           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = airlift_ready predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
+           predicate = { all = { scope = { root = named context = unit name = wing steps = { relation = { type = dillen.force.parent direction = incoming } } }
+            predicate = { and = {
+             predicate = { compare = { left = { field = { source = static_definition name = type target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = wing } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = eq right = air } }
+             predicate = { not = { predicate = { exists = { scope = { root = collection name = existing_leg collection = { field = { source = component component = dillen.force.movement name = route context = wing } } } predicate = { literal = yes } } } } }
+            } }
+           } }
+           predicate = { all = { scope = { root = graph name = superior graph = { start = { scope_value = unit } from = ancestor node_limit = 16384 include_start = no neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = outgoing } } } } }
+            predicate = { and = {
+             predicate = { not = { predicate = { count = { scope = { root = named context = superior steps = { relation = { type = dillen.force.carried_by direction = outgoing } } } minimum = 1 } } } }
+             predicate = { not = { predicate = { count = { scope = { root = named context = superior steps = { relation = { type = dillen.battle.member direction = incoming } } } minimum = 1 } } } }
+             predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = superior } } op = ne right = moving } }
+             predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = withdrawing context = superior } } op = eq right = no } }
+             predicate = { not = { predicate = { exists = { scope = { root = collection name = existing_leg collection = { field = { source = component component = dillen.force.movement name = route context = superior } } } predicate = { literal = yes } } } } }
+            } }
+           } }
+          } }
+         } }
          predicate = { compare = { left = { context_condition = { namespace = dillen.force.movement identity = air_rebase_site predicate = trigger subject = { scope_value = destination } roles = { actor = { scope_value = actor } } } } op = eq right = yes } }
         } }
        predicate = { and = {
@@ -844,6 +988,18 @@ operator = {
               predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = air_superiority } }
               predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = air_intercept } }
               predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = carrier_protection } }
+              predicate = { and = {
+               predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = return } }
+               predicate = { or = {
+                predicate = { compare = { left = "$argument" op = eq right = air_rebase } }
+                predicate = { and = {
+                 predicate = { compare = { left = "$argument" op = eq right = air_move } }
+                 predicate = { not = { predicate = { exists = { scope = { root = named context = unit name = home steps = { relation = { type = dillen.force.base direction = outgoing } } }
+                  predicate = { compare = { left = { scope_value = home } op = eq right = { scope_value = destination } } }
+                 } } } }
+                } }
+               } }
+              } }
               predicate = { and = {
                predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = phase context = unit } } op = eq right = sortie } }
                predicate = { or = {
@@ -1133,6 +1289,7 @@ operator = {
       predicate = { or = {
        predicate = { not = { predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.carried_by direction = incoming } } } minimum = 1 } } } }
        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = paradrop } }
+       predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = rebase } }
       } }
       predicate = { compare = { left = { object_contains = { object = { input = request } key = start } } op = eq right = yes } }
       predicate = { compare = { left = { object_contains = { object = { input = request } key = end } } op = eq right = yes } }
@@ -3161,14 +3318,35 @@ operator = {
                     } }
                    } }
                     sequence = {
-                     apply_effect = { library = game.force.sea_air_lifecycle operator = begin_return target = unit argument = yes }
+                     effect_block = {
+                      scope = { root = named context = unit }
+                      trigger = { and = {
+                       predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = unit } } op = eq right = moving } }
+                       predicate = { compare = { left = { field = { source = component component = dillen.force.transport name = mission context = unit } } op = eq right = air_move } }
+                       predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = actor context = unit } } op = eq right = { scope_value = actor } } }
+                       predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = issuer context = unit } } op = eq right = { scope_value = actor } } }
+                       predicate = { compare = { left = { field = { source = component component = dillen.force.transport name = destination context = unit } } op = eq right = { field = { source = component component = dillen.force.sea_air_mission name = outbound context = unit } } } }
+                      } }
+                      sequence = {
+                       set_component_field = { target = unit component = dillen.force.sea_air_mission field = mode value = return }
+                       set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = sortie }
+                       set_component_field = { target = unit component = dillen.force.sea_air_mission field = reason value = return_after_leg }
+                      }
+                     }
+                     effect_block = {
+                      scope = { root = named context = unit }
+                      trigger = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = unit } } op = ne right = moving } }
+                      sequence = {
+                       apply_effect = { library = game.force.sea_air_lifecycle operator = begin_return target = unit argument = yes }
+                      }
+                     }
                     }
                    }
                    effect_block = {
                     scope = { root = named context = unit }
                     trigger = { and = {
-                    predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = active context = unit } } op = eq right = yes } }
-                    predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = phase context = unit } } op = eq right = waiting_supply } }
+                     predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = active context = unit } } op = eq right = yes } }
+                     predicate = { compare = { left = { field = { source = component component = dillen.force.air_supply name = phase context = unit } } op = eq right = waiting_supply } }
                    } }
                     sequence = {
                      set_component_field = { target = unit component = dillen.force.air_supply field = active value = no }
@@ -3233,7 +3411,7 @@ operator = { name = flight_pending role = predicate argument_type = boolean
  } }
 } }
 }
-operator = { name = can_schedule_fleet role = predicate argument_type = boolean
+operator = { name = can_schedule_fleet role = predicate argument_type = string
  predicate_body = { exists = { scope = { root = current name = unit }
  predicate = { exists = { scope = { root = role role = actor name = actor }
   predicate = { exists = { scope = { root = role role = destination name = destination }
@@ -3241,6 +3419,14 @@ operator = { name = can_schedule_fleet role = predicate argument_type = boolean
      predicate = { compare = { left = { object_contains = { object = { input = request } key = kind } } op = eq right = yes } }
      predicate = { compare = { left = { object_contains = { object = { input = request } key = province } } op = eq right = yes } }
      predicate = { compare = { left = { object_contains = { object = { input = request } key = stance } } op = eq right = yes } }
+    predicate = { or = {
+     predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+     predicate = { and = {
+      predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+      predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string default = "" } } op = eq right = invasion } }
+      predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = ai_invasion_clearance predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = destination } } } } op = eq right = yes } }
+     } }
+    } }
     predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } }
     predicate = { not = { predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.battle.member direction = incoming } } } minimum = 1 } } } }
     predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = unit } } op = ne right = moving } }
@@ -3357,7 +3543,7 @@ operator = { name = can_schedule_fleet role = predicate argument_type = boolean
       predicate = { exists = { scope = { root = named context = destination name = approach steps = { relation = { types = { dillen.map.borders dillen.map.connection dillen.map.port_sea } direction = both } } }
        predicate = { and = {
         predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = approach } } op = eq right = 1 } }
-        predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
+        predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = "$argument" predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
        } }
       } }
      } }
@@ -3430,11 +3616,23 @@ operator = { name = reserve_station role = effect argument_type = boolean body =
   }
  }
 } }
-operator = { name = schedule_fleet role = effect argument_type = boolean body = {
+operator = { name = schedule_fleet role = effect argument_type = string body = {
  scope = { root = current name = unit required_entity_type = dillen.force.node }
  minimum_matches = 1 maximum_matches = 1 require_trigger = yes
- trigger = { compare = { left = "$argument" op = eq right = yes } }
+ trigger = { exists = { scope = { root = role role = actor name = actor }
+  predicate = { exists = { scope = { root = role role = destination name = destination }
+   predicate = { or = {
+    predicate = { compare = { left = "$argument" op = eq right = naval_move } }
+    predicate = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = ai_invasion_approach } }
+     predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string default = "" } } op = eq right = invasion } }
+     predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = ai_invasion_clearance predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = destination } } } } op = eq right = yes } }
+    } }
+   } }
+  } }
+ } }
  sequence = {
+  apply_effect = { library = game.force.sea_air_lifecycle operator = release_shadow target = unit argument = yes }
   effect_block = {
    scope = { root = named context = unit }
    trigger = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = eq right = naval_reserve } }
@@ -3469,7 +3667,7 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
           predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = phase context = unit } } op = eq right = selecting_sea } }
           predicate = { and = {
            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = approach } } op = eq right = 1 } }
-           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
+           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = "$argument" predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
           } }
          } }
          sequence = {
@@ -3485,7 +3683,7 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
             predicate = { compare = { left = { scope_value = site } op = eq right = { scope_value = approach } } }
            } } } }
            sequence = {
-            invoke_context = { namespace = dillen.force.missions identity = naval_move target = unit roles = { actor = { scope_value = actor } destination = { scope_value = approach } } }
+            invoke_context = { namespace = dillen.force.missions identity = "$argument" target = unit roles = { actor = { scope_value = actor } destination = { scope_value = approach } } }
            }
           }
           set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = landing }
@@ -3498,7 +3696,7 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
           predicate = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = phase context = unit } } op = eq right = selecting_sea } }
           predicate = { and = {
            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = approach } } op = eq right = 1 } }
-           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = naval_move predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
+           predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = "$argument" predicate = trigger subject = { scope_value = unit } roles = { actor = { scope_value = actor } destination = { scope_value = approach } } } } op = eq right = yes } }
           } }
          } }
          sequence = {
@@ -3514,7 +3712,7 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
             predicate = { compare = { left = { scope_value = site } op = eq right = { scope_value = approach } } }
            } } } }
            sequence = {
-            invoke_context = { namespace = dillen.force.missions identity = naval_move target = unit roles = { actor = { scope_value = actor } destination = { scope_value = approach } } }
+            invoke_context = { namespace = dillen.force.missions identity = "$argument" target = unit roles = { actor = { scope_value = actor } destination = { scope_value = approach } } }
            }
           }
           set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = landing }
@@ -3546,6 +3744,7 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
        scope = { root = named context = unit }
        trigger = { and = {
         predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = ne right = naval_intercept } }
+        predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = ne right = naval_patrol } }
         predicate = { compare = { left = { object_get = { object = { input = request } key = kind value_kind = string } } op = ne right = invasion } }
         predicate = { not = { predicate = { exists = { scope = { root = named context = unit name = site steps = { relation = { type = dillen.force.location direction = outgoing } } }
          predicate = { compare = { left = { scope_value = site } op = eq right = { scope_value = destination } } }
@@ -3555,6 +3754,13 @@ operator = { name = schedule_fleet role = effect argument_type = boolean body = 
         set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = plotting }
         invoke_context = { namespace = dillen.force.missions identity = naval_move target = unit roles = { actor = { scope_value = actor } destination = { scope_value = destination } } }
         set_component_field = { target = unit component = dillen.force.sea_air_mission field = phase value = cruise }
+       }
+      }
+      effect_block = {
+       scope = { root = named context = unit }
+       trigger = { compare = { left = { field = { source = component component = dillen.force.sea_air_mission name = mode context = unit } } op = eq right = naval_patrol } }
+       sequence = {
+        apply_effect = { library = game.force.sea_air_lifecycle operator = patrol_hour target = unit argument = yes }
        }
       }
       effect_block = {

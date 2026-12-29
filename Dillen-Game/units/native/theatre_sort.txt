@@ -1,0 +1,2 @@
+country_command = { id = assign trigger = { can_sort_theatres = yes } effect = { sort_theatres = yes } }
+country_command = { id = reorganise invoke = explicit effect = { reorganise_theatres = yes } }

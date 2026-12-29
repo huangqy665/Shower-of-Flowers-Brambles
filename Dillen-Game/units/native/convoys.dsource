@@ -35,6 +35,19 @@ effect_block = {
  sequence = {
 set_component_field = { target = country component = dillen.country.convoys field = escort_work value = { object_set = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = ships value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = ships value_kind = integer  } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.convoys name = settlement context = country } } key = ships_lost value_kind = integer  } } } } } } }
 set_component_field = { target = country component = dillen.country.convoys field = escort_work value = { object_set = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = escorts value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = escorts value_kind = integer  } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.convoys name = settlement context = country } } key = escorts_lost value_kind = integer  } } } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { or = {
+  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = settlement context = country } } key = ships_lost value_kind = integer } } op = gt right = 0 } }
+  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = settlement context = country } } key = escorts_lost value_kind = integer } } op = gt right = 0 } }
+ } }
+ effects = {
+  set_component_field = { target = country component = dillen.country.convoys field = escort_work value = { object_set = {
+   object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } }
+   key = last_attack_units value = { object_get = { object = { field = { source = component component = dillen.country.convoys name = settlement context = country } } key = units value_kind = integer } }
+  } } }
+ }
+}
  }
 }
 set_component_field = { target = country component = dillen.country.convoys field = escort_routes value = { list_append = { list = { field = { source = component component = dillen.country.convoys name = escort_routes context = country } } value = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } } } }
@@ -94,24 +107,51 @@ set_component_field = { target = country component = dillen.country.convoys fiel
  }
 }
 effect_block = {
- scope = { root = named context = country }
- trigger = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = sub right = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer  } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } op = lte right = 2 } }
+ scope = { root = collection name = escort_instant collection = { list = { item = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } }
+ trigger = { and = {
+  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = last_attack_units value_kind = integer default = -1 } } op = gte right = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer } } } }
+  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = last_attack_units value_kind = integer default = -1 } } op = lte right = { object_get = { object = { scope_value = escort_instant } key = value value_kind = integer } } } }
+ } }
  sequence = {
-set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 5 } } }
- }
-}
-effect_block = {
- scope = { root = named context = country }
- trigger = { and = { predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = sub right = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer  } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } op = gt right = 2 } } predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = sub right = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer  } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } op = lt right = 7 } } } }
- sequence = {
-set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 3 } } }
- }
-}
-effect_block = {
- scope = { root = named context = country }
- trigger = { and = { predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = sub right = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer  } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } op = gte right = 7 } } predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = sub right = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = created_units value_kind = integer  } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } op = lt right = 15 } } } }
- sequence = {
-set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 1 } } }
+  effect_block = {
+   scope = { root = collection name = attack_age collection = { list = { item = { binary = {
+    left = { integer_quotient = { left = { object_get = { object = { scope_value = escort_instant } key = value value_kind = integer } } right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } }
+    op = sub
+    right = { integer_quotient = { left = { object_get = { object = { field = { source = component component = dillen.country.convoys name = escort_work context = country } } key = last_attack_units value_kind = integer } } right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } }
+   } } } } }
+   sequence = {
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = lt right = 3 } }
+       } }
+       sequence = {
+        set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 5 } } }
+       }
+      }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = gte right = 3 } }
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = lt right = 7 } }
+       } }
+       sequence = {
+        set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 3 } } }
+       }
+      }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = gte right = 7 } }
+        predicate = { compare = { left = { object_get = { object = { scope_value = attack_age } key = value value_kind = integer } } op = lt right = 15 } }
+       } }
+       sequence = {
+        set_component_field = { target = country component = dillen.country.convoys field = escort_requirement value = { binary = { left = { field = { source = component component = dillen.country.convoys name = escort_requirement context = country } } op = add right = 1 } } }
+       }
+      }
+   }
+  }
  }
 }
  }

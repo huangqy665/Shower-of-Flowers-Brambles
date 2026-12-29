@@ -241,11 +241,16 @@ effect_block = {
  scope = { root = named context = unit name = lost_part steps = { relation = { type = dillen.force.parent direction = incoming } } }
  sequence = {
 apply_effect = { library = game.combat.history operator = record_battle_elimination target = lost_part argument = yes }
+apply_effect = { library = dillen.force.officers operator = mark_officer_loss target = lost_part argument = yes }
 destroy_entity = { target = lost_part }
  }
 }
 set_component_field = { target = battle component = dillen.battle.resolution field = work value = { object_erase = { object = { field = { source = component component = dillen.battle.resolution name = work context = battle } } key = best } } }
 destroy_entity = { target = unit }
+effect_block = {
+ scope = { root = entity_type type = dillen.world.state name = officer_clock }
+ sequence = { apply_effect = { library = dillen.force.officers operator = flush_officer_losses target = officer_clock argument = yes } }
+}
  }
 }
  }

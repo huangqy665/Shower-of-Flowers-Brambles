@@ -1,6 +1,6 @@
 package_manifest = {
  name = dillen.unit.native version_major = 1 version_minor = 0 version_patch = 0 role = content
-content_digest = "894dd722d2c7228fda53a5698713d2aaeebd0c6f008f1ac12378b8fab6f99d55" load_priority = 109
+content_digest = "f6530a83a7f4229d84f417cda2e708919bfc86b6e6127f2aea218a5ee123c670" load_priority = 109
  dependencies = {
   dependency = { name = dillen.unit.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
   dependency = { name = dillen.country.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

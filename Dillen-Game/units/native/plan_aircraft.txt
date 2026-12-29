@@ -1,0 +1,2 @@
+command = { id = update invoke = explicit effect = { plan_aircraft = yes } }
+command = { id = distribute invoke = explicit effect = { distribute_aircraft = yes } }

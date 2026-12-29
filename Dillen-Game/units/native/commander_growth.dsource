@@ -67,7 +67,19 @@ root = entity_type type = dillen.commander name = leader
 where = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = experience } } op = eq right = no } }
 }
 sequence = {
-apply_effect = { library = dillen.commander.growth operator = initialize_commander_experience target = leader argument = 0.0 }
+apply_effect = { library = dillen.commander.growth operator = initialize_commander_experience target = leader argument = { binary = {
+    left = { object_get = {
+        object = { script_call = { entry = land_leader_gain returns = object argument = { object = {
+            field = { name = skill value = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = skill value_kind = integer default = 0 } } }
+            field = { name = max_skill value = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = max_skill value_kind = integer default = 0 } } }
+            field = { name = experience value = 0.0 }
+            field = { name = experience15 value = -1 }
+            field = { name = gain15 value = 0 }
+        } } } }
+        key = experience15 value_kind = integer
+    } }
+    op = div right = 32768.0
+} } }
 }
 }
 }
@@ -297,8 +309,8 @@ predicate = { compare = { left = "$argument" op = gte right = 0.0 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = experience value_kind = decimal } } op = gte right = 0.0 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = skill value_kind = integer } } op = gte right = 0 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = max_skill value_kind = integer } } op = gte right = 0 } }
-predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = rank value_kind = integer } } op = gte right = 0 } }
-predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = rank value_kind = integer } } op = lte right = 4 } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = rank value_kind = integer default = 0 } } op = gte right = 0 } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = rank value_kind = integer default = 0 } } op = lte right = 4 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = leader } } key = skill value_kind = integer } } op = lte right = 10 } }
 } }
 sequence = {

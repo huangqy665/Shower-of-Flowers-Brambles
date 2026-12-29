@@ -1,0 +1,403 @@
+source_layout = {
+    binding = {
+        name = game.force.theatre
+        pattern = native/theatre_partition.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.force.theatre item_path = country_command identity = field:id subject_type = dillen.country
+            predicate = trigger commit_predicate = trigger effect = effect
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        interaction = {
+            namespace = dillen.force.theatre item_path = controller_change identity = field:id subject_type = dillen.map.region
+            predicate = trigger commit_predicate = trigger effect = effect
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        interaction = {
+            namespace = dillen.force.theatre item_path = partition identity = field:id subject_type = dillen.country
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+            unguarded_invocation_field = invoke unguarded_invocation_value = explicit
+        }
+        operator = {
+            name = set_theatres_dirty role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { compare = { left = { field = { source = component component = dillen.force.theatre_state name = dirty context = country } } op = ne right = "$argument" } }
+                sequence = { set_component_field = { target = country component = dillen.force.theatre_state field = dirty value = "$argument" } }
+            }
+        }
+        operator = {
+            name = mark_theatre_control_change role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = site required_entity_type = dillen.map.region }
+                trigger = { or = {
+                    predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } }
+                    predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } }
+                } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = static_definition_type definition_type = dillen.building.definition name = road filters = { compare = { left = { field = { source = static_definition name = source_key context = road } } op = eq right = infra } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        trigger = { compare = { left = { binary = {
+                            left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = infra value_kind = integer default = 0 } }
+                            op = mul right = { field = { source = static_definition name = infrastructure context = road } }
+                        } } op = gt right = 0.1 } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = site name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                sequence = { invoke_context = { namespace = dillen.force.theatre identity = dirty target = holder } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = site name = owner steps = {
+                                    relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                                    relation = { type = dillen.country.owns_region direction = incoming }
+                                } }
+                                sequence = { invoke_context = { namespace = dillen.force.theatre identity = dirty target = owner } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = dispatch_theatres role = effect argument_type = string
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { or = {
+                    predicate = { compare = { left = "$argument" op = ne right = hourly } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.force.theatre_state name = dirty context = country } } op = eq right = yes } }
+                } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.world.state name = world }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = refresh_choice collection = { list = { item = { aggregate = {
+                                    scope = { root = named context = world name = session
+                                        filters = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = session } } op = eq right = yes } }
+                                        where = { or = {
+                                            predicate = { compare = { left = "$argument" op = eq right = hourly } }
+                                            predicate = { and = {
+                                                predicate = { compare = { left = "$argument" op = eq right = rebuild } }
+                                                predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = session } } op = eq right = { scope_value = country } } }
+                                            } }
+                                        } }
+                                    }
+                                    reduce = count missing = skip
+                                } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { compare = { left = { object_get = { object = { scope_value = refresh_choice } key = value value_kind = integer } } op = eq right = 0 } }
+                                        sequence = { invoke_context = { namespace = dillen.force.theatre identity = build target = country roles = { world = { scope_value = world } } } }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { compare = { left = { object_get = { object = { scope_value = refresh_choice } key = value value_kind = integer } } op = eq right = 1 } }
+                                        sequence = { invoke_context = { namespace = dillen.force.theatre identity = refresh target = country roles = { world = { scope_value = world } } } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = admit_theatres role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = entrant required_entity_type = dillen.country }
+                trigger = { exists = { scope = { root = entity_type type = dillen.world.state name = session }
+                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = session } } op = eq right = yes } }
+                } }
+                sequence = {
+                    invoke_context = { namespace = dillen.force.theatre identity = rebuild target = entrant }
+                    effect_block = {
+                        scope = { root = named context = entrant name = neighbour steps = {
+                            relation = { type = dillen.country.owns_region direction = outgoing }
+                            relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                            relation = { type = dillen.country.owns_region direction = incoming }
+                        } }
+                        trigger = { and = {
+                            predicate = { compare = { left = { scope_value = neighbour } op = ne right = { scope_value = entrant } } }
+                            predicate = { exists = {
+                                scope = { root = named context = neighbour name = beside steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
+                                predicate = { and = {
+                                    predicate = { exists = {
+                                        scope = { root = named context = beside name = holder steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = neighbour } } }
+                                    } }
+                                    predicate = { exists = {
+                                        scope = { root = named context = beside name = across steps = {
+                                            relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                                            relation = { type = dillen.country.owns_region direction = incoming }
+                                        } }
+                                        predicate = { compare = { left = { scope_value = across } op = eq right = { scope_value = entrant } } }
+                                    } }
+                                } }
+                            } }
+                        } }
+                        sequence = { invoke_context = { namespace = dillen.force.theatre identity = rebuild target = neighbour } }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = partition_theatres role = effect argument_type = string
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = country } } op = ne right = "REB" } }
+                    predicate = { exists = { scope = { root = named context = country name = candidate steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                        where = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = candidate } } op = eq right = theatre } }
+                            predicate = { count = { scope = { root = named context = candidate steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                        } }
+                    } } }
+                } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = world name = world }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.building.definition name = road filters = { compare = { left = { field = { source = static_definition name = source_key context = road } } op = eq right = infra } } }
+                                minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = collection name = prepared collection = { list = { item = { script_call = { entry = theatre_prepare returns = object argument = { object = {
+                                            field = { name = mode value = "$argument" }
+                                            field = { name = actor value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                                            field = { name = played value = { aggregate = {
+                                                scope = { root = named context = world name = running
+                                                    filters = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = running } } op = eq right = yes } }
+                                                    where = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = running } } op = eq right = { scope_value = country } } }
+                                                }
+                                                reduce = count missing = skip
+                                            } } }
+                                            field = { name = heads value = { aggregate = {
+                                                scope = { root = named context = country name = head steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                                                    where = { and = {
+                                                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = head } } op = eq right = theatre } }
+                                                        predicate = { count = { scope = { root = named context = head steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                                                    } }
+                                                }
+                                                reduce = collect missing = fault value = { object = {
+                                                    field = { name = key value = { reference_key = { scope_value = head } } }
+                                                    field = { name = source value = { field = { source = component component = dillen.force.node name = key context = head } } }
+                                                    field = { name = origin value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = origin value_kind = string default = "" } } }
+                                                    field = { name = formed value = { aggregate = {
+                                                        scope = { root = named context = head name = standby
+                                                            filters = { compare = { left = { field = { source = component component = dillen.force.node name = key context = standby } } op = eq right = startup_theatre } }
+                                                            where = { exists = {
+                                                                scope = { root = named context = country name = formation steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                                                                    where = { and = {
+                                                                        predicate = { compare = { left = { object_contains = { object = { object = {
+                                                                            field = { name = navy value = yes } field = { name = air value = yes } field = { name = armygroup value = yes }
+                                                                            field = { name = army value = yes } field = { name = corps value = yes } field = { name = division value = yes }
+                                                                        } } key = { field = { source = component component = dillen.force.node name = kind context = formation } } } } op = eq right = yes } }
+                                                                        predicate = { count = { scope = { root = named context = formation steps = { relation = { type = dillen.force.location direction = outgoing } } } minimum = 1 maximum = 1 } }
+                                                                    } }
+                                                                }
+                                                            } }
+                                                        }
+                                                        reduce = count missing = skip
+                                                    } } }
+                                                    field = { name = locations value = { aggregate = {
+                                                        scope = { root = named context = head name = base steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                                                        reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = base } }
+                                                    } } }
+                                                    field = { name = order value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = order value_kind = integer default = 0 } } }
+                                                    field = { name = gaps value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = gaps value_kind = list default = { list = {} } } } }
+                                                    field = { name = area value = { aggregate = {
+                                                        scope = { root = collection name = prior collection = { object_get = {
+                                                            object = { object = { field = { name = refresh_keep value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = area value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = area value_kind = list default = { list = {} } } } } } } } }
+                                                            key = "$argument" value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = theatre_partition value_kind = object default = { object = {} } } } key = area value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = head } } key = plan value_kind = object default = { object = {} } } } key = area value_kind = list default = { list = {} } } } } }
+                                                        } } }
+                                                        reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id
+                                                            target = { object_get = { object = { scope_value = prior } key = value value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                                        } }
+                                                    } } }
+                                                    field = { name = positions value = { aggregate = {
+                                                        scope = { root = graph name = land_unit required_entity_type = dillen.force.node graph = {
+                                                            start = { scope_value = head } from = upper node_limit = 16384 include_start = yes order = distance_asc
+                                                            neighbors = { root = named context = upper name = attached steps = { relation = { type = dillen.force.parent direction = incoming } }
+                                                                where = { compare = { left = { object_contains = { object = { object = {
+                                                                    field = { name = armygroup value = yes } field = { name = army value = yes }
+                                                                    field = { name = corps value = yes } field = { name = division value = yes }
+                                                                } } key = { field = { source = component component = dillen.force.node name = kind context = attached } } } } op = eq right = yes } }
+                                                            }
+                                                        } where = { count = { scope = { root = named context = land_unit steps = { relation = { type = dillen.force.location direction = outgoing } } } minimum = 1 maximum = 1 } } }
+                                                        reduce = collect missing = fault value = { aggregate = {
+                                                            scope = { root = named context = land_unit name = position steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                                                            reduce = require_one missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = position } }
+                                                        } }
+                                                    } } }
+                                                } }
+                                            } } }
+                                            field = { name = preparing value = { aggregate = { scope = { root = collection name = preparation collection = { field = { source = component component = dillen.country.ai name = war_targets context = country } } } reduce = collect missing = fault value = { object = { field = { name = tag value = { object_get = { object = { object_get = { object = { scope_value = preparation } key = value value_kind = object } } key = tag value_kind = string } } } } } } } }
+                                            field = { name = groups value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.ideology_group.definition name = grouping } reduce = index missing = fault value = { object = { field = { name = key value = { object_get = { object = { field = { source = static_definition name = faction context = grouping } } key = tag value_kind = string } } } field = { name = value value = { field = { source = static_definition name = source_key context = grouping } } } } } } } }
+                                            field = { name = allies value = { aggregate = { scope = { root = named context = country name = partner steps = { relation = { type = dillen.diplomacy.alliance direction = both } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = partner } } } } }
+                                            field = { name = master_allies value = { aggregate = { scope = { root = named context = country name = partner steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } relation = { type = dillen.diplomacy.alliance direction = both } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = partner } } } } }
+                                            field = { name = access value = { aggregate = { scope = { root = named context = country name = member steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                            field = { name = fellows value = { aggregate = { scope = { root = named context = country name = member steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                            field = { name = partners value = { aggregate = { scope = { root = named context = country name = member steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                            field = { name = peers value = { aggregate = { scope = { root = entity_type type = dillen.country name = peer } reduce = collect missing = fault value = { object = {
+                                                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } }
+                                                field = { name = factions value = { aggregate = { scope = { root = named context = peer name = camp steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = camp } } } } }
+                                                field = { name = masters value = { aggregate = { scope = { root = named context = peer name = member steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                                field = { name = attackers value = { aggregate = { scope = { root = named context = peer name = member steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                                field = { name = defenders value = { aggregate = { scope = { root = named context = peer name = member steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } } reduce = collect missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = member } } } } }
+                                                field = { name = owns value = { aggregate = { scope = { root = named context = peer steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } reduce = count missing = fault } } }
+                                                field = { name = exile value = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = peer } } }
+                                                field = { name = alignment value = { field = { source = component component = dillen.country.political_values name = alignment context = peer } } }
+                                            } } } } }
+                                            field = { name = held value = { aggregate = { scope = { root = named context = country name = site steps = { relation = { type = dillen.country.controls_region direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = site } } } } }
+                                            field = { name = supplied value = { script_call = { entry = theatre_supply returns = list argument = { object = { field = { name = provinces value = { aggregate = { scope = { root = named context = country name = site steps = { relation = { type = dillen.country.controls_region direction = outgoing } } where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } } predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = infra value_kind = integer default = 0 } } op = mul right = { field = { source = static_definition name = infrastructure context = road } } } } op = gt right = 0.1 } } } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = site } } } } } } } } } }
+                                            field = { name = borderlands value = { aggregate = {
+                                                scope = { root = named context = country name = neighbor steps = {
+                                                    relation = { type = dillen.country.controls_region direction = outgoing }
+                                                    relation = { types = { dillen.map.borders dillen.map.connection } direction = both }
+                                                } where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = neighbor } } op = eq right = 0 } } }
+                                                reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = neighbor } }
+                                            } } }
+                                            field = { name = neighbors value = { aggregate = { scope = { root = named context = country name = foreign steps = { relation = { type = dillen.country.controls_region direction = outgoing } relation = { types = { dillen.map.borders dillen.map.connection } direction = both } relation = { type = dillen.country.controls_region direction = incoming } } where = { compare = { left = { scope_value = country } op = ne right = { scope_value = foreign } } } } reduce = collect missing = fault value = { object = {
+                                                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = foreign } } }
+                                                field = { name = held value = { aggregate = { scope = { root = named context = foreign name = site steps = { relation = { type = dillen.country.controls_region direction = outgoing } } where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = site } } } } }
+                                                field = { name = supplied value = { script_call = { entry = theatre_supply returns = list argument = { object = { field = { name = provinces value = { aggregate = { scope = { root = named context = foreign name = site steps = { relation = { type = dillen.country.controls_region direction = outgoing } } where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } } predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = infra value_kind = integer default = 0 } } op = mul right = { field = { source = static_definition name = infrastructure context = road } } } } op = gt right = 0.1 } } } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = site } } } } } } } } } }
+                                            } } } } }
+                                            field = { name = rebels value = { aggregate = { scope = { root = named context = country name = hostile steps = { relation = { type = dillen.country.controls_region direction = outgoing } relation = { types = { dillen.map.borders dillen.map.connection } direction = both } } where = { exists = { scope = { root = named context = hostile steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = hostile } } } } }
+                                        } } } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = collection name = assignment collection = { list = { item = { script_call = { entry = theatre_partition returns = object argument = { object = {
+                                                    field = { name = coverage value = { field = { source = component component = dillen.force.theatre_state name = coverage context = country } } }
+                                                    field = { name = frame value = { object_get = { object = { scope_value = prepared } key = value value_kind = object } } }
+                                                    field = { name = plans value = { aggregate = {
+                                                        scope = { root = collection name = landmass collection = { object_get = { object = { object_get = { object = { scope_value = prepared } key = value value_kind = object } } key = areas value_kind = list } } }
+                                                        reduce = collect missing = fault value = { script_call = { entry = theatre_layout returns = list argument = { object = {
+                                                            field = { name = area value = { object_get = { object = { scope_value = landmass } key = value value_kind = object } } }
+                                                            field = { name = building value = { object_get = { object = { object_get = { object = { scope_value = prepared } key = value value_kind = object } } key = building value_kind = boolean } } }
+                                                            field = { name = choices value = { aggregate = {
+                                                                scope = { root = collection name = batch collection = { object_get = { object = { object_get = { object = { scope_value = landmass } key = value value_kind = object } } key = batches value_kind = list } } }
+                                                                reduce = collect missing = fault value = { script_call = { entry = theatre_nearest returns = list argument = { object = {
+                                                                    field = { name = anchors value = { object_get = { object = { object_get = { object = { scope_value = landmass } key = value value_kind = object } } key = anchors value_kind = list } } }
+                                                                    field = { name = provinces value = { object_get = { object = { scope_value = batch } key = value value_kind = list } } }
+                                                                } } } }
+                                                            } } }
+                                                        } } } }
+                                                    } } }
+                                                } } } } } } }
+                                                sequence = {
+                                                    set_component_field = { target = country component = dillen.force.theatre_state field = coverage value = { object_get = { object = { object_get = { object = { scope_value = assignment } key = value value_kind = object } } key = coverage value_kind = object } } }
+                                                    effect_block = {
+                                                        scope = { root = collection name = zones collection = { list = { item = { aggregate = {
+                                                            scope = { root = named context = country name = zone steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                                                                where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = zone } } op = eq right = 0 } }
+                                                            }
+                                                            reduce = index missing = fault value = { object = {
+                                                                field = { name = key value = { object_get = { object = { script_call = { entry = agents_weather_keys returns = object argument = { object = { field = { name = target value = { field = { source = component component = dillen.map.geography name = source_id context = zone } } } } } } } key = cell value_kind = string } } }
+                                                                field = { name = value value = { scope_value = zone } }
+                                                            } }
+                                                        } } } } }
+                                                        sequence = {
+                                                            effect_block = {
+                                                                scope = { root = collection name = tags collection = { list = { item = { aggregate = {
+                                                                    scope = { root = entity_type type = dillen.country name = nation }
+                                                                    reduce = index missing = fault value = { object = {
+                                                                        field = { name = key value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                                                                        field = { name = value value = { scope_value = nation } }
+                                                                    } }
+                                                                } } } } }
+                                                                sequence = {
+                                                                    effect_block = {
+                                                                        scope = { root = named context = country name = headquarters steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                                                                            where = { and = {
+                                                                                predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = headquarters } } op = eq right = theatre } }
+                                                                                predicate = { count = { scope = { root = named context = headquarters steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                                                                            } }
+                                                                        }
+                                                                        sequence = {
+                                                                            effect_block = {
+                                                                                scope = { root = collection name = partition collection = { list = { item = { object_get = { object = { object_get = { object = { scope_value = assignment } key = value value_kind = object } } key = { reference_key = { scope_value = headquarters } } value_kind = object } } } } }
+                                                                                sequence = {
+                                                                                    effect_block = {
+                                                                                        scope = { root = collection name = resolved collection = { list = { item = { object = {
+                                                                                            field = { name = status value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = status value_kind = string } } }
+                                                                                            field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = order value_kind = integer } } }
+                                                                                            field = { name = missing value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = missing value_kind = integer } } }
+                                                                                            field = { name = gaps value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = gaps value_kind = list } } }
+                                                                                            field = { name = hot value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = hot value_kind = boolean } } }
+                                                                                            field = { name = sectors value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = sectors value_kind = list } } }
+                                                                                            field = { name = area value = { aggregate = {
+                                                                                                scope = { root = collection name = member collection = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = area value_kind = list } } }
+                                                                                                reduce = collect missing = fault
+                                                                                                value = { object_get = { object = { object_get = { object = { scope_value = zones } key = value value_kind = object } } key = { object_get = { object = { scope_value = member } key = value value_kind = string } } value_kind = reference reference_kind = entity reference_type = dillen.map.region
+                                                                                                    default = { aggregate = {
+                                                                                                        scope = { root = collection name = prior collection = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = headquarters } } key = plan value_kind = object default = { object = {} } } } key = area value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = headquarters } } key = theatre_partition value_kind = object default = { object = {} } } } key = area value_kind = list default = { list = {} } } } } }
+                                                                                                            where = { compare = { left = { object_get = { object = { script_call = { entry = agents_weather_keys returns = object argument = { object = { field = { name = target value = { field = { source = component component = dillen.map.geography name = source_id target = { object_get = { object = { scope_value = prior } key = value value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } } } } } } } key = cell value_kind = string } }
+                                                                                                                op = eq right = { object_get = { object = { scope_value = member } key = value value_kind = string } }
+                                                                                                            } }
+                                                                                                        }
+                                                                                                        reduce = require_one missing = fault value = { object_get = { object = { scope_value = prior } key = value value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                                                                                    } }
+                                                                                                } }
+                                                                                            } } }
+                                                                                            field = { name = fronts value = { aggregate = {
+                                                                                                scope = { root = collection name = sector collection = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = sectors value_kind = list } }
+                                                                                                    where = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = tags } key = value value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = sector } key = value value_kind = object } } key = enemy value_kind = string } } } } op = eq right = yes } }
+                                                                                                }
+                                                                                                reduce = collect missing = fault value = { object = {
+                                                                                                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = sector } key = value value_kind = object } } key = id value_kind = integer } } }
+                                                                                                    field = { name = enemy value = { object_get = { object = { object_get = { object = { scope_value = tags } key = value value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = sector } key = value value_kind = object } } key = enemy value_kind = string } } value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                                                                                                    field = { name = hot value = { object_get = { object = { object_get = { object = { scope_value = sector } key = value value_kind = object } } key = hot value_kind = boolean } } }
+                                                                                                    field = { name = provinces value = { aggregate = {
+                                                                                                        scope = { root = collection name = point collection = { object_get = { object = { object_get = { object = { scope_value = sector } key = value value_kind = object } } key = provinces value_kind = list } } }
+                                                                                                        reduce = collect missing = fault
+                                                                                                        value = { object_get = { object = { object_get = { object = { scope_value = zones } key = value value_kind = object } } key = { object_get = { object = { scope_value = point } key = value value_kind = string } } value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                                                                                    } } }
+                                                                                                } }
+                                                                                            } } }
+                                                                                        } } } } }
+                                                                                        sequence = {
+                                                                                            set_component_field = { target = headquarters component = dillen.force.node field = values value = { object_set = {
+                                                                                                object = { object_set = {
+                                                                                                    object = { object_set = {
+                                                                                                        object = { field = { source = component component = dillen.force.node name = values context = headquarters } }
+                                                                                                        key = theatre_partition value = { object_get = { object = { scope_value = resolved } key = value value_kind = object } }
+                                                                                                    } }
+                                                                                                    key = service_area value = { object_get = { object = { object_get = { object = { scope_value = partition } key = value value_kind = object } } key = service value_kind = object } }
+                                                                                                } }
+                                                                                                key = plan value = { object_set = {
+                                                                                                    object = { object_set = {
+                                                                                                        object = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = headquarters } } key = plan value_kind = object default = { object = {} } } }
+                                                                                                        key = area value = { object_get = { object = { object_get = { object = { scope_value = resolved } key = value value_kind = object } } key = area value_kind = list } }
+                                                                                                    } }
+                                                                                                    key = fronts value = { object_get = { object = { object_get = { object = { scope_value = resolved } key = value value_kind = object } } key = fronts value_kind = list } }
+                                                                                                } }
+                                                                                            } } }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

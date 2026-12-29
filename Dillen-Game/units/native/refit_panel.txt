@@ -1,0 +1,15 @@
+choice = {
+    id = refit
+    trigger = { may_choose_refit = yes }
+    effect = { choose_refit = yes }
+}
+line = {
+    id = cancel_refit
+    trigger = { may_cancel_refit = yes }
+    effect = { cancel_selected_line = yes }
+}
+deployment = {
+    id = deploy_refit
+    trigger = { may_deploy_refit = yes }
+    effect = { deploy_selected_line = yes }
+}

@@ -167,6 +167,22 @@ remove_relation = { relation = dillen.force.commander source = unit target = inc
 }
 add_relation = { relation = dillen.force.commander source = unit target = commander }
 effect_block = {
+scope = { root = named context = commander }
+trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = trait_progress } } op = eq right = yes } }
+sequence = {
+    set_component_field = { target = commander component = dillen.commander.state field = values value = { object_set = {
+        object = { field = { source = component component = dillen.commander.state name = values context = commander } }
+        key = trait_progress value = { object_set = {
+            object = { object_set = {
+                object = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = trait_progress value_kind = object } }
+                key = duration value = 0
+            } }
+            key = current_hour value = -1
+        } }
+    } } }
+}
+}
+effect_block = {
 scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } }
 
 sequence = {

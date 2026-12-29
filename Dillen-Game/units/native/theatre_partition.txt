@@ -1,0 +1,9 @@
+country_command = { id = initialize invoke = explicit effect = { dispatch_theatres = initialize } }
+country_command = { id = dirty invoke = explicit effect = { set_theatres_dirty = yes } }
+country_command = { id = hourly invoke = explicit effect = { dispatch_theatres = hourly } }
+country_command = { id = rebuild invoke = explicit effect = { dispatch_theatres = rebuild } }
+country_command = { id = admit invoke = explicit effect = { admit_theatres = yes } }
+controller_change = { id = changed invoke = explicit effect = { mark_theatre_control_change = yes } }
+partition = { id = build invoke = explicit effect = { partition_theatres = build set_theatres_dirty = no } }
+partition = { id = refresh invoke = explicit effect = { partition_theatres = refresh set_theatres_dirty = no } }
+partition = { id = refresh_keep invoke = explicit effect = { partition_theatres = refresh_keep set_theatres_dirty = no } }
